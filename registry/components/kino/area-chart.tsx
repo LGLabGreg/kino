@@ -41,7 +41,7 @@ interface AreaChartProps extends CartesianChartProps, LiveChartProps {
    * default; stacked on each other in the order of the config; or stacked
    * to fill the axis as shares of their total.
    */
-  stack?: ChartStack
+  stack?: Exclude<ChartStack, 'overlap'>
   /**
    * How the areas arrive the first time the chart comes into view: rising
    * from zero, drawn along from the reading start, or simply there, the

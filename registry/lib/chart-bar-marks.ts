@@ -169,6 +169,9 @@ function barBand(
  * The part of `band` the series in `slot` takes when `slots` series sit
  * side by side, `gap` apart as a share of one slot, each as wide as one of
  * `room` slots: with fewer than `room`, the `slots` sit in the band's middle.
+ * A gap below zero overlaps each slot with the one before by that share of
+ * a slot, so at -0.5 each starts halfway along the last, and at -1 they all
+ * stand in one place.
  */
 function slotBand(
   band: Band,
@@ -178,8 +181,14 @@ function slotBand(
   room = slots,
 ): Band {
   if (room <= 1 || slot < 0) return band
-  const inner = bandAt(slot, room, { gap, outer: 0 })
-  const last = bandAt(slots - 1, room, { gap, outer: 0 })
+  const at =
+    gap < 0 ? overlapAt : (index: number) => bandAt(index, room, { gap, outer: 0 })
+  function overlapAt(index: number): Band {
+    const size = 1 / (1 + (room - 1) * (1 + gap))
+    return { start: index * (1 + gap) * size, size }
+  }
+  const inner = at(slot)
+  const last = at(slots - 1)
   const shift = (1 - (last.start + last.size)) / 2
   return {
     start: band.start + (inner.start + shift) * band.size,
@@ -187,9 +196,22 @@ function slotBand(
   }
 }
 
+/**
+ * Throws on a `barGap` bars can't stand with: one of 1 or more leaves them
+ * no width, and one of -1 or less stands them in one place or past it.
+ */
+function checkBarGap(gap: number) {
+  if (!(gap > -1 && gap < 1)) {
+    throw new Error(
+      `\`barGap\` is a share of one bar's slot, more than -1 and less than 1, not ${gap}: at 1 or more the bars have no width, and at -1 or less they stand in one place, as \`stack='overlap'\` sets them. Below 0, each bar overlaps the one before by that share.`,
+    )
+  }
+}
+
 export type { BarMarkKind, BarReading }
 export {
   barBand,
+  checkBarGap,
   barKind,
   barMarks,
   bridgeMarks,

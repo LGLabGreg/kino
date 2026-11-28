@@ -4,7 +4,7 @@ import { Area, type AreaProps } from '@/registry/components/kino/area-chart'
 import { Bar, type BarProps, BarTotals } from '@/registry/components/kino/bar-chart'
 import { Line, type LineProps } from '@/registry/components/kino/line-chart'
 import { areaMarks } from '@/registry/lib/chart-area-marks'
-import { barMarks } from '@/registry/lib/chart-bar-marks'
+import { barMarks, checkBarGap } from '@/registry/lib/chart-bar-marks'
 import { BarFrameContext, BarPlaceholder } from '@/registry/lib/chart-bars'
 import {
   figureProps,
@@ -82,7 +82,11 @@ interface ComposedChartProps extends Omit<CartesianChartProps, 'config'>, LiveCh
    * ticks line up with the own axis's gridlines unless `align` is off.
    */
   axes?: Readonly<Record<string, NamedValueAxis>>
-  /** How the bars, and the areas, of one category combine: side by side, stacked, or stacked as shares of their total. Each kind stacks among itself. */
+  /**
+   * How the bars, and the areas, of one category combine: side by side,
+   * stacked, stacked as shares of their total, or overlapped, each series of
+   * a `stack` in front of the one before. Each kind stacks among itself.
+   */
   stack?: ChartStack
   /**
    * How the marks arrive the first time the chart comes into view: rising
@@ -93,7 +97,7 @@ interface ComposedChartProps extends Omit<CartesianChartProps, 'config'>, LiveCh
   entrance?: 'rise' | 'draw' | 'none'
   /** The space between two categories, as a share of one category's step, when bars stand in them. */
   categoryGap?: number
-  /** The space between bars side by side, as a share of one bar's slot. */
+  /** The space between bars side by side, as a share of one bar's slot, more than -1 and less than 1; below 0 each overlaps the one before by that share. */
   barGap?: number
 }
 
@@ -132,6 +136,7 @@ function ComposedChart(props: ComposedChartProps) {
     ref,
   } = props
   checkAxes(config, axes)
+  checkBarGap(barGap)
   const marks = Object.values(config).map((series) => series.mark)
   const hasBars = marks.includes('bar')
   const gaps: BandGaps = categoryGap === undefined ? {} : { gap: categoryGap }

@@ -1,6 +1,7 @@
 import type { MarkKind, SeriesSpans } from '@/registry/lib/chart-frame'
 import { highestPlace } from '@/registry/lib/chart-line-marks'
 import {
+  addsUp,
   type ChartStack,
   numberOf,
   hiddenSpans,
@@ -55,7 +56,7 @@ const areaMarks: MarkKind = {
  * nothing, so the areas above it stay whole; side by side it leaves a gap.
  */
 function stackedValues(valueOf: SeriesValueOf, stack: ChartStack): SeriesValueOf {
-  if (stack === 'none') return valueOf
+  if (!addsUp(stack)) return valueOf
   return (series, index) => {
     const value = valueOf(series, index)
     return typeof value === 'number' || rangeOf(value) ? value : 0

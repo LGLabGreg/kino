@@ -7,6 +7,7 @@ import {
   type BarReading,
   bridgeMarks,
   bridgeSpans,
+  checkBarGap,
   farEnd,
   runningTotals,
 } from '@/registry/lib/chart-bar-marks'
@@ -69,6 +70,7 @@ import {
   LIVE_SPAN,
 } from '@/registry/lib/chart-live-clock'
 import {
+  addsUp,
   cascadeAt,
   type ChartDatum,
   type ChartOrientation,
@@ -92,6 +94,7 @@ import {
   patternImage,
   plotLayerClassName,
   seriesColor,
+  signedWriter,
   stepBackInkClassName,
   swatchClassName,
   tooltipQuietClassName,
@@ -100,7 +103,6 @@ import {
   useSize,
 } from '@/registry/lib/chart-root'
 import type { BandGaps } from '@/registry/lib/chart-scale'
-import { numberFormatter } from '@/registry/lib/number-format'
 import {
   type ComponentProps,
   createContext,
@@ -140,7 +142,13 @@ interface BarChartProps extends CartesianChartProps {
   totals?: readonly string[]
   /** Upright bars over the categories, or bars lying along them. */
   orientation?: ChartOrientation
-  /** How each category's series combine: side by side, stacked, or stacked as shares of their total. */
+  /**
+   * How each category's series combine: side by side; stacked; stacked as
+   * shares of their total; or overlapped, where the series of one `stack`
+   * stand in front of one another from the axis, the first written at the
+   * back, such as hours booked in front of the hours there are, and the
+   * stacks sit side by side.
+   */
   stack?: ChartStack
   /**
    * Joins each series' bar in one stack to its bar in the next with a soft
@@ -159,7 +167,11 @@ interface BarChartProps extends CartesianChartProps {
   cascadeFrom?: 'start' | 'end' | 'centre' | 'value'
   /** The space between two categories, as a share of one category's step. */
   categoryGap?: number
-  /** The space between bars side by side, as a share of one bar's slot. */
+  /**
+   * The space between bars side by side, as a share of one bar's slot, more
+   * than -1 and less than 1. Below 0 each overlaps the one before by that
+   * share, the later in front, such as this period just in front of the last.
+   */
   barGap?: number
   /**
    * What each category holds, for a screen reader and the data table, in
@@ -224,6 +236,7 @@ function BarChart(props: BarChartProps) {
     )
   }
   if (ribbons) ribbonsAllowed(stack, props)
+  checkBarGap(barGap)
   const kind = isTotal ? bridgeMarks(isTotal) : barMarks
   // A bridge's bars start one after another, each as the one before has nearly landed, so none
   // hangs in the air before the bar it starts from.
@@ -358,9 +371,9 @@ function BarChart(props: BarChartProps) {
 
 /** Throws on a chart ribbons can't join: one whose bars stand side by side. */
 function ribbonsAllowed(stack: ChartStack, props: object) {
-  if (stack === 'none') {
+  if (!addsUp(stack)) {
     throw new Error(
-      "Ribbons join each series from one stack to the next: give `stack='stacked'` or `stack='expand'` too.",
+      "Ribbons join each series from one stack to the next, which they add up to: give `stack='stacked'` or `stack='expand'` too.",
     )
   }
   // A bar chart's type has no window of time, but a chart written in JavaScript can pass one.
@@ -840,18 +853,6 @@ function useLeft<T>(
   return (key: string) => gone.get(key)
 }
 
-/** How a bridge writes a change: with its sign, so a rise reads `+120`. */
-function signedWriter(locale: Intl.LocalesArgument, format: ChartFormat | undefined) {
-  if (typeof format === 'function') {
-    return (value: number) => (value > 0 ? `+${format(value)}` : format(value))
-  }
-  const formatter = numberFormatter(locale, {
-    ...format,
-    signDisplay: 'exceptZero',
-  })
-  return (value: number) => formatter.format(value)
-}
-
 /**
  * A bridge's words: each step's change in words, so its sign never rests on
  * colour, and the running total after it, or a total's value; the tooltip's
@@ -984,7 +985,7 @@ function isOutermost(
   stop: CartesianStop,
   key: string,
 ) {
-  if (chart.stack === 'none') return true
+  if (!addsUp(chart.stack)) return true
   const { spans, stackOf } = bar.model
   const own = spans[key]?.[stop.index]
   if (!own || rangeOf(chart.valueOf(key, stop))) return true
@@ -1074,6 +1075,11 @@ function Bar(props: BarProps) {
       'A bridge colours its falls with `--bar-chart-fall`, not `negativeColor`: set the variable on the chart.',
     )
   }
+  if (chart.stack === 'overlap' && (label !== false || track)) {
+    throw new Error(
+      'Overlapped bars stand in one place, so their labels and tracks would cover each other: leave out `label` and `track`, or set them side by side with a `barGap` below zero.',
+    )
+  }
   const position = labelPosition(label)
   const { orientation } = chart
   const write = formatterOf(chart.locale, labelFormat ?? chart.format)
@@ -1135,6 +1141,9 @@ function Bar(props: BarProps) {
                 ? placeholderClip(chart, at, placeholderValues(PLACEHOLDER_COUNT)[at]!)
                 : barClip(chart, { band: place.band, from: start, to: start }, true)
               const missing =
+                // A row without the key has none of the series here, so nothing marks it.
+                row !== null &&
+                Object.hasOwn(row, dataKey) &&
                 !stop.leaving &&
                 chart.entered &&
                 !chart.hidden.includes(dataKey) &&
@@ -1341,6 +1350,11 @@ function BarTotals(props: BarTotalsProps) {
   const { format, className, ...rest } = props
   useDeclared('BarTotals', BarTotals.declare(props), cartesianSignature)
   const chart = useCartesian()
+  if (chart.stack === 'overlap') {
+    throw new Error(
+      'Overlapped bars stand in front of one another and add up to nothing: leave out `BarTotals`, or stack them.',
+    )
+  }
   const { spotlit } = useChartActive()
   const bar = useBarFrame()
   const write = formatterOf(chart.locale, format ?? chart.format)

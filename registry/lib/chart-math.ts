@@ -47,8 +47,16 @@ export type ReadingDirection = 'ltr' | 'rtl'
  * How the series of one category combine: side by side, stacked on each
  * other, or stacked to fill the axis as shares of their total. As shares,
  * a row with negative values fills the axis from below zero to above it.
+ * Overlapped, the series of one stack stand in front of one another, each
+ * from zero, the first written at the back, such as hours booked in front
+ * of the hours there are; the stacks sit side by side.
  */
-export type ChartStack = 'none' | 'stacked' | 'expand'
+export type ChartStack = 'none' | 'stacked' | 'expand' | 'overlap'
+
+/** Whether the series of a stack add up: stacked or as shares, never side by side or overlapped. */
+export function addsUp(stack: ChartStack): boolean {
+  return stack === 'stacked' || stack === 'expand'
+}
 
 /** A number that can be drawn, or null for a missing value. */
 export function numberOf(value: unknown): number | null {
@@ -76,7 +84,7 @@ export function rowValues(rows: readonly ChartDatum[]): SeriesValueOf {
 
 /**
  * Each series' span at each of `count` stops, null where its value is
- * missing. Side by side, a bar runs from zero to its value. Stacked,
+ * missing. Side by side or overlapped, a bar runs from zero to its value. Stacked,
  * positive values stack up from zero and negative ones down from it, in the
  * order of `keys`, each stack on its own (`stackOf`); as shares, each stack
  * is divided by the total of its values' sizes, so it fills the axis. A
@@ -114,7 +122,7 @@ export function seriesSpans(
         spans[key]!.push(null)
         return
       }
-      if (stack === 'none') {
+      if (!addsUp(stack)) {
         spans[key]!.push([0, value])
         return
       }

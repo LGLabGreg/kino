@@ -27,7 +27,9 @@ import {
   ChartNumber,
   type ChartReader,
   type ChartRootValue,
+  formatterOf,
   seriesColor,
+  signedWriter,
   stepBackInkClassName,
   useChartRoot,
   useChartRootValue,
@@ -70,6 +72,8 @@ import { cn } from '@/lib/utils'
  * bright while the rest step back. A row can be a link or a pick. New values
  * swap the rows into their new order where they are, roll each value and
  * slide each bar to its new length; rows past `limit` wait behind Show more.
+ * With `previous`, a line along the foot of each row runs as far as it
+ * stood before, and the row writes its change after its value.
  */
 
 /** Every word the list says, the chart's and its Show more button's. */
@@ -78,6 +82,8 @@ interface BarListMessages extends ChartMessages {
   showMore: (count: number) => string
   /** The same button once they show. */
   showLess: string
+  /** What a row's change is read with, after it: the value it changed from, written. */
+  changedFrom: (value: string) => string
 }
 
 /** How the rows are ordered: largest first, smallest first, or as the data has them. */
@@ -108,6 +114,14 @@ interface BarListProps extends Omit<
   color?: (row: ChartDatum, index: number) => string | undefined
   /** Writes each row's share of the total after its value. */
   share?: boolean
+  /**
+   * The key of each row's earlier value, such as the month before: a line
+   * along the foot of the row runs as far as it, and the row writes its
+   * change after its value.
+   */
+  previous?: string
+  /** How a row's change is written, with `previous`: as `format` by default, or a rate's in points. */
+  changeFormat?: ChartFormat
   /** How many rows show until Show more is pressed; every row by default. */
   limit?: number
   /** Whether the rows past `limit` show, for a list you control. */
@@ -131,6 +145,8 @@ const barListKeys = [
   'linkRender',
   'color',
   'share',
+  'previous',
+  'changeFormat',
   'limit',
   'expanded',
   'defaultExpanded',
@@ -155,6 +171,10 @@ interface BarListRowData {
   clip: string
   from: string
   color: string
+  /** Its earlier value, with `previous`. */
+  before: number | null
+  /** How far the line that marks its earlier value runs, as a `transform`, or null with none. */
+  previousLine: string | null
   icon: ReactNode
   href: string | undefined
   delay: string | undefined
@@ -182,6 +202,8 @@ function BarList(props: BarListProps) {
     linkRender,
     color,
     share = false,
+    previous,
+    changeFormat,
     limit,
     expanded: expandedProp,
     defaultExpanded = false,
@@ -197,7 +219,7 @@ function BarList(props: BarListProps) {
     ref,
   } = props
   const dataKey = Object.keys(config)[0] ?? ''
-  const { showMore, showLess, ...chartMessages } = messages ?? {}
+  const { showMore, showLess, changedFrom, ...chartMessages } = messages ?? {}
   const state = useChartRoot(
     { ...props, messages: { empty: 'No data yet', ...chartMessages } },
     { entrance: entrance !== 'none', heightFromData: true },
@@ -223,12 +245,15 @@ function BarList(props: BarListProps) {
   }))
   const keys = current.map((item) => item.key)
   const pick = useChartPick(props, keys)
-  const scale = linearScale([0, largestValue(drawn, dataKey)], {
-    domain,
-    tickCount: 5,
-    nice: false,
-    allowDecimals: !allWhole(drawn, shownSeries),
-  })
+  const scale = linearScale(
+    [0, barListReach(drawn, previous ? [dataKey, previous] : [dataKey])],
+    {
+      domain,
+      tickCount: 5,
+      nice: false,
+      allowDecimals: !allWhole(drawn, shownSeries),
+    },
+  )
   const reader = barListReader(current)
   const root: ChartRootValue = {
     ...state,
@@ -261,6 +286,7 @@ function BarList(props: BarListProps) {
     const item = current[at]!
     const value = values[at] ?? null
     const fraction = value === null || value <= 0 ? 0 : scale.place(value)
+    const before = previous === undefined ? null : numberOf(item.datum[previous])
     const zero = barListClip(0, state.direction)
     const startAt = PLACEHOLDER_LENGTHS[Math.min(rank, PLACEHOLDER_LENGTHS.length - 1)]!
     return {
@@ -272,6 +298,12 @@ function BarList(props: BarListProps) {
       // A bar that arrives grows out of the placeholder in its place, or from the start.
       from: fromPlaceholder ? barListClip(startAt, state.direction) : zero,
       color: color?.(item.datum, at) ?? seriesColor(dataKey),
+      before,
+      // The earlier value's line waits at the start while the bars do, and grows with them.
+      previousLine:
+        before === null
+          ? null
+          : barListPreviousLine(waiting || before <= 0 ? 0 : scale.place(before)),
       icon: icon?.(item.datum),
       href: href?.(item.datum),
       delay: drawing
@@ -325,6 +357,8 @@ function BarList(props: BarListProps) {
           share={share}
           linkRender={linkRender}
           entering={drawing}
+          changedFrom={changedFrom ?? changedFromDefault}
+          changeFormat={changeFormat}
         />
         {status === 'ready' && hiddenCount > 0 && (
           <Button
@@ -358,9 +392,17 @@ function noMarker() {
   return null
 }
 
-/** How far the bars reach: the largest value above zero, or zero. */
-function largestValue(rows: readonly ChartDatum[], dataKey: string) {
-  return Math.max(0, ...rows.map((row) => Math.max(0, numberOf(row[dataKey]) ?? 0)))
+/** What a row's change is read with by default, after it. */
+function changedFromDefault(value: string) {
+  return `from ${value}`
+}
+
+/** How far the bars reach: the largest value above zero under any of `keys`, such as a row's value and its earlier one, or zero. */
+function barListReach(rows: readonly ChartDatum[], keys: readonly string[]) {
+  return Math.max(
+    0,
+    ...rows.flatMap((row) => keys.map((key) => Math.max(0, numberOf(row[key]) ?? 0))),
+  )
 }
 
 /**
@@ -393,6 +435,8 @@ function BarListRows({
   share,
   linkRender,
   entering,
+  changedFrom,
+  changeFormat,
 }: {
   id: string
   rows: readonly BarListRowData[]
@@ -402,9 +446,12 @@ function BarListRows({
   share: boolean
   linkRender: ReactElement | undefined
   entering: boolean
+  changedFrom: (value: string) => string
+  changeFormat: ChartFormat | undefined
 }) {
   const { plot, status, picked, selectable, togglePicked, format, locale, messages } =
     useChartRootValue()
+  const writeChange = signedWriter(locale, changeFormat ?? format)
   const { spotlit, setActive } = useChartActive()
   const { frame, row: list } = useFlow<HTMLDivElement, HTMLOListElement>(
     '[data-slot=bar-list-row]',
@@ -469,6 +516,10 @@ function BarListRows({
               clip={row.clip}
               from={row.from}
               color={row.color}
+              before={row.before}
+              previousLine={row.previousLine}
+              changedFrom={changedFrom}
+              writeChange={writeChange}
               icon={row.icon}
               href={row.href}
               linkRender={linkRender}
@@ -505,6 +556,10 @@ const BarListRow = memo(function BarListRow({
   clip,
   from,
   color,
+  before,
+  previousLine,
+  changedFrom,
+  writeChange,
   icon,
   href,
   linkRender,
@@ -529,6 +584,11 @@ const BarListRow = memo(function BarListRow({
   clip: string
   from: string
   color: string
+  before: number | null
+  previousLine: string | null
+  changedFrom: (value: string) => string
+  /** A row's change, written with its sign. */
+  writeChange: (difference: number) => string
   icon: ReactNode
   href: string | undefined
   linkRender: ReactElement | undefined
@@ -577,6 +637,27 @@ const BarListRow = memo(function BarListRow({
           } as CSSProperties
         }
       />
+      {previousLine !== null && (
+        // The row's corners clip the line: a clip on the line itself would scale with it.
+        <span
+          aria-hidden
+          className='pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-(--item-radius)'
+        >
+          <span
+            data-slot='bar-list-previous'
+            data-dim={dim ? '' : undefined}
+            data-entering={entering ? '' : undefined}
+            className={previousLineClassName}
+            style={
+              {
+                // A variable, not `transform`, so the class's starting scale isn't overruled by an inline style.
+                '--bar-list-previous': previousLine,
+                transitionDelay: delay,
+              } as CSSProperties
+            }
+          />
+        </span>
+      )}
       {icon !== undefined && icon !== null && (
         <span
           aria-hidden
@@ -620,6 +701,26 @@ const BarListRow = memo(function BarListRow({
           <span className='sr-only'> {valueLabel}</span>
         )}
       </span>
+      {previousLine !== null && (
+        <>
+          {value !== null && before !== null && <span className='sr-only'>, </span>}
+          {/* In the text colour, as the share: a muted colour over a bar falls below 4.5:1. */}
+          <span
+            data-slot='bar-list-change'
+            className='min-w-12 shrink-0 text-end tabular-nums forced-colors:text-[CanvasText]!'
+          >
+            {value !== null && before !== null && (
+              <>
+                {writeChange(value - before)}
+                <span className='sr-only'>
+                  {' '}
+                  {changedFrom(formatterOf(locale, format)(before))}
+                </span>
+              </>
+            )}
+          </span>
+        </>
+      )}
       {share !== null && (
         <>
           {share !== 'none' && <span className='sr-only'>, </span>}
@@ -735,6 +836,18 @@ const barClassName =
   'pointer-events-none absolute inset-0 -z-10 rounded-(--item-radius) bg-[color-mix(in_oklab,var(--mark-ink)_var(--bar-list-tint,22%),transparent)] [clip-path:var(--bar-clip)] transition-none group-data-mounted/chart:transition-[background-color,clip-path] duration-(--motion-layout-duration) ease-[var(--motion-layout-fade-easing),var(--motion-layout-easing)] group-data-mounted/chart:starting:[clip-path:var(--bar-from)] data-entering:duration-(--motion-draw-duration) data-entering:ease-[var(--motion-draw-fade-easing),var(--motion-draw-easing)] motion-reduce:group-data-mounted/chart:transition-[background-color] motion-reduce:ease-(--motion-layout-fade-easing) forced-colors:top-auto forced-colors:h-1 forced-colors:bg-[CanvasText]! forced-colors:data-dim:bg-[GrayText]!'
 
 /**
+ * The line at a row's earlier value: along the foot of the row, under its
+ * words, from the reading start, in the muted grey a chart's previous period
+ * takes, so the comparison stays the quieter mark. It is as wide as the row
+ * and scales (`transform`, from `--bar-list-previous`, so a row that arrives
+ * grows it from nothing as its bar grows) to the value on `layout`, and the
+ * row's corners clip it. In forced colours, where the bar is a line at the
+ * foot, it runs along the top in the text colour.
+ */
+const previousLineClassName =
+  'absolute inset-x-0 bottom-0 h-0.5 origin-left rtl:origin-right bg-muted-foreground [transform:var(--bar-list-previous)] group-data-mounted/chart:starting:[transform:scaleX(0)] transition-none group-data-mounted/chart:transition-[background-color,transform] duration-(--motion-layout-duration) ease-[var(--motion-layout-fade-easing),var(--motion-layout-easing)] data-entering:duration-(--motion-draw-duration) data-entering:ease-[var(--motion-draw-fade-easing),var(--motion-draw-easing)] motion-reduce:group-data-mounted/chart:transition-[background-color] motion-reduce:ease-(--motion-layout-fade-easing) forced-colors:top-0 forced-colors:bottom-auto forced-colors:bg-[CanvasText]! forced-colors:data-dim:bg-[GrayText]!'
+
+/**
  * A row's name: cut short (`truncate`) with the rest of it in a tooltip. It
  * keeps its full colour while another row is lit, as the value does: only the
  * bar steps back, since muted text over a bar falls below 4.5:1.
@@ -792,6 +905,15 @@ function barListShares(values: readonly (number | null)[]): number[] {
 }
 
 /**
+ * How far the line at a row's earlier value runs, `fraction` of the row from
+ * the reading start, as the `transform` of a line as wide as the row: never
+ * past either end.
+ */
+function barListPreviousLine(fraction: number): string {
+  return `scaleX(${Math.round(Math.min(1, Math.max(0, fraction)) * 1e4) / 1e4})`
+}
+
+/**
  * The `clip-path` that shows a bar `fraction` of its row long from the
  * reading start, with its corners rounded. Above nothing, a bar is never
  * shorter than `--bar-list-least`, so the smallest value still shows; at
@@ -813,6 +935,8 @@ export {
   type BarListProps,
   type BarListSort,
   barListClip,
+  barListPreviousLine,
+  barListReach,
   barListOrder,
   barListPlacing,
   barListShares,

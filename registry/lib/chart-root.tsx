@@ -832,6 +832,18 @@ function formatterOf(
   return (value) => formatter.format(value)
 }
 
+/** How a chart writes a change: with its sign, so a rise reads `+120`. */
+function signedWriter(locale: Intl.LocalesArgument, format: ChartFormat | undefined) {
+  if (typeof format === 'function') {
+    return (value: number) => (value > 0 ? `+${format(value)}` : format(value))
+  }
+  const formatter = numberFormatter(locale, {
+    ...format,
+    signDisplay: 'exceptZero',
+  })
+  return (value: number) => formatter.format(value)
+}
+
 /**
  * Charts in a group share the category under the pointer by its key, so
  * pointing at a day on one chart lights that day on the others, as the
@@ -2222,6 +2234,7 @@ export {
   type PlotPoint,
   type PointsMove,
   seriesColor,
+  signedWriter,
   stepBackInkClassName,
   stepBackLayerClassName,
   stepBackScopeClassName,

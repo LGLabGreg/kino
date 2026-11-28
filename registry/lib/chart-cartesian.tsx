@@ -49,6 +49,7 @@ import {
 import { usualGap } from '@/registry/lib/chart-live'
 import { useLiveClock } from '@/registry/lib/chart-live-clock'
 import {
+  addsUp,
   changeSince,
   type ChartDatum,
   type ChartMark,
@@ -727,7 +728,13 @@ function useCartesianChart(
     seriesText,
     // Along categories or numbers every stop is a row of the chart's.
     seriesNear: (stop, key) => {
-      if (!timeline) return { text: seriesText(stop, key), at: null }
+      if (!timeline) {
+        // A row that leaves a series' key out has none of it at this stop, as a pace has only
+        // on the day still coming in: no line in the tooltip or the table. Null is a missing value.
+        const row = rowOf(key, stop)
+        if (row !== null && !Object.hasOwn(row, key)) return null
+        return { text: seriesText(stop, key), at: null }
+      }
       const read = readNear(key, stop)
       if (!read) return null
       return read.near.key === stop.key
@@ -813,7 +820,7 @@ function cartesianAxes(
       const onAxis = series.filter(
         (key) => !hidden.includes(key) && frame.axisOf(key) === axis,
       )
-      if (stack === 'none') {
+      if (!addsUp(stack)) {
         return current.flatMap((stop) => onAxis.map((key) => chart.valueOf(key, stop)))
       }
       // A stop's sum adds the series that share the chart's rows, where it has a row of the chart's;
@@ -862,7 +869,7 @@ function cartesianWords(
       summed.length > 1 && stop.datum !== null
         ? summed.reduce((all, key) => all + (numberOf(chart.valueOf(key, stop)) ?? 0), 0)
         : null,
-    totalByDefault: chart.stack !== 'none',
+    totalByDefault: addsUp(chart.stack),
     forecast: (series, stop) => isForecast(chart, series, stop.index),
     picked: chart.selected,
     alone: null,
