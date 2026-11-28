@@ -463,7 +463,7 @@ function placeholderValues(count: number): number[] {
  * `--bar-chart-max-thickness` and centred in its band, at least
  * `--bar-chart-min-length` long toward its `far` side, so a tiny value
  * still shows, and the `corners` from `roundCorners` rounded by
- * `--bar-chart-radius`, never past half the bar's thickness. Moving from one
+ * `--bar-chart-radius`, never past `--mark-radius-share` of the bar's thickness. Moving from one
  * bar to the next is then a transition of one property, which turns back
  * from wherever it is.
  */
@@ -514,9 +514,12 @@ function halfThickness(size: number, unit: 'cqw' | 'cqh' | '%') {
   return `min(${round(size * 50)}${unit}, var(--bar-chart-max-thickness, 4rem) / 2)`
 }
 
-/** A bar's rounded corner, as CSS: `--bar-chart-radius`, never past `half`, half its thickness. */
+/**
+ * A bar's rounded corner, as CSS: `--bar-chart-radius`, never past `--mark-radius-share` of its
+ * thickness, twice `half`, so a thin bar keeps a thick one's shape rather than turning into a pill.
+ */
 function barRadius(half: string) {
-  return `min(var(--bar-chart-radius, var(--control-radius-xs)), ${half})`
+  return `min(var(--bar-chart-radius, var(--control-radius-xs)), ${half} * 2 * var(--mark-radius-share))`
 }
 
 /** A fraction written to four decimals, enough for a plot thousands of px long. */

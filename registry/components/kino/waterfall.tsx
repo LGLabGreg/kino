@@ -925,7 +925,7 @@ function WaterfallPlaceholder() {
           <div className={cn(trackClassName, narrowColumnClassName)}>
             <span
               className={cn(
-                'absolute top-1/2 h-2.5 -translate-y-1/2 rounded-(--control-radius-xs)',
+                'absolute top-1/2 h-2.5 -translate-y-1/2 rounded-[min(var(--waterfall-radius,var(--control-radius-xs)),0.625rem*var(--mark-radius-share))]',
                 placeholderFillClassName,
               )}
               style={{
@@ -941,8 +941,9 @@ function WaterfallPlaceholder() {
   )
 }
 
-/** The corner of a bar, never more than half its thickness. */
-const barRadius = 'min(var(--waterfall-radius,var(--control-radius-xs)),0.3125rem)'
+/** The corner of a bar, never past `--mark-radius-share` of its thickness, `h-2.5`. */
+const barRadius =
+  'min(var(--waterfall-radius,var(--control-radius-xs)),0.625rem*var(--mark-radius-share))'
 
 /** A row that takes focus: the controls' ring, inside it, as rows sit edge to edge. */
 const focusRingClassName =
