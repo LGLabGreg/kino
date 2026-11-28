@@ -208,6 +208,19 @@ function shareFormat(share: number): Intl.NumberFormatOptions {
   }
 }
 
+/** How a change's size is written, as the badge writes it: a share, the difference in the KPI's format, or points. */
+function changeFormat(
+  kind: KpiChangeKind,
+  size: number,
+  format?: Intl.NumberFormatOptions,
+): Intl.NumberFormatOptions {
+  return kind === 'points'
+    ? pointsFormat(size)
+    : kind === 'amount'
+      ? amountFormat(format)
+      : shareFormat(size)
+}
+
 /** The KPI's own format, written as a difference: the same unit and currency, with no sign, since the arrow says it. */
 function amountFormat(
   format: Intl.NumberFormatOptions | undefined,
@@ -504,12 +517,13 @@ function pointsFormat(size: number): Intl.NumberFormatOptions {
 function PointsNumber({ size }: { size: number }) {
   const { locale, messages } = useKpi()
   const [before, after] = messages.points('\u0000').split('\u0000')
+  // Isolated, so right to left keeps the number before its word: "0.01 pts".
   return (
-    <span>
+    <bdi>
       {before}
       <AnimatedNumber value={size} locale={locale} format={pointsFormat(size)} />
       {after}
-    </span>
+    </bdi>
   )
 }
 
@@ -1225,6 +1239,7 @@ function KpiHistory({
 
 export {
   bandsOf,
+  changeFormat,
   Kpi,
   KpiAction,
   type KpiBand,
@@ -1248,6 +1263,7 @@ export {
   KpiTrend,
   KpiValue,
   partEnds,
+  pointsFormat,
   sharesOf,
   targetStatus,
 }

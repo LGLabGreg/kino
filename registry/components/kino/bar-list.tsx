@@ -72,8 +72,8 @@ import { cn } from '@/lib/utils'
  * bright while the rest step back. A row can be a link or a pick. New values
  * swap the rows into their new order where they are, roll each value and
  * slide each bar to its new length; rows past `limit` wait behind Show more.
- * With `previous`, a line along the foot of each row runs as far as it
- * stood before, and the row writes its change after its value.
+ * With `previous`, the row writes its change after its value, and a line
+ * along its foot runs as far as it stood before, unless `previousLine` is off.
  */
 
 /** Every word the list says, the chart's and its Show more button's. */
@@ -120,6 +120,8 @@ interface BarListProps extends Omit<
    * change after its value.
    */
   previous?: string
+  /** Whether the line along a row's foot shows its earlier value, with `previous`: on by default, and off for a list that only writes the change. */
+  previousLine?: boolean
   /** How a row's change is written, with `previous`: as `format` by default, or a rate's in points. */
   changeFormat?: ChartFormat
   /** How many rows show until Show more is pressed; every row by default. */
@@ -146,6 +148,7 @@ const barListKeys = [
   'color',
   'share',
   'previous',
+  'previousLine',
   'changeFormat',
   'limit',
   'expanded',
@@ -171,6 +174,8 @@ interface BarListRowData {
   clip: string
   from: string
   color: string
+  /** Whether the list writes changes, with `previous`: then every row holds the change's column. */
+  compared: boolean
   /** Its earlier value, with `previous`. */
   before: number | null
   /** How far the line that marks its earlier value runs, as a `transform`, or null with none. */
@@ -203,6 +208,7 @@ function BarList(props: BarListProps) {
     color,
     share = false,
     previous,
+    previousLine: drawPrevious = true,
     changeFormat,
     limit,
     expanded: expandedProp,
@@ -246,7 +252,7 @@ function BarList(props: BarListProps) {
   const keys = current.map((item) => item.key)
   const pick = useChartPick(props, keys)
   const scale = linearScale(
-    [0, barListReach(drawn, previous ? [dataKey, previous] : [dataKey])],
+    [0, barListReach(drawn, previous && drawPrevious ? [dataKey, previous] : [dataKey])],
     {
       domain,
       tickCount: 5,
@@ -300,8 +306,9 @@ function BarList(props: BarListProps) {
       color: color?.(item.datum, at) ?? seriesColor(dataKey),
       before,
       // The earlier value's line waits at the start while the bars do, and grows with them.
+      compared: previous !== undefined,
       previousLine:
-        before === null
+        before === null || !drawPrevious
           ? null
           : barListPreviousLine(waiting || before <= 0 ? 0 : scale.place(before)),
       icon: icon?.(item.datum),
@@ -516,6 +523,7 @@ function BarListRows({
               clip={row.clip}
               from={row.from}
               color={row.color}
+              compared={row.compared}
               before={row.before}
               previousLine={row.previousLine}
               changedFrom={changedFrom}
@@ -556,6 +564,7 @@ const BarListRow = memo(function BarListRow({
   clip,
   from,
   color,
+  compared,
   before,
   previousLine,
   changedFrom,
@@ -584,6 +593,7 @@ const BarListRow = memo(function BarListRow({
   clip: string
   from: string
   color: string
+  compared: boolean
   before: number | null
   previousLine: string | null
   changedFrom: (value: string) => string
@@ -701,7 +711,7 @@ const BarListRow = memo(function BarListRow({
           <span className='sr-only'> {valueLabel}</span>
         )}
       </span>
-      {previousLine !== null && (
+      {compared && (
         <>
           {value !== null && before !== null && <span className='sr-only'>, </span>}
           {/* In the text colour, as the share: a muted colour over a bar falls below 4.5:1. */}
@@ -711,7 +721,7 @@ const BarListRow = memo(function BarListRow({
           >
             {value !== null && before !== null && (
               <>
-                {writeChange(value - before)}
+                <bdi>{writeChange(value - before)}</bdi>
                 <span className='sr-only'>
                   {' '}
                   {changedFrom(formatterOf(locale, format)(before))}

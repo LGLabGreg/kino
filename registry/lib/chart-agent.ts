@@ -9,8 +9,8 @@ import { definePrimitive } from '@ui-sdk/core'
  * shows its tooltip, `open` does what Enter does on it, such as zooming a
  * Treemap in, and `back` what Escape does: each runs the moves the keys
  * run, which the chart hands in. A chart the keys don't browse, such as the
- * Bar list, has no table and no actions: its rows are links and buttons an
- * agent finds as they are.
+ * Bar list, is `stillChart`, with no table and no actions: its rows are links
+ * and buttons an agent finds as they are.
  */
 
 /** A chart's data table as an agent reads it: its words, without the keys the page holds rows by. */
@@ -89,12 +89,9 @@ const chart = definePrimitive({
       if (status !== 'ready') throw new Error(`The chart is ${status} now.`)
       return own
     }
-    const rows = () =>
-      context.options().status === 'ready' ? agentRows(context.options().table) : []
-    // A chart that doesn't browse offers no moves at all, rather than moves that always fail.
-    if (!context.options().moves) return { rows }
     return {
-      rows,
+      rows: () =>
+        context.options().status === 'ready' ? agentRows(context.options().table) : [],
       /** Moves the browse stop to the row with this key, and shows its tooltip. */
       focus: (key: string) => moves().focus(key),
       /** Opens the row with this key, as Enter does: a Treemap or a Sunburst zooms into it. */
@@ -114,5 +111,20 @@ const chart = definePrimitive({
   },
 })
 
+/** A chart the keys don't browse: its status only, since ui-sdk reads a primitive's actions once, from its definition. */
+const stillChart = definePrimitive({
+  name: 'chart',
+  options: { status: 'string', table: 'value', moves: 'value' },
+  controlled: ['status', 'value'],
+  state: (options: ChartAgentOptions) => stateOf({ ...options, table: null }),
+  sync: (options) => stateOf({ ...options, table: null }),
+  api: () => ({}),
+  slots: (slot) => ({
+    root: slot({}),
+    description: slot({}),
+  }),
+  agent: { closed: true },
+})
+
 export type { ChartAgentMoves, ChartAgentTable }
-export { chart }
+export { chart, stillChart }

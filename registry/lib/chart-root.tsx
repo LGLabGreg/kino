@@ -3,7 +3,11 @@
 import { AnimatedNumber } from '@/registry/components/kino/animated-number'
 import { Button, buttonVariants } from '@/registry/components/kino/button'
 import { announce } from '@/registry/lib/announce'
-import { type ChartAgentMoves, chart as chartPrimitive } from '@/registry/lib/chart-agent'
+import {
+  type ChartAgentMoves,
+  chart as chartPrimitive,
+  stillChart,
+} from '@/registry/lib/chart-agent'
 import {
   type ChartConfig,
   type ChartDatum,
@@ -2107,7 +2111,8 @@ function useChartAgent(status: ChartStatus, browse: ChartBrowseReader | null) {
       back: () => current().back(),
     }
   })
-  const handle = usePrimitive(chartPrimitive, {
+  // Whether a chart browses is fixed for its life, so it keeps one primitive.
+  const handle = usePrimitive(browse ? chartPrimitive : stillChart, {
     status,
     table: browse?.table ?? null,
     moves: browse ? delegate : null,

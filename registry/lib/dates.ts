@@ -398,7 +398,11 @@ export function formatDateRange(
   locale: string | undefined,
   options: Omit<Intl.DateTimeFormatOptions, 'timeZone'>,
 ): string {
-  return formatter(locale, options).formatRange(instant(start), instant(end))
+  // Newer CLDR puts thin spaces around the dash, and a browser and Node seldom
+  // share a version: plain spaces, so a page's server and browser agree.
+  return formatter(locale, options)
+    .formatRange(instant(start), instant(end))
+    .replace(/[\u2009\u202f]–[\u2009\u202f]/g, ' – ')
 }
 
 /** The parts of a formatted date, as `Intl.DateTimeFormat.formatToParts` gives them. */

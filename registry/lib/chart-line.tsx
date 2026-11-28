@@ -295,14 +295,14 @@ function paint(
   for (const point of points) {
     if (point.key === null) continue
     const dot = elements.dots.current.get(point.key)
-    if (dot) dot.style.translate = `${point.x * 100}cqw ${point.y * 100}cqh`
+    if (dot) dot.style.translate = `${percentOf(point.x)}cqw ${percentOf(point.y)}cqh`
   }
   const newest = points.findLast((point) => point.defined)
   if (newest) {
     const hold = elements.hold.current
-    if (hold) hold.style.translate = `${newest.x * 100}cqw ${newest.y * 100}cqh`
+    if (hold) hold.style.translate = `${percentOf(newest.x)}cqw ${percentOf(newest.y)}cqh`
     const tip = elements.tip.current
-    if (tip) tip.style.translate = `100cqw ${newest.y * 100}cqh`
+    if (tip) tip.style.translate = `100cqw ${percentOf(newest.y)}cqh`
     paintFill(elements.holdFill, drawing.area && holdArea(newest), drawing.peak)
   }
   paintLitDots(elements.litDots(), points, moving)
@@ -715,7 +715,7 @@ function LineHold({
           <span
             ref={hold}
             className='absolute -top-[calc(var(--trace-width)/2)] left-0 h-(--trace-width) w-[100cqw] rounded-full bg-current opacity-35 forced-colors:bg-[CanvasText]'
-            style={{ translate: `${newest.x * 100}cqw ${newest.y * 100}cqh` }}
+            style={{ translate: `${percentOf(newest.x)}cqw ${percentOf(newest.y)}cqh` }}
           />
         </div>
       </ChartLiveLayer>
@@ -724,7 +724,7 @@ function LineHold({
           ref={tip}
           data-slot='chart-live-tip'
           className='absolute top-0 left-0 size-0'
-          style={{ translate: `100cqw ${newest.y * 100}cqh` }}
+          style={{ translate: `100cqw ${percentOf(newest.y)}cqh` }}
         >
           <LivePulse live={shown} className='absolute -top-1 -left-1 size-2' />
         </span>
@@ -809,7 +809,7 @@ const LineDots = memo(function LineDots({
               'absolute top-0 left-0 size-0 transition-[color] duration-(--motion-layout-duration) ease-(--motion-layout-fade-easing) text-(--mark-ink)',
               stepBackInkClassName,
             )}
-            style={{ translate: `${point.x * 100}cqw ${point.y * 100}cqh` }}
+            style={{ translate: `${percentOf(point.x)}cqw ${percentOf(point.y)}cqh` }}
           >
             <span
               className={cn(
@@ -1012,6 +1012,11 @@ function LinePlaceholder({ name, fill }: { name: LineFamilyName; fill: boolean }
       </div>
     </div>
   )
+}
+
+/** A place from 0 to 1 as a percentage, rounded so the server and the browser write the same style. */
+function percentOf(place: number) {
+  return Math.round(place * 1e6) / 1e4
 }
 
 export {
