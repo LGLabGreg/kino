@@ -31,7 +31,7 @@ function CountBadge({ count, locale }: { count: number; locale?: string }) {
         // On the control's top end corner, ringed in the page's colour so it reads apart from it.
         'pointer-events-none absolute -end-1.5 -top-1.5 ring-2 ring-background',
         // It shrinks away at none and grows back. A page that opens with none shows nothing moving.
-        'transition-[scale,opacity] duration-(--motion-enter-duration) ease-(--motion-enter-easing) data-empty:scale-50 data-empty:opacity-0 data-empty:duration-(--motion-exit-duration) data-empty:ease-(--motion-exit-easing) motion-reduce:data-empty:scale-100',
+        'transition-[scale,opacity] duration-(--motion-enter-duration) ease-(--motion-enter-easing) data-empty:scale-95 data-empty:opacity-0 data-empty:duration-(--motion-exit-duration) data-empty:ease-(--motion-exit-easing) motion-reduce:data-empty:scale-100',
       )}
     >
       <span className='flex items-center'>

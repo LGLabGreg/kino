@@ -106,7 +106,7 @@ function ButtonGroup({
               data-slot='button-group-highlight'
               className={cn(
                 highlightClassName,
-                'bg-foreground/7 z-20 group-has-[>:active]/button-group:bg-foreground/12 group-has-[>.bg-primary:hover]/button-group:bg-primary-foreground/15 group-has-[>.bg-primary:active]/button-group:bg-primary-foreground/22 group-has-[>[data-variant=destructive]:hover]/button-group:bg-destructive/10',
+                'bg-foreground/7 z-20 group-has-[>:active]/button-group:bg-foreground/12 [@media(hover:hover)]:group-has-[>.bg-primary:hover]/button-group:bg-primary-foreground/15 [@media(hover:hover)]:group-has-[>.bg-primary:active]/button-group:bg-primary-foreground/22! [@media(hover:hover)]:group-has-[>[data-variant=destructive]:hover]/button-group:bg-destructive/10',
               )}
             />
           </>

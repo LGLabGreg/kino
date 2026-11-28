@@ -69,7 +69,7 @@ const menuRowVariants = cva(
 
 /** The tick: it scales in when picked and out when cleared. */
 const menuIndicatorClassName =
-  'grid place-items-center transition-[opacity,scale] duration-(--motion-enter-duration) ease-(--motion-enter-easing) data-starting-style:scale-50 data-starting-style:opacity-0 data-ending-style:scale-50 data-ending-style:opacity-0 data-ending-style:duration-(--motion-exit-duration) data-ending-style:ease-(--motion-exit-easing) motion-reduce:scale-100 motion-reduce:data-starting-style:scale-100 motion-reduce:data-ending-style:scale-100'
+  'grid place-items-center transition-[opacity,scale] duration-(--motion-enter-duration) ease-(--motion-enter-easing) data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0 data-ending-style:duration-(--motion-exit-duration) data-ending-style:ease-(--motion-exit-easing) motion-reduce:scale-100 motion-reduce:data-starting-style:scale-100 motion-reduce:data-ending-style:scale-100'
 
 /**
  * The tick of a ui-sdk list's item, kept mounted (`keepMounted`): it scales
@@ -77,7 +77,7 @@ const menuIndicatorClassName =
  * back from where it is.
  */
 const listIndicatorClassName =
-  'grid place-items-center opacity-0 transition-[opacity,scale] duration-(--motion-exit-duration) ease-(--motion-exit-easing) motion-safe:scale-50 [&:is([data-selected],[data-checked])]:opacity-100 [&:is([data-selected],[data-checked])]:duration-(--motion-enter-duration) [&:is([data-selected],[data-checked])]:ease-(--motion-enter-easing) motion-safe:[&:is([data-selected],[data-checked])]:scale-100'
+  'grid place-items-center opacity-0 transition-[opacity,scale] duration-(--motion-exit-duration) ease-(--motion-exit-easing) motion-safe:scale-95 [&:is([data-selected],[data-checked])]:opacity-100 [&:is([data-selected],[data-checked])]:duration-(--motion-enter-duration) [&:is([data-selected],[data-checked])]:ease-(--motion-enter-easing) motion-safe:[&:is([data-selected],[data-checked])]:scale-100'
 
 /*
  * Where the tick sits: in the gutter, or at the end of the row when

@@ -206,7 +206,7 @@ function SearchField({
             inputGroupPresence,
             // It leaves the row while hidden, so it fades in from
             // @starting-style; one there on page load is simply there.
-            'text-xs whitespace-pre tabular-nums not-data-shown:hidden data-mounted:starting:opacity-0 motion-safe:data-mounted:starting:scale-75',
+            'text-xs whitespace-pre tabular-nums not-data-shown:hidden data-mounted:starting:opacity-0 motion-safe:data-mounted:starting:scale-95',
           )}
         >
           {/* Only the number rolls, so the words around it read in their own direction. */}
@@ -236,7 +236,7 @@ function SearchField({
               // It leaves the row once hidden, so its room goes to the text.
               className={cn(
                 inputGroupPresence,
-                'me-1 text-xs not-data-shown:hidden pointer-coarse:hidden data-mounted:starting:opacity-0 motion-safe:data-mounted:starting:scale-75',
+                'me-1 text-xs not-data-shown:hidden pointer-coarse:hidden data-mounted:starting:opacity-0 motion-safe:data-mounted:starting:scale-95',
               )}
               keys={shortcut}
             />

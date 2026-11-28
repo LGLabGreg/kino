@@ -67,7 +67,7 @@ function InputInvalidIcon({ className, ...props }: ComponentProps<'span'>) {
       className={cn(
         // It scales in on `enter` and out on `exit`, and turns back from
         // where it is; one that is invalid on page load is simply there.
-        'text-destructive hidden shrink-0 items-center pe-(--control-padding) opacity-0 transition-[opacity,scale,display] transition-discrete duration-(--motion-exit-duration) ease-(--motion-exit-easing) group-has-aria-invalid/input:flex motion-safe:group-has-aria-invalid/input:scale-100 group-has-aria-invalid/input:opacity-100 group-has-aria-invalid/input:duration-(--motion-enter-duration) group-has-aria-invalid/input:ease-(--motion-enter-easing) in-aria-invalid:flex motion-safe:in-aria-invalid:scale-100 in-aria-invalid:opacity-100 in-aria-invalid:duration-(--motion-enter-duration) in-aria-invalid:ease-(--motion-enter-easing) data-mounted:starting:opacity-0 motion-safe:scale-50 motion-safe:data-mounted:starting:scale-50',
+        'text-destructive hidden shrink-0 items-center pe-(--control-padding) opacity-0 transition-[opacity,scale,display] transition-discrete duration-(--motion-exit-duration) ease-(--motion-exit-easing) group-has-aria-invalid/input:flex motion-safe:group-has-aria-invalid/input:scale-100 group-has-aria-invalid/input:opacity-100 group-has-aria-invalid/input:duration-(--motion-enter-duration) group-has-aria-invalid/input:ease-(--motion-enter-easing) in-aria-invalid:flex motion-safe:in-aria-invalid:scale-100 in-aria-invalid:opacity-100 in-aria-invalid:duration-(--motion-enter-duration) in-aria-invalid:ease-(--motion-enter-easing) data-mounted:starting:opacity-0 motion-safe:scale-95 motion-safe:data-mounted:starting:scale-95',
         className,
       )}
       {...props}

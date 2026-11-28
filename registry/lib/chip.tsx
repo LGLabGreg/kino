@@ -22,7 +22,7 @@ const chipClassName =
  * opacity and scale on `enter`.
  */
 const chipLeavingClassName =
-  'data-leaving:opacity-0 motion-safe:data-leaving:scale-75 data-leaving:[transition:opacity_var(--motion-exit-duration)_var(--motion-exit-easing),scale_var(--motion-exit-duration)_var(--motion-exit-easing),translate_var(--motion-layout-duration)_var(--motion-layout-easing)]'
+  'data-leaving:opacity-0 motion-safe:data-leaving:scale-95 data-leaving:[transition:opacity_var(--motion-exit-duration)_var(--motion-exit-easing),scale_var(--motion-exit-duration)_var(--motion-exit-easing),translate_var(--motion-layout-duration)_var(--motion-layout-easing)]'
 
 /** Its remove button: as tall as the chip, square, at its end. */
 const chipRemoveClassName =

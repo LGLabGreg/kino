@@ -601,7 +601,9 @@ function CommandHint({
 
 /**
  * The menu in a dialog, high on the screen so the search stays where it is
- * as the rows below it come and go. `title` names it for screen readers.
+ * as the rows below it come and go. `title` names it for screen readers. It
+ * opens and closes at once, with no move: a menu opened by a key many times
+ * a day answers as fast as the key.
  */
 function CommandDialog({
   title = 'Command menu',
@@ -623,6 +625,7 @@ function CommandDialog({
     <Dialog {...props}>
       <DialogContent
         {...contentProps}
+        data-instant=''
         showCloseButton={false}
         className={cn('sm:mt-[12vh] sm:mb-auto sm:max-w-xl', className)}
       >

@@ -107,7 +107,7 @@ function InputGroupButton({
  * `data-shown`.
  */
 const inputGroupPresence =
-  'transition-[opacity,scale,visibility,display] transition-discrete duration-(--motion-exit-duration) ease-(--motion-exit-easing) data-shown:duration-(--motion-enter-duration) data-shown:ease-(--motion-enter-easing) not-data-shown:invisible not-data-shown:opacity-0 motion-safe:not-data-shown:scale-75'
+  'transition-[opacity,scale,visibility,display] transition-discrete duration-(--motion-exit-duration) ease-(--motion-exit-easing) data-shown:duration-(--motion-enter-duration) data-shown:ease-(--motion-enter-easing) not-data-shown:invisible not-data-shown:opacity-0 motion-safe:not-data-shown:scale-95'
 
 /** After an addon at the start, the value moves up to it: for a control of your own in the group. */
 const inputGroupBesideStart =

@@ -239,7 +239,7 @@ function TokenInputToken({
           // has painted, as a tag does; one whose chip is drawn afresh stays.
           state.token.id &&
             flow?.entering.has(state.token.id) &&
-            'in-data-mounted:starting:opacity-0 motion-safe:in-data-mounted:starting:scale-75',
+            'in-data-mounted:starting:opacity-0 motion-safe:in-data-mounted:starting:scale-95',
           'data-[selected]:ring-3 data-[selected]:ring-ring/50 forced-colors:data-[selected]:outline-2 forced-colors:data-[selected]:outline-[Highlight]',
           // Selected wins over the dashed edge, where forced colours drop the ring.
           'forced-colors:[&[data-selected][data-unresolved]]:outline-2 forced-colors:[&[data-selected][data-unresolved]]:outline-solid forced-colors:[&[data-selected][data-unresolved]]:outline-[Highlight]',

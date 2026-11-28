@@ -81,7 +81,7 @@ function OTPInputSlot({
         <>
           <span
             key={char}
-            className='pointer-events-none text-lg font-medium tabular-nums transition-[opacity,translate,scale] duration-(--motion-enter-duration) ease-(--motion-enter-easing) group-data-mounted/slot:starting:opacity-0 motion-safe:group-data-mounted/slot:starting:translate-y-(--otp-input-rise,0.375rem) motion-safe:group-data-mounted/slot:starting:scale-75'
+            className='pointer-events-none text-lg font-medium tabular-nums transition-[opacity,translate,scale] duration-(--motion-enter-duration) ease-(--motion-enter-easing) group-data-mounted/slot:starting:opacity-0 motion-safe:group-data-mounted/slot:starting:translate-y-(--otp-input-rise,0.375rem) motion-safe:group-data-mounted/slot:starting:scale-95'
           >
             {mask && char ? '•' : char}
           </span>

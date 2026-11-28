@@ -731,13 +731,13 @@ const swatchItemClassName = cn(
   // Focus draws outside the picked ring, so the swatch picked and focused still shows it.
   'focus-visible:outline-ring focus-visible:outline-2 focus-visible:outline-offset-4 forced-colors:focus-visible:outline-[Highlight]',
   // The ring sits 2px out, 2px thick: its corner is the swatch's plus 4px (arbitrary, to follow it).
-  'after:border-foreground after:pointer-events-none after:absolute after:-inset-1 after:rounded-[calc(var(--control-radius-xs)+4px)] after:border-2 after:opacity-0 after:transition-[opacity,scale] after:duration-(--motion-press-duration) after:ease-(--motion-press-easing) motion-safe:after:scale-90 data-[selected]:after:opacity-100 motion-safe:data-[selected]:after:scale-100 aria-pressed:after:opacity-100 motion-safe:aria-pressed:after:scale-100',
+  'after:border-foreground after:pointer-events-none after:absolute after:-inset-1 after:rounded-[calc(var(--control-radius-xs)+4px)] after:border-2 after:opacity-0 after:transition-[opacity,scale] after:duration-(--motion-press-duration) after:ease-(--motion-press-easing) motion-safe:after:scale-95 data-[selected]:after:opacity-100 motion-safe:data-[selected]:after:scale-100 aria-pressed:after:opacity-100 motion-safe:aria-pressed:after:scale-100',
   'data-disabled:pointer-events-none data-disabled:opacity-50',
 )
 
 /** A swatch's tick: in, while it's the colour. */
 const tickClassName =
-  'size-3.5 opacity-0 transition-[opacity,scale] duration-(--motion-press-duration) ease-(--motion-press-easing) motion-safe:scale-50 group-data-[selected]/swatch:opacity-100 motion-safe:group-data-[selected]/swatch:scale-100 group-aria-pressed/swatch:opacity-100 motion-safe:group-aria-pressed/swatch:scale-100'
+  'size-3.5 opacity-0 transition-[opacity,scale] duration-(--motion-press-duration) ease-(--motion-press-easing) motion-safe:scale-95 group-data-[selected]/swatch:opacity-100 motion-safe:group-data-[selected]/swatch:scale-100 group-aria-pressed/swatch:opacity-100 motion-safe:group-aria-pressed/swatch:scale-100'
 
 function Tick({ light }: { light: boolean }) {
   return (
@@ -888,7 +888,7 @@ function ColorPickerPalette({
             remixicon='RiAddLine'
             aria-hidden
             strokeWidth={3}
-            className='size-3.5 text-white drop-shadow-[0_1px_1px_rgb(0_0_0/0.4)] transition-[opacity,scale] duration-(--motion-press-duration) ease-(--motion-press-easing) group-aria-pressed/swatch:opacity-0 motion-safe:group-aria-pressed/swatch:scale-50'
+            className='size-3.5 text-white drop-shadow-[0_1px_1px_rgb(0_0_0/0.4)] transition-[opacity,scale] duration-(--motion-press-duration) ease-(--motion-press-easing) group-aria-pressed/swatch:opacity-0 motion-safe:group-aria-pressed/swatch:scale-95'
           />
           <Tick light={prefersLightMark(state.value)} />
         </TogglePrimitive>

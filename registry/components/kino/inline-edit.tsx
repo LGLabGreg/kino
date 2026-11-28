@@ -97,7 +97,7 @@ const textClassName =
  * always on a touch screen, which has no pointer to rest.
  */
 const pencilPresenceClassName =
-  'pointer-events-none absolute inset-y-0 end-0 flex items-center pe-(--control-padding) transition-[opacity,scale] duration-(--motion-exit-duration) ease-(--motion-exit-easing) not-data-shown:opacity-0 data-shown:delay-[calc(var(--motion-exit-duration)*0.9)] data-shown:duration-(--motion-enter-duration) data-shown:ease-(--motion-enter-easing) motion-safe:not-data-shown:scale-75'
+  'pointer-events-none absolute inset-y-0 end-0 flex items-center pe-(--control-padding) transition-[opacity,scale] duration-(--motion-exit-duration) ease-(--motion-exit-easing) not-data-shown:opacity-0 data-shown:delay-[calc(var(--motion-exit-duration)*0.9)] data-shown:duration-(--motion-enter-duration) data-shown:ease-(--motion-enter-easing) motion-safe:not-data-shown:scale-95'
 const pencilClassName =
   'text-muted-foreground flex opacity-0 transition-opacity duration-(--motion-press-duration) ease-(--motion-press-easing) group-hover/input:opacity-100 group-has-focus-visible/input:opacity-100 pointer-coarse:opacity-100 [&_svg]:size-4'
 

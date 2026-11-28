@@ -141,9 +141,9 @@ const stackClassName = cn(
   '[&>:not([data-leaving])~:not([data-leaving])]:-ms-(--avatar-stack-overlap) [&>*]:rounded-full [&_[data-slot=avatar]]:ring-2 [&_[data-slot=avatar]]:ring-(--avatar-stack-ring,var(--color-background)) forced-colors:[&_[data-slot=avatar]]:ring-0',
   // A face glides to a new place on `layout`, and one that arrives after
   // the stack has painted scales in on `enter`.
-  'data-mounted:[&>*]:starting:opacity-0 motion-safe:data-mounted:[&>*]:starting:scale-50',
+  'data-mounted:[&>*]:starting:opacity-0 motion-safe:data-mounted:[&>*]:starting:scale-95',
   // The copy of one that left fades and shrinks where it was.
-  '[&>[data-leaving]]:opacity-0 motion-safe:[&>[data-leaving]]:scale-50 [&>[data-leaving]]:[transition:opacity_var(--motion-exit-duration)_var(--motion-exit-easing),scale_var(--motion-exit-duration)_var(--motion-exit-easing)]',
+  '[&>[data-leaving]]:opacity-0 motion-safe:[&>[data-leaving]]:scale-95 [&>[data-leaving]]:[transition:opacity_var(--motion-exit-duration)_var(--motion-exit-easing),scale_var(--motion-exit-duration)_var(--motion-exit-easing)]',
 )
 
 /** `size` is every avatar's in it; `aria-label` says who they are, such as "Viewers". */

@@ -747,11 +747,43 @@ function rowsCameOrWent(record: MutationRecord) {
   )
 }
 
+/**
+ * Whether the person's last move was a key rather than the pointer. A
+ * highlight sent by a key jumps there: arrowing through a list many times a
+ * day answers as fast as the key, while the pointer's glide shows where the
+ * pointer went (Greg, 2026-11-28, from Emil Kowalski's "never animate
+ * keyboard-triggered actions").
+ */
+let keyedLast = false
+let watchingInput = false
+function pressedKeyLast() {
+  watchInput()
+  return keyedLast
+}
+
+/** Starts telling keys from the pointer, once a page has a highlight, so the key that opens a menu counts. */
+function watchInput() {
+  if (watchingInput) return
+  watchingInput = true
+  const keyed = () => {
+    keyedLast = true
+  }
+  const pointed = () => {
+    keyedLast = false
+  }
+  document.addEventListener('keydown', keyed, true)
+  document.addEventListener('pointerdown', pointed, true)
+  document.addEventListener('pointermove', pointed, true)
+  // Before an area's own `pointerover`, which moves its highlight.
+  document.addEventListener('pointerover', pointed, true)
+}
+
 export function followRows(
   list: HTMLElement,
   layer: HTMLElement,
   { popup, bounds = popup }: { popup: HTMLElement; bounds?: HTMLElement },
 ) {
+  watchInput()
   const highlight = createHighlight(layer)
   const opener = popup.hasAttribute('data-nested')
     ? document.getElementById(popup.getAttribute('aria-labelledby') ?? '')
@@ -773,11 +805,18 @@ export function followRows(
     ownRow(':scope [data-menu-row][data-highlighted]') ??
     ownRow(':scope [data-menu-row][data-open]')
 
+  const go = (row: HTMLElement) =>
+    pressedKeyLast() ? highlight.jump(row) : highlight.move(row)
+
   const fromOpener = (opener: HTMLElement) => {
     waiting = false
     const row = target()
     if (phase !== 'open' || !row) {
       sync()
+      return
+    }
+    if (pressedKeyLast()) {
+      highlight.jump(row)
       return
     }
     const from = opener.getBoundingClientRect()
@@ -813,7 +852,7 @@ export function followRows(
       return
     }
     first = false
-    highlight.move(row)
+    go(row)
   }
 
   const opened = (records: MutationRecord[] = []) => {
@@ -856,7 +895,7 @@ export function followRows(
       const row = target()
       if (!row) highlight.move(null)
       else if (row === highlight.item()) highlight.refit()
-      else highlight.move(row)
+      else go(row)
     })
 
   opened()
@@ -937,6 +976,7 @@ export function followPointer(
     focus?: boolean
   },
 ) {
+  watchInput()
   const highlight = createHighlight(layer)
   let hovered: HTMLElement | null = null
   let focused: HTMLElement | null = null
@@ -955,7 +995,8 @@ export function followPointer(
 
   const move = (item: HTMLElement | null) => {
     shown = item
-    highlight.move(item)
+    if (item && pressedKeyLast()) highlight.jump(item)
+    else highlight.move(item)
   }
 
   const sync = () => {
@@ -1073,18 +1114,21 @@ export function followPointer(
 
 /**
  * Keeps the highlight on the item that holds focus, as a date input's
- * segments do, whether focus came from a key or a press. It glides as focus
- * moves from item to item and fades once focus leaves them.
+ * segments do, whether focus came from a key or a press. It glides as a
+ * press moves focus from item to item, jumps as a key does, and fades once
+ * focus leaves them.
  */
 export function followFocus(
   area: HTMLElement,
   layer: HTMLElement,
   itemOf: (node: EventTarget | null) => HTMLElement | null,
 ) {
+  watchInput()
   const highlight = createHighlight(layer)
   const focusIn = (event: FocusEvent) => {
     const item = itemOf(event.target)
-    if (item) highlight.move(item)
+    if (item && pressedKeyLast()) highlight.jump(item)
+    else if (item) highlight.move(item)
   }
   const focusOut = (event: FocusEvent) => {
     // Focus moving to another item settles there on its own `focusin`.

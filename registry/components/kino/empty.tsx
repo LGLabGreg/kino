@@ -185,7 +185,7 @@ const emptyMediaVariants = cva(
         /** Whatever it holds, as it is: an avatar, a picture. */
         default: '',
         /** An icon in a tile, which lands as the empty state comes back. */
-        icon: "bg-muted text-foreground size-10 rounded-(--control-radius) transition-[scale] [transition-delay:calc(var(--motion-exit-duration)*var(--empty-wait,0))] duration-(--motion-enter-duration) ease-(--motion-enter-easing) motion-safe:group-data-arrived/empty:starting:scale-75 [&_svg:not([class*='size-'])]:size-5",
+        icon: "bg-muted text-foreground size-10 rounded-(--control-radius) transition-[scale] [transition-delay:calc(var(--motion-exit-duration)*var(--empty-wait,0))] duration-(--motion-enter-duration) ease-(--motion-enter-easing) motion-safe:group-data-arrived/empty:starting:scale-95 [&_svg:not([class*='size-'])]:size-5",
         /**
          * An icon in the first of three outlined rows, the two behind it
          * smaller and fainter, so the space reads as a list waiting for its

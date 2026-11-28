@@ -211,7 +211,7 @@ function TimelineMarker({
         className={cn(
           'flex items-center justify-center',
           dot ? stepDotClassName : stepTileClassName,
-          'motion-safe:group-data-mounted/timeline:starting:scale-50',
+          'motion-safe:group-data-mounted/timeline:starting:scale-95',
         )}
       >
         {dot ? null : <Swap>{children}</Swap>}

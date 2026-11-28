@@ -57,7 +57,11 @@ function DialogBackdrop({
 }) {
   return (
     <DialogBackdropPrimitive
-      className={cn(panelOverlayClassName, 'data-nested:invisible', className)}
+      className={cn(
+        panelOverlayClassName,
+        'data-nested:invisible has-[~[data-instant]]:transition-none',
+        className,
+      )}
       {...props}
     />
   )
@@ -70,7 +74,8 @@ function DialogBackdrop({
  * its state that returns them, such as to read the `payload` a trigger
  * passed. With `bare`, it is the box alone, laid out by its own classes, for
  * a dialog that isn't centred over the page, such as a chat window in a
- * corner.
+ * corner. With `data-instant`, it opens and closes at once, with its dim,
+ * for a dialog a key opens many times a day, such as the Command menu.
  */
 function DialogContent<Payload = unknown>({
   className,
@@ -109,7 +114,12 @@ function DialogContent<Payload = unknown>({
       <DialogContentPrimitive<Payload>
         ref={ref}
         inline={inline}
-        className={cn(panelDialogClassName, panelFooterTint, className)}
+        className={cn(
+          panelDialogClassName,
+          panelFooterTint,
+          'data-instant:transition-none',
+          className,
+        )}
         {...props}
       >
         {(state) => (
