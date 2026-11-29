@@ -34,11 +34,12 @@ type MeterProps = Omit<
   /** Below this value the meter warns, as past `high`: for a measure that should be high, such as a password's strength. */
   low?: number
   /**
-   * A warning the meter's own sums don't see, such as a limit close at hand or
-   * reached: `warning` turns the fill and the value amber, `danger` red, as
-   * past `high`. Say it in words beside the meter too.
+   * What the meter's own sums don't see: `success` turns the fill and the
+   * value green for a goal reached, such as free shipping; `warning`, for a
+   * limit close at hand or reached, amber; and `danger` red, as past `high`.
+   * Say it in words beside the meter too.
    */
-  tone?: 'warning' | 'danger'
+  tone?: 'success' | 'warning' | 'danger'
   /** Names a meter that has no `MeterLabel`. */
   'aria-label'?: string
   /** The label and value, in a row above the track. */
@@ -60,6 +61,7 @@ function Meter({
 }: MeterProps) {
   return (
     <MeterPrimitive
+      data-success={tone === 'success' || undefined}
       data-warning={tone === 'warning' || undefined}
       data-high={tone === 'danger' || (high !== undefined && value > high) || undefined}
       data-low={(low !== undefined && value < low) || undefined}
@@ -80,7 +82,7 @@ function Meter({
           style={slidingFillStyle(valuePercent(value, min, max))}
           className={cn(
             slidingFillClassName,
-            'group-data-warning/meter:bg-warning group-data-high/meter:bg-destructive group-data-low/meter:bg-destructive',
+            'group-data-success/meter:bg-success group-data-warning/meter:bg-warning group-data-high/meter:bg-destructive group-data-low/meter:bg-destructive',
           )}
         />
         {[low, high].map((mark) =>
@@ -118,7 +120,7 @@ function MeterValue({
   return (
     <MeterValuePrimitive
       className={cn(
-        'text-muted-foreground group-data-warning/meter:text-warning-foreground group-data-high/meter:text-destructive group-data-low/meter:text-destructive ms-auto shrink-0 tabular-nums transition-colors duration-(--motion-draw-duration) ease-(--motion-draw-fade-easing)',
+        'text-muted-foreground group-data-success/meter:text-success-foreground group-data-warning/meter:text-warning-foreground group-data-high/meter:text-destructive group-data-low/meter:text-destructive ms-auto shrink-0 tabular-nums transition-colors duration-(--motion-draw-duration) ease-(--motion-draw-fade-easing)',
         className,
       )}
       {...props}
