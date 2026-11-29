@@ -1,5 +1,6 @@
 'use client'
 
+import { IconTile } from '@/registry/components/kino/icon-tile'
 import { Separator } from '@/registry/components/kino/separator'
 import {
   followPointer,
@@ -209,8 +210,8 @@ const itemMediaVariants = cva(
       variant: {
         /** Whatever it holds, as it is: an avatar, a logo. */
         default: 'bg-transparent',
-        /** An icon in a tile. */
-        icon: "bg-muted text-foreground size-8 rounded-(--control-radius-sm) border [&_svg:not([class*='size-'])]:size-4",
+        /** An icon in an Icon tile; put an `IconTile` in a default one for another tone. */
+        icon: '',
         /** A picture, cropped to a square. */
         image:
           'size-10 overflow-hidden rounded-(--control-radius-sm) group-data-[size=sm]/item:size-8 [&_img]:size-full [&_img]:object-cover',
@@ -228,9 +229,11 @@ function ItemMedia({
   className,
   variant,
   render,
+  children,
   ...props
-}: Omit<PartProps<'div'>, 'className'> & {
+}: Omit<PartProps<'div'>, 'className' | 'children'> & {
   className?: string
+  children?: ReactNode
 } & VariantProps<typeof itemMediaVariants>) {
   return renderElement(
     'div',
@@ -240,6 +243,7 @@ function ItemMedia({
         'data-variant': variant ?? 'default',
         'aria-hidden': true,
         className: cn(itemMediaVariants({ variant }), className),
+        children: variant === 'icon' ? <IconTile>{children}</IconTile> : children,
       },
       props,
     ),

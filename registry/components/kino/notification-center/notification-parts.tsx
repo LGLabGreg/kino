@@ -10,6 +10,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@/registry/components/kino/empty'
+import { IconTile } from '@/registry/components/kino/icon-tile'
 import { NotificationBell } from '@/registry/components/kino/notification-center/notification-bell'
 import {
   type Archived,
@@ -665,23 +666,30 @@ function NotificationOpen({
 }
 
 /**
- * Who did it, or the app's icon, in a circle `className` sizes: an Avatar
- * fills it, an icon sits on the muted tint.
+ * Who did it, or the app's icon, in an Icon tile of `size`: an Avatar fills
+ * it as a circle, an icon sits on the neutral tint.
  */
-function NotificationMedia({ className }: { className?: string }) {
+function NotificationMedia({
+  className,
+  size = 'sm',
+}: {
+  className?: string
+  size?: 'xs' | 'sm' | 'md'
+}) {
   const { item } = useRow()
   if (!item.media) return null
   return (
-    <span
-      aria-hidden
-      data-slot='notification-media'
+    <IconTile
+      data-notification-media=''
+      size={size}
       className={cn(
-        "bg-muted text-muted-foreground flex size-(--control-height-sm) shrink-0 items-center justify-center overflow-hidden rounded-full *:data-[slot=avatar]:size-full [&_svg:not([class*='size-'])]:size-4",
+        // An avatar keeps its own round shape and fills the tile.
+        'has-data-[slot=avatar]:rounded-full *:data-[slot=avatar]:size-full',
         className,
       )}
     >
       {item.media}
-    </span>
+    </IconTile>
   )
 }
 

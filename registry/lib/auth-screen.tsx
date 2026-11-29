@@ -8,6 +8,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/registry/components/kino/card'
+import { IconTile } from '@/registry/components/kino/icon-tile'
 import type { InputControl } from '@/registry/components/kino/input'
 import {
   InputGroup,
@@ -165,7 +166,7 @@ function AuthEnd({
   heading: Heading = 'h1',
   children,
 }: {
-  /** Drawn in a soft green circle, such as a tick or an envelope. */
+  /** Drawn in a success Icon tile, such as a tick or an envelope. */
   icon: ReactNode
   title: ReactNode
   description?: ReactNode
@@ -174,9 +175,9 @@ function AuthEnd({
 }) {
   return (
     <div className='flex flex-col items-center gap-3 py-2 text-center'>
-      <span className='bg-success/15 text-success-foreground flex size-10 items-center justify-center rounded-full [&_svg]:size-5'>
+      <IconTile size='lg' tone='success'>
         {icon}
-      </span>
+      </IconTile>
       <div className='flex flex-col gap-1'>
         <Heading
           data-autofocus=''

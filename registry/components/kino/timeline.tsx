@@ -1,14 +1,16 @@
 'use client'
 
+import { IconTile } from '@/registry/components/kino/icon-tile'
 import { flowItemClassName, useFlow } from '@/registry/lib/flow'
 import { markMounted, mergeRefs } from '@/registry/lib/refs'
 import {
   type StepStatus,
-  stepDotClassName,
+  StepMark,
   stepLineClassName,
   stepLineFillClassName,
   stepStatusText,
-  stepTileClassName,
+  stepMarkerTransition,
+  stepTileLook,
 } from '@/registry/lib/step'
 import { Swap } from '@/registry/lib/swap'
 import { mergeProps, type PartProps, renderElement } from '@ui-sdk/react/primitive'
@@ -27,15 +29,16 @@ import { cn } from '@/lib/utils'
 
 /*
  * Events in order, each with a marker on a rail at the start edge and its
- * title, time and details beside it. A marker is a dot, or whatever it holds:
- * an icon in a circle, an avatar. A line joins each marker to the next,
+ * title, time and details beside it. A marker is an Icon tile with whatever it
+ * holds, an icon or an avatar, or with no children a mark of the step's status. A line joins each marker to the next,
  * leaving a little room around both.
  *
- * `status` reads a timeline as steps: a complete step's marker fills and the
- * line out of it fills along its length on `draw`; the current one is ringed
- * and lights once the line reaching it has filled; an upcoming one is hollow.
- * A step that failed takes the destructive colour, its dot a diamond, and one
- * skipped is hollow, its title struck through.
+ * `status` reads a timeline as steps, with the step lib's marks: a complete
+ * step's tile takes a tick and the line out of it fills along its length on
+ * `draw`; the current one turns solid once the line reaching it has filled;
+ * an upcoming one is faint. A step that failed takes the destructive colour
+ * and a cross in an octagon, and one skipped is faint with a dash, its title
+ * struck through.
  *
  * When an event comes or goes, the others glide to their new places on
  * `layout` (`followFlow`) while the timeline follows its height: one that
@@ -83,7 +86,7 @@ function Timeline({
       ref={frame}
       data-timeline-frame=''
       className={cn(
-        // A current marker's ring reaches past the list's edge.
+        // A focused event's ring reaches past the list's edge.
         'bg-inherit [overflow-clip-margin:0.25rem] overflow-clip transition-[height] duration-(--motion-layout-duration) ease-(--motion-layout-easing) motion-reduce:transition-none',
         // Split reads its own width, so it fills its parent's: in a flex
         // box, a container sized by its content would have none.
@@ -140,10 +143,6 @@ function TimelineItem({
         // `enter` once the timeline has painted, and its copy fades on
         // `exit` (`flowItemClassName`).
         flowItemClassName,
-        // How far its marker, and the next one, sit inside the rail's
-        // column: a dot is smaller than the column, an icon fills it.
-        '[--timeline-inset:0px] [&:has(>[data-slot=timeline-marker][data-dot])]:[--timeline-inset:calc((var(--timeline-marker)-0.625rem)/2)]',
-        '[&:has(+[data-slot=timeline-item]>[data-slot=timeline-marker][data-dot])]:[--timeline-next-inset:calc((var(--timeline-marker)-0.625rem)/2)] [&:has(+[data-slot=timeline-item]>[data-slot=timeline-marker]:not([data-dot]))]:[--timeline-next-inset:0px]',
         // The last event has no line out of it, not counting the copies of
         // events that leave.
         // A current step after another lights once the line reaching it looks
@@ -170,7 +169,7 @@ function TimelineLine() {
     <TimelineConnectorPrimitive
       className={cn(
         stepLineClassName,
-        'absolute start-[calc(var(--timeline-marker)/2-0.5px)] @md/timeline:group-data-[variant=split]/timeline:start-[calc(50%-0.5px)] top-[calc(var(--timeline-marker)-var(--timeline-inset)+0.25rem)] -bottom-[calc(var(--timeline-gap)+var(--timeline-next-inset,var(--timeline-inset))-0.25rem)] w-px origin-top scale-y-(--timeline-line) transition-[scale] duration-(--motion-draw-duration) ease-(--motion-draw-easing) motion-reduce:transition-none group-data-mounted/timeline:starting:scale-y-0',
+        'absolute start-[calc(var(--timeline-marker)/2-0.5px)] @md/timeline:group-data-[variant=split]/timeline:start-[calc(50%-0.5px)] top-[calc(var(--timeline-marker)+0.25rem)] -bottom-[calc(var(--timeline-gap)-0.25rem)] w-px origin-top scale-y-(--timeline-line) transition-[scale] duration-(--motion-draw-duration) ease-(--motion-draw-easing) motion-reduce:transition-none group-data-mounted/timeline:starting:scale-y-0',
       )}
     >
       <span
@@ -184,8 +183,9 @@ function TimelineLine() {
 }
 
 /**
- * The event's mark on the rail: a dot, or an icon or an avatar given as its
- * children, in a circle the rail's width. A new icon, such as a step's
+ * The event's mark on the rail: an icon or an avatar given as its children, in
+ * an Icon tile the rail's width coloured by its status, or with no children
+ * the step's own mark, a small dot until its status gives it a glyph. A new icon, such as a step's
  * spinner becoming a tick, crossfades in place (`Swap`). Decorative: the title says what
  * happened.
  */
@@ -197,25 +197,35 @@ function TimelineMarker({
   className?: string
   children?: ReactNode
 }) {
-  const dot = children === undefined || children === null || children === false
+  const plain = children === undefined || children === null || children === false
+  const status = use(StatusContext)
+  const entrance = 'motion-safe:group-data-mounted/timeline:starting:scale-95'
   return (
     <TimelineMarkerPrimitive
-      data-dot={dot ? '' : undefined}
       className={cn(
         'relative z-10 col-start-1 row-start-1 flex size-(--timeline-marker) items-center justify-center @md/timeline:group-data-[variant=split]/timeline:col-start-2',
         className,
       )}
       {...props}
     >
-      <span
-        className={cn(
-          'flex items-center justify-center',
-          dot ? stepDotClassName : stepTileClassName,
-          'motion-safe:group-data-mounted/timeline:starting:scale-95',
-        )}
-      >
-        {dot ? null : <Swap>{children}</Swap>}
-      </span>
+      {plain ? (
+        <StepMark status={status} className={entrance}>
+          <span className='size-1.5 rounded-full bg-current forced-colors:bg-[CanvasText]' />
+        </StepMark>
+      ) : (
+        <IconTile
+          {...stepTileLook[status ?? 'none']}
+          size='xs'
+          className={cn(
+            stepMarkerTransition,
+            // An avatar, the rail's width as the tile is, keeps its round shape.
+            'has-data-[slot=avatar]:rounded-full',
+            entrance,
+          )}
+        >
+          <Swap>{children}</Swap>
+        </IconTile>
+      )}
     </TimelineMarkerPrimitive>
   )
 }

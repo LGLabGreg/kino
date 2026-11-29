@@ -1,3 +1,4 @@
+import { IconTile } from '@/registry/components/kino/icon-tile'
 import { NudgeLink } from '@/registry/lib/hero-parts'
 import type { HEADING_BELOW, SectionHeadingLevel } from '@/registry/lib/section-heading'
 import { Studio } from '@/registry/lib/studio'
@@ -39,19 +40,9 @@ const featuresSectionClassName =
 /** The content's column, as wide as a page's. */
 const featuresColumnClassName = 'mx-auto flex w-full max-w-6xl min-w-0 flex-col gap-10'
 
-/** A feature's icon, in a small tile of its own, so a column of them lines up. */
-function FeatureIcon({ className, ...props }: ComponentProps<'span'>) {
-  return (
-    <span
-      aria-hidden
-      data-slot='feature-icon'
-      className={cn(
-        'bg-muted text-foreground flex size-8 shrink-0 items-center justify-center rounded-(--control-radius-capped) [&_svg]:size-4',
-        className,
-      )}
-      {...props}
-    />
-  )
+/** A feature's icon, in an Icon tile of the primary tone, so a column of them lines up and follows the brand's colour. */
+function FeatureIcon(props: Omit<ComponentProps<typeof IconTile>, 'tone' | 'label'>) {
+  return <IconTile data-feature-icon='' tone='primary' {...props} />
 }
 
 /** The words of a feature: its title, what it does, and a link to more. */

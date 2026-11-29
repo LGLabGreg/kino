@@ -2,6 +2,7 @@
 
 import { Button } from '@/registry/components/kino/button'
 import { DialogBody, DialogFooter, DialogHeader } from '@/registry/components/kino/dialog'
+import { IconTile } from '@/registry/components/kino/icon-tile'
 import {
   PanelSurface,
   panelDescriptionClassName,
@@ -23,7 +24,6 @@ import {
 } from '@ui-sdk/react/alert-dialog'
 import type { DialogContentState } from '@ui-sdk/react/dialog'
 import { mergeProps, type PartProps, renderElement } from '@ui-sdk/react/primitive'
-import { cva, type VariantProps } from 'class-variance-authority'
 import {
   type ComponentProps,
   createContext,
@@ -141,37 +141,22 @@ function AlertDialogHeader({
   )
 }
 
-const alertDialogMediaVariants = cva(
-  "mb-1.5 flex size-11 shrink-0 items-center justify-center rounded-full [&_svg:not([class*='size-'])]:size-5",
-  {
-    variants: {
-      variant: {
-        default: 'bg-muted text-foreground',
-        destructive: 'bg-destructive/10 text-destructive dark:bg-destructive/20',
-      },
-    },
-    defaultVariants: { variant: 'default' },
-  },
-)
-
-/** A tinted circle for an icon, above the title. It is hidden from assistive technology: the title says what it means. */
+/** An Icon tile for an icon, above the title, in the destructive tone for an action that destroys. It is hidden from assistive technology: the title says what it means. */
 function AlertDialogMedia({
   className,
-  variant,
-  render,
+  variant = 'default',
   ...props
-}: Omit<PartProps<'span'>, 'className'> & {
-  className?: string
-} & VariantProps<typeof alertDialogMediaVariants>) {
-  return renderElement(
-    'span',
-    {
-      'data-slot': 'alert-dialog-media',
-      'aria-hidden': true,
-      className: cn(alertDialogMediaVariants({ variant }), className),
-      ...props,
-    },
-    render,
+}: Omit<ComponentProps<typeof IconTile>, 'tone' | 'size' | 'label' | 'color'> & {
+  variant?: 'default' | 'destructive'
+}) {
+  return (
+    <IconTile
+      data-alert-dialog-media=''
+      size='xl'
+      tone={variant === 'destructive' ? 'destructive' : 'neutral'}
+      className={cn('mb-1.5', className)}
+      {...props}
+    />
   )
 }
 

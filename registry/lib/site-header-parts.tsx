@@ -10,6 +10,7 @@ import {
   DrawerTitle,
   DrawerTrigger,
 } from '@/registry/components/kino/drawer'
+import { IconTile } from '@/registry/components/kino/icon-tile'
 import {
   NavigationMenu,
   NavigationMenuContent,
@@ -92,15 +93,11 @@ const siteHeaderActionsClassName =
   'hidden items-center gap-2 @xl/site-header:flex [&>*]:shrink-0'
 const siteHeaderMenuClassName = '@3xl/site-header:group-not-data-crowded/header:hidden'
 
-/** What a section's link shows, in its panel and on a phone: its icon in a tile, its label and the line under it. */
+/** What a section's link shows, in its panel and on a phone: its icon in an Icon tile, its label and the line under it. */
 function SiteHeaderLinkBody({ link }: { link: SiteHeaderLink }) {
   return (
     <>
-      {link.icon ? (
-        <span className="bg-background text-muted-foreground flex size-9 shrink-0 items-center justify-center rounded-(--control-radius) border [&_svg:not([class*='size-'])]:size-4">
-          {link.icon}
-        </span>
-      ) : null}
+      {link.icon ? <IconTile size='md'>{link.icon}</IconTile> : null}
       <span className='flex min-w-0 flex-col gap-0.5'>
         <span className='leading-snug font-medium'>{link.label}</span>
         {link.description ? (

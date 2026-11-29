@@ -14,7 +14,7 @@ import {
   looksLikeEmail,
   useFocusStep,
 } from '@/registry/lib/auth-screen'
-import { NoticeIcon } from '@/registry/lib/notice'
+import { NoticeGlyph } from '@/registry/lib/notice'
 import { Swap } from '@/registry/lib/swap'
 import { useRef, useState } from 'react'
 
@@ -108,7 +108,7 @@ function NewsletterFields({
         {done ? (
           <div className='flex min-w-0 flex-col items-start gap-1'>
             <p className='flex min-w-0 items-start gap-2 text-sm leading-5'>
-              <NoticeIcon type='success' />
+              <NoticeGlyph type='success' />
               <span className='min-w-0 wrap-break-word'>
                 You’re on the list. The next letter goes to{' '}
                 <bdi dir='ltr' className='font-medium'>

@@ -146,7 +146,7 @@ function TriageRow({ item }: { item: NotificationItem }) {
       // Half a row's padding: many to a screen.
       className='min-h-(--control-height) items-center px-(--notification-inset) py-[calc(var(--row-padding)*0.5)]'
     >
-      <NotificationMedia className='size-(--control-height-xs)' />
+      <NotificationMedia size='xs' />
       <NotificationOpen className='line-clamp-2 flex-1 leading-snug'>
         {item.title}
       </NotificationOpen>
@@ -166,7 +166,7 @@ function FeedRow({ item }: { item: NotificationItem }) {
       item={item}
       className='items-start gap-3 px-(--notification-inset) py-[calc(var(--row-padding)*0.8)]'
     >
-      <NotificationMedia className='size-(--control-height)' />
+      <NotificationMedia size='md' />
       <div className='flex min-w-0 flex-1 flex-col gap-1.5'>
         {/* Clear of the row's button, which floats at its end. */}
         <div className='flex min-w-0 flex-col gap-0.5 [@media(hover:hover)]:pe-7'>

@@ -1,5 +1,6 @@
 'use client'
 
+import { iconTileShapeClassName } from '@/registry/components/kino/icon-tile'
 import type { SectionHeadingLevel } from '@/registry/lib/section-heading'
 import type { CSSProperties, ReactNode } from 'react'
 
@@ -97,7 +98,9 @@ function IntegrationTile({
     <span
       data-slot='integration-tile'
       className={cn(
-        'bg-card text-foreground grid size-10 shrink-0 place-items-center rounded-(--control-radius-capped) border shadow-xs',
+        // A logo needs the card's own surface to sit on; its corner is an Icon tile's.
+        'bg-card text-foreground grid shrink-0 place-items-center border shadow-xs [--icon-tile-size:2.5rem]',
+        iconTileShapeClassName,
         className,
       )}
     >

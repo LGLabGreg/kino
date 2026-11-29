@@ -154,11 +154,7 @@ function TourTab({ feature }: { feature: Feature }) {
       )}
     >
       <span className='flex min-w-0 items-center gap-3'>
-        {feature.icon ? (
-          <FeatureIcon className='group-data-[selected]/tab:bg-background transition-[background-color] duration-(--motion-press-duration) ease-(--motion-press-fade-easing)'>
-            {feature.icon}
-          </FeatureIcon>
-        ) : null}
+        {feature.icon ? <FeatureIcon>{feature.icon}</FeatureIcon> : null}
         <span className='text-muted-foreground group-hover/tab:text-foreground group-data-[selected]/tab:text-foreground min-w-0 flex-1 text-sm font-medium text-balance transition-colors duration-(--motion-press-duration) ease-(--motion-press-fade-easing)'>
           <bdi>{feature.title}</bdi>
         </span>

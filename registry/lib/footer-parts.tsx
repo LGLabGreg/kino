@@ -3,7 +3,7 @@
 import { Badge } from '@/registry/components/kino/badge'
 import { ThemeSegmentedControl } from '@/registry/components/kino/theme-switcher'
 import { pageColumnClassName } from '@/registry/lib/hero-parts'
-import { NoticeIcon } from '@/registry/lib/notice'
+import { NoticeGlyph } from '@/registry/lib/notice'
 import type { ComponentProps, ReactNode } from 'react'
 
 import { cn } from '@/lib/utils'
@@ -171,7 +171,7 @@ function FooterStatusLink({ status }: { status: FooterStatus }) {
       data-state={status.state}
       className={cn(footerLinkClassName, 'w-fit')}
     >
-      <NoticeIcon type={notice} />
+      <NoticeGlyph type={notice} />
       <bdi className='min-w-0 wrap-break-word'>{status.label ?? label}</bdi>
     </a>
   )

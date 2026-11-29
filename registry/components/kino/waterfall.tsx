@@ -47,7 +47,7 @@ import {
   menuIndicatorSlot,
   MenuTick,
 } from '@/registry/lib/list-rows'
-import { NoticeIcon } from '@/registry/lib/notice'
+import { NoticeGlyph } from '@/registry/lib/notice'
 import {
   placeholderBreatheClassName,
   placeholderFillClassName,
@@ -1039,7 +1039,7 @@ function WaterfallSpanRow({ item }: Placed) {
                   >
                     {item.label}
                   </span>
-                  {failed && <NoticeIcon type='error' className='h-auto' />}
+                  {failed && <NoticeGlyph type='error' className='h-auto' />}
                   <span
                     aria-hidden
                     dir='auto'

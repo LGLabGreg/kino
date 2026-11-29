@@ -1,5 +1,6 @@
 'use client'
 
+import { IconTile } from '@/registry/components/kino/icon-tile'
 import { mergeProps, type PartProps, renderElement } from '@ui-sdk/react/primitive'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { type ReactNode, useState } from 'react'
@@ -168,7 +169,7 @@ const backRowClassName =
 function BackRow({ className }: { className: string }) {
   return (
     <div className={cn(rowClassName, backRowClassName, className)}>
-      <div className='bg-muted size-7 shrink-0 rounded-(--control-radius-sm)' />
+      <IconTile size='sm' />
       <div className='flex flex-1 flex-col gap-1.5'>
         <div className={cn(barClassName, 'w-3/5')} />
         <div className={cn(barClassName, 'w-2/5 opacity-60')} />
@@ -184,8 +185,8 @@ const emptyMediaVariants = cva(
       variant: {
         /** Whatever it holds, as it is: an avatar, a picture. */
         default: '',
-        /** An icon in a tile, which lands as the empty state comes back. */
-        icon: "bg-muted text-foreground size-10 rounded-(--control-radius) transition-[scale] [transition-delay:calc(var(--motion-exit-duration)*var(--empty-wait,0))] duration-(--motion-enter-duration) ease-(--motion-enter-easing) motion-safe:group-data-arrived/empty:starting:scale-95 [&_svg:not([class*='size-'])]:size-5",
+        /** An icon in an Icon tile, which lands as the empty state comes back. */
+        icon: '',
         /**
          * An icon in the first of three outlined rows, the two behind it
          * smaller and fainter, so the space reads as a list waiting for its
@@ -223,15 +224,20 @@ function EmptyMedia({
               <BackRow className='-translate-y-5 scale-84 opacity-40' />
               <BackRow className='-translate-y-2.5 scale-92 opacity-70' />
               <div className={cn(rowClassName, 'relative col-start-1 row-start-1')}>
-                <div className="bg-muted text-foreground flex size-7 shrink-0 items-center justify-center rounded-(--control-radius-sm) [&_svg:not([class*='size-'])]:size-4">
-                  {children}
-                </div>
+                <IconTile size='sm'>{children}</IconTile>
                 <div className='flex flex-1 flex-col gap-1.5'>
                   <div className={cn(barClassName, 'bg-foreground/15 w-3/5')} />
                   <div className={cn(barClassName, 'w-2/5')} />
                 </div>
               </div>
             </>
+          ) : variant === 'icon' ? (
+            <IconTile
+              size='lg'
+              className='transition-[scale] [transition-delay:calc(var(--motion-exit-duration)*var(--empty-wait,0))] duration-(--motion-enter-duration) ease-(--motion-enter-easing) motion-safe:group-data-arrived/empty:starting:scale-95'
+            >
+              {children}
+            </IconTile>
           ) : (
             children
           ),

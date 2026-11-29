@@ -1,13 +1,12 @@
 'use client'
 
-import { choiceWipeClassName } from '@/registry/lib/choice'
 import { mergeRefs } from '@/registry/lib/refs'
 import {
   type StepStatus as AnyStepStatus,
   stepLineClassName,
   stepLineFillClassName,
   stepStatusText,
-  stepTileClassName,
+  StepMark,
   stepTiming,
 } from '@/registry/lib/step'
 import { Button as ButtonPrimitive } from '@ui-sdk/react/button'
@@ -32,14 +31,14 @@ type StepperStatus = Exclude<AnyStepStatus, 'skipped'>
 /*
  * Where a person is in a flow of steps, such as a checkout or a setup: each
  * step a marker on a line, with its title beside it. The markers and lines
- * are the Timeline's: a done step's marker fills with a tick that wipes in,
- * the current one is ringed, an upcoming one is hollow and an error takes
- * the destructive colour with a mark of its own.
+ * are the Timeline's: a done step's tile takes a tick that wipes in, the
+ * current one is solid, an upcoming one is faint and an error takes the
+ * destructive colour with a mark of its own.
  *
  * When the current step moves, the line out of each step passed fills along
  * its length on `draw` (or empties, going back) and each marker on the way
- * changes once the line reaching it has arrived, so the current ring travels
- * to its new step. A move of several steps takes as long as one.
+ * changes once the line reaching it has arrived, so the current step lights
+ * in its turn. A move of several steps takes as long as one.
  *
  * A horizontal stepper puts each title beside its marker; in a box narrower
  * than 42rem the titles go under the markers, so every one stays readable,
@@ -286,31 +285,10 @@ function StepperLine({ passed, horizontal }: { passed: boolean; horizontal: bool
   )
 }
 
-const markLayerClassName =
-  'col-start-1 row-start-1 flex items-center justify-center transition-opacity duration-(--motion-morph-duration) ease-(--motion-morph-easing) [transition-delay:var(--step-wait,0s)]'
-
-/** The checkbox's tick, and an exclamation mark drawn the same way. */
-function Mark({ children }: { children: ReactNode }) {
-  return (
-    <svg
-      viewBox='0 0 14 14'
-      fill='none'
-      stroke='currentColor'
-      strokeWidth={2}
-      strokeLinecap='round'
-      strokeLinejoin='round'
-      aria-hidden
-      className='size-3.5 overflow-visible'
-    >
-      {children}
-    </svg>
-  )
-}
-
 /**
  * The step's mark: its number, or the icon given as its children. A done
- * step shows the Checkbox's tick, which wipes in on `draw`, and an error an
- * exclamation mark, so neither leans on colour alone. Decorative: the title
+ * step shows the Checkbox's tick, which wipes in on `draw`, and an error a
+ * cross in an octagon, so neither leans on colour alone. Decorative: the title
  * and the status a screen reader hears say what it is.
  */
 function StepperMarker({
@@ -322,7 +300,7 @@ function StepperMarker({
   className?: string
   children?: ReactNode
 }) {
-  const { step } = useStepperItem()
+  const { step, status } = useStepperItem()
   return renderElement(
     'span',
     mergeProps(
@@ -333,44 +311,7 @@ function StepperMarker({
           'relative z-10 flex size-(--stepper-marker) shrink-0 items-center justify-center',
           className,
         ),
-        children: (
-          <span
-            className={cn(
-              stepTileClassName,
-              'grid text-xs leading-none font-medium tabular-nums',
-            )}
-          >
-            <span
-              className={cn(
-                markLayerClassName,
-                'group-data-[status=complete]/step:opacity-0 group-data-[status=error]/step:opacity-0',
-              )}
-            >
-              {children ?? step + 1}
-            </span>
-            <span className={markLayerClassName}>
-              <Mark>
-                <path
-                  d='M3 7.4 5.8 10.2 11 4.2'
-                  className={cn(
-                    choiceWipeClassName,
-                    '[transition-delay:var(--step-wait,0s)] group-data-[status=complete]/step:[clip-path:inset(0_0_0_0)]!',
-                  )}
-                />
-              </Mark>
-            </span>
-            <span
-              className={cn(
-                markLayerClassName,
-                'opacity-0 group-data-[status=error]/step:opacity-100',
-              )}
-            >
-              <Mark>
-                <path d='M7 3.5v4.25M7 10.5h.01' />
-              </Mark>
-            </span>
-          </span>
-        ),
+        children: <StepMark status={status}>{children ?? step + 1}</StepMark>,
       },
       props,
     ),

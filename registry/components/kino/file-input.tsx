@@ -4,6 +4,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/registry/components/kino/
 import { Button, buttonVariants } from '@/registry/components/kino/button'
 import { Collapsible, CollapsiblePanel } from '@/registry/components/kino/collapsible'
 import { emptyVariants } from '@/registry/components/kino/empty'
+import { IconTile } from '@/registry/components/kino/icon-tile'
 import { InputInvalidIcon, inputBoxClassName } from '@/registry/components/kino/input'
 import { Progress } from '@/registry/components/kino/progress'
 import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
@@ -932,10 +933,10 @@ function FileInputItem({
         className,
       )}
     >
-      <span
-        aria-hidden
+      <IconTile
+        size='md'
         // Under 15rem a row keeps its name and status, and leaves its picture out.
-        className='bg-muted text-muted-foreground relative grid size-(--control-height) shrink-0 place-items-center overflow-hidden rounded-(--control-radius-sm) @max-[15rem]/file-item:hidden [&_svg:not([class*="size-"])]:size-4'
+        className='@max-[15rem]/file-item:hidden'
       >
         {preview && broken !== preview ? (
           // oxlint-disable-next-line next/no-img-element -- a picture from the user's own disk, as an object URL: next/image can't load it.
@@ -955,7 +956,7 @@ function FileInputItem({
             aria-hidden
           />
         )}
-      </span>
+      </IconTile>
       <span className='flex min-w-0 flex-1 flex-col gap-0.5'>
         <span
           id={`${id}-name`}
