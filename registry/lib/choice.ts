@@ -1,5 +1,4 @@
-import { withoutTransition } from '@/registry/lib/resize'
-import type { FocusEvent, KeyboardEvent, PointerEvent } from 'react'
+import type { FocusEvent, KeyboardEvent } from 'react'
 import { createContext } from 'react'
 
 /**
@@ -44,8 +43,12 @@ export const choiceCardBoxClassName = `${choiceBoxBaseClassName} focus-visible:o
 const choiceFilledClassName =
   'data-checked:border-primary data-checked:bg-primary data-indeterminate:border-primary data-indeterminate:bg-primary dark:data-checked:bg-primary dark:data-indeterminate:bg-primary forced-colors:data-checked:bg-[Highlight]! forced-colors:data-indeterminate:bg-[Highlight]!'
 
-/** A Checkbox's box: a small corner, filled with the primary colour while ticked or mixed. */
-export const choiceCheckboxClassName = `rounded-[min(calc(var(--control-radius-xs)/2),6px)] ${choiceFilledClassName}`
+/** A Checkbox's corner, small whatever the shape. */
+export const choiceCheckboxCornerClassName =
+  'rounded-[min(calc(var(--control-radius-xs)/2),6px)]'
+
+/** A Checkbox's box: its corner, filled with the primary colour while ticked or mixed. */
+export const choiceCheckboxClassName = `${choiceCheckboxCornerClassName} ${choiceFilledClassName}`
 
 /**
  * A mark that shows a state but takes no press, such as a rule a password has
@@ -100,70 +103,26 @@ export const choicePressingClassName =
 
 /**
  * A card that is the choice itself, as in Radio cards and Checkbox cards: the
- * whole card takes the press, the focus ring and the invalid ring, and its
- * border turns primary while it is picked. Its surface is drawn behind it
- * (`before:`), so its tint (`choiceCardFloodClassName`) shows on it. Muted text darkens on a
- * picked card, which is tinted, to keep 4.5:1. Disabled, its content fades
- * and it takes no press.
+ * whole card takes the press, the focus ring and the invalid ring. Picked, its
+ * surface fades to grey on the press role and its border and shadow go, so
+ * the grey and the indicator's check carry the pick (in forced colours, the
+ * border takes the system highlight). Muted text darkens on a picked card to
+ * keep 4.5:1 on the grey. Disabled, its content fades and it takes no press.
  */
 export const choiceCardClassName =
-  'relative flex min-w-0 flex-col gap-1 rounded-(--surface-radius) border p-(--surface-padding) text-start text-sm shadow-xs outline-offset-2 transition-[border-color,box-shadow] duration-(--motion-press-duration) ease-(--motion-press-fade-easing) select-none before:absolute before:inset-0 before:-z-1 before:rounded-[inherit] before:bg-card before:transition-[background-color] before:duration-(--motion-press-duration) before:ease-(--motion-press-fade-easing) not-has-data-checked:not-has-data-disabled:not-has-data-readonly:not-has-aria-invalid:hover:border-muted-foreground/50 has-focus-visible:ring-3 has-focus-visible:ring-ring/50 has-focus-visible:outline-hidden has-data-checked:border-primary has-data-checked:[--muted-foreground:color-mix(in_oklab,var(--foreground)_70%,var(--background))] forced-colors:has-data-checked:border-[Highlight] has-aria-invalid:border-destructive has-aria-invalid:ring-3 has-aria-invalid:ring-destructive/20 forced-colors:has-aria-invalid:outline-2 forced-colors:has-aria-invalid:outline-dashed dark:has-aria-invalid:ring-destructive/40 has-data-disabled:cursor-not-allowed has-data-disabled:shadow-none has-data-disabled:*:opacity-50 has-data-readonly:cursor-default'
+  'relative flex min-w-0 flex-col gap-1 rounded-(--surface-radius) border bg-card p-(--surface-padding) text-start text-sm shadow-xs outline-offset-2 transition-[background-color,border-color,box-shadow] duration-(--motion-press-duration) ease-(--motion-press-fade-easing) select-none not-has-data-checked:not-has-data-disabled:not-has-data-readonly:not-has-aria-invalid:hover:border-muted-foreground/50 has-focus-visible:ring-3 has-focus-visible:ring-ring/50 has-focus-visible:outline-hidden has-data-checked:border-transparent has-data-checked:bg-muted has-data-checked:shadow-none has-data-checked:[--muted-foreground:color-mix(in_oklab,var(--foreground)_70%,var(--background))] forced-colors:has-data-checked:border-[Highlight] has-aria-invalid:border-destructive has-aria-invalid:ring-3 has-aria-invalid:ring-destructive/20 forced-colors:has-aria-invalid:outline-2 forced-colors:has-aria-invalid:outline-dashed dark:has-aria-invalid:ring-destructive/40 has-data-disabled:cursor-not-allowed has-data-disabled:shadow-none has-data-disabled:*:opacity-50 has-data-readonly:cursor-default'
 
 /**
- * A card's tint, as the card's first child, over its surface and under its
- * border and content. Picked, it spreads from the card's flood point (see
- * `choiceCardFloodHandlers`) until it fills the card; cleared, it drains back
- * there. Under reduced motion it fades in place.
+ * A card's indicator: the box at rest, and once picked no box at all, only
+ * its check, in the text colour, which wipes in on the draw role
+ * (`CheckboxMark`). Mark it `group/checkbox`.
  */
-export const choiceCardFloodClassName =
-  // 150% of the circle's reference reaches every corner from anywhere inside the card.
-  'pointer-events-none absolute inset-0 -z-1 rounded-[inherit] bg-primary/5 dark:bg-primary/10 [clip-path:circle(0_at_var(--flood-x,50%)_var(--flood-y,50%))] [[data-choice-card]:has([data-checked])>&]:[clip-path:circle(150%_at_var(--flood-x,50%)_var(--flood-y,50%))] transition-[clip-path] duration-(--motion-exit-duration) ease-(--motion-exit-easing) [[data-choice-card]:has([data-checked])>&]:duration-(--motion-enter-duration) [[data-choice-card]:has([data-checked])>&]:ease-(--motion-enter-easing) motion-reduce:opacity-0 motion-reduce:transition-[opacity] motion-reduce:[clip-path:none] motion-reduce:[[data-choice-card]:has([data-checked])>&]:opacity-100'
+export const choiceCardCheckedClassName =
+  'data-checked:border-transparent data-checked:bg-transparent data-checked:shadow-none dark:data-checked:bg-transparent data-indeterminate:border-transparent data-indeterminate:bg-transparent data-indeterminate:shadow-none dark:data-indeterminate:bg-transparent'
 
-/**
- * Sets where a card's tint spreads from, or drains to: where the pointer
- * presses it, or its indicator when Space picks it or the keyboard moves
- * focus onto it, as arrow keys do in a radio group. They go on the card, and
- * hear the indicator's focus and keys as they bubble up.
- */
-export const choiceCardFloodHandlers = {
-  onPointerDown: (event: PointerEvent<HTMLElement>) => {
-    floodFrom(event.currentTarget, event)
-  },
-  onFocus: (event: FocusEvent<HTMLElement>) => {
-    if (event.target.matches(':focus-visible')) {
-      floodFrom(event.currentTarget, indicatorCentre(event.currentTarget))
-    }
-  },
-  onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
-    if (event.key === ' ') {
-      floodFrom(event.currentTarget, indicatorCentre(event.currentTarget))
-    }
-  },
-}
-
-/**
- * Puts a card's flood point at a point in its box, in px. It lands at once, so
- * the tint grows from it rather than gliding to it; while the tint still
- * moves, it keeps its point, so a press that turns it back turns it back
- * where it is.
- */
-function floodFrom(card: HTMLElement, point: { clientX: number; clientY: number }) {
-  const flood = card.querySelector<HTMLElement>(':scope > [data-slot$=-card-flood]')
-  if (!flood || flood.getAnimations().length > 0) return
-  const box = card.getBoundingClientRect()
-  withoutTransition(flood, () => {
-    card.style.setProperty('--flood-x', `${point.clientX - box.left}px`)
-    card.style.setProperty('--flood-y', `${point.clientY - box.top}px`)
-  })
-}
-
-/** The middle of the card's indicator, or of the card when it has none. */
-function indicatorCentre(card: HTMLElement) {
-  const box = (
-    card.querySelector('[role=checkbox],[role=radio]') ?? card
-  ).getBoundingClientRect()
-  return { clientX: box.left + box.width / 2, clientY: box.top + box.height / 2 }
-}
+/** The check a picked card's indicator shows, in the text colour, and in forced colours the text's. */
+export const choiceCardMarkClassName =
+  'absolute inset-0 m-auto text-foreground forced-colors:text-[CanvasText]'
 
 /** A card's title: the choice's name. */
 export const choiceCardTitleClassName = 'font-medium text-pretty'

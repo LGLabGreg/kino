@@ -1,13 +1,13 @@
 'use client'
 
-import { RadioIndicator } from '@/registry/components/kino/radio'
+import { CheckboxMark } from '@/registry/components/kino/checkbox'
 import {
   ChoiceCardContext,
   choiceCardBoxClassName,
+  choiceCardCheckedClassName,
   choiceCardClassName,
   choiceCardDescriptionClassName,
-  choiceCardFloodClassName,
-  choiceCardFloodHandlers,
+  choiceCardMarkClassName,
   choiceCardTitleClassName,
   choicePressHandlers,
 } from '@/registry/lib/choice'
@@ -22,10 +22,8 @@ import { cn } from '@/lib/utils'
 /*
  * One of a few options, each a card: a plan, a shipping method. The card is
  * a label around its radio, so a press anywhere on it picks it. Picked, the
- * card's tint spreads out from where it was pressed until it fills the card,
- * as Checkbox cards' does, while the old pick's tint drains away; the picked
- * card's border and its radio answer the press. Arrow keys and Space spread
- * it from the radio.
+ * card fades to grey and its radio gives way to a check that wipes in, as
+ * Checkbox cards do; the old pick fades back to its card and empty circle.
  */
 
 function RadioCards<T extends string = string>({
@@ -63,13 +61,7 @@ function RadioCard({
       data-slot='radio-card'
       data-choice-card=''
       className={cn(choiceCardClassName, className)}
-      {...choiceCardFloodHandlers}
     >
-      <span
-        aria-hidden
-        data-slot='radio-card-flood'
-        className={choiceCardFloodClassName}
-      />
       <ChoiceCardContext
         value={{ title: `${id}-title`, description: `${id}-description`, control: props }}
       >
@@ -79,7 +71,7 @@ function RadioCard({
   )
 }
 
-/** The card's radio, named by the card's title and described by its description, which shows the pick as a disc that wipes in. */
+/** The card's radio, named by the card's title and described by its description: an empty circle, and once picked a check that wipes in. */
 function RadioCardIndicator({ className }: { className?: string }) {
   const { title, description, control } = use(ChoiceCardContext)
   const { onKeyDown, onKeyUp, onBlur, ...props } = control as RadioProps
@@ -89,13 +81,14 @@ function RadioCardIndicator({ className }: { className?: string }) {
       aria-describedby={description}
       className={cn(
         choiceCardBoxClassName,
-        'relative inline-flex rounded-full',
+        choiceCardCheckedClassName,
+        'group/checkbox relative inline-flex rounded-full',
         className,
       )}
       {...choicePressHandlers({ onKeyDown, onKeyUp, onBlur })}
       {...props}
     >
-      <RadioIndicator />
+      <CheckboxMark className={choiceCardMarkClassName} />
     </RadioPrimitive>
   )
 }

@@ -48,7 +48,7 @@ function Radio({
 
 /**
  * The picked disc with its dot, wiping in from the start side, inside a
- * Radio: its own box, or a Radio card's indicator.
+ * Radio's own box or a radio of your own.
  */
 function RadioIndicator({
   className,

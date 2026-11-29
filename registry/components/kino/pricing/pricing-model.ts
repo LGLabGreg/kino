@@ -56,7 +56,10 @@ function yearlyTotal(plan: PricingPlan) {
  * rounded down so it never promises more than it gives: the most any paid
  * plan saves, and whether every paid plan saves that much.
  */
-function savingPercent(plans: PricingPlan[]): { most: number; same: boolean } {
+function savingPercent(plans: readonly Pick<PricingPlan, 'price'>[]): {
+  most: number
+  same: boolean
+} {
   const percents = plans.flatMap(({ price }) =>
     price.monthly > 0
       ? // Nudged up, so 20% worked out as 19.999… still reads as 20.

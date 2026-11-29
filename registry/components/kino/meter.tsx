@@ -33,6 +33,12 @@ type MeterProps = Omit<
   high?: number
   /** Below this value the meter warns, as past `high`: for a measure that should be high, such as a password's strength. */
   low?: number
+  /**
+   * A warning the meter's own sums don't see, such as a limit close at hand or
+   * reached: `warning` turns the fill and the value amber, `danger` red, as
+   * past `high`. Say it in words beside the meter too.
+   */
+  tone?: 'warning' | 'danger'
   /** Names a meter that has no `MeterLabel`. */
   'aria-label'?: string
   /** The label and value, in a row above the track. */
@@ -47,13 +53,15 @@ function Meter({
   max = 100,
   high,
   low,
+  tone,
   format,
   locale,
   ...props
 }: MeterProps) {
   return (
     <MeterPrimitive
-      data-high={(high !== undefined && value > high) || undefined}
+      data-warning={tone === 'warning' || undefined}
+      data-high={tone === 'danger' || (high !== undefined && value > high) || undefined}
       data-low={(low !== undefined && value < low) || undefined}
       value={value}
       min={min}
@@ -72,7 +80,7 @@ function Meter({
           style={slidingFillStyle(valuePercent(value, min, max))}
           className={cn(
             slidingFillClassName,
-            'group-data-high/meter:bg-destructive group-data-low/meter:bg-destructive',
+            'group-data-warning/meter:bg-warning group-data-high/meter:bg-destructive group-data-low/meter:bg-destructive',
           )}
         />
         {[low, high].map((mark) =>
@@ -110,7 +118,7 @@ function MeterValue({
   return (
     <MeterValuePrimitive
       className={cn(
-        'text-muted-foreground group-data-high/meter:text-destructive group-data-low/meter:text-destructive ms-auto shrink-0 tabular-nums transition-colors duration-(--motion-draw-duration) ease-(--motion-draw-fade-easing)',
+        'text-muted-foreground group-data-warning/meter:text-warning-foreground group-data-high/meter:text-destructive group-data-low/meter:text-destructive ms-auto shrink-0 tabular-nums transition-colors duration-(--motion-draw-duration) ease-(--motion-draw-fade-easing)',
         className,
       )}
       {...props}

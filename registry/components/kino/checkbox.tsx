@@ -52,7 +52,7 @@ function Checkbox({
   )
 }
 
-/** The tick and the dash inside a Checkbox, or inside a Checkbox card's indicator. */
+/** The tick and the dash inside a Checkbox's box, or a box of your own. */
 function CheckboxIndicator({
   className,
   ...props
@@ -78,7 +78,7 @@ function CheckboxIndicator({
  * marked `group/checkbox` that carries the state: a Checkbox's box, or a
  * mark that shows a state but takes no press, such as a password's rule.
  */
-function CheckboxMark() {
+function CheckboxMark({ className }: { className?: string }) {
   return (
     <svg
       viewBox='0 0 14 14'
@@ -88,7 +88,10 @@ function CheckboxMark() {
       strokeLinecap='round'
       strokeLinejoin='round'
       aria-hidden
-      className='text-primary-foreground pointer-events-none size-3.5 overflow-visible forced-colors:text-[HighlightText]'
+      className={cn(
+        'text-primary-foreground pointer-events-none size-3.5 overflow-visible forced-colors:text-[HighlightText]',
+        className,
+      )}
     >
       <path
         d='M3 7.4 5.8 10.2 11 4.2'
