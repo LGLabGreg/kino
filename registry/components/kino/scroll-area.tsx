@@ -1,5 +1,6 @@
 'use client'
 
+import { Button } from '@/registry/components/kino/button'
 import {
   edgeFadeClassName,
   followEdges,
@@ -10,6 +11,7 @@ import {
   ScrollAreaCorner as ScrollAreaCornerPrimitive,
   ScrollArea as ScrollAreaPrimitive,
   ScrollAreaScrollbar as ScrollAreaScrollbarPrimitive,
+  ScrollAreaScrollToEnd as ScrollAreaScrollToEndPrimitive,
   ScrollAreaThumb as ScrollAreaThumbPrimitive,
   ScrollAreaViewport as ScrollAreaViewportPrimitive,
 } from '@ui-sdk/react/scroll-area'
@@ -27,12 +29,15 @@ import { cn } from '@/lib/utils'
 function ScrollArea({
   className,
   children,
+  end,
   'aria-label': label,
   'aria-labelledby': labelledBy,
   ...props
 }: Omit<ComponentProps<typeof ScrollAreaPrimitive>, 'className' | 'children'> & {
   className?: string
   children?: ReactNode
+  /** A `ScrollAreaScrollToEnd`, over the foot of the box while the view is away from the end. */
+  end?: ReactNode
 }) {
   const viewportRef = useRef<HTMLDivElement>(null)
 
@@ -44,7 +49,11 @@ function ScrollArea({
 
   return (
     <ScrollAreaPrimitive
-      className={cn('flex min-h-0 flex-col', scrollRegionRingClassName, className)}
+      className={cn(
+        'relative flex min-h-0 flex-col',
+        scrollRegionRingClassName,
+        className,
+      )}
       {...props}
     >
       <ScrollAreaViewportPrimitive
@@ -74,7 +83,32 @@ function ScrollArea({
       <ScrollBar orientation='vertical' />
       <ScrollBar orientation='horizontal' />
       <ScrollAreaCornerPrimitive />
+      {end}
     </ScrollAreaPrimitive>
+  )
+}
+
+/**
+ * A button over the box's foot that scrolls to the end, such as "Jump to
+ * end": it fades in on `enter` while the view is away from the end and isn't
+ * heading there, and out on `exit`. ui-sdk keeps it out of reach while hidden,
+ * and moves focus to the box when it is pressed, so focus never drops to the page.
+ */
+function ScrollAreaScrollToEnd({
+  className,
+  ...props
+}: Omit<ComponentProps<typeof ScrollAreaScrollToEndPrimitive>, 'className' | 'render'> & {
+  className?: string
+}) {
+  return (
+    <ScrollAreaScrollToEndPrimitive
+      render={<Button variant='outline' size='xs' />}
+      className={cn(
+        'absolute start-1/2 bottom-2 z-20 -translate-x-1/2 opacity-0 shadow-xs transition-opacity duration-(--motion-exit-duration) ease-(--motion-exit-easing) data-visible:opacity-100 data-visible:duration-(--motion-enter-duration) data-visible:ease-(--motion-enter-easing) rtl:translate-x-1/2',
+        className,
+      )}
+      {...props}
+    />
   )
 }
 
@@ -105,4 +139,4 @@ function ScrollBar({
   )
 }
 
-export { ScrollArea }
+export { ScrollArea, ScrollAreaScrollToEnd }

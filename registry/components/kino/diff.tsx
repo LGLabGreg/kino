@@ -1,17 +1,21 @@
 'use client'
 
+import { AnimatedNumber } from '@/registry/components/kino/animated-number'
 import { Button } from '@/registry/components/kino/button'
 import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
 import { announce } from '@/registry/lib/announce'
 import {
+  CodeFoldButton,
   CodeLine,
   CodeScroller,
   CodeTitle,
+  collapses,
   codeCardClassName,
   codeHeaderClassName,
   gutterWidth,
   useCodeTokens,
 } from '@/registry/lib/code-lines'
+import { useControllable } from '@/registry/lib/controllable'
 import {
   type CodeDiff as CodeDiffResult,
   diffCode,
@@ -22,6 +26,7 @@ import {
 } from '@/registry/lib/diff-math'
 import { type DiffReviewDetails, diffReview } from '@/registry/lib/diff-review'
 import { flowItemClassName, useFlow } from '@/registry/lib/flow'
+import { bringTopBack } from '@/registry/lib/fold'
 import { numberFormatter } from '@/registry/lib/number-format'
 import { markMounted, mergeRefs } from '@/registry/lib/refs'
 import { type CodeLanguage, languageName } from '@/registry/lib/syntax'
@@ -30,6 +35,7 @@ import {
   type CSSProperties,
   type ReactNode,
   useCallback,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -153,7 +159,7 @@ function useReview(
     ;(target ?? root).focus({ preventScroll: target === undefined })
   })
 
-  return { review, rootRef: ownRef }
+  return { review, root, rootRef: ownRef }
 }
 
 /** Accept and Reject for one change, named after where it is. */
@@ -240,12 +246,12 @@ function Counts({ added, removed }: { added: number; removed: number }) {
     <span dir='ltr' className='flex shrink-0 gap-1.5 font-mono text-xs tabular-nums'>
       <span className='text-(--code-added)'>
         <span aria-hidden>+</span>
-        {integer.format(added)}
+        <AnimatedNumber value={added} />
         <span className='sr-only'> added,</span>
       </span>
       <span className='text-(--code-removed)'>
         <span aria-hidden>−</span>
-        {integer.format(removed)}
+        <AnimatedNumber value={removed} />
         <span className='sr-only'> removed</span>
       </span>
     </span>
@@ -309,15 +315,20 @@ function ReviewStatus({
  * side it shows (its added lines while open). A change's name follows it,
  * so what a screen reader or an agent hears matches the number a person sees.
  */
-function codeChangeNames(diff: CodeDiffResult, resolved: Resolved) {
+function codeChangeNames(
+  diff: CodeDiffResult,
+  resolved: Resolved,
+  { startLine = 1, file }: { startLine?: number; file?: string } = {},
+) {
   const names = new Map<string, string>()
-  let line = 1
+  const where = file === undefined ? '' : ` in ${file}`
+  let line = startLine
   for (const row of diff.rows) {
     if (row.kind !== 'change') {
       line++
       continue
     }
-    names.set(row.change.id, `change at line ${integer.format(line)}`)
+    names.set(row.change.id, `change at line ${integer.format(line)}${where}`)
     line +=
       resolved[row.change.id] === 'rejected'
         ? row.change.removed.length
@@ -548,6 +559,11 @@ function CodeDiff({
   language,
   title,
   lineNumbers = true,
+  startLine = 1,
+  collapsedLines,
+  expanded: expandedProp,
+  defaultExpanded = false,
+  onExpandedChange,
   resolved,
   defaultResolved,
   onResolvedChange,
@@ -559,17 +575,30 @@ function CodeDiff({
   /** A file name, such as `invoice.ts`. Without one, the header names the language. */
   title?: string
   lineNumbers?: boolean
+  /** The number of `before`'s first line, when it is a part of a file. */
+  startLine?: number
+  /** Past this many lines, it shows these first and a button that shows them all. */
+  collapsedLines?: number
+  expanded?: boolean
+  defaultExpanded?: boolean
+  onExpandedChange?: (expanded: boolean) => void
 }) {
+  const scrollerId = useId()
+  const [expanded, setExpanded] = useControllable(
+    expandedProp,
+    defaultExpanded,
+    onExpandedChange,
+  )
   const diff = useMemo(
     () => diffCode(before, after, { complete }),
     [before, after, complete],
   )
   const ids = useMemo(() => diff.changes.map((change) => change.id), [diff])
   const namesOf = useCallback(
-    (resolved: Resolved) => codeChangeNames(diff, resolved),
-    [diff],
+    (resolved: Resolved) => codeChangeNames(diff, resolved, { startLine, file: title }),
+    [diff, startLine, title],
   )
-  const { review, rootRef } = useReview(
+  const { review, root, rootRef } = useReview(
     { resolved, defaultResolved, onResolvedChange, complete },
     ids,
     diff.growing,
@@ -593,6 +622,18 @@ function CodeDiff({
         : 1),
     0,
   )
+  // Every line it can show at once: each kept line, and both sides of each change.
+  const allLines = diff.rows.reduce(
+    (lines, row) =>
+      lines +
+      (row.kind === 'change' ? row.change.removed.length + row.change.added.length : 1),
+    0,
+  )
+  const collapsible = collapses(allLines, collapsedLines)
+  const toggle = () => {
+    if (expanded && root) bringTopBack(root)
+    setExpanded(!expanded)
+  }
 
   return usePart(
     review,
@@ -612,7 +653,7 @@ function CodeDiff({
       children: ({ resolved, readOnly }: { resolved: Resolved; readOnly: boolean }) => {
         const names = namesOf(resolved)
         const open = ids.filter((id) => resolved[id] === undefined)
-        let number = 0
+        let number = startLine - 1
         const lines: ReactNode[] = []
         const line = (
           key: string,
@@ -731,7 +772,13 @@ function CodeDiff({
                 No changes
               </p>
             ) : (
-              <CodeScroller label={`${name} changes`} className='bg-muted/50'>
+              <CodeScroller
+                id={scrollerId}
+                label={`${name} changes`}
+                collapsed={collapsible && !expanded}
+                collapsedLines={collapsible ? collapsedLines : undefined}
+                className='bg-muted/50'
+              >
                 <div
                   ref={frame}
                   data-arriving={complete ? undefined : ''}
@@ -743,7 +790,9 @@ function CodeDiff({
                     className='group/flow relative isolate grid w-max min-w-full'
                     style={
                       {
-                        '--code-gutter': gutterWidth(Math.max(mostLines, 1)),
+                        '--code-gutter': gutterWidth(
+                          Math.max(startLine - 1 + mostLines, 1),
+                        ),
                       } as CSSProperties
                     }
                   >
@@ -752,6 +801,15 @@ function CodeDiff({
                 </div>
               </CodeScroller>
             )}
+            {collapsible ? (
+              <CodeFoldButton
+                expanded={expanded}
+                lines={allLines}
+                controls={scrollerId}
+                file={title}
+                onToggle={toggle}
+              />
+            ) : null}
           </>
         )
       },

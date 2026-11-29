@@ -1,18 +1,18 @@
 'use client'
 
-import { Button } from '@/registry/components/kino/button'
 import { CopyButton } from '@/registry/components/kino/copy-button'
 import { Tabs, TabsPanel, TabsList, TabsTab } from '@/registry/components/kino/tabs'
 import type { TooltipContentProps } from '@/registry/components/kino/tooltip'
-import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
 import {
   type CodeBlockProps,
   type CodeFile,
+  CodeFoldButton,
   CodeLines,
   CodeScroller,
   CodeTitle,
   codeCardClassName,
   codeHeaderClassName,
+  collapses,
   fileValue,
   useCodeTokens,
 } from '@/registry/lib/code-lines'
@@ -29,9 +29,6 @@ import { cn } from '@/lib/utils'
  * with the Copy button at its end, and the lines sit under it. A long file
  * shows its first lines and a footer that shows all of them.
  */
-
-/** Lines past the collapsed ones that aren't worth hiding: showing them costs less than a click. */
-const COLLAPSE_SLACK = 3
 
 function CodeBody({
   file,
@@ -150,8 +147,7 @@ function CodeBlock({
   )
   const active = files.find((file) => fileValue(file) === value) ?? files[0]
   const lineCount = codeLines(active.code).length
-  const collapsible =
-    collapsedLines !== undefined && lineCount > collapsedLines + COLLAPSE_SLACK
+  const collapsible = collapses(lineCount, collapsedLines)
   const collapsed = collapsible && !expanded
   const tabbed = files.length > 1
 
@@ -246,31 +242,12 @@ function CodeBlock({
         </div>
       </FileSwitch>
       {collapsible ? (
-        <div data-slot='code-block-footer' className='border-t p-1'>
-          <Button
-            variant='ghost'
-            size='sm'
-            aria-expanded={expanded}
-            aria-controls={scrollerId}
-            onClick={toggle}
-            className='text-muted-foreground hover:text-foreground w-full'
-          >
-            <IconPlaceholder
-              lucide='ChevronDownIcon'
-              tabler='IconChevronDown'
-              hugeicons='ArrowDown01Icon'
-              phosphor='CaretDownIcon'
-              remixicon='RiArrowDownSLine'
-              aria-hidden
-              data-icon='inline-start'
-              className={cn(
-                'transition-[rotate] duration-(--motion-layout-duration) ease-(--motion-layout-easing) motion-reduce:transition-none',
-                expanded && 'rotate-180',
-              )}
-            />
-            {expanded ? 'Show fewer lines' : `Show all ${lineCount} lines`}
-          </Button>
-        </div>
+        <CodeFoldButton
+          expanded={expanded}
+          lines={lineCount}
+          controls={scrollerId}
+          onToggle={toggle}
+        />
       ) : null}
     </div>
   )

@@ -1,5 +1,6 @@
 'use client'
 
+import { Button } from '@/registry/components/kino/button'
 import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
 import { CutTooltip } from '@/registry/lib/cut'
 import { useFoldMove } from '@/registry/lib/fold'
@@ -420,6 +421,64 @@ function CodeScroller({
   )
 }
 
+/** Lines past the collapsed ones that aren't worth hiding: showing them costs less than a click. */
+const COLLAPSE_SLACK = 3
+
+/** Whether this many lines fold to their first `collapsedLines`. */
+function collapses(lineCount: number, collapsedLines: number | undefined) {
+  return collapsedLines !== undefined && lineCount > collapsedLines + COLLAPSE_SLACK
+}
+
+/**
+ * The footer of folded code: Show all, or Show fewer once it is open. Named
+ * after its file, so a page of several says which one each opens.
+ */
+function CodeFoldButton({
+  expanded,
+  lines,
+  controls,
+  file,
+  onToggle,
+}: {
+  expanded: boolean
+  /** How many lines it shows open. */
+  lines: number
+  /** The id of the box the lines scroll in. */
+  controls: string
+  file?: string
+  onToggle: () => void
+}) {
+  const words = expanded ? 'Show fewer lines' : `Show all ${lines} lines`
+  return (
+    <div data-slot='code-fold' className='border-t p-1'>
+      <Button
+        variant='ghost'
+        size='sm'
+        aria-expanded={expanded}
+        aria-controls={controls}
+        aria-label={file === undefined ? undefined : `${words} of ${file}`}
+        onClick={onToggle}
+        className='text-muted-foreground hover:text-foreground w-full'
+      >
+        <IconPlaceholder
+          lucide='ChevronDownIcon'
+          tabler='IconChevronDown'
+          hugeicons='ArrowDown01Icon'
+          phosphor='CaretDownIcon'
+          remixicon='RiArrowDownSLine'
+          aria-hidden
+          data-icon='inline-start'
+          className={cn(
+            'transition-[rotate] duration-(--motion-layout-duration) ease-(--motion-layout-easing) motion-reduce:transition-none',
+            expanded && 'rotate-180',
+          )}
+        />
+        {words}
+      </Button>
+    </div>
+  )
+}
+
 // The card code sits in, and its header: what the Code block and the Diff share.
 const codeCardClassName =
   'bg-card text-card-foreground flex min-w-0 flex-col overflow-clip rounded-(--surface-radius) border text-sm'
@@ -454,13 +513,16 @@ function CodeTitle({
           <span
             id={id}
             data-cut
-            dir='auto'
+            dir={title !== undefined ? undefined : 'auto'}
             className={cn(
               'min-w-0 flex-1 truncate text-xs',
-              title !== undefined ? 'font-mono' : 'text-muted-foreground font-medium',
+              // A file's path is cut from its start, so its name stays.
+              title !== undefined
+                ? 'text-end font-mono [direction:rtl] rtl:text-start'
+                : 'text-muted-foreground font-medium',
             )}
           >
-            {title ?? languageName(language)}
+            {title !== undefined ? <bdi dir='ltr'>{title}</bdi> : languageName(language)}
           </span>
         }
       />
@@ -469,6 +531,8 @@ function CodeTitle({
 }
 
 export {
+  CodeFoldButton,
+  collapses,
   CodeLine,
   CodeTitle,
   codeCardClassName,
