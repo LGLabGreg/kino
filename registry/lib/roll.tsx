@@ -1,6 +1,13 @@
 'use client'
 
-import { animateSize, sizeNow, withoutTransition } from '@/registry/lib/resize'
+import {
+  animateSize,
+  runningTransitions,
+  sizeNow,
+  startRun,
+  transitionsQuiet,
+  withoutTransition,
+} from '@/registry/lib/resize'
 import {
   type ComponentProps,
   type CSSProperties,
@@ -204,12 +211,17 @@ function spinTo(strip: HTMLElement, digit: number, trend: number) {
 
 const columnWidths = new WeakMap<Element, number>()
 
+/** What a column's width moves on: its grid track as it fills or empties, its width as its character changes width. */
+const COLUMN_SIZES = ['grid-template-columns', 'width']
+
 /**
  * Glides each column whose character became one of another width, such as K
  * to M or one currency sign to another, from its old width to its new one,
  * so what follows slides over rather than jumps. A column that fills or
- * empties glides on its own grid track instead. Kept outside the component:
- * the React Compiler drops a forced reflow written inside one.
+ * empties glides on its own grid track instead. Each column is marked
+ * `data-moving` while its width moves, the only time its character can be
+ * wider than it. Kept outside the component: the React Compiler drops a
+ * forced reflow written inside one.
  */
 function glideColumns(root: HTMLElement) {
   for (const column of root.querySelectorAll<HTMLElement>(':scope > [data-change]')) {
@@ -219,17 +231,23 @@ function glideColumns(root: HTMLElement) {
     const last = columnWidths.get(column)
     columnWidths.set(column, to)
     if (
-      column.dataset.change !== 'none' ||
-      last === undefined ||
-      Math.abs(to - last) < 0.5
+      column.dataset.change === 'none' &&
+      last !== undefined &&
+      Math.abs(to - last) >= 0.5
     ) {
-      continue
+      void animateSize(column, 'width', sizeNow(column, 'width', last), to).then(
+        (latest) => {
+          if (latest) column.style.width = ''
+        },
+      )
     }
-    void animateSize(column, 'width', sizeNow(column, 'width', last), to).then(
-      (latest) => {
-        if (latest) column.style.width = ''
-      },
-    )
+    if (runningTransitions(column, { property: COLUMN_SIZES }).length === 0) continue
+    // The run is kept on the sizer: one on the column would end the width glide's.
+    const latest = startRun(sizer)
+    column.dataset.moving = ''
+    void transitionsQuiet(column, { property: COLUMN_SIZES }).then(() => {
+      if (latest()) delete column.dataset.moving
+    })
   }
 }
 
@@ -293,6 +311,7 @@ function Roll({
     value,
     tail,
     rolled: false,
+    settled: false,
     ...restingColumns(value),
   }))
   if (state.value !== value || state.tail !== tail) {
@@ -300,6 +319,7 @@ function Roll({
       value,
       tail,
       rolled: true,
+      settled: false,
       ...rollColumns(state.columns, value, state.nextKey, {
         trend,
         typed,
@@ -313,8 +333,22 @@ function Roll({
     spin && digitOf(char) ? <RollDigit char={char} trend={trend} /> : char
   const root = useRef<HTMLSpanElement>(null)
   useLayoutEffect(() => {
-    if (root.current) glideColumns(root.current)
+    const element = root.current
+    if (!element) return
+    glideColumns(element)
+    if (!state.rolled || state.settled) return
+    // Once every move has landed, the starting styles go, so a roll shown
+    // again after it was hidden (a tab panel) doesn't play its arrival again.
+    let current = true
+    void transitionsQuiet(element, { subtree: true }).then(() => {
+      if (current) setState((now) => (now === state ? { ...now, settled: true } : now))
+    })
+    return () => {
+      current = false
+    }
   }, [state])
+  // Whether what last arrived is still on its way in.
+  const arriving = state.rolled && !state.settled
 
   return (
     // Digits read left to right in every language, so the row doesn't flip in RTL.
@@ -341,7 +375,7 @@ function Roll({
           const shown = column.chars[column.arriving]
           // What holds the column open: its character, or the one leaving while it closes.
           const sizer = shown || column.chars[(column.arriving + SLOTS - 1) % SLOTS]
-          const change = state.rolled
+          const change = arriving
             ? columnWidthChange(
                 column.chars[(column.arriving + SLOTS - 1) % SLOTS],
                 shown,
@@ -353,9 +387,11 @@ function Roll({
               data-change={change}
               className={cn(
                 // A column that fills or empties glides open or shut, so the rest slide over rather than jump.
-                // It clips at its sides, so a character in one still opening never shows over its neighbour.
+                // It clips at its sides only while it moves, so a character in one still opening never shows
+                // over its neighbour. At rest it doesn't: tight tracking puts a digit's ink at its box's edge,
+                // and a clip there cut the last pixel off where text renders a little wider, as on Windows.
                 // Its character fades as well, the way the room for it opens or closes.
-                'group/roll-column inline-grid [clip-path:inset(0_-0.04em)] transition-[grid-template-columns,width] duration-(--motion-layout-duration) ease-(--motion-layout-easing) motion-reduce:transition-none',
+                'group/roll-column inline-grid transition-[grid-template-columns,width] duration-(--motion-layout-duration) ease-(--motion-layout-easing) data-moving:[clip-path:inset(0_-0.04em)] motion-reduce:transition-none',
                 shown ? 'grid-cols-[1fr]' : 'grid-cols-[0fr]',
                 change === 'grow' && 'starting:grid-cols-[0fr]',
               )}
@@ -377,7 +413,7 @@ function Roll({
                     >
                       {draw(char)}
                     </span>
-                  ) : state.rolled ? (
+                  ) : arriving ? (
                     <span
                       key={column.keys[slot]}
                       className='absolute inset-y-0 start-0 transition-[translate,opacity] duration-(--motion-enter-duration) ease-(--motion-enter-easing) motion-safe:starting:translate-y-(--roll-from) group-data-[change=grow]/roll-column:starting:opacity-0 motion-reduce:starting:opacity-0'
@@ -385,7 +421,7 @@ function Roll({
                       {draw(char)}
                     </span>
                   ) : (
-                    // At rest on first paint: nothing moves until the value changes.
+                    // At rest, on first paint and once it has landed: nothing moves until the value changes.
                     <span key={column.keys[slot]} className='absolute inset-y-0 start-0'>
                       {draw(char)}
                     </span>
