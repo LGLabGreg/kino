@@ -20,6 +20,14 @@ import {
 import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
 import { useControllable } from '@/registry/lib/controllable'
 import { CutLines, CutTooltip, undescribed, useCut } from '@/registry/lib/cut'
+import {
+  type Dock,
+  dockBoxClassName,
+  dockGapClassName,
+  dockPanelClassName,
+  type DockSide,
+  useDock,
+} from '@/registry/lib/dock'
 import { GLIDE_GROUP_CLOSE_DELAY } from '@/registry/lib/glide'
 import {
   followPick,
@@ -29,11 +37,10 @@ import {
   rowHighlightClassName,
   rowTintClassName,
 } from '@/registry/lib/highlight'
-import { useAriaKeyshortcuts, useShortcut } from '@/registry/lib/keys'
+import { useAriaKeyshortcuts } from '@/registry/lib/keys'
 import { HOVER_DELAY } from '@/registry/lib/popup'
 import { markMounted, mergeRefs } from '@/registry/lib/refs'
 import { collapseClassName, transitionsSettled } from '@/registry/lib/resize'
-import { narrowerThan, useNarrowerThan } from '@/registry/lib/roomy'
 import { SwapTextTitleContext } from '@/registry/lib/swap'
 import { shortcuts } from '@ui-sdk/core/shortcuts'
 import { Button as ButtonPrimitive } from '@ui-sdk/react/button'
@@ -71,30 +78,12 @@ import { cn } from '@/lib/utils'
  * labels in place and nothing in a row moves. On a phone, it is a Drawer.
  */
 
-type SidebarSide = 'start' | 'end'
+type SidebarSide = DockSide
 
 /** Toggles the sidebar from anywhere on the page. */
 const SIDEBAR_SHORTCUT = 'mod+b'
 
-/** Under this width, in rem, the provider is a phone's screen: the sidebar is a Drawer. */
-const SHEET_BELOW_REM = 48
-
-interface SidebarContextValue {
-  /** Whether the sidebar is docked open beside the page, on a wide screen. */
-  open: boolean
-  setOpen: (open: boolean) => void
-  /** Whether the provider is as narrow as a phone, so the sidebar is a Drawer. */
-  sheet: boolean
-  sheetOpen: boolean
-  setSheetOpen: (open: boolean) => void
-  /** Opens or closes whichever the screen shows: the docked sidebar or the Drawer. */
-  toggle: () => void
-  /** The sidebar's id, for its triggers' `aria-controls`. */
-  id: string
-  shortcut: string | null
-}
-
-const SidebarContext = createContext<SidebarContextValue | null>(null)
+const SidebarContext = createContext<Dock | null>(null)
 
 function useSidebar() {
   const context = use(SidebarContext)
@@ -107,11 +96,6 @@ function useSidebar() {
  * rail, and `rail` once its edge has reached the rail's width.
  */
 const SurfaceContext = createContext({ collapsed: false, rail: false })
-
-/** Whether a provider `width` px wide, with `rem` px to a rem, is a phone's screen. */
-function showsSheet(width: number, rem: number) {
-  return narrowerThan(width, SHEET_BELOW_REM, rem)
-}
 
 /**
  * Holds whether the sidebar is open, and lays it out beside the page:
@@ -135,42 +119,20 @@ function SidebarProvider({
   /** The keys that toggle it from anywhere on the page, as ui-sdk writes them (`'mod+b'`), or null for none. */
   shortcut?: string | null
 }) {
-  const [open, setOpen] = useControllable(openProp, defaultOpen, onOpenChange)
   const [box, setBox] = useState<HTMLDivElement | null>(null)
-  // Before the first paint: the container query has already hidden the
-  // docked sidebar on a phone, and this only decides what its triggers open.
-  const sheet = useNarrowerThan(box, SHEET_BELOW_REM)
-  const [sheetOpen, setSheetOpen] = useState(false)
-  if (!sheet && sheetOpen) setSheetOpen(false)
-  const id = useId()
-
-  const toggle = () => {
-    if (sheet) setSheetOpen(!sheetOpen)
-    else setOpen(!open)
-  }
-
-  useShortcut(shortcut, toggle, box)
+  const dock = useDock({ open: openProp, defaultOpen, onOpenChange, shortcut, box })
   const boxRef = useMemo(() => mergeRefs(setBox, ref), [ref])
 
   return (
-    <SidebarContext
-      value={{
-        open,
-        setOpen,
-        sheet,
-        sheetOpen,
-        setSheetOpen,
-        toggle,
-        id,
-        shortcut,
-      }}
-    >
+    <SidebarContext value={dock}>
       <div
         ref={boxRef}
         data-slot='sidebar-provider'
-        data-state={open ? 'expanded' : 'collapsed'}
+        data-state={dock.open ? 'expanded' : 'collapsed'}
         className={cn(
-          '@container/sidebar-provider relative isolate flex h-dvh w-full min-w-0 overflow-hidden',
+          dockBoxClassName,
+          // Named for the parts a page lays out beside the sidebar too.
+          'h-dvh w-full [container-name:dock_sidebar-provider]',
           className,
         )}
         {...props}
@@ -1136,8 +1098,8 @@ function Sidebar({
         data-collapsible={collapsible}
         data-variant={variant}
         className={cn(
-          'hidden w-(--sidebar-width,16rem) shrink-0 transition-[width] duration-(--motion-layout-duration) ease-(--motion-layout-easing) data-[side=end]:order-last motion-reduce:transition-none @3xl/sidebar-provider:block',
-          'data-[collapsible=icon]:data-[state=collapsed]:w-(--sidebar-rail) data-[collapsible=offcanvas]:data-[state=collapsed]:w-0',
+          dockGapClassName,
+          '[--dock-width:var(--sidebar-width,16rem)] data-[collapsible=icon]:data-[state=collapsed]:w-(--sidebar-rail)',
           // Inset, out of sight: the page, a card, keeps the sidebar's gutter from the edge.
           'data-[variant=inset]:data-[collapsible=offcanvas]:data-[state=collapsed]:w-(--control-padding)',
           // An icon rail's edge is the gap's; an offcanvas panel draws its own.
@@ -1150,7 +1112,7 @@ function Sidebar({
           aria-hidden
           data-slot='sidebar-edge'
           data-side={side}
-          className='absolute inset-y-0 z-20 hidden w-2 data-[side=end]:end-(--sidebar-edge-inset,0px) data-[side=start]:start-0 @3xl/sidebar-provider:block'
+          className='absolute inset-y-0 z-20 hidden w-2 data-[side=end]:end-(--sidebar-edge-inset,0px) data-[side=start]:start-0 @3xl/dock:block'
           style={{
             ['--sidebar-edge-inset' as string]: `${peeking.scrollbar}px`,
           }}
@@ -1169,7 +1131,8 @@ function Sidebar({
         data-hidden={away ? '' : undefined}
         inert={hidden}
         className={cn(
-          'bg-sidebar absolute inset-y-0 z-30 hidden w-(--sidebar-width,16rem) @3xl/sidebar-provider:flex data-[side=end]:end-0 data-[side=start]:start-0',
+          dockPanelClassName,
+          'bg-sidebar [--dock-width:var(--sidebar-width,16rem)]',
           railVariable,
           // Icon: as wide as its gap, inside the gap's border, clipped to the moving edge.
           'data-[collapsible=icon]:w-[calc(var(--sidebar-width,16rem)-1px)] data-[collapsible=icon]:data-rail:w-[calc(var(--sidebar-rail)-1px)]',
@@ -1179,7 +1142,6 @@ function Sidebar({
           // Offcanvas: it draws its own edge, and moves with the page on `layout`; it peeks in on `enter` and away on `exit`. Inset, it draws one only while it peeks over the page.
           'data-[variant=sidebar]:data-[collapsible=offcanvas]:data-[side=end]:border-s data-[variant=sidebar]:data-[collapsible=offcanvas]:data-[side=start]:border-e data-peek:data-[side=end]:border-s data-peek:data-[side=start]:border-e',
           'data-[collapsible=offcanvas]:transition-[box-shadow,translate] data-[collapsible=offcanvas]:duration-(--motion-layout-duration) data-[collapsible=offcanvas]:ease-[var(--motion-layout-fade-easing),var(--motion-layout-easing)] data-[peek=closing]:duration-(--motion-exit-duration) data-[peek=closing]:ease-[var(--motion-exit-fade-easing),var(--motion-exit-easing)] data-[peek=open]:duration-(--motion-enter-duration) data-[peek=open]:ease-[var(--motion-enter-fade-easing),var(--motion-enter-easing)] data-peek:shadow-xl motion-reduce:data-[collapsible=offcanvas]:transition-[box-shadow]',
-          'data-hidden:data-[side=end]:translate-x-full data-hidden:data-[side=start]:-translate-x-full rtl:data-hidden:data-[side=end]:-translate-x-full rtl:data-hidden:data-[side=start]:translate-x-full',
           className,
         )}
         {...peeking.panel}
@@ -1420,7 +1382,6 @@ export {
   SidebarTrigger,
   useCloseSheet,
   useSidebar,
-  showsSheet,
   type SidebarCollapsible,
   type SidebarSide,
   type SidebarVariant,
