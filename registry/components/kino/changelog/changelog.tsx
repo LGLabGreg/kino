@@ -188,7 +188,7 @@ function Changelog({
                         <div className='flex min-w-0 items-start justify-between gap-3'>
                           <Release
                             id={releaseTitleId}
-                            className='min-w-0 text-2xl leading-tight font-semibold tracking-tight text-balance wrap-anywhere'
+                            className='min-w-0 text-2xl leading-tight font-medium tracking-tight text-balance wrap-anywhere'
                           >
                             <bdi>{release.title}</bdi>
                           </Release>

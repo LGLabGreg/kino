@@ -81,7 +81,7 @@ function FooterSignup({
           <div className='flex min-w-0 flex-col gap-2'>
             <Title
               id={titleId}
-              className='text-2xl leading-tight font-semibold tracking-tight text-balance'
+              className='text-2xl leading-tight font-medium tracking-tight text-balance'
             >
               <bdi>{title}</bdi>
             </Title>

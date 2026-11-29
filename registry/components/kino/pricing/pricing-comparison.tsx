@@ -158,7 +158,7 @@ function PricingComparison({
                 </span>
               ),
               TableHead,
-              'text-foreground h-auto pt-4 pb-2 align-bottom text-base font-semibold whitespace-normal border-b-0',
+              'text-foreground h-auto pt-4 pb-2 align-bottom text-base font-medium whitespace-normal border-b-0',
             )}
           </TableRow>
           <TableRow>
@@ -190,7 +190,7 @@ function PricingComparison({
             <TableRow>
               <TableHead
                 scope='rowgroup'
-                className='text-foreground h-auto pt-8 pb-3 align-bottom text-sm font-semibold whitespace-normal'
+                className='text-foreground h-auto pt-8 pb-3 align-bottom text-sm font-medium whitespace-normal'
               >
                 {group.name}
               </TableHead>

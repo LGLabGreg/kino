@@ -105,7 +105,7 @@ const weekNumberClassName =
 
 /** A day's box, shared by the day and the pill's copy of it, so each label sits on its twin. Each sits 1px in from its column, so days stand 2px apart across and down alike. */
 const dayLayout =
-  'relative m-px flex aspect-square min-w-0 items-center justify-center rounded-(--control-radius) text-sm tabular-nums select-none data-today:font-semibold'
+  'relative m-px flex aspect-square min-w-0 items-center justify-center rounded-(--control-radius) text-sm tabular-nums select-none data-today:font-medium'
 
 /**
  * A day's colours. Days of the months either side are quieter, an

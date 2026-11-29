@@ -181,7 +181,7 @@ function AuthEnd({
         <Heading
           data-autofocus=''
           tabIndex={-1}
-          className='text-base font-semibold focus:outline-hidden'
+          className='text-base font-medium focus:outline-hidden'
         >
           {title}
         </Heading>

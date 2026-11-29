@@ -684,7 +684,7 @@ function AppShellPageHeader({
       )}
     >
       <div className='flex min-w-0 flex-1 flex-col gap-1'>
-        <Heading className='text-xl font-semibold tracking-tight break-words'>
+        <Heading className='text-xl font-medium tracking-tight break-words'>
           {title}
         </Heading>
         {description ? (

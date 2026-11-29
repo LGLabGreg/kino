@@ -153,7 +153,7 @@ function Pricing({
           <div className='flex min-w-0 flex-col gap-4 bg-inherit'>
             <Subheading
               id={featuresId}
-              className='text-xl font-semibold tracking-tight @2xl:text-center'
+              className='text-xl font-medium tracking-tight @2xl:text-center'
             >
               {comparisonTitle}
             </Subheading>

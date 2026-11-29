@@ -138,7 +138,7 @@ function PlanPrice({
           locale={locale}
           format={moneyFormat(currency, amount, 'when-needed')}
           className={cn(
-            'text-foreground font-semibold tracking-tight',
+            'text-foreground font-medium tracking-tight',
             small ? 'text-2xl' : 'text-4xl',
           )}
         />

@@ -293,7 +293,7 @@ function SettingsPage({
           className='flex min-w-0 flex-col gap-(--surface-padding-lg)'
         >
           <div className='flex min-w-0 flex-col gap-1'>
-            <Heading className='text-2xl font-semibold tracking-tight'>{title}</Heading>
+            <Heading className='text-2xl font-medium tracking-tight'>{title}</Heading>
             {description ? (
               <p className='text-muted-foreground text-sm'>{description}</p>
             ) : null}
@@ -443,7 +443,7 @@ function SettingsSection({
       )}
     >
       <div className='flex min-w-0 flex-col gap-1'>
-        <Heading className='text-lg font-semibold tracking-tight'>{title}</Heading>
+        <Heading className='text-lg font-medium tracking-tight'>{title}</Heading>
         {description ? (
           <p className='text-muted-foreground text-sm'>{description}</p>
         ) : null}

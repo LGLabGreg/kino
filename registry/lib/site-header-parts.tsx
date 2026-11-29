@@ -397,7 +397,7 @@ function SiteHeaderPhoneMenu({
               </ButtonPrimitive>
               {shown && isSection(shown) ? (
                 <>
-                  <h3 className='px-(--control-padding) text-lg font-semibold'>
+                  <h3 className='px-(--control-padding) text-lg font-medium'>
                     {shown.label}
                   </h3>
                   <ul className='flex flex-col gap-1'>

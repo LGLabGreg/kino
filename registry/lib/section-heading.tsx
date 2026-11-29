@@ -64,7 +64,7 @@ function SectionHeading({
         <Title
           id={id}
           className={cn(
-            'text-3xl font-semibold tracking-tight text-balance @3xl:text-4xl',
+            'text-3xl font-medium tracking-tight text-balance @3xl:text-4xl',
             titleClassName,
           )}
         >

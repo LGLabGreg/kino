@@ -65,12 +65,12 @@ export type MarkdownCodeRenderer = (
 ) => ReactNode
 
 const headingClassName = {
-  1: 'mt-2 text-xl leading-7 font-semibold tracking-tight text-balance first:mt-0',
-  2: 'mt-2 text-lg leading-7 font-semibold tracking-tight text-balance first:mt-0',
-  3: 'mt-1 text-base font-semibold text-balance first:mt-0',
-  4: 'font-semibold',
-  5: 'font-semibold',
-  6: 'text-muted-foreground font-semibold',
+  1: 'mt-2 text-xl leading-7 font-medium tracking-tight text-balance first:mt-0',
+  2: 'mt-2 text-lg leading-7 font-medium tracking-tight text-balance first:mt-0',
+  3: 'mt-1 text-base font-medium text-balance first:mt-0',
+  4: 'font-medium',
+  5: 'font-medium',
+  6: 'text-muted-foreground font-medium',
 } as const
 
 // The ring's corner and the code's box are in `em`, so they follow the text's size in a heading as in a paragraph.

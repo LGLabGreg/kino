@@ -71,7 +71,7 @@ function FeatureWords({
     <div className={cn('flex min-w-0 flex-col gap-1.5', className)}>
       <Heading
         className={cn(
-          'font-semibold tracking-tight text-balance',
+          'font-medium tracking-tight text-balance',
           size === 'lead' ? 'text-xl @3xl/features:text-2xl' : 'text-base',
         )}
       >

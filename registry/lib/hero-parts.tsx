@@ -159,7 +159,7 @@ function HeroAnnouncement({
  * letters this large. The Hero's title and the Call to action's.
  */
 const displayTitleClassName =
-  'leading-[1.05] font-semibold tracking-[-0.035em] text-balance'
+  'leading-[1.05] font-medium tracking-[-0.035em] text-balance'
 
 /** The title's look: display type, larger as the hero widens. */
 const heroTitleClassName = cn(

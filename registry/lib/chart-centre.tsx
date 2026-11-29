@@ -30,7 +30,7 @@ function ChartCentreText({
 }) {
   // Sized to the hole, between the body text and the size of a page's figure.
   const size =
-    'text-[clamp(1rem,calc(var(--centre-hole)*0.2),1.875rem)] font-semibold tracking-tight'
+    'text-[clamp(1rem,calc(var(--centre-hole)*0.2),1.875rem)] font-medium tracking-tight'
   return (
     // As wide as most of the hole, so the text never reaches the ring.
     <div className='flex w-[calc(var(--centre-hole)*0.78)] min-w-0 flex-col items-center gap-0.5 text-center'>

@@ -347,7 +347,7 @@ function KpiFigure({ className, ...props }: ComponentProps<'div'>) {
 }
 
 // The colour comes from around it; the size stays the same across a row of KPIs.
-const kpiValueVariants = cva('leading-none font-semibold tracking-tight tabular-nums', {
+const kpiValueVariants = cva('leading-none font-medium tracking-tight tabular-nums', {
   variants: {
     size: {
       sm: 'text-xl',

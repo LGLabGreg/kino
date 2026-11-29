@@ -69,7 +69,7 @@ function SettingsChannel({
             {icon}
           </ItemMedia>
         ) : null}
-        <FieldLabel id={labelId} className='self-end pb-0.5 text-sm font-semibold'>
+        <FieldLabel id={labelId} className='self-end pb-0.5 text-sm font-medium'>
           {label}
         </FieldLabel>
         {description ? (

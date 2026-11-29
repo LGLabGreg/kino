@@ -198,7 +198,7 @@ const filterListItemClassName = cn(
 
 /** The marked part of a row's text, the part that matched what was typed. */
 const filterListMatchClassName =
-  'min-w-0 [&_mark]:bg-transparent [&_mark]:font-semibold [&_mark]:text-current'
+  'min-w-0 [&_mark]:bg-transparent [&_mark]:font-medium [&_mark]:text-current'
 
 /** How a query matches a row's text: from the start of a word, anywhere, or as ui-sdk's matchRanges reads it. */
 type MatchMode = Parameters<typeof matchRanges>[2]

@@ -196,7 +196,7 @@ const calendarChoices = definePrimitive({
 
 /** A choice's box, shared by its cell and the pill's copy of it. */
 const choiceLayout =
-  'relative flex h-(--control-height) items-center justify-center rounded-(--control-radius) text-sm tabular-nums select-none data-today:font-semibold'
+  'relative flex h-(--control-height) items-center justify-center rounded-(--control-radius) text-sm tabular-nums select-none data-today:font-medium'
 
 const choiceClassName = cn(
   choiceLayout,
