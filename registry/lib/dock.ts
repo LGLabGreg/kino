@@ -1,7 +1,8 @@
 import { useControllable } from '@/registry/lib/controllable'
-import { useShortcut } from '@/registry/lib/keys'
+import { useAriaKeyshortcuts, useShortcut } from '@/registry/lib/keys'
+import { markMounted, mergeRefs } from '@/registry/lib/refs'
 import { narrowerThan, useNarrowerThan } from '@/registry/lib/roomy'
-import { useId, useState } from 'react'
+import { type Ref, useId, useMemo, useState } from 'react'
 
 /*
  * A panel docked at one edge of a box, beside the page, which it pushes
@@ -75,9 +76,51 @@ function useDock({
   return { open, setOpen, sheet, sheetOpen, setSheetOpen, toggle, id, shortcut }
 }
 
-/** The box a dock sits in: a row, clipped, and the container its parts read. */
+/**
+ * What a button that opens and closes the dock spreads on itself: whether
+ * the panel it controls is open, docked or as a Drawer, its id, the
+ * shortcut as `aria-keyshortcuts`, `data-mounted` once it is on the page
+ * (so a look it learns on load lands with `not-data-mounted:transition-none`),
+ * and a press that toggles unless the caller's `onClick` prevented it.
+ */
+function useDockTrigger<Event extends { defaultPrevented: boolean }, Details>(
+  dock: Pick<Dock, 'open' | 'sheet' | 'sheetOpen' | 'toggle' | 'id' | 'shortcut'>,
+  {
+    onClick,
+    ref,
+  }: {
+    onClick: ((event: Event, details: Details) => void) | undefined
+    ref: Ref<HTMLButtonElement> | undefined
+  },
+) {
+  const ariaKeys = useAriaKeyshortcuts(dock.shortcut)
+  const triggerRef = useMemo(
+    () => mergeRefs<HTMLButtonElement>(markMounted, ariaKeys, ref),
+    [ariaKeys, ref],
+  )
+  return {
+    'aria-expanded': dock.sheet ? dock.sheetOpen : dock.open,
+    'aria-controls': dock.id,
+    ref: triggerRef,
+    onClick: (event: Event, details: Details) => {
+      onClick?.(event, details)
+      if (!event.defaultPrevented) dock.toggle()
+    },
+  }
+}
+
+/** The first button that controls the dock with this `id`, where focus goes back when the panel closes with focus inside. */
+function dockTrigger(id: string) {
+  return document.querySelector<HTMLElement>(`[aria-controls="${CSS.escape(id)}"]`)
+}
+
+/**
+ * The box a dock sits in: a row, clipped, and the container its parts read.
+ * It clips without scrolling, so focus moved into a panel still sliding in
+ * can't scroll the box to it, which would show the panel at once.
+ */
 const dockBoxClassName =
-  '@container relative isolate flex min-w-0 overflow-hidden [container-name:dock]'
+  '@container relative isolate flex min-w-0 overflow-clip [container-name:dock]'
 
 /**
  * The page's room for the panel, `--dock-width` wide while `data-state` is
@@ -95,4 +138,12 @@ const dockPanelClassName =
   'absolute inset-y-0 z-30 hidden w-(--dock-width,20rem) transition-[translate] duration-(--motion-layout-duration) ease-(--motion-layout-easing) data-[side=end]:end-0 data-[side=start]:start-0 motion-reduce:transition-none @3xl/dock:flex data-hidden:data-[side=end]:translate-x-full data-hidden:data-[side=start]:-translate-x-full rtl:data-hidden:data-[side=end]:-translate-x-full rtl:data-hidden:data-[side=start]:translate-x-full'
 
 export type { Dock, DockSide }
-export { dockBoxClassName, dockGapClassName, dockPanelClassName, showsSheet, useDock }
+export {
+  dockBoxClassName,
+  dockGapClassName,
+  dockPanelClassName,
+  dockTrigger,
+  showsSheet,
+  useDock,
+  useDockTrigger,
+}

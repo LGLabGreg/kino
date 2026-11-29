@@ -26,7 +26,9 @@ import {
   dockGapClassName,
   dockPanelClassName,
   type DockSide,
+  dockTrigger,
   useDock,
+  useDockTrigger,
 } from '@/registry/lib/dock'
 import { GLIDE_GROUP_CLOSE_DELAY } from '@/registry/lib/glide'
 import {
@@ -37,9 +39,8 @@ import {
   rowHighlightClassName,
   rowTintClassName,
 } from '@/registry/lib/highlight'
-import { useAriaKeyshortcuts } from '@/registry/lib/keys'
 import { HOVER_DELAY } from '@/registry/lib/popup'
-import { markMounted, mergeRefs } from '@/registry/lib/refs'
+import { mergeRefs } from '@/registry/lib/refs'
 import { collapseClassName, transitionsSettled } from '@/registry/lib/resize'
 import { SwapTextTitleContext } from '@/registry/lib/swap'
 import { shortcuts } from '@ui-sdk/core/shortcuts'
@@ -1192,8 +1193,7 @@ function usePeek({
     clearTimeout(openTimer.current)
     clearTimeout(closeTimer.current)
   }
-  const trigger = () =>
-    document.querySelector<HTMLElement>(`[aria-controls="${CSS.escape(id)}"]`)
+  const trigger = () => dockTrigger(id)
 
   const close = () => {
     clearTimers()
@@ -1307,10 +1307,9 @@ function SidebarTrigger({
   ref,
   ...props
 }: ComponentProps<typeof Button>) {
-  const { open, sheet, sheetOpen, toggle, id, shortcut } = useSidebar()
-  const ariaKeys = useAriaKeyshortcuts(shortcut)
-  const triggerRef = useMemo(() => mergeRefs(markMounted, ariaKeys, ref), [ariaKeys, ref])
-  const expanded = sheet ? sheetOpen : open
+  const dock = useSidebar()
+  const { open, sheet } = dock
+  const trigger = useDockTrigger(dock, { onClick, ref })
   const label = sheet ? 'Open sidebar' : open ? 'Collapse sidebar' : 'Expand sidebar'
   return (
     <Tooltip>
@@ -1321,18 +1320,12 @@ function SidebarTrigger({
             variant='ghost'
             size='icon-sm'
             aria-label={label}
-            aria-expanded={expanded}
-            aria-controls={id}
-            ref={triggerRef}
+            {...trigger}
             className={cn(
               // The page may load as wide as a phone's, which the provider learns only once it is measured: its expanded look lands at once, never fading on load.
               'text-muted-foreground not-data-mounted:transition-none',
               className,
             )}
-            onClick={(event, details) => {
-              onClick?.(event, details)
-              if (!event.defaultPrevented) toggle()
-            }}
             {...props}
           />
         }
@@ -1349,9 +1342,9 @@ function SidebarTrigger({
       </TooltipTrigger>
       <TooltipContent>
         {label}
-        {shortcut ? (
+        {dock.shortcut ? (
           <TooltipShortcut>
-            <KbdGroup keys={shortcut} />
+            <KbdGroup keys={dock.shortcut} />
           </TooltipShortcut>
         ) : null}
       </TooltipContent>
