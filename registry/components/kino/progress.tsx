@@ -42,7 +42,15 @@ type ProgressProps = ProgressRootProps & {
   'aria-label'?: string
   /** The label and value, in a row above the track. */
   children?: ReactNode
+  /**
+   * Draws the track as one segment for each entry, for work done in any
+   * order, such as a setup's tasks: `filled` for one done, `dimmed` for one
+   * set aside and `empty` for one to do. `value` is still what is read out.
+   */
+  segments?: readonly ProgressSegment[]
 }
+
+type ProgressSegment = 'filled' | 'dimmed' | 'empty'
 
 function Progress({
   className,
@@ -53,11 +61,13 @@ function Progress({
   variant = 'default',
   format,
   locale,
+  segments,
   ...props
 }: ProgressProps) {
   const percent = valuePercent(value ?? null, min, max)
-  // Live once it has started, until it ends or fails.
-  const running = percent > 0 && percent < 100 && variant === 'default'
+  // Live once it has started, until it ends or fails; segments are steps, never live.
+  const running =
+    percent > 0 && percent < 100 && variant === 'default' && segments === undefined
   return (
     <ProgressPrimitive
       data-variant={variant}
@@ -74,31 +84,53 @@ function Progress({
           {children}
         </div>
       ) : null}
-      <ProgressTrackPrimitive className={cn(trackClassName, 'overflow-hidden')}>
-        <ProgressIndicatorPrimitive
-          style={slidingFillStyle(percent)}
-          className={cn(
-            slidingFillClassName,
-            'data-[variant=destructive]:bg-destructive',
-          )}
-          data-variant={variant}
-        >
-          {/* Live while it runs: a sheen sweeps the fill. It pauses where it is and fades once the task ends. */}
+      {segments ? (
+        <ProgressTrackPrimitive data-segmented='' className='flex w-full gap-1'>
+          {segments.map((segment, index) => (
+            <span
+              // A segment is its place on the track.
+              // oxlint-disable-next-line react/no-array-index-key
+              key={index}
+              className={cn(trackClassName, 'min-w-0 flex-1 overflow-hidden')}
+            >
+              <span
+                data-segment={segment}
+                style={slidingFillStyle(segment === 'empty' ? 0 : 100)}
+                className={cn(
+                  slidingFillClassName,
+                  'data-[segment=dimmed]:bg-muted-foreground/35 forced-colors:data-[segment=dimmed]:bg-[GrayText]!',
+                )}
+              />
+            </span>
+          ))}
+        </ProgressTrackPrimitive>
+      ) : (
+        <ProgressTrackPrimitive className={cn(trackClassName, 'overflow-hidden')}>
+          <ProgressIndicatorPrimitive
+            style={slidingFillStyle(percent)}
+            className={cn(
+              slidingFillClassName,
+              'data-[variant=destructive]:bg-destructive',
+            )}
+            data-variant={variant}
+          >
+            {/* Live while it runs: a sheen sweeps the fill. It pauses where it is and fades once the task ends. */}
+            <span
+              aria-hidden
+              className='via-primary-foreground/35 pointer-events-none absolute inset-y-0 start-0 w-[30%] animate-[kino-progress-sheen_calc(var(--motion-layout-duration)*5)_linear_infinite] bg-linear-to-r from-transparent to-transparent opacity-0 transition-opacity duration-(--motion-exit-duration) ease-(--motion-exit-easing) [animation-play-state:paused] group-data-live/progress:opacity-100 group-data-live/progress:[animation-play-state:running] motion-reduce:hidden forced-colors:hidden rtl:bg-linear-to-l'
+            />
+          </ProgressIndicatorPrimitive>
+          {/* Unknown length: a piece of the fill slides across. It pauses where it is and fades as the real fill draws in. */}
           <span
             aria-hidden
-            className='via-primary-foreground/35 pointer-events-none absolute inset-y-0 start-0 w-[30%] animate-[kino-progress-sheen_calc(var(--motion-layout-duration)*5)_linear_infinite] bg-linear-to-r from-transparent to-transparent opacity-0 transition-opacity duration-(--motion-exit-duration) ease-(--motion-exit-easing) [animation-play-state:paused] group-data-live/progress:opacity-100 group-data-live/progress:[animation-play-state:running] motion-reduce:hidden forced-colors:hidden rtl:bg-linear-to-l'
+            data-slot='progress-indeterminate'
+            className={cn(
+              trackFillClassName,
+              'start-0 w-2/5 animate-[kino-progress-slide_calc(var(--motion-layout-duration)*4)_ease-in-out_infinite] rounded-full opacity-0 transition-opacity duration-(--motion-exit-duration) ease-(--motion-exit-easing) [animation-play-state:paused] group-data-indeterminate/progress:opacity-100 group-data-indeterminate/progress:duration-(--motion-enter-duration) group-data-indeterminate/progress:[animation-play-state:running] motion-reduce:w-full motion-reduce:animate-none motion-reduce:group-data-indeterminate/progress:animate-pulse',
+            )}
           />
-        </ProgressIndicatorPrimitive>
-        {/* Unknown length: a piece of the fill slides across. It pauses where it is and fades as the real fill draws in. */}
-        <span
-          aria-hidden
-          data-slot='progress-indeterminate'
-          className={cn(
-            trackFillClassName,
-            'start-0 w-2/5 animate-[kino-progress-slide_calc(var(--motion-layout-duration)*4)_ease-in-out_infinite] rounded-full opacity-0 transition-opacity duration-(--motion-exit-duration) ease-(--motion-exit-easing) [animation-play-state:paused] group-data-indeterminate/progress:opacity-100 group-data-indeterminate/progress:duration-(--motion-enter-duration) group-data-indeterminate/progress:[animation-play-state:running] motion-reduce:w-full motion-reduce:animate-none motion-reduce:group-data-indeterminate/progress:animate-pulse',
-          )}
-        />
-      </ProgressTrackPrimitive>
+        </ProgressTrackPrimitive>
+      )}
     </ProgressPrimitive>
   )
 }
@@ -243,3 +275,4 @@ function ProgressRing({
 }
 
 export { Progress, ProgressLabel, ProgressRing, ProgressValue }
+export type { ProgressSegment }
