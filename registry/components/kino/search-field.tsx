@@ -16,6 +16,7 @@ import { numberFormatter } from '@/registry/lib/number-format'
 import { markMounted, mergeRefs } from '@/registry/lib/refs'
 import { Roll } from '@/registry/lib/roll'
 import { Swap, swapIconClassName } from '@/registry/lib/swap'
+import { isComposing } from '@ui-sdk/core'
 import { createInputController } from '@ui-sdk/react/input'
 import { cva, type VariantProps } from 'class-variance-authority'
 import {
@@ -179,14 +180,18 @@ function SearchField({
         }}
         onKeyDown={(event: InputEvent<'onKeyDown'>) => {
           onKeyDown?.(event)
+          // ui-sdk's own Escape needs its Clear part, which unmounts at once
+          // and so can't fade out as the button here does.
           // With text, Escape empties the field and stops there, so the dialog
           // or popover around it stays open; with none it closes them as usual.
           // The browser's own clear on Escape is held back, since it lets the
           // key carry on and one press would do both.
-          // The input's own value, since a form's reset empties it without a word.
           if (
             event.key !== 'Escape' ||
             event.defaultPrevented ||
+            // An Escape that ends an input method's text belongs to it.
+            isComposing(event) ||
+            // The input's own value, since a form's reset empties it without a word.
             event.currentTarget.value === '' ||
             !editable
           )

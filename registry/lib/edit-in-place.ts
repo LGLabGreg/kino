@@ -4,6 +4,7 @@ import {
   createInlineEdit,
   definePrimitive,
   type InlineEditReason,
+  isComposing,
 } from '@ui-sdk/core'
 
 /*
@@ -132,7 +133,7 @@ const editInPlace = definePrimitive({
       on: {
         // Escape puts the text back from anywhere in the field, its buttons included; only the field closes, not a dialog it sits in.
         keydown: (event, { api, store }) => {
-          if (!store.get().session || event.key !== 'Escape' || event.isComposing) return
+          if (!store.get().session || event.key !== 'Escape' || isComposing(event)) return
           event.preventDefault()
           event.stopPropagation()
           api.cancel()
@@ -159,7 +160,7 @@ const editInPlace = definePrimitive({
       on: {
         keydown: (event, { api }) => {
           // Enter that picks a word in an input method editor isn't a save, and a held Enter would open the field it just closed.
-          if (event.key !== 'Enter' || event.isComposing) return
+          if (event.key !== 'Enter' || isComposing(event)) return
           event.preventDefault()
           if (!event.repeat) api.edit.end('enter-key', event)
         },
