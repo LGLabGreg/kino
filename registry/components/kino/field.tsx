@@ -455,8 +455,12 @@ function trackMessageHeight(message: HTMLElement) {
   let width = field.offsetWidth
   const sizes = new ResizeObserver(() => {
     if (field.offsetWidth === width) return
+    const laidOut = width > 0
     width = field.offsetWidth
-    measure()
+    // A field laid out for the first time, such as one that skipped layout off screen
+    // (`content-visibility: auto`), takes its height at once: there was nothing to move from.
+    if (laidOut) measure()
+    else withoutTransition(message, measure)
   })
   sizes.observe(field)
   return () => {
