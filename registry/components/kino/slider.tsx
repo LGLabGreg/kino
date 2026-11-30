@@ -130,8 +130,12 @@ type SliderProps<Value extends number | number[]> = Omit<
   'orientation' | 'format' | 'className' | 'children'
 > & {
   className?: string
-  /** How the value is written, in its thumb's number and in `SliderValue`. */
-  format?: Intl.NumberFormatOptions
+  /**
+   * How the value is written, in its thumb's number and in `SliderValue`:
+   * number format options, or a function of the value, such as a stop's
+   * label on a scale that isn't even (`100+`).
+   */
+  format?: Intl.NumberFormatOptions | ((value: number) => string)
   /** What a screen reader hears for a value, from its written form; the written form by default. */
   getAriaValueText?: (formatted: string, value: number) => string
   /** Names the thumb at `index` of a range, such as "Lowest price". */
@@ -167,8 +171,12 @@ function Slider<Value extends number | number[]>({
   const labelId = useId()
   const [hasLabel, setHasLabel] = useState(false)
   const [reveal, send] = useReducer(revealStep, HIDDEN)
-  const formatter = numberFormatter(locale, format)
-  const display = useCallback((next: number) => formatter.format(next), [formatter])
+  const formatter = numberFormatter(locale, typeof format === 'function' ? {} : format)
+  const display = useCallback(
+    (next: number) =>
+      typeof format === 'function' ? format(next) : formatter.format(next),
+    [format, formatter],
+  )
   const context = useMemo(
     () => ({ labelId, labelled: setHasLabel, display }),
     [labelId, display],

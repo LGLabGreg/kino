@@ -16,6 +16,7 @@ import type {
   PricingPlan,
 } from '@/registry/components/kino/pricing/pricing-model'
 import {
+  type BillingChangeDetails,
   PlanAction,
   PlanFeatures,
   PlanPrice,
@@ -48,7 +49,7 @@ interface PricingProps extends Omit<ComponentProps<'section'>, 'title' | 'childr
   features?: PricingFeatureGroup[]
   billing?: PricingBilling
   defaultBilling?: PricingBilling
-  onBillingChange?: (billing: PricingBilling) => void
+  onBillingChange?: (billing: PricingBilling, details: BillingChangeDetails) => void
   /** The plan the comparison shows in a column as narrow as a phone. */
   plan?: string
   /** The plan picked at first: the one with a `badge`, unless you give another. */
@@ -94,7 +95,7 @@ function Pricing({
   ...props
 }: PricingProps) {
   const recommended = plans.find((plan) => plan.badge)?.value
-  const [billing, setBilling] = useControllable(
+  const [billing, setBilling] = useControllable<PricingBilling, [BillingChangeDetails]>(
     billingProp,
     defaultBilling,
     onBillingChange,
@@ -111,17 +112,14 @@ function Pricing({
   const context: PricingContextValue = {
     plans,
     billing,
-    setBilling: (next) => {
-      setBilling(next)
+    setBilling: (next, details) => {
+      setBilling(next, details)
       // The prices change out of sight of a screen reader, which hears only the switch.
       announce(`Prices are now billed ${next}`)
     },
-    plan,
-    setPlan,
     current,
     locale,
     currency,
-    heading,
     onChoose,
   }
 
@@ -161,6 +159,8 @@ function Pricing({
               groups={features}
               labelledBy={featuresId}
               band={recommended}
+              plan={plan}
+              onPlanChange={setPlan}
             />
           </div>
         ) : null}

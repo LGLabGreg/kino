@@ -17,7 +17,7 @@ import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
 import { formatAmount, moneyFormat } from '@/registry/lib/money'
 import type { SectionHeadingLevel } from '@/registry/lib/section-heading'
 import { Swap } from '@/registry/lib/swap'
-import { createContext, type MouseEvent, use } from 'react'
+import { type ComponentProps, createContext, type MouseEvent, use } from 'react'
 
 import { cn } from '@/lib/utils'
 
@@ -37,18 +37,18 @@ interface PricingChoice {
 interface PricingContextValue {
   plans: PricingPlan[]
   billing: PricingBilling
-  setBilling: (billing: PricingBilling) => void
-  /** The plan the comparison shows in a column as narrow as a phone. */
-  plan: string
-  setPlan: (plan: string) => void
+  setBilling: (billing: PricingBilling, details: BillingChangeDetails) => void
   /** The plan the person is on, if they are signed in. */
   current?: string
   locale: Intl.LocalesArgument
   currency: string
-  /** The level of the block's title; plans and the comparison take the next. */
-  heading: PricingHeading
   onChoose?: (choice: PricingChoice, event: MouseEvent<HTMLElement>) => void
 }
+
+/** What a change of billing comes with: the Segmented control's change details. */
+type BillingChangeDetails = Parameters<
+  NonNullable<ComponentProps<typeof SegmentedControl>['onValueChange']>
+>[1]
 
 const PricingContext = createContext<PricingContextValue | null>(null)
 
@@ -66,7 +66,7 @@ function PricingBillingSwitch({ className }: { className?: string }) {
     <SegmentedControl
       aria-label='Billing period'
       value={billing}
-      onValueChange={(next) => setBilling(next as PricingBilling)}
+      onValueChange={(next, details) => setBilling(next as PricingBilling, details)}
       className={className}
     >
       <SegmentedControlItem value='monthly'>Monthly</SegmentedControlItem>
@@ -169,8 +169,10 @@ function PlanAction({
   emphasis,
   size = 'default',
   className,
-}: {
-  plan: PricingPlan
+  onClick,
+  ...props
+}: Omit<ComponentProps<'a'>, 'href' | 'children' | 'className'> & {
+  plan: Pick<PricingPlan, 'value' | 'action'>
   /** The plan you recommend, in the primary colour; the rest are outlined. */
   emphasis: boolean
   size?: 'default' | 'sm'
@@ -187,8 +189,12 @@ function PlanAction({
   return (
     // A link in a Button's look, as it goes to another page.
     <a
+      {...props}
       href={plan.action.href}
-      onClick={(event) => onChoose?.({ plan: plan.value, billing }, event)}
+      onClick={(event) => {
+        onClick?.(event)
+        onChoose?.({ plan: plan.value, billing }, event)
+      }}
       className={cn(
         buttonVariants({ variant: emphasis ? 'default' : 'outline', size }),
         'w-full',
@@ -213,7 +219,13 @@ const CheckMark = (props: { className?: string }) => (
 )
 
 /** What the plan is for, a line each, under the line that leads them. */
-function PlanFeatures({ plan, className }: { plan: PricingPlan; className?: string }) {
+function PlanFeatures({
+  plan,
+  className,
+}: {
+  plan: Pick<PricingPlan, 'featuresTitle' | 'features'>
+  className?: string
+}) {
   return (
     <div className={cn('flex min-w-0 flex-col gap-3 text-sm', className)}>
       {plan.featuresTitle ? <p className='font-medium'>{plan.featuresTitle}</p> : null}
@@ -269,6 +281,7 @@ export {
   PricingBillingSwitch,
   PricingContext,
   usePricing,
+  type BillingChangeDetails,
   type PricingChoice,
   type PricingContextValue,
   type PricingHeading,

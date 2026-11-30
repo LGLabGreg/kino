@@ -58,6 +58,8 @@ function PricingComparison({
   groups,
   labelledBy,
   band,
+  plan: picked,
+  onPlanChange: setPlan,
   className,
 }: {
   groups: PricingFeatureGroup[]
@@ -65,9 +67,12 @@ function PricingComparison({
   labelledBy: string
   /** The plan whose column is marked, and whose button is in the primary colour. */
   band?: string
+  /** The plan it shows in a column as narrow as a phone. */
+  plan: string
+  onPlanChange: (plan: string) => void
   className?: string
 }) {
-  const { plans, plan: picked, setPlan } = usePricing()
+  const { plans } = usePricing()
   const pickedPlan = plans.find((plan) => plan.value === picked) ?? plans[0]
   // The picked column's values slide the way the plans run, to a later plan or back.
   const [seen, setSeen] = useState<{ plan: string; slide: 1 | -1 }>({
