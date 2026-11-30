@@ -49,6 +49,13 @@ interface BeamLayout {
   at: Record<string, BeamPoint>
 }
 
+/**
+ * A beam's shape: `level` leaves and arrives level, bending halfway, as a
+ * diagram's lines do; `arc` bows up, more the further apart its ends are, as
+ * a route drawn on a map does.
+ */
+type BeamCurve = 'level' | 'arc'
+
 /** Which way data travels a beam: from `from` to `to`, back, or both ways. */
 type BeamFlow = 'forward' | 'back' | 'both'
 
@@ -77,6 +84,7 @@ const PULSE_HEAD = 0.05
 function BeamField({
   layout,
   links,
+  curve = 'level',
   lit = [],
   pulses = {},
   className,
@@ -86,6 +94,7 @@ function BeamField({
 }: ComponentProps<'div'> & {
   layout: BeamLayout
   links: BeamLink[]
+  curve?: BeamCurve
   /** The beams brought forward, by `id`, such as the one whose node is hovered. */
   lit?: string[]
   /** A count for each beam, by `id`: each time one goes up, a pulse runs along that beam. */
@@ -104,6 +113,7 @@ function BeamField({
   }, [ref])
 
   const phase = beamsPhase(offScreen, seen)
+  const drawn = drawScale(layout.width)
 
   const sent = useRef(pulses)
   useEffect(() => {
@@ -128,13 +138,19 @@ function BeamField({
       <svg
         ref={beams}
         aria-hidden
-        viewBox={`0 0 ${layout.width} ${layout.height}`}
+        viewBox={`0 0 ${layout.width * drawn} ${layout.height * drawn}`}
         preserveAspectRatio='none'
-        // The layout's `x` runs from the start edge, so right to left draws the picture mirrored.
-        className='pointer-events-none absolute inset-0 size-full overflow-visible rtl:-scale-x-100'
+        // The layout's `x` runs from the start edge, so right to left draws the picture mirrored: by the
+        // element's own direction, as `BeamSpot`'s `inset-inline-start` reads it, so a map held left to
+        // right inside a right-to-left page stays the right way round.
+        className='pointer-events-none absolute inset-0 size-full overflow-visible [&:dir(rtl)]:-scale-x-100'
       >
         {links.map((link, index) => {
-          const d = beamPath(spotOf(layout, link.from), spotOf(layout, link.to))
+          const shape = curve === 'arc' ? arcPath : beamPath
+          const d = shape(
+            scaledBy(spotOf(layout, link.from), drawn),
+            scaledBy(spotOf(layout, link.to), drawn),
+          )
           const on = lit.includes(link.id)
           return (
             <g key={link.id} data-beam={link.id}>
@@ -142,10 +158,9 @@ function BeamField({
                 d={d}
                 pathLength={1}
                 data-lit={on ? '' : undefined}
-                // Each beam starts a quarter of `draw` after the one before it.
                 style={
                   {
-                    '--beam-delay': `calc(var(--motion-draw-duration) * ${index * 0.25})`,
+                    '--beam-delay': `calc(var(--motion-draw-duration) * ${drawDelay(index, links.length)})`,
                   } as CSSProperties
                 }
                 className={beamClassName}
@@ -162,13 +177,15 @@ function BeamField({
 }
 
 /**
- * A beam: a hairline that follows the line colour, darker while it is lit.
+ * A beam: a hairline in `--beam-line`, the line colour unless the picture
+ * sets its own, such as a map whose land is darker than a line, and in
+ * `--beam-line-lit`, darker, while it is lit.
  * It is dashed as long as itself, so moving the dash draws it: undrawn while
  * the field waits to be seen, and drawn in on `draw`, each beam a share of
  * the role later than the one before, once it is.
  */
 const beamClassName = cn(
-  'fill-none stroke-border [stroke-width:1.5] [vector-effect:non-scaling-stroke] [stroke-dasharray:1] [stroke-dashoffset:0] data-lit:stroke-muted-foreground/60 forced-colors:stroke-[CanvasText] forced-colors:data-lit:stroke-[Highlight]',
+  'fill-none stroke-(--beam-line,var(--border)) [stroke-width:1.5] [vector-effect:non-scaling-stroke] [stroke-dasharray:1] [stroke-dashoffset:0] data-lit:stroke-(--beam-line-lit,color-mix(in_oklab,var(--muted-foreground)_60%,transparent)) forced-colors:stroke-[CanvasText] forced-colors:data-lit:stroke-[Highlight]',
   '[transition:stroke_var(--motion-enter-duration)_var(--motion-enter-fade-easing)]',
   'group-data-[phase=waiting]/beams:[stroke-dashoffset:1]',
   'group-data-[phase=drawing]/beams:[transition:stroke_var(--motion-enter-duration)_var(--motion-enter-fade-easing),stroke-dashoffset_var(--motion-draw-duration)_var(--motion-draw-easing)_var(--beam-delay)] motion-reduce:group-data-[phase=drawing]/beams:[transition:stroke_var(--motion-enter-duration)_var(--motion-enter-fade-easing)]',
@@ -259,7 +276,7 @@ function BeamSpot({
         'data-slot': 'beam-spot',
         style: { ...spotPlace(layout, node), ...style },
         className: cn(
-          'absolute -translate-x-1/2 -translate-y-1/2 rtl:translate-x-1/2',
+          'absolute -translate-x-1/2 -translate-y-1/2 [&:dir(rtl)]:translate-x-1/2',
           className,
         ),
       },
@@ -267,6 +284,24 @@ function BeamSpot({
     ),
     render,
   )
+}
+
+/**
+ * How wide the beams' drawing is, at the least, in its own units. A beam
+ * keeps a hairline's width as the field scales, and Chromium then measures
+ * its dashes in the drawing's units, not the screen's: shown wider than its
+ * units, a beam would draw only part of its length, and a pulse would stop
+ * short. Drawn this wide, no page shows it wider.
+ */
+const DRAWN_WIDTH = 2400
+
+/** What the beams' drawing scales the layout by, so it is at least `DRAWN_WIDTH` units wide. */
+function drawScale(width: number): number {
+  return Math.max(1, Math.ceil(DRAWN_WIDTH / width))
+}
+
+function scaledBy(point: BeamPoint, scale: number): BeamPoint {
+  return { x: point.x * scale, y: point.y * scale }
 }
 
 /** Node `node`'s point, or a thrown error naming it, since a beam to nowhere is a mistake in the layout. */
@@ -302,6 +337,40 @@ function beamPath(from: BeamPoint, to: BeamPoint): string {
   return `M${at(from)} C${at(c1)} ${at(c2)} ${at(to)}`
 }
 
+/** How far an arc bows, as a share of the distance between its ends. */
+const ARC_BOW = 0.22
+
+/** How long the beams take to start drawing in, from the first to the last, in `draw` durations. */
+const DRAW_SPAN = 1.75
+
+/**
+ * When beam `index` of `count` starts drawing in, in `draw` durations: a
+ * quarter of one after the one before, or less when there are so many that
+ * they would take longer than `DRAW_SPAN` to start, so a map of fifty lines
+ * draws in as quickly as a hub of eight.
+ */
+function drawDelay(index: number, count: number): number {
+  return round(index * Math.min(0.25, DRAW_SPAN / Math.max(1, count - 1)))
+}
+
+/**
+ * A beam from `from` to `to` that bows up, away from the line between them,
+ * by `ARC_BOW` of their distance, as a route drawn on a map does.
+ */
+function arcPath(from: BeamPoint, to: BeamPoint): string {
+  const dx = to.x - from.x
+  const dy = to.y - from.y
+  const distance = Math.hypot(dx, dy)
+  // The normal to the line that points up the field; a line straight up and down bows towards its start edge.
+  const sign = dx > 0 ? -1 : 1
+  const control = {
+    x: (from.x + to.x) / 2 + ((sign * -dy) / distance || 0) * distance * ARC_BOW,
+    y: (from.y + to.y) / 2 + ((sign * dx) / distance || 0) * distance * ARC_BOW,
+  }
+  const at = (point: BeamPoint) => `${round(point.x)} ${round(point.y)}`
+  return `M${at(from)} Q${at(control)} ${at(to)}`
+}
+
 /**
  * A pulse's dash and where it runs, as dash offsets along a beam whose
  * length is 1: the tail from just before the start to just past the end
@@ -334,6 +403,7 @@ function round(value: number): number {
 }
 
 export {
+  type BeamCurve,
   type BeamFlow,
   BeamField,
   type BeamLayout,
@@ -341,4 +411,4 @@ export {
   type BeamPoint,
   BeamSpot,
 }
-export { beamPath, beamsPhase, pulseDash, spotPlace }
+export { arcPath, beamPath, beamsPhase, drawDelay, drawScale, pulseDash, spotPlace }
