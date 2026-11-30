@@ -283,7 +283,7 @@ function KindIcon({ kind }: { kind: ChangeKind }) {
           phosphor='WarningIcon'
           remixicon='RiAlertLine'
           aria-hidden
-          className='text-warning'
+          className='text-warning-foreground'
         />
       )
     case 'new':

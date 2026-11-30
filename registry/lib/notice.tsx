@@ -51,7 +51,7 @@ const NOTICE_INLINE_ICONS: Record<NoticeType, ReactNode> = {
       hugeicons='Alert02Icon'
       phosphor='WarningIcon'
       remixicon='RiAlertLine'
-      className='text-warning'
+      className='text-warning-foreground'
       aria-hidden
     />
   ),
