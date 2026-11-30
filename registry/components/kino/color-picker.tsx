@@ -17,6 +17,7 @@ import {
 } from '@/registry/components/kino/select'
 import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
 import { choicePressHandlers } from '@/registry/lib/choice'
+import { swatchClassName } from '@/registry/lib/swatch'
 import { thumbDotClassName, trackDirClassName } from '@/registry/lib/track'
 import {
   type Color,
@@ -724,15 +725,10 @@ interface ColorPreset {
 const swatchesClassName =
   'grid grid-cols-[repeat(auto-fill,var(--control-height-xs))] justify-between gap-2'
 
-/** The ring a picked swatch takes, 2px out from it, and the press it shares with a Radio. */
+/** A preset's square, on the swatch lib's press, focus and picked ring. */
 const swatchItemClassName = cn(
-  'group/swatch relative inline-grid size-(--control-height-xs) shrink-0 place-items-center rounded-(--control-radius-xs) *:col-start-1 *:row-start-1',
-  'transition-[scale] duration-(--motion-press-duration) ease-(--motion-press-easing) active:duration-[calc(var(--motion-press-duration)*0.4)] data-pressing:duration-[calc(var(--motion-press-duration)*0.4)] motion-safe:active:scale-(--motion-press-scale) motion-safe:data-pressing:scale-(--motion-press-scale)',
-  // Focus draws outside the picked ring, so the swatch picked and focused still shows it.
-  'focus-visible:outline-ring focus-visible:outline-2 focus-visible:outline-offset-4 forced-colors:focus-visible:outline-[Highlight]',
-  // The ring sits 2px out, 2px thick: its corner is the swatch's plus 4px (arbitrary, to follow it).
-  'after:border-foreground after:pointer-events-none after:absolute after:-inset-1 after:rounded-[calc(var(--control-radius-xs)+4px)] after:border-2 after:opacity-0 after:transition-[opacity,scale] after:duration-(--motion-press-duration) after:ease-(--motion-press-easing) motion-safe:after:scale-95 data-[selected]:after:opacity-100 motion-safe:data-[selected]:after:scale-100 aria-pressed:after:opacity-100 motion-safe:aria-pressed:after:scale-100',
-  'data-disabled:pointer-events-none data-disabled:opacity-50',
+  swatchClassName,
+  'size-(--control-height-xs) rounded-(--control-radius-xs) after:rounded-[calc(var(--control-radius-xs)+4px)]',
 )
 
 /** A swatch's tick: in, while it's the colour. */
