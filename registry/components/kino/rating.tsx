@@ -7,6 +7,7 @@ import {
   Rating as RatingPrimitive,
   RatingItem as RatingItemPrimitive,
 } from '@ui-sdk/react/rating'
+import { cva } from 'class-variance-authority'
 import {
   type ComponentProps,
   type CSSProperties,
@@ -26,6 +27,8 @@ type RatingProps = Omit<
   className?: string
   /** `0.5` lets a person pick half a star. */
   step?: 0.5 | 1
+  /** `sm` fits a read-only score to a line of small text, where its stars are no targets. */
+  size?: 'default' | 'sm'
 }
 
 const defaultValueLabel = (value: number, max: number) => `${value} out of ${max} stars`
@@ -34,11 +37,22 @@ const defaultValueLabel = (value: number, max: number) => `${value} out of ${max
 // is what the pointer aims at: a whole star is one target, and with half steps
 // the half it lands on picks the score, as a slider's track does. In a column
 // narrower than the row, the cells share it and the stars shrink to fit.
-const rootClassName =
-  'group/rating relative inline-flex w-[calc(var(--rating-max)*var(--control-height-xs))] max-w-full [--rating-star:1.25rem]'
+const ratingVariants = cva(
+  'group/rating relative inline-flex w-[calc(var(--rating-max)*var(--rating-cell))] max-w-full',
+  {
+    variants: {
+      size: {
+        default: '[--rating-cell:var(--control-height-xs)] [--rating-star:1.25rem]',
+        // A line of text-sm is 1.25rem: the stars sit on it.
+        sm: '[--rating-cell:1.25rem] [--rating-star:1rem]',
+      },
+    },
+    defaultVariants: { size: 'default' },
+  },
+)
 
 const cellClassName =
-  'relative flex h-(--control-height-xs) min-w-0 flex-1 items-center justify-center'
+  'relative flex h-(--rating-cell) min-w-0 flex-1 items-center justify-center'
 
 const starClassName =
   'flex size-full items-center justify-center [&_svg]:h-(--rating-star) [&_svg]:w-[min(var(--rating-star),100%)]'
@@ -153,6 +167,7 @@ function Rating({
   max = 5,
   getValueLabel = defaultValueLabel,
   readOnly,
+  size,
   style,
   render,
   onPointerLeave,
@@ -186,7 +201,7 @@ function Rating({
           }) as CSSProperties
         }
         className={cn(
-          rootClassName,
+          ratingVariants({ size }),
           !readOnly &&
             'data-disabled:pointer-events-none data-disabled:opacity-50 forced-colors:aria-invalid:outline-2 forced-colors:aria-invalid:outline-dashed',
           className,

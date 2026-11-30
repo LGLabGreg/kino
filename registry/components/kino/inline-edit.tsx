@@ -88,7 +88,7 @@ const inlineEditBoxVariants = cva(
  * it, the text is the size of what surrounds it, such as a heading.
  */
 const textClassName =
-  'min-h-(--control-height) w-full min-w-0 px-(--control-padding) max-md:text-[max(1rem,1em)]'
+  'min-h-(--field-height) w-full min-w-0 px-(--control-padding) max-md:text-[max(1rem,1em)]'
 
 /*
  * Actions' pencil sits at the box's end, where Save and Cancel arrive. It
