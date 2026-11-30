@@ -1,6 +1,6 @@
 'use client'
 
-import { IconTile } from '@/registry/components/kino/icon-tile'
+import { IconTile, iconTileShapeClassName } from '@/registry/components/kino/icon-tile'
 import { flowItemClassName, useFlow } from '@/registry/lib/flow'
 import { markMounted, mergeRefs } from '@/registry/lib/refs'
 import {
@@ -23,7 +23,19 @@ import {
   TimelineTime as TimelineTimePrimitive,
   TimelineTitle as TimelineTitlePrimitive,
 } from '@ui-sdk/react/timeline'
-import { type ComponentProps, createContext, type ReactNode, use, useMemo } from 'react'
+import {
+  Children,
+  Fragment,
+  type ComponentProps,
+  createContext,
+  type CSSProperties,
+  isValidElement,
+  type ReactElement,
+  type ReactNode,
+  use,
+  useMemo,
+  useState,
+} from 'react'
 
 import { cn } from '@/lib/utils'
 
@@ -49,6 +61,18 @@ import { cn } from '@/lib/utils'
  * The `split` variant centres the rail, with what happened on one side and
  * an aside on the other (a date, a version, a quarter); in a box narrower
  * than 28rem it goes back to a rail at the start, the aside above the title.
+ *
+ * The `track` variant reads as where something is on its way, such as an
+ * order: from 42rem the steps sit across a thick bar, each over its title,
+ * and below that they run down the page on the same bar. A
+ * `TimelineProgress` in it is a marker half way along the bar out of the
+ * `current` step, or on the last step once that is current, with the bar
+ * filled up to it; across, it carries a caption above it, and down, it is a
+ * row of its own between the steps. The steps behind the marker read as
+ * done, the current one included. Without one, the bar fills to the current
+ * step. When the current step moves on, the bar
+ * fills on to the marker's new place on `draw` while the marker travels with
+ * it, and each step it passes changes as the bar reaches it.
  */
 
 type TimelineStatus = StepStatus
@@ -56,31 +80,165 @@ type TimelineStatus = StepStatus
 /** The status of the event around it, which its title reads out. */
 const StatusContext = createContext<TimelineStatus | undefined>(undefined)
 
+/** A track's layout for its steps: how long each step's mark waits to light, by its index, where the marker is, and what it says. */
+interface Track {
+  waitOf: (index: number) => number
+  /** The current step, which the marker follows, or -1 with no marker. */
+  current: number
+  onLast: boolean
+  label: ReactNode
+}
+
+const TrackContext = createContext<Track | null>(null)
+
+/** Which drawing of a track's marker a `TimelineProgress` is: the row down the page, or the caption and the marker on the bar across it. */
+const ProgressPart = createContext<'row' | 'caption' | 'marker'>('row')
+
+/** An event's place among the timeline's events, from 0, which a track reads. */
+const IndexContext = createContext(-1)
+
+/**
+ * Where a track's marker sits, in steps from the first: half way past the
+ * current step `after`, on the last step when that is current, and -1 with
+ * no current step.
+ */
+function trackAt(after: number, count: number): number {
+  if (after < 0 || count < 1) return -1
+  return after >= count - 1 ? count - 1 : after + 0.5
+}
+
+/** How far the `draw` spring has carried a track's bar when it is half way, as a share of the role's duration: it covers most of its way early and settles slowly. */
+const TRACK_ARRIVAL = 0.2
+
+/**
+ * How long a track's step waits to change, as a share of the `draw` role's
+ * duration, when the bar moves from `from` to `to` (in steps): until the bar
+ * reaches it, or going back, leaves it. A step the bar doesn't pass waits for
+ * nothing.
+ */
+function trackWait(step: number, from: number, to: number): number {
+  const low = Math.min(from, to)
+  const high = Math.max(from, to)
+  if (from === to || step <= low || step > high) return 0
+  return (Math.abs(step - from) / (high - low)) * 2 * TRACK_ARRIVAL
+}
+
+/** A track's custom properties: its steps' count, the half step its bar is clear of at each end, and the share of the bar filled. */
+function trackStyle(at: number, count: number): CSSProperties {
+  return {
+    '--track-count': Math.max(1, count),
+    '--track-start': 0.5 / Math.max(1, count),
+    '--track-at': count > 1 ? Math.max(0, at) / (count - 1) : 0,
+  } as CSSProperties
+}
+
+/** The children with the fragments among them opened, each with a key that holds across renders. */
+function flatChildren(children: ReactNode, prefix = ''): [ReactNode, string][] {
+  return Children.toArray(children).flatMap((child, index): [ReactNode, string][] => {
+    const key = `${prefix}${isValidElement(child) && child.key !== null ? child.key : index}`
+    return isValidElement<{ children?: ReactNode }>(child) && child.type === Fragment
+      ? flatChildren(child.props.children, `${key}/`)
+      : [[child, key]]
+  })
+}
+
 /**
  * `className` is for the list itself, as `<ol>`'s; `containerClassName` for
  * the box around it, which follows the list's height as events come and go.
- * Name it with `aria-label` or `aria-labelledby`.
+ * Name it with `aria-label` or `aria-labelledby`. A track reads its steps and
+ * its `TimelineProgress` from its children, so they sit straight inside it or
+ * in a fragment there.
  */
 function Timeline({
   className,
   containerClassName,
   variant = 'default',
   ref,
+  children,
+  style,
   ...props
-}: Omit<ComponentProps<typeof TimelinePrimitive>, 'className'> & {
+}: Omit<ComponentProps<typeof TimelinePrimitive>, 'className' | 'children' | 'style'> & {
   className?: string
   containerClassName?: string
+  children?: ReactNode
+  style?: CSSProperties
   /**
    * `split` puts each event's `TimelineAside` on the other side of a centred
-   * rail. It fills its parent's width, so it doesn't sit in a box that sizes
-   * to its content.
+   * rail, and `track` lays the steps across a bar, with a `TimelineProgress`
+   * marker if it has one. Both fill their parent's width, so they don't sit
+   * in a box that sizes to its content.
    */
-  variant?: 'default' | 'split'
+  variant?: 'default' | 'split' | 'track'
 }) {
   const { frame, row } = useFlow<HTMLDivElement, HTMLDivElement>(
-    '[data-slot=timeline-item]',
+    '[data-slot=timeline-item], [data-slot=timeline-progress]',
   )
   const listRef = useMemo(() => mergeRefs(row, markMounted, ref), [row, ref])
+  const track = variant === 'track'
+
+  // A track counts its steps, and the marker's place among them, as it
+  // renders, so it is drawn where it belongs from the first paint.
+  let count = 0
+  let current = -1
+  let lastDone = -1
+  let progress: ReactElement<TimelineProgressProps> | null = null
+  const items: ReactNode[] = []
+  for (const [child, key] of flatChildren(children)) {
+    if (isValidElement<TimelineProgressProps>(child) && child.type === TimelineProgress) {
+      progress = child
+      continue
+    }
+    if (
+      !isValidElement<{ status?: TimelineStatus }>(child) ||
+      child.type !== TimelineItem
+    ) {
+      items.push(<Fragment key={key}>{child}</Fragment>)
+      continue
+    }
+    if (child.props.status === 'current') current = count
+    if (child.props.status === 'complete') lastDone = count
+    items.push(
+      <IndexContext key={key} value={count}>
+        {child}
+      </IndexContext>,
+    )
+    count += 1
+  }
+  const marked = track && progress !== null && current >= 0
+  // With no marker, the bar fills to the current step, or the last one done.
+  const at = marked ? trackAt(current, count) : current >= 0 ? current : lastDone
+  // Where the bar last moved from, so each step it passes changes as the bar reaches it.
+  const [move, setMove] = useState({ from: at, to: at })
+  if (move.to !== at) setMove({ from: move.to, to: at })
+  const label = progress?.props.label
+  const trackValue = useMemo<Track>(
+    () => ({
+      waitOf: (index) => trackWait(index, move.from, move.to),
+      current: marked ? current : -1,
+      onLast: at === count - 1,
+      label,
+    }),
+    [move, marked, current, at, count, label],
+  )
+  // Down the page, the marker is a row placed after the current step by
+  // `order`, so no step moves in the page when it moves on, which would cut
+  // the step's own change short; the empty span, put in again each time it
+  // moves, has the flow glide the row and the steps to their new places.
+  // Across, it is drawn on the bar, which is the list's last child.
+  const list = track
+    ? [
+        ...items,
+        // On the last step there is no room between steps for it, so the
+        // step's own mark says where things are, and it comes back as new.
+        marked && at < count - 1 ? (
+          <ProgressPart key='progress-row' value='row'>
+            {progress}
+          </ProgressPart>
+        ) : null,
+        <span key={`moved-${current}`} hidden />,
+        <TrackBar key='track-bar' progress={marked ? progress : null} />,
+      ]
+    : items
   return (
     <div
       ref={frame}
@@ -90,19 +248,27 @@ function Timeline({
         'bg-inherit [overflow-clip-margin:0.25rem] overflow-clip transition-[height] duration-(--motion-layout-duration) ease-(--motion-layout-easing) motion-reduce:transition-none',
         // Split reads its own width, so it fills its parent's: in a flex
         // box, a container sized by its content would have none.
-        variant === 'split' && '@container/timeline w-full',
+        (variant === 'split' || track) && '@container/timeline w-full',
         containerClassName,
       )}
     >
       <TimelinePrimitive
         ref={listRef}
         data-variant={variant}
+        data-marked={marked ? '' : undefined}
+        style={track ? { ...trackStyle(at, count), ...style } : style}
         className={cn(
           'group/timeline group/flow relative isolate flex flex-col gap-(--timeline-gap) bg-inherit [--timeline-gap:var(--surface-gap)] [--timeline-marker:var(--control-height-xs)]',
+          // Across, each step takes an equal column, the marker's row above
+          // them. Down, the marker's tile sets the rail's width.
+          track &&
+            '[--timeline-marker:var(--control-height)] @2xl/timeline:grid @2xl/timeline:grid-cols-[repeat(var(--track-count),minmax(0,1fr))] @2xl/timeline:gap-0',
           className,
         )}
         {...props}
-      />
+      >
+        <TrackContext value={track ? trackValue : null}>{list}</TrackContext>
+      </TimelinePrimitive>
     </div>
   )
 }
@@ -126,6 +292,8 @@ function TimelineItem({
   children?: ReactNode
   status?: TimelineStatus
 }) {
+  const track = use(TrackContext)
+  const index = use(IndexContext)
   return (
     <TimelineItemPrimitive
       // ui-sdk knows the three steps of a process; an error and a skipped step are ours.
@@ -135,6 +303,11 @@ function TimelineItem({
           : undefined
       }
       data-status={status}
+      style={
+        track
+          ? ({ '--stop-wait': track.waitOf(index), order: index * 2 } as CSSProperties)
+          : undefined
+      }
       className={cn(
         // ui-sdk makes the events one tab stop that the arrow keys move along.
         'rounded-(--control-radius-sm) focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-hidden',
@@ -147,14 +320,24 @@ function TimelineItem({
         // events that leave.
         // A current step after another lights once the line reaching it looks
         // arrived, halfway through `draw` (the step lib's STEP_ARRIVAL).
-        'motion-safe:[[data-slot=timeline-item]~&[data-status=current]]:[--step-wait:calc(var(--motion-draw-duration)*0.5)]',
+        track
+          ? // A step on a track lights as the bar reaches it.
+            'motion-safe:[--step-wait:calc(var(--motion-draw-duration)*var(--stop-wait))]'
+          : 'motion-safe:[[data-slot=timeline-item]~&[data-status=current]]:[--step-wait:calc(var(--motion-draw-duration)*0.5)]',
         '[--timeline-line:1] [&:not(:has(~[data-slot=timeline-item]:not([data-leaving])))]:[--timeline-line:0]',
+        // Across, its mark sits over its title and time, centred in its column.
+        track &&
+          '@2xl/timeline:row-start-2 @2xl/timeline:flex @2xl/timeline:flex-col @2xl/timeline:items-center @2xl/timeline:gap-(--control-padding) @2xl/timeline:px-(--control-padding) @2xl/timeline:text-center',
         className,
       )}
       {...props}
     >
       <StatusContext value={status}>{children}</StatusContext>
-      <TimelineLine />
+      {/* The marker's caption is hidden from a screen reader, so the step it follows reads it. */}
+      {track && track.current === index && track.label ? (
+        <span className='sr-only'>{track.label}</span>
+      ) : null}
+      {track ? <TrackLine /> : <TimelineLine />}
     </TimelineItemPrimitive>
   )
 }
@@ -182,6 +365,141 @@ function TimelineLine() {
   )
 }
 
+/** A track's bar, thick and rounded, under the step marks, which cut it with the colour of the page. */
+const trackBarClassName =
+  'bg-foreground/8 dark:bg-foreground/12 rounded-full forced-colors:bg-[GrayText]!'
+
+/**
+ * A track's bar from a step down to the next, below 42rem: from the middle of
+ * its mark to the middle of the next, filled once the step is behind the
+ * marker, or done when there is no marker. Across, the bar is `TrackBar`.
+ */
+function TrackLine() {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        trackBarClassName,
+        'absolute start-[calc(var(--timeline-marker)/2)] top-[calc(var(--timeline-marker)/2)] -bottom-[calc(var(--timeline-gap)+var(--timeline-marker)/2)] w-1.5 origin-top -translate-x-1/2 scale-y-(--timeline-line) overflow-clip rounded-none transition-[scale] duration-(--motion-draw-duration) ease-(--motion-draw-easing) motion-reduce:transition-none rtl:translate-x-1/2 @2xl/timeline:hidden',
+      )}
+    >
+      <span
+        className={cn(
+          stepLineFillClassName,
+          'origin-top scale-y-0 group-data-[status=complete]/timeline-item:scale-y-100 group-data-marked/timeline:group-data-[status=current]/timeline-item:scale-y-100',
+        )}
+      />
+    </span>
+  )
+}
+
+/**
+ * A track's bar across, from the first step's middle to the last's, filled up
+ * to the marker, or to the current step with no marker, with the marker and
+ * its caption when the track has a `TimelineProgress`. Hidden below 42rem,
+ * where each step draws its own piece (`TrackLine`).
+ */
+function TrackBar({ progress }: { progress: ReactNode }) {
+  return (
+    <div
+      aria-hidden
+      className='col-span-full row-start-1 mx-[calc(var(--track-start)*100%)] hidden @2xl/timeline:block'
+    >
+      {progress ? <ProgressPart value='caption'>{progress}</ProgressPart> : null}
+      {/* No height of its own: the bar sits behind the steps' marks in the row below. */}
+      <div className='relative'>
+        <span
+          className={cn(
+            trackBarClassName,
+            'absolute inset-x-0 top-[calc(var(--timeline-marker)/2)] -z-10 h-1.5 -translate-y-1/2',
+          )}
+        />
+        {/* Below the steps even while they glide, when each is a layer of its own. */}
+        <span className='bg-primary absolute inset-x-0 top-[calc(var(--timeline-marker)/2)] -z-10 h-1.5 -translate-y-1/2 rounded-full [clip-path:inset(0_calc((1-var(--track-at))*100%)_0_0_round_9999px)] transition-[clip-path] duration-(--motion-draw-duration) ease-(--motion-draw-easing) motion-reduce:transition-none rtl:[clip-path:inset(0_0_0_calc((1-var(--track-at))*100%)_round_9999px)] forced-colors:bg-[Highlight]' />
+        {progress ? <ProgressPart value='marker'>{progress}</ProgressPart> : null}
+      </div>
+    </div>
+  )
+}
+
+/** The marker's travel along the bar across, as a share of its width. */
+const trackTravelClassName =
+  'translate-x-[calc(var(--track-at)*100%)] transition-[translate] duration-(--motion-draw-duration) ease-(--motion-draw-easing) motion-reduce:transition-none rtl:-translate-x-[calc(var(--track-at)*100%)]'
+
+interface TimelineProgressProps {
+  /** What last happened: above the marker across, beside it down the page, and read with the current step. */
+  label?: ReactNode
+  /** The marker, such as a solid Icon tile. */
+  children: ReactNode
+  /** On the marker's row down the page, and on its caption across. */
+  className?: string
+}
+
+/**
+ * A track's marker, anywhere among its steps: half way along the bar out of
+ * the `current` step, or on it when it is the last, the bar filled up to it.
+ * The steps behind it read as done, the current one included. The timeline
+ * draws it twice, as a row down the page and on the bar across it, which
+ * both hide from a screen reader: the current step says where things are,
+ * and reads the label.
+ */
+function TimelineProgress({ label, children, className }: TimelineProgressProps) {
+  const track = use(TrackContext)
+  const part = use(ProgressPart)
+  if (!track) return null
+  if (part === 'row')
+    return (
+      <div
+        aria-hidden
+        data-slot='timeline-progress'
+        style={{ order: track.current * 2 + 1 }}
+        className={cn(
+          'relative grid grid-cols-[var(--timeline-marker)_minmax(0,1fr)] items-center gap-x-(--control-padding) @2xl/timeline:hidden',
+          flowItemClassName,
+          className,
+        )}
+      >
+        <span
+          className={cn(
+            trackBarClassName,
+            'absolute start-[calc(var(--timeline-marker)/2)] top-1/2 -bottom-[calc(var(--timeline-gap)+var(--timeline-marker)/2)] w-1.5 -translate-x-1/2 rounded-none rtl:translate-x-1/2',
+          )}
+        />
+        <span className='relative flex justify-center'>{children}</span>
+        <span className='text-xs font-medium'>{label}</span>
+      </div>
+    )
+  if (part === 'caption')
+    return (
+      <div className={cn('flex pb-(--control-padding)', trackTravelClassName)}>
+        <span
+          className={cn(
+            'flex w-max max-w-48 -translate-x-1/2 justify-center text-center text-xs font-medium text-balance transition-opacity duration-(--motion-enter-duration) ease-(--motion-enter-fade-easing) rtl:translate-x-1/2',
+            (track.onLast || !label) &&
+              'opacity-0 duration-(--motion-exit-duration) ease-(--motion-exit-fade-easing)',
+            className,
+          )}
+        >
+          {/* A space keeps the row's height while there is nothing to say. */}
+          {label || ' '}
+        </span>
+      </div>
+    )
+  // The marker travels the bar's whole width with the fill, over the steps' marks in the row below.
+  return (
+    <span
+      className={cn(
+        'absolute inset-x-0 top-[calc(var(--timeline-marker)/2)] z-20 h-0',
+        trackTravelClassName,
+      )}
+    >
+      <span className='absolute start-0 top-0 -translate-x-1/2 -translate-y-1/2 rtl:translate-x-1/2'>
+        {children}
+      </span>
+    </span>
+  )
+}
+
 /**
  * The event's mark on the rail: an icon or an avatar given as its children, in
  * an Icon tile the rail's width coloured by its status, or with no children
@@ -199,6 +517,9 @@ function TimelineMarker({
 }) {
   const plain = children === undefined || children === null || children === false
   const status = use(StatusContext)
+  const track = use(TrackContext)
+  // Behind a track's marker, the current step is done too.
+  const shown = status === 'current' && track && track.current >= 0 ? 'complete' : status
   const entrance = 'motion-safe:group-data-mounted/timeline:starting:scale-95'
   return (
     <TimelineMarkerPrimitive
@@ -208,7 +529,25 @@ function TimelineMarker({
       )}
       {...props}
     >
-      {plain ? (
+      {track ? (
+        // On a track its tint sits on the colour of the page, over the bar.
+        <span
+          data-status={shown}
+          className={cn(
+            'group/step bg-background ring-background flex @2xl/timeline:ring-4 forced-colors:ring-[Canvas]',
+            iconTileShapeClassName,
+            '[--icon-tile-size:var(--control-height-xs)]',
+          )}
+        >
+          <StepMark status={shown} className={entrance}>
+            {plain ? (
+              <span className='size-1.5 rounded-full bg-current forced-colors:bg-[CanvasText]' />
+            ) : (
+              children
+            )}
+          </StepMark>
+        </span>
+      ) : plain ? (
         <StepMark status={status} className={entrance}>
           <span className='size-1.5 rounded-full bg-current forced-colors:bg-[CanvasText]' />
         </StepMark>
@@ -258,6 +597,7 @@ function TimelineHeader({
   render,
   ...props
 }: Omit<PartProps<'div'>, 'className'> & { className?: string }) {
+  const track = use(TrackContext)
   return renderElement(
     'div',
     mergeProps(
@@ -265,6 +605,9 @@ function TimelineHeader({
         'data-slot': 'timeline-header',
         className: cn(
           'flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 py-[calc((var(--timeline-marker)-1.25rem)/2)]',
+          // Across a track, the time sits under the title.
+          track &&
+            '@2xl/timeline:flex-col @2xl/timeline:items-center @2xl/timeline:gap-0.5 @2xl/timeline:py-0',
           className,
         ),
       },
@@ -369,7 +712,9 @@ export {
   TimelineHeader,
   TimelineItem,
   TimelineMarker,
+  TimelineProgress,
   TimelineTime,
   TimelineTitle,
 }
+export { trackAt, trackWait }
 export type { TimelineStatus }

@@ -885,6 +885,22 @@ export function wallClock(instant: string | number, timeZone?: string): string {
   return `${today(timeZone, time)}T${currentTime(timeZone, time)}`
 }
 
+/**
+ * The instant `timeZone`'s wall clock reads as `dateTime` (`yyyy-mm-ddTHH:mm`):
+ * 10:00 on 3 December in Los Angeles is 18:00 UTC. A time the clock skips
+ * when it goes forward lands an hour on; one it reads twice when it goes
+ * back is the second.
+ */
+export function zonedInstant(dateTime: string, timeZone?: string): number {
+  const wanted = instant(dateTime)
+  // The zone's offset at a guess, then again at the answer, which differs
+  // from the guess only across a change of the clocks.
+  let at = wanted
+  for (let pass = 0; pass < 2; pass++)
+    at = wanted - (instant(wallClock(at, timeZone)) - at)
+  return at
+}
+
 const relativeFormats = new Map<string, Intl.RelativeTimeFormat>()
 
 /** Words for a time before or after now, as `locale` writes them, made once each. */
@@ -921,6 +937,17 @@ export function dayHeading(date: string, now: string, locale?: string): string {
     month: 'short',
     ...(date.slice(0, 4) === now.slice(0, 4) ? {} : { year: 'numeric' }),
   })
+}
+
+/**
+ * A day near `now` as a sentence writes it (both `yyyy-mm-dd`): yesterday,
+ * today or tomorrow in `locale`'s words, and null for any other day, which
+ * reads better as its date.
+ */
+export function nearDay(date: string, now: string, locale?: string): string | null {
+  const ahead = -daysBetween(date, now)
+  if (Math.abs(ahead) > 1) return null
+  return relativeFormatter(locale, 'long').format(ahead, 'day')
 }
 
 /**
