@@ -91,16 +91,30 @@ export function followEdges(
   // Read when the box is laid out again or a `dir` changes, never on a scroll,
   // where a style read would restyle the page each frame.
   let rtl = getComputedStyle(scroller).direction === 'rtl'
+  // Read once a frame, after whatever else moves the scroll in it, such as a thread
+  // that follows its end: a fade that shows and goes again within the frame
+  // restyles everything inside the scroller twice for nothing.
+  let frame = 0
+  const later = () => {
+    if (frame === 0)
+      frame = requestAnimationFrame(() => {
+        frame = 0
+        update()
+      })
+  }
   const reread = () => {
     rtl = getComputedStyle(scroller).direction === 'rtl'
-    update()
+    later()
   }
   const update = () => {
+    // Every read before any write, which would make the next read lay the page out again.
+    const width = scroller.clientWidth
+    const scrollTop = scroller.scrollTop
     const { left, right, top, bottom } = boxEdgeFades(
       {
         scrollLeft: scroller.scrollLeft,
-        scrollTop: scroller.scrollTop,
-        maxX: scroller.scrollWidth - scroller.clientWidth,
+        scrollTop,
+        maxX: scroller.scrollWidth - width,
         maxY: scroller.scrollHeight - scroller.clientHeight,
       },
       rtl,
@@ -109,8 +123,8 @@ export function followEdges(
     write(`${name}-right`, `${right}px`)
     write(`${name}-top`, `${top}px`)
     write(`${name}-bottom`, `${bottom}px`)
-    write('--scroller-width', `${scroller.clientWidth}px`)
-    scroller.toggleAttribute('data-scrolled', scroller.scrollTop > 0)
+    write('--scroller-width', `${width}px`)
+    scroller.toggleAttribute('data-scrolled', scrollTop > 0)
     // Which sides hide content past them, for what is pinned to that side to draw an edge.
     scroller.toggleAttribute('data-edge-start', (rtl ? right : left) > 0)
     scroller.toggleAttribute('data-edge-end', (rtl ? left : right) > 0)
@@ -118,7 +132,7 @@ export function followEdges(
     write(`${name}-end`, `${rtl ? left : right}px`)
   }
   update()
-  scroller.addEventListener('scroll', update, { passive: true })
+  scroller.addEventListener('scroll', later, { passive: true })
   const resized = new ResizeObserver(reread)
   resized.observe(scroller)
   if (content) resized.observe(content)
@@ -129,7 +143,8 @@ export function followEdges(
     subtree: true,
   })
   return () => {
-    scroller.removeEventListener('scroll', update)
+    scroller.removeEventListener('scroll', later)
+    cancelAnimationFrame(frame)
     resized.disconnect()
     turned.disconnect()
   }

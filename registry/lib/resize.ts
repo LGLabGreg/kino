@@ -434,9 +434,11 @@ export function markResizing(element: HTMLElement | null) {
  * fading out on `exit` and in as it opens: the Accordion's and a
  * collapsible's. Set `--collapse-height` to the height ui-sdk gives it
  * (`--accordion-panel-height`, `--collapsible-panel-height`), and clip it.
+ * With `data-instant` it opens, closes and grows at once, for a panel the app
+ * moves on its own, such as a run's rows as the run starts and ends.
  */
 export const collapseClassName =
-  'h-(--collapse-height) transition-[height] duration-(--motion-layout-duration) ease-(--motion-layout-easing) *:transition-opacity *:duration-(--motion-enter-duration) *:ease-(--motion-enter-easing) data-ending-style:h-0 data-ending-style:*:opacity-0 data-ending-style:*:duration-(--motion-exit-duration) data-ending-style:*:ease-(--motion-exit-easing) data-starting-style:h-0 data-starting-style:*:opacity-0 motion-reduce:transition-none'
+  'h-(--collapse-height) transition-[height] duration-(--motion-layout-duration) ease-(--motion-layout-easing) *:transition-opacity *:duration-(--motion-enter-duration) *:ease-(--motion-enter-easing) data-ending-style:h-0 data-ending-style:*:opacity-0 data-ending-style:*:duration-(--motion-exit-duration) data-ending-style:*:ease-(--motion-exit-easing) data-starting-style:h-0 data-starting-style:*:opacity-0 data-instant:transition-none data-instant:*:transition-none motion-reduce:transition-none'
 
 /** Whether two lists of widths differ anywhere by half a pixel or more, or in length. */
 export function widthsChanged(from: readonly number[], to: readonly number[]): boolean {

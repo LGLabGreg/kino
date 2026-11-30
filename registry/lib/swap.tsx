@@ -210,12 +210,14 @@ function useSettled(
   }, [ref, pending])
 }
 
-// A buyer's `--swap-scale`, `--swap-blur` and `--swap-roll`, on the box or
-// anything above it, win over the defaults each kind of box keeps in
-// `--swap-default-*`. With reduced motion nothing travels, so what leaves goes
-// at once: two contents never fade over each other in one place.
+// What changes only fades, with no scale or blur, so a swap costs one layer's
+// opacity (Greg, 2026-11-30: lighter to draw, in Firefox most). A buyer's
+// `--swap-roll`, on the box or anything above it, wins over the default each
+// kind of box keeps in `--swap-default-roll`. With reduced motion nothing
+// travels, so what leaves goes at once: two contents never fade over each
+// other in one place.
 const swapItemMotion =
-  'transition-[opacity,scale,filter,translate] duration-(--motion-enter-duration) ease-(--motion-enter-easing) data-[phase=out]:scale-(--swap-scale,var(--swap-default-scale)) data-[phase=out]:opacity-0 data-[phase=out]:blur-(--swap-blur,2px) data-[phase=out]:duration-(--motion-exit-duration) data-[phase=out]:ease-(--motion-exit-easing) data-fresh:starting:scale-(--swap-scale,var(--swap-default-scale)) data-fresh:starting:opacity-0 data-fresh:starting:blur-(--swap-blur,2px) motion-reduce:[--swap-blur:0px] motion-reduce:[--swap-scale:1] motion-reduce:data-[phase=out]:transition-none'
+  'transition-[opacity,translate] duration-(--motion-enter-duration) ease-(--motion-enter-easing) data-[phase=out]:opacity-0 data-[phase=out]:duration-(--motion-exit-duration) data-[phase=out]:ease-(--motion-exit-easing) data-fresh:starting:opacity-0 motion-reduce:data-[phase=out]:transition-none'
 
 // What arrives waits for a fifth of the exit, so two labels never read at once.
 // Under reduced motion what leaves goes at once, so there is nothing to wait for.
@@ -382,14 +384,13 @@ function heldParts(children: ReactNode, wrap: boolean) {
 // button at Balanced), so a small button's icon never leaves it empty. Outside
 // a button it is a share of the control height.
 const swapIconClassName =
-  'shrink-0 overflow-x-clip [--swap-default-roll:calc(var(--button-height,var(--control-height))*0.55)] [--swap-default-scale:0.8]'
+  'shrink-0 overflow-x-clip [--swap-default-roll:calc(var(--button-height,var(--control-height))*0.55)]'
 
 /**
  * A box whose content changes. When the children change (see `contentKey`),
  * the old ones fade out, the new ones fade in, and the box's width follows.
  * Content that comes back while it leaves turns round from where it is.
- * `--swap-scale` and `--swap-blur` set how far what changes shrinks and blurs,
- * `--swap-roll` how far it rolls with `roll` and `--swap-slide` how far it
+ * What changes fades, with no scale or blur. `--swap-roll` sets how far it rolls with `roll` and `--swap-slide` how far it
  * slides with `slide` and `--swap-zoom` how far it scales with `zoom`, on the box or anything above it; `--swap-gap` is the space between its parts.
  */
 function Swap({
@@ -402,7 +403,8 @@ function Swap({
   id: idProp,
   className,
   fill = false,
-  block = false,
+  block: blockProp = false,
+  dock = false,
   wait = false,
 }: {
   children?: ReactNode
@@ -443,11 +445,20 @@ function Swap({
    */
   block?: boolean
   /**
+   * Holds a block that sits on the bottom edge of what holds it, such as a
+   * chat's composer: the box takes the new content's height at once, what
+   * leaves stays on the bottom edge, and what arrives rises or settles the
+   * difference with a transform on `layout`. What sits above it, whose room
+   * changes, is laid out once rather than on every frame of a height's move.
+   */
+  dock?: boolean
+  /**
    * Holds what arrives until what leaves has mostly gone, sliding or not,
    * for content too large to read over itself, such as a form's steps.
    */
   wait?: boolean
 }) {
+  const block = blockProp || dock
   const ref = useRef<HTMLSpanElement>(null)
   const refs = useMemo(() => mergeRefs(ref, markMounted), [])
   const id = idProp ?? contentKey(children)
@@ -516,6 +527,25 @@ function Swap({
       { properties: ['height'] },
     )
     if (Math.abs(to - from) < 0.5) return
+    if (dock) {
+      // The box is at its new height: the new content starts where the old top edge was, and moves the rest on the compositor.
+      const content = element.querySelector<HTMLElement>(
+        ':scope > [data-phase=in] > [data-slot=swap-content]',
+      )
+      if (!content) return
+      withoutTransition(content, () => {
+        content.style.transform = `translateY(${to - from}px)`
+        content.getBoundingClientRect()
+      })
+      content.style.transform = ''
+      // Clipped while it moves, so the content below the box's edge never makes what holds it scroll.
+      const move = String(Number(element.dataset.docking ?? 0) + 1)
+      element.dataset.docking = move
+      void transitionsSettled(content, { property: 'transform' }).then(() => {
+        if (element.dataset.docking === move) delete element.dataset.docking
+      })
+      return
+    }
     // Clipped only while the height moves, so what leaves never shows past
     // the box as it shrinks, and a focus ring at its edge stays whole at rest.
     element.dataset.resizingHeight = ''
@@ -524,7 +554,7 @@ function Swap({
       element.style.height = ''
       delete element.dataset.resizingHeight
     })
-  }, [id, lastHeight, block])
+  }, [id, lastHeight, block, dock])
 
   return (
     <span
@@ -539,12 +569,16 @@ function Swap({
         // button's icon in a moving label) never takes its parent's.
         '[--swap-shrink:initial] [--swap-width:initial]',
         fill ? 'flex w-full' : 'inline-flex',
-        block
+        block && !dock
           ? 'transition-[width,height] duration-(--motion-layout-duration) ease-(--motion-layout-easing) data-resizing-height:overflow-y-clip motion-reduce:transition-none'
           : 'transition-[width] duration-(--motion-layout-duration) ease-(--motion-layout-easing) motion-reduce:transition-none',
-        // A block sits at the top, as what leaves it does, while the height moves.
-        block ? 'items-start' : 'items-center',
-        'relative min-w-0 [--swap-default-roll:0.75em] [--swap-default-scale:0.97] [--swap-default-slide:1rem]',
+        // A block sits at the top, as what leaves it does, while the height moves; a dock sits on its bottom edge.
+        dock
+          ? 'items-end data-docking:overflow-y-clip'
+          : block
+            ? 'items-start'
+            : 'items-center',
+        'relative min-w-0 [--swap-default-roll:0.75em] [--swap-default-slide:1rem]',
         bleed
           ? '-mx-(--swap-bleed) px-(--swap-bleed) [--swap-bleed:--spacing(2)] data-resizing:[mask-image:linear-gradient(to_right,transparent,black_var(--swap-bleed),black_calc(100%-var(--swap-bleed)),transparent)] data-resizing:[mask-repeat:repeat-y] data-resizing:[mask-clip:no-clip]'
           : '[--swap-bleed:0px]',
@@ -571,9 +605,11 @@ function Swap({
                 ? fill
                   ? 'flex w-full min-w-0'
                   : 'inline-flex w-[calc(var(--swap-width)-var(--swap-bleed)*2)] min-w-0 shrink-[var(--swap-shrink,1)]'
-                : block
-                  ? 'pointer-events-none absolute inset-x-0 top-0 flex items-start px-(--swap-bleed)'
-                  : 'pointer-events-none absolute inset-0 flex items-center px-(--swap-bleed)',
+                : dock
+                  ? 'pointer-events-none absolute inset-x-0 bottom-0 flex items-end px-(--swap-bleed)'
+                  : block
+                    ? 'pointer-events-none absolute inset-x-0 top-0 flex items-start px-(--swap-bleed)'
+                    : 'pointer-events-none absolute inset-0 flex items-center px-(--swap-bleed)',
               !current && swapAlignment[align],
               swapItemMotion,
               // An item keeps its slide when a change with none comes mid-way, so it turns from where it is.
@@ -587,6 +623,8 @@ function Swap({
               className={cn(
                 'inline-flex items-center gap-(--swap-gap)',
                 fill ? 'w-full min-w-0' : current ? 'min-w-0' : 'w-max shrink-0',
+                dock &&
+                  'transition-transform duration-(--motion-layout-duration) ease-(--motion-layout-easing) motion-reduce:transition-none',
               )}
             >
               <SwapHeld showing={current} wrap={block}>
@@ -796,7 +834,7 @@ function SwapText({ text, className }: { text: string; className?: string }) {
       <span
         ref={middleRef}
         aria-hidden={split || undefined}
-        className='relative inline-flex min-w-0 self-stretch overflow-x-clip transition-[width] duration-(--motion-layout-duration) ease-(--motion-layout-easing) [--swap-default-scale:1] motion-reduce:transition-none'
+        className='relative inline-flex min-w-0 self-stretch overflow-x-clip transition-[width] duration-(--motion-layout-duration) ease-(--motion-layout-easing) motion-reduce:transition-none'
       >
         {view.parts.map((part) => (
           <span
@@ -810,7 +848,7 @@ function SwapText({ text, className }: { text: string; className?: string }) {
                 : 'pointer-events-none absolute inset-y-0 start-0 flex items-center',
               swapItemMotion,
               swapWait,
-              'data-seeded:starting:opacity-100 data-seeded:starting:blur-none',
+              'data-seeded:starting:opacity-100',
             )}
           >
             {part.text}
@@ -883,7 +921,8 @@ function useSwapFocus(root: RefObject<HTMLElement | null>, key: unknown) {
     const targets = root.current?.querySelectorAll<HTMLElement>('[data-focus-target]')
     Array.from(targets ?? [])
       .find((target) => !target.closest('[inert]'))
-      ?.focus()
+      // It takes the place of what had focus, so nothing scrolls to it: a content still rising would scroll its column.
+      ?.focus({ preventScroll: true })
   }, [key, root])
   return useCallback(
     (follow?: boolean) => {
