@@ -519,10 +519,11 @@ function ThemeToggle({
 function ThemeSegmentedControl({
   iconOnly = false,
   crossover = 'fade',
+  onValueChange,
   ...props
 }: Omit<
   ComponentProps<typeof SegmentedControl<Theme>>,
-  'className' | 'value' | 'defaultValue' | 'onValueChange' | 'children'
+  'className' | 'value' | 'defaultValue' | 'children'
 > & {
   className?: string
   /** Icons alone, each named for a screen reader: for a header or a footer. */
@@ -536,10 +537,11 @@ function ThemeSegmentedControl({
       data-theme-segmented-control=''
       aria-label='Theme'
       value={value}
-      onValueChange={(next, details) => {
-        if (next) changeTheme(next, crossover, details)
-      }}
       {...props}
+      onValueChange={(next, details) => {
+        onValueChange?.(next, details)
+        if (next && !details.canceled) changeTheme(next, crossover, details)
+      }}
     >
       {THEMES.map((theme) => (
         <SegmentedControlItem
