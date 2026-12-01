@@ -104,7 +104,6 @@ function PlanPrice({
   className?: string
 }) {
   const { billing, locale, currency } = usePricing()
-  const amount = plan.price[billing]
   const free = plan.price.monthly === 0
   const total = yearlyTotal(plan)
   const money = formatAmount(total, currency, 'when-needed', locale)
@@ -127,27 +126,7 @@ function PlanPrice({
         className,
       )}
     >
-      <p
-        className={cn(
-          'flex min-w-0 flex-wrap items-baseline gap-x-1.5',
-          small && 'justify-center',
-        )}
-      >
-        <AnimatedNumber
-          value={amount}
-          locale={locale}
-          format={moneyFormat(currency, amount, 'when-needed')}
-          className={cn(
-            'text-foreground font-medium tracking-tight',
-            small ? 'text-2xl' : 'text-4xl',
-          )}
-        />
-        {free ? null : (
-          <span className={cn('text-muted-foreground', small ? 'text-xs' : 'text-sm')}>
-            {plan.per ? `per ${plan.per} a month` : 'a month'}
-          </span>
-        )}
-      </p>
+      <PlanPriceAmount plan={plan} size={size} />
       <p
         className={cn(
           'text-muted-foreground flex max-w-full min-w-0',
@@ -160,6 +139,46 @@ function PlanPrice({
         </Swap>
       </p>
     </div>
+  )
+}
+
+/** The amount a month alone, without the billed line under it, for a card that says how it is billed elsewhere. */
+function PlanPriceAmount({
+  plan,
+  size = 'default',
+  className,
+}: {
+  plan: PricingPlan
+  size?: 'default' | 'sm'
+  className?: string
+}) {
+  const { billing, locale, currency } = usePricing()
+  const amount = plan.price[billing]
+  const free = plan.price.monthly === 0
+  const small = size === 'sm'
+  return (
+    <p
+      className={cn(
+        'flex min-w-0 flex-wrap items-baseline gap-x-1.5',
+        small && 'justify-center',
+        className,
+      )}
+    >
+      <AnimatedNumber
+        value={amount}
+        locale={locale}
+        format={moneyFormat(currency, amount, 'when-needed')}
+        className={cn(
+          'text-foreground font-medium tracking-tight',
+          small ? 'text-2xl' : 'text-4xl',
+        )}
+      />
+      {free ? null : (
+        <span className={cn('text-muted-foreground', small ? 'text-xs' : 'text-sm')}>
+          {plan.per ? `per ${plan.per} a month` : 'a month'}
+        </span>
+      )}
+    </p>
   )
 }
 
@@ -278,6 +297,7 @@ export {
   PlanAction,
   PlanFeatures,
   PlanPrice,
+  PlanPriceAmount,
   PricingBillingSwitch,
   PricingContext,
   usePricing,
