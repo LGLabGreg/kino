@@ -104,9 +104,40 @@ function useDockTrigger<Event extends { defaultPrevented: boolean }, Details>(
     ref: triggerRef,
     onClick: (event: Event, details: Details) => {
       onClick?.(event, details)
-      if (!event.defaultPrevented) dock.toggle()
+      if (event.defaultPrevented) return
+      dock.toggle()
+      // A trigger the change hides, such as one inside the panel it closes, hands focus to the one that shows instead.
+      const pressed = document.activeElement
+      if (
+        !(pressed instanceof HTMLElement) ||
+        pressed.getAttribute('aria-controls') !== dock.id
+      )
+        return
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          const lost =
+            document.activeElement === pressed || document.activeElement === document.body
+          if (lost && !reachable(pressed)) shownDockTrigger(dock.id, pressed)?.focus()
+        }),
+      )
     },
   }
+}
+
+/** Whether a person can reach the element: shown, and not in an inert part of the page. */
+function reachable(element: HTMLElement) {
+  return (
+    element.isConnected &&
+    element.checkVisibility({ visibilityProperty: true }) &&
+    element.closest('[inert]') === null
+  )
+}
+
+/** A button that controls the dock with this `id` and can take focus now, other than `except`. */
+function shownDockTrigger(id: string, except: HTMLElement) {
+  return [
+    ...document.querySelectorAll<HTMLElement>(`[aria-controls="${CSS.escape(id)}"]`),
+  ].find((each) => each !== except && reachable(each))
 }
 
 /** The first button that controls the dock with this `id`, where focus goes back when the panel closes with focus inside. */

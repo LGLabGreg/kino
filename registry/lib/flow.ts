@@ -251,6 +251,22 @@ function takeOver(ghost: HTMLElement, running: readonly Running[]): Taken[] {
 }
 
 /**
+ * Shows `item` where it was a moment ago, `top` px down the viewport, and
+ * lets its own `translate` transition, on `layout`, carry it to where it now
+ * rests: one element whose place changed, such as a chat's box that leaves
+ * the middle of an empty thread for its foot. Nothing moves under half a
+ * pixel.
+ */
+export function glideFrom(item: HTMLElement, top: number) {
+  const moved = top - item.getBoundingClientRect().top
+  if (Math.abs(moved) < 0.5) return
+  withoutTransition(item, () => {
+    item.style.translate = `0 ${moved}px`
+  })
+  item.style.removeProperty('translate')
+}
+
+/**
  * Reads where `item`'s transitions have got to, before it goes, and gives
  * the `from` for its `leaveAsCopy`: the copy leaves from there, not from
  * where `item` rests (a chip removed while it still scales in).

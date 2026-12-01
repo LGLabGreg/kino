@@ -1,3 +1,4 @@
+import { numberFormatter } from '@/registry/lib/number-format'
 import * as plain from '@ui-sdk/core/date'
 import { useSyncExternalStore } from 'react'
 
@@ -966,6 +967,36 @@ export function timeAgo(
   if (seconds < 3600) return words.format(-Math.floor(seconds / 60), 'minute')
   if (seconds < 86_400) return words.format(-Math.floor(seconds / 3600), 'hour')
   return null
+}
+
+/**
+ * When `instant` was, in the fewest characters, as a list's rows end with
+ * it: now, 5m, 2h, then the weekday for the rest of the last week, then the
+ * date, with its year once it isn't this year's (Sun, 24 Nov, 3 Mar 2025).
+ * Days are read on `timeZone`'s calendar.
+ */
+export function shortAge(
+  instant: string | number,
+  now: number,
+  locale?: string,
+  timeZone?: string,
+): string {
+  const seconds = Math.max(0, (now - instantTime(instant)) / 1000)
+  if (seconds < 60) return relativeFormatter(locale, 'narrow').format(0, 'second')
+  const unit = (value: number, of: 'minute' | 'hour') =>
+    numberFormatter(locale, { style: 'unit', unit: of, unitDisplay: 'narrow' }).format(
+      value,
+    )
+  if (seconds < 3600) return unit(Math.floor(seconds / 60), 'minute')
+  if (seconds < 86_400) return unit(Math.floor(seconds / 3600), 'hour')
+  const day = today(timeZone, instantTime(instant))
+  const on = today(timeZone, now)
+  if (daysBetween(day, on) < 7) return formatDate(day, locale, { weekday: 'short' })
+  return formatDate(day, locale, {
+    day: 'numeric',
+    month: 'short',
+    ...(day.slice(0, 4) === on.slice(0, 4) ? {} : { year: 'numeric' }),
+  })
 }
 
 /** The time of day `instant` falls on in `timeZone`, as `locale` tells it: 2:05 PM, 14:05. */

@@ -680,8 +680,8 @@ const rowContentClassName = cn(
   '[&>span:not([data-slot]):not(:first-child:has(+span:not([data-slot])))]:min-w-0 [&>span:not([data-slot]):not(:first-child:has(+span:not([data-slot])))]:flex-1 [&>span:not([data-slot]):not(:first-child:has(+span:not([data-slot])))]:truncate',
   // In the rail, all but the icon fade as the edge covers them, so no letter shows beside it.
   '[&>*:not(:first-child)]:transition-opacity [&>*:not(:first-child)]:duration-(--motion-enter-duration) [&>*:not(:first-child)]:ease-(--motion-enter-easing) group-data-[state=collapsed]/sidebar:[&>*:not(:first-child)]:opacity-0 group-data-[state=collapsed]/sidebar:[&>*:not(:first-child)]:duration-(--motion-exit-duration) group-data-[state=collapsed]/sidebar:[&>*:not(:first-child)]:ease-(--motion-exit-easing)',
-  // Room for the row's menu, when it has one.
-  'group-has-data-sidebar-menu-action/sidebar-item:pe-[calc(var(--control-height-xs)+--spacing(1))]',
+  // Room for the row's menu, when it has one: a row with a value at its end lets the menu cover the value instead, except on a touch screen, where the menu always shows.
+  'group-has-data-sidebar-menu-action/sidebar-item:not-has-data-sidebar-menu-meta:pe-[calc(var(--control-height-xs)+--spacing(1))] pointer-coarse:group-has-data-sidebar-menu-action/sidebar-item:pe-[calc(var(--control-height-xs)+--spacing(1))]',
 )
 
 /**
@@ -797,6 +797,34 @@ function SidebarMenuBadge({
 }
 
 /**
+ * A value at the end of a row's label, such as when it last changed. The
+ * row's menu (SidebarMenuAction) takes its place while it shows, so the
+ * label keeps the row's whole width; on a touch screen, where the menu
+ * always shows, the value sits before it.
+ */
+function SidebarMenuMeta({
+  className,
+  render,
+  ...props
+}: Omit<PartProps<'span'>, 'className'> & { className?: string }) {
+  return renderElement(
+    'span',
+    mergeProps(
+      {
+        'data-sidebar-menu-meta': '',
+        className: cn(
+          'text-muted-foreground shrink-0 text-xs tabular-nums',
+          'pointer-fine:group-hover/sidebar-item:invisible pointer-fine:group-has-[[data-sidebar-menu-action]:focus-visible]/sidebar-item:invisible pointer-fine:group-has-aria-expanded/sidebar-item:invisible',
+          className,
+        ),
+      },
+      props,
+    ),
+    render,
+  )
+}
+
+/**
  * A small button at a row's end, such as one that opens its menu. Give it an
  * `aria-label`. It shows while the pointer is over the row, focus is on it or
  * its menu is open, and always on a touch screen.
@@ -808,7 +836,7 @@ function SidebarMenuAction({ className, ...props }: ComponentProps<typeof Button
       size='icon-xs'
       className={cn(
         'text-muted-foreground absolute top-[calc((var(--control-height)-var(--control-height-xs))/2)] z-30 start-[calc(var(--sidebar-width,16rem)-1px-2*var(--control-padding)-var(--control-height-xs)-(var(--control-height)-var(--control-height-xs))/2)]',
-        'opacity-0 group-hover/sidebar-item:opacity-100 group-focus-within/sidebar-item:opacity-100 aria-expanded:opacity-100 pointer-coarse:opacity-100',
+        'opacity-0 group-hover/sidebar-item:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 pointer-coarse:opacity-100',
         hiddenInRail,
         className,
       )}
@@ -1324,6 +1352,8 @@ function SidebarTrigger({
             className={cn(
               // The page may load as wide as a phone's, which the provider learns only once it is measured: its expanded look lands at once, never fading on load.
               'text-muted-foreground not-data-mounted:transition-none',
+              // A docked sidebar stays expanded: that is where it is, not a press, so the button keeps its rest look and tints only under the pointer.
+              'aria-expanded:bg-transparent aria-expanded:text-muted-foreground aria-expanded:hover:bg-foreground/5 aria-expanded:hover:text-foreground dark:aria-expanded:bg-transparent dark:aria-expanded:hover:bg-foreground/8',
               className,
             )}
             {...props}
@@ -1364,6 +1394,7 @@ export {
   SidebarMenu,
   SidebarMenuAction,
   SidebarMenuBadge,
+  SidebarMenuMeta,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarMenuSection,
