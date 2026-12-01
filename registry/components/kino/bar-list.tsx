@@ -57,7 +57,6 @@ import {
   type ReactNode,
   useEffect,
   useId,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -468,35 +467,25 @@ function BarListRows({
   const ready = status === 'ready'
   // A focused row that goes, past the limit or out of the data, hands the
   // focus to the list rather than to the page, and lets its light go.
-  const holding = useRef(false)
   useEffect(() => {
     const element = own.current
     if (!element) return
-    const hold = () => {
-      holding.current = true
-    }
     const release = (event: globalThis.FocusEvent) => {
       const target = event.target as Node
-      const to = event.relatedTarget as Node | null
       // A row taken out of the page blurs as it goes, while still in it:
-      // told apart once React has finished, by being gone.
+      // told apart once React has finished, by being gone. Only then, and
+      // never on a render between a blur and the next focus, which would pull
+      // a Tab back to the list.
       queueMicrotask(() => {
-        if (target.isConnected && !element.contains(to)) holding.current = false
+        if (target.isConnected || !element.isConnected) return
+        if (document.activeElement && document.activeElement !== document.body) return
+        setActive(null)
+        element.focus({ preventScroll: true })
       })
     }
-    element.addEventListener('focusin', hold)
     element.addEventListener('focusout', release)
-    return () => {
-      element.removeEventListener('focusin', hold)
-      element.removeEventListener('focusout', release)
-    }
-  }, [])
-  useLayoutEffect(() => {
-    const element = own.current
-    if (!holding.current || !element || element.contains(document.activeElement)) return
-    setActive(null)
-    element.focus({ preventScroll: true })
-  })
+    return () => element.removeEventListener('focusout', release)
+  }, [setActive])
   return (
     <div
       ref={frame}
