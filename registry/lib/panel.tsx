@@ -101,9 +101,13 @@ export function PanelHandle({ className }: { className?: string }) {
   )
 }
 
-/** The close button's place: 10px nearer the corner than the content, lower under a drawer's handle. */
+/**
+ * The close button's place: 10px nearer the corner than the content, lower
+ * under a drawer's handle. It hides while a picture flies over the panel
+ * (`data-grow-covered`), at once, and fades in once it lands.
+ */
 export const panelCloseClassName =
-  'text-muted-foreground absolute end-[calc(var(--surface-padding-lg)_-_10px)] top-[calc(var(--surface-padding-lg)_-_10px)] group-has-data-[panel=handle]/panel-surface:top-[calc(var(--surface-padding-lg)_-_10px_+_--spacing(3))]'
+  'in-data-grow-covered:opacity-0 in-data-grow-covered:transition-none text-muted-foreground absolute end-[calc(var(--surface-padding-lg)_-_10px)] top-[calc(var(--surface-padding-lg)_-_10px)] group-has-data-[panel=handle]/panel-surface:top-[calc(var(--surface-padding-lg)_-_10px_+_--spacing(3))]'
 
 export function PanelCloseIcon() {
   return (
