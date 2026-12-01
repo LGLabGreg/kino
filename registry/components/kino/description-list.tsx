@@ -30,21 +30,27 @@ const descriptionListVariants = cva(
         start: 'grid-cols-[fit-content(50%)_minmax(0,1fr)]',
         end: 'grid-cols-1',
       },
+      /** A line above each row, as a spec sheet rules its facts. The rows' padding then sits inside the lines. */
+      ruled: {
+        true: 'my-0 *:border-t',
+        false: '',
+      },
     },
-    defaultVariants: { align: 'start' },
+    defaultVariants: { align: 'start', ruled: false },
   },
 )
 
 function DescriptionList({
   className,
   align,
+  ruled,
   ...props
 }: ComponentProps<'dl'> & VariantProps<typeof descriptionListVariants>) {
   return (
     <dl
       data-slot='description-list'
       data-align={align ?? 'start'}
-      className={cn(descriptionListVariants({ align }), className)}
+      className={cn(descriptionListVariants({ align, ruled }), className)}
       {...props}
     />
   )
