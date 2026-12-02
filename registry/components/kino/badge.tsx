@@ -1,6 +1,6 @@
 'use client'
 
-import { SwapText, flattenChildren } from '@/registry/lib/swap'
+import { Swap, SwapText, flattenChildren } from '@/registry/lib/swap'
 import { mergeProps, type PartProps, renderElement } from '@ui-sdk/react/primitive'
 import { cva, type VariantProps } from 'class-variance-authority'
 import type { ReactNode } from 'react'
@@ -71,15 +71,17 @@ function Badge({
   )
 }
 
-/** A label of words or a number crossfades to the next one, and the badge glides to its width. */
+/**
+ * A label of words or a number crossfades to the next one, and the badge
+ * glides to its width. An icon with words, such as a status, crossfades
+ * whole, as the Button's label does.
+ */
 function Label({ children }: { children: ReactNode }) {
   const parts = flattenChildren(children)
-  if (
-    parts.length > 0 &&
-    parts.every((part) => typeof part === 'string' || typeof part === 'number')
-  )
+  if (parts.length === 0) return children
+  if (parts.every((part) => typeof part === 'string' || typeof part === 'number'))
     return <SwapText text={parts.join('')} />
-  return children
+  return <Swap className='[--swap-gap:--spacing(1)]'>{parts}</Swap>
 }
 
 export { Badge, badgeVariants }

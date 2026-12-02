@@ -7,6 +7,7 @@ import {
   Collapsible as CollapsiblePrimitive,
   CollapsibleTrigger as CollapsibleTriggerPrimitive,
 } from '@ui-sdk/react/collapsible'
+import { cva, type VariantProps } from 'class-variance-authority'
 import { type ComponentProps, useEffect, useRef } from 'react'
 
 import { cn } from '@/lib/utils'
@@ -70,21 +71,36 @@ function CollapsibleIndicator({
   )
 }
 
+const collapsibleTriggerVariants = cva(
+  cn(
+    collapsibleRowClassName,
+    'group/collapsible-trigger text-foreground focus-visible:ring-ring/50 data-disabled:text-foreground/40 font-medium transition-[color,background-color,box-shadow] duration-(--motion-press-duration) ease-(--motion-press-fade-easing) focus-visible:ring-3 focus-visible:outline-hidden data-disabled:hover:bg-transparent',
+  ),
+  {
+    variants: {
+      variant: {
+        default: 'hover:bg-muted',
+        // A bar across a tinted band, such as an order folded on a phone: square, a lighter
+        // hover, and its chevron after its label.
+        bar: 'hover:bg-muted/60 rounded-none [&>[data-slot=collapsible-indicator]]:order-1',
+      },
+    },
+    defaultVariants: { variant: 'default' },
+  },
+)
+
 function CollapsibleTrigger({
   className,
+  variant,
   children,
   ...props
 }: Omit<ComponentProps<typeof CollapsibleTriggerPrimitive>, 'className' | 'children'> & {
   className?: string
   children?: ComponentProps<'button'>['children']
-}) {
+} & VariantProps<typeof collapsibleTriggerVariants>) {
   return (
     <CollapsibleTriggerPrimitive
-      className={cn(
-        collapsibleRowClassName,
-        'group/collapsible-trigger text-foreground hover:bg-muted focus-visible:ring-ring/50 data-disabled:text-foreground/40 font-medium transition-[color,background-color,box-shadow] duration-(--motion-press-duration) ease-(--motion-press-fade-easing) focus-visible:ring-3 focus-visible:outline-hidden data-disabled:hover:bg-transparent',
-        className,
-      )}
+      className={cn(collapsibleTriggerVariants({ variant }), className)}
       {...props}
     >
       <CollapsibleIndicator />
