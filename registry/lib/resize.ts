@@ -440,6 +440,19 @@ export function markResizing(element: HTMLElement | null) {
 export const collapseClassName =
   'h-(--collapse-height) transition-[height] duration-(--motion-layout-duration) ease-(--motion-layout-easing) *:transition-opacity *:duration-(--motion-enter-duration) *:ease-(--motion-enter-easing) data-ending-style:h-0 data-ending-style:*:opacity-0 data-ending-style:*:duration-(--motion-exit-duration) data-ending-style:*:ease-(--motion-exit-easing) data-starting-style:h-0 data-starting-style:*:opacity-0 data-instant:transition-none data-instant:*:transition-none motion-reduce:transition-none'
 
+/**
+ * Space above or below what a panel opens to, inside what it measures, so it
+ * opens and closes with the panel and a closed panel takes none: the
+ * Collapsible's and the Alert's `gap`.
+ */
+export const collapseGapClassNames = {
+  none: '',
+  before: 'pt-(--surface-gap)',
+  after: 'pb-(--surface-gap)',
+} as const
+
+export type CollapseGap = keyof typeof collapseGapClassNames
+
 /** Whether two lists of widths differ anywhere by half a pixel or more, or in length. */
 export function widthsChanged(from: readonly number[], to: readonly number[]): boolean {
   return (

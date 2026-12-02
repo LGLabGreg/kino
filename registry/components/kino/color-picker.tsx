@@ -890,7 +890,11 @@ function ColorPickerPalette({
         </TogglePrimitive>
       </div>
       {/* The room above and below keeps the area's thumb and the focus rings clear of the panel's clip. */}
-      <CollapsiblePanel className='flex flex-col gap-(--surface-gap) ps-0 pe-0 pt-(--surface-gap) pb-1'>
+      <CollapsiblePanel
+        inset='none'
+        gap='before'
+        className='flex flex-col gap-(--surface-gap) pb-1'
+      >
         {children}
       </CollapsiblePanel>
     </Collapsible>

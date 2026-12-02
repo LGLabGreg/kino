@@ -77,6 +77,7 @@ function CheckboxIndicator({
  * The tick and the dash, wiping in along their stroke, inside an element
  * marked `group/checkbox` that carries the state: a Checkbox's box, or a
  * mark that shows a state but takes no press, such as a password's rule.
+ * It draws in the text colour of the box around it, which owns the ink.
  */
 function CheckboxMark({ className }: { className?: string }) {
   return (
@@ -88,10 +89,7 @@ function CheckboxMark({ className }: { className?: string }) {
       strokeLinecap='round'
       strokeLinejoin='round'
       aria-hidden
-      className={cn(
-        'text-primary-foreground pointer-events-none size-3.5 overflow-visible forced-colors:text-[HighlightText]',
-        className,
-      )}
+      className={cn('pointer-events-none size-3.5 overflow-visible', className)}
     >
       <path
         d='M3 7.4 5.8 10.2 11 4.2'

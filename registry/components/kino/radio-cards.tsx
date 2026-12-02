@@ -3,6 +3,8 @@
 import { CheckboxMark } from '@/registry/components/kino/checkbox'
 import {
   ChoiceCardContext,
+  useChoiceCard,
+  useChoiceCardDescription,
   choiceCardBoxClassName,
   choiceCardCheckedClassName,
   choiceCardClassName,
@@ -15,7 +17,7 @@ import {
   Radio as RadioPrimitive,
   RadioGroup as RadioGroupPrimitive,
 } from '@ui-sdk/react/radio'
-import { type ComponentProps, type ReactNode, use, useId } from 'react'
+import { type ComponentProps, type ReactNode, use } from 'react'
 
 import { cn } from '@/lib/utils'
 
@@ -55,18 +57,14 @@ function RadioCard({
   className?: string
   children?: ReactNode
 }) {
-  const id = useId()
+  const card = useChoiceCard(props)
   return (
     <label
       data-slot='radio-card'
       data-choice-card=''
       className={cn(choiceCardClassName, className)}
     >
-      <ChoiceCardContext
-        value={{ title: `${id}-title`, description: `${id}-description`, control: props }}
-      >
-        {children}
-      </ChoiceCardContext>
+      <ChoiceCardContext value={card}>{children}</ChoiceCardContext>
     </label>
   )
 }
@@ -106,7 +104,7 @@ function RadioCardTitle({ className, ...props }: ComponentProps<'div'>) {
 }
 
 function RadioCardDescription({ className, ...props }: ComponentProps<'div'>) {
-  const { description } = use(ChoiceCardContext)
+  const description = useChoiceCardDescription()
   return (
     <div
       data-slot='radio-card-description'

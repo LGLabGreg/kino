@@ -3,6 +3,8 @@
 import { CheckboxMark } from '@/registry/components/kino/checkbox'
 import {
   ChoiceCardContext,
+  useChoiceCard,
+  useChoiceCardDescription,
   choiceCardBoxClassName,
   choiceCardCheckedClassName,
   choiceCardClassName,
@@ -16,7 +18,7 @@ import {
   Checkbox as CheckboxPrimitive,
   CheckboxGroup as CheckboxGroupPrimitive,
 } from '@ui-sdk/react/checkbox'
-import { type ComponentProps, type ReactNode, use, useId } from 'react'
+import { type ComponentProps, type ReactNode, use } from 'react'
 
 import { cn } from '@/lib/utils'
 
@@ -56,18 +58,14 @@ function CheckboxCard({
   className?: string
   children?: ReactNode
 }) {
-  const id = useId()
+  const card = useChoiceCard(props)
   return (
     <label
       data-slot='checkbox-card'
       data-choice-card=''
       className={cn(choiceCardClassName, className)}
     >
-      <ChoiceCardContext
-        value={{ title: `${id}-title`, description: `${id}-description`, control: props }}
-      >
-        {children}
-      </ChoiceCardContext>
+      <ChoiceCardContext value={card}>{children}</ChoiceCardContext>
     </label>
   )
 }
@@ -108,7 +106,7 @@ function CheckboxCardTitle({ className, ...props }: ComponentProps<'div'>) {
 }
 
 function CheckboxCardDescription({ className, ...props }: ComponentProps<'div'>) {
-  const { description } = use(ChoiceCardContext)
+  const description = useChoiceCardDescription()
   return (
     <div
       data-slot='checkbox-card-description'

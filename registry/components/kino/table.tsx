@@ -25,7 +25,7 @@ import {
 } from '@/registry/lib/scroll'
 import type { ChangeDetails } from '@ui-sdk/core'
 import { usePart, usePrimitive } from '@ui-sdk/react/primitive'
-import { cva, type VariantProps } from 'class-variance-authority'
+import { cva } from 'class-variance-authority'
 import {
   type ComponentProps,
   createContext,
@@ -241,8 +241,19 @@ const tableVariants = cva(
         default: '',
         lined: '',
       },
+      /**
+       * `surface`: the first and last columns sit a surface's padding in, for
+       * a table in a Card. `none`: they sit on the table's edges, for a table
+       * on a page's gutter, lined up with the headings around it. Only the
+       * `lined` variant takes it: the default's rows fill to their cells'
+       * edges, which would touch the text.
+       */
+      inset: {
+        surface: '',
+        none: '',
+      },
     },
-    defaultVariants: { variant: 'default' },
+    defaultVariants: { variant: 'default', inset: 'surface' },
   },
 )
 
@@ -250,13 +261,17 @@ function Table({
   className,
   containerClassName,
   variant = 'default',
+  inset = 'surface',
   loading = false,
   scroll = true,
   ref,
   id,
   ...props
 }: ComponentProps<'table'> &
-  VariantProps<typeof tableVariants> & {
+  (
+    | { variant?: 'default'; inset?: 'surface' }
+    | { variant: 'lined'; inset?: 'surface' | 'none' }
+  ) & {
     /** Sizes the box the table scrolls in: a `max-h-` makes the header stick. */
     containerClassName?: string
     /**
@@ -321,6 +336,8 @@ function Table({
       className={cn(
         scrollRegionRingClassName,
         'relative flex w-full min-w-0 flex-col overflow-clip bg-inherit',
+        // On the edges, it reaches past them by the room its rows' rings keep.
+        inset === 'none' && '-mx-1 w-[calc(100%+--spacing(2))]',
         containerClassName,
       )}
     >
@@ -351,9 +368,10 @@ function Table({
             id={id ?? ownId}
             data-slot='table'
             data-variant={variant}
+            data-inset={inset}
             data-loading={busy ? '' : undefined}
             aria-busy={loading || undefined}
-            className={cn(tableVariants({ variant }), className)}
+            className={cn(tableVariants({ variant, inset }), className)}
             {...props}
           />
           <span
@@ -405,10 +423,10 @@ const InBodyContext = createContext(false)
 // The first and last columns take the box's 4px inset off their padding, so
 // they line up with what is above the table.
 const headClassName =
-  'group/head relative group-has-[th[data-resizable]]/table:px-[calc(var(--control-padding)*0.8+12px)] group-has-[th[data-resizable]]/table:first:ps-[calc(var(--surface-padding)-4px)] group-data-resizable/table:w-(--column-width) group-data-resizing/table:[transition:none] in-data-columns-moving:overflow-clip text-muted-foreground h-(--control-height) border-b border-transparent px-(--control-padding) text-start align-middle text-xs font-medium whitespace-nowrap [transition:width_var(--motion-layout-duration)_var(--motion-layout-easing),border-color_var(--motion-enter-duration)_var(--motion-enter-fade-easing),background-color_var(--motion-press-duration)_var(--motion-press-fade-easing)] group-data-scrolled/table-scroller:border-border group-data-[variant=lined]/table:border-border motion-reduce:[transition:border-color_var(--motion-enter-duration)_var(--motion-enter-fade-easing),background-color_var(--motion-press-duration)_var(--motion-press-fade-easing)] first:ps-[calc(var(--surface-padding)-4px)] last:pe-[calc(var(--surface-padding)-4px)]'
+  'group/head relative group-has-[th[data-resizable]]/table:px-[calc(var(--control-padding)*0.8+12px)] group-has-[th[data-resizable]]/table:first:ps-[calc(var(--surface-padding)-4px)] group-data-resizable/table:w-(--column-width) group-data-resizing/table:[transition:none] in-data-columns-moving:overflow-clip text-muted-foreground h-(--control-height) border-b border-transparent px-(--control-padding) text-start align-middle text-xs font-medium whitespace-nowrap [transition:width_var(--motion-layout-duration)_var(--motion-layout-easing),border-color_var(--motion-enter-duration)_var(--motion-enter-fade-easing),background-color_var(--motion-press-duration)_var(--motion-press-fade-easing)] group-data-scrolled/table-scroller:border-border group-data-[variant=lined]/table:border-border motion-reduce:[transition:border-color_var(--motion-enter-duration)_var(--motion-enter-fade-easing),background-color_var(--motion-press-duration)_var(--motion-press-fade-easing)] first:ps-[calc(var(--surface-padding)-4px)] last:pe-[calc(var(--surface-padding)-4px)] group-data-[inset=none]/table:first:ps-0 group-data-[inset=none]/table:last:pe-0'
 
 const cellClassName =
-  'group-has-[th[data-resizable]]/table:px-[calc(var(--control-padding)*0.8+12px)] group-has-[th[data-resizable]]/table:first:ps-[calc(var(--surface-padding)-4px)] group-data-resizable/table:overflow-hidden group-data-resizable/table:text-ellipsis in-data-columns-moving:overflow-clip h-(--control-height-lg) px-(--control-padding) align-middle whitespace-nowrap [transition:background-color_var(--motion-press-duration)_var(--motion-press-fade-easing),border-radius_var(--motion-morph-duration)_var(--motion-morph-easing)] motion-reduce:[transition:background-color_var(--motion-press-duration)_var(--motion-press-fade-easing)] first:ps-[calc(var(--surface-padding)-4px)] last:pe-[calc(var(--surface-padding)-4px)] group-data-[variant=default]/table:in-data-[slot=table-body]:first:rounded-s-(--item-radius) group-data-[variant=default]/table:in-data-[slot=table-body]:last:rounded-e-(--item-radius)'
+  'group-has-[th[data-resizable]]/table:px-[calc(var(--control-padding)*0.8+12px)] group-has-[th[data-resizable]]/table:first:ps-[calc(var(--surface-padding)-4px)] group-data-resizable/table:overflow-hidden group-data-resizable/table:text-ellipsis in-data-columns-moving:overflow-clip h-(--control-height-lg) px-(--control-padding) align-middle whitespace-nowrap [transition:background-color_var(--motion-press-duration)_var(--motion-press-fade-easing),border-radius_var(--motion-morph-duration)_var(--motion-morph-easing)] motion-reduce:[transition:background-color_var(--motion-press-duration)_var(--motion-press-fade-easing)] first:ps-[calc(var(--surface-padding)-4px)] last:pe-[calc(var(--surface-padding)-4px)] group-data-[inset=none]/table:first:ps-0 group-data-[inset=none]/table:last:pe-0 group-data-[variant=default]/table:in-data-[slot=table-body]:first:rounded-s-(--item-radius) group-data-[variant=default]/table:in-data-[slot=table-body]:last:rounded-e-(--item-radius)'
 
 /** Sticks to the top of a table that scrolls, over what passes under it. */
 function TableHeader({ className, ...props }: ComponentProps<'thead'>) {

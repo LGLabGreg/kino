@@ -1,7 +1,11 @@
 'use client'
 
 import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
-import { collapseClassName, followPanelContent } from '@/registry/lib/resize'
+import {
+  collapseClassName,
+  collapseGapClassNames,
+  followPanelContent,
+} from '@/registry/lib/resize'
 import {
   CollapsiblePanel as CollapsiblePanelPrimitive,
   Collapsible as CollapsiblePrimitive,
@@ -129,17 +133,35 @@ function CollapsiblePanelContent(props: ComponentProps<'div'>) {
 }
 
 /**
- * `className` goes on the content's own box, which lines its start up with
- * the trigger's label; the other props go to ui-sdk's panel.
+ * The content's own box. Under a trigger it lines its start up with the
+ * trigger's label; with no trigger, opened by state as part of a form, it
+ * takes no padding, and `gap` keeps the space to what sits beside it inside
+ * the panel, so the space opens and closes with it.
  */
+const collapsiblePanelVariants = cva('min-w-0 wrap-break-word', {
+  variants: {
+    inset: {
+      trigger:
+        'pt-1 pe-(--collapsible-panel-end,var(--control-padding)) pb-(--row-padding) ps-[var(--collapsible-panel-start,calc(var(--control-padding)+--spacing(6)))]',
+      none: '',
+    },
+    gap: collapseGapClassNames,
+  },
+  defaultVariants: { inset: 'trigger', gap: 'none' },
+})
+
+/** `className` goes on the content's own box; the other props go to ui-sdk's panel. */
 function CollapsiblePanel({
   className,
   children,
+  inset,
+  gap,
   ...props
-}: Omit<ComponentProps<typeof CollapsiblePanelPrimitive>, 'className' | 'children'> & {
-  className?: string
-  children?: ComponentProps<'div'>['children']
-}) {
+}: Omit<ComponentProps<typeof CollapsiblePanelPrimitive>, 'className' | 'children'> &
+  VariantProps<typeof collapsiblePanelVariants> & {
+    className?: string
+    children?: ComponentProps<'div'>['children']
+  }) {
   return (
     <CollapsiblePanelPrimitive
       // Clipped down the page only, so a focus ring inside keeps its sides.
@@ -150,10 +172,7 @@ function CollapsiblePanel({
       {...props}
     >
       <CollapsiblePanelContent
-        className={cn(
-          'min-w-0 pt-1 pe-(--control-padding) pb-(--row-padding) ps-[calc(var(--control-padding)+--spacing(6))] wrap-break-word',
-          className,
-        )}
+        className={cn(collapsiblePanelVariants({ inset, gap }), className)}
       >
         {children}
       </CollapsiblePanelContent>

@@ -1275,7 +1275,7 @@ function FileInputStatus({
         role='group'
         aria-label='Uploads'
       >
-        <CollapsiblePanel className='p-0 pt-3'>
+        <CollapsiblePanel inset='none' className='pt-3'>
           <div
             // As tall with its button as without, so nothing moves when the button comes or goes.
             className='bg-muted/50 relative flex min-h-(--control-height) flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-(--surface-radius) border px-(--control-padding) py-1'

@@ -11,7 +11,12 @@ import {
   noticeTitleClassName,
   type NoticeType,
 } from '@/registry/lib/notice'
-import { collapseClassName, followPanelContent } from '@/registry/lib/resize'
+import {
+  collapseClassName,
+  type CollapseGap,
+  collapseGapClassNames,
+  followPanelContent,
+} from '@/registry/lib/resize'
 import {
   CollapsiblePanel as CollapsiblePanelPrimitive,
   Collapsible as CollapsiblePrimitive,
@@ -95,7 +100,11 @@ function useShown(next: Shown, open: boolean) {
  * shrinks moves the panel with it. The panel fades its child in and out, so
  * the box sits one level in, where its colours keep their own transition.
  */
-function AlertSurface({ className, ...props }: ComponentProps<'div'>) {
+function AlertSurface({
+  gap,
+  className,
+  ...props
+}: ComponentProps<'div'> & { gap: CollapseGap }) {
   const ref = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -106,7 +115,7 @@ function AlertSurface({ className, ...props }: ComponentProps<'div'>) {
   }, [])
 
   return (
-    <div ref={ref}>
+    <div ref={ref} className={collapseGapClassNames[gap]}>
       <div className={className} {...props} />
     </div>
   )
@@ -130,6 +139,7 @@ function Alert({
   open: openProp,
   defaultOpen = true,
   onOpenChange,
+  gap = 'none',
   className,
   children,
   ...props
@@ -146,6 +156,8 @@ function Alert({
   /** A button at its end that closes it. */
   showCloseButton?: boolean
   defaultOpen?: boolean
+  /** Space above or below it that opens and closes with it, so closed it takes none. */
+  gap?: CollapseGap
 }) {
   const [open, setOpen] = useControllable(openProp, defaultOpen, onOpenChange)
   const shown = useShown({ type, icon, children }, open)
@@ -176,6 +188,7 @@ function Alert({
         )}
       >
         <AlertSurface
+          gap={gap}
           data-slot='alert-surface'
           className={alertVariants({ type: shown.type })}
         >

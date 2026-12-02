@@ -1,5 +1,5 @@
 import type { FocusEvent, KeyboardEvent } from 'react'
-import { createContext } from 'react'
+import { createContext, use, useId, useLayoutEffect, useState } from 'react'
 
 /**
  * What Checkbox, Radio and Switch share, so a choice answers the same way
@@ -39,9 +39,9 @@ export const choiceBoxClassName = `${choiceBoxBaseClassName} focus-visible:borde
  */
 export const choiceCardBoxClassName = `${choiceBoxBaseClassName} focus-visible:outline-hidden forced-colors:aria-invalid:outline-0`
 
-/** The primary fill of a box that is ticked or mixed, kept in forced colours. */
+/** The primary fill of a box that is ticked or mixed, kept in forced colours, and the ink of the mark on it. */
 const choiceFilledClassName =
-  'data-checked:border-primary data-checked:bg-primary data-indeterminate:border-primary data-indeterminate:bg-primary dark:data-checked:bg-primary dark:data-indeterminate:bg-primary forced-colors:data-checked:bg-[Highlight]! forced-colors:data-indeterminate:bg-[Highlight]!'
+  'text-primary-foreground forced-colors:text-[HighlightText] data-checked:border-primary data-checked:bg-primary data-indeterminate:border-primary data-indeterminate:bg-primary dark:data-checked:bg-primary dark:data-indeterminate:bg-primary forced-colors:data-checked:bg-[Highlight]! forced-colors:data-indeterminate:bg-[Highlight]!'
 
 /** A Checkbox's corner, small whatever the shape. */
 export const choiceCheckboxCornerClassName =
@@ -118,11 +118,10 @@ export const choiceCardClassName =
  * (`CheckboxMark`). Mark it `group/checkbox`.
  */
 export const choiceCardCheckedClassName =
-  'data-checked:border-transparent data-checked:bg-transparent data-checked:shadow-none dark:data-checked:bg-transparent data-indeterminate:border-transparent data-indeterminate:bg-transparent data-indeterminate:shadow-none dark:data-indeterminate:bg-transparent'
+  'text-foreground forced-colors:text-[CanvasText] data-checked:border-transparent data-checked:bg-transparent data-checked:shadow-none dark:data-checked:bg-transparent data-indeterminate:border-transparent data-indeterminate:bg-transparent data-indeterminate:shadow-none dark:data-indeterminate:bg-transparent'
 
-/** The check a picked card's indicator shows, in the text colour, and in forced colours the text's. */
-export const choiceCardMarkClassName =
-  'absolute inset-0 m-auto text-foreground forced-colors:text-[CanvasText]'
+/** Where the check sits in a card's indicator, which gives it its ink. */
+export const choiceCardMarkClassName = 'absolute inset-0 m-auto'
 
 /** A card's title: the choice's name. */
 export const choiceCardTitleClassName = 'font-medium text-pretty'
@@ -130,17 +129,47 @@ export const choiceCardTitleClassName = 'font-medium text-pretty'
 /** A card's description, under its title. */
 export const choiceCardDescriptionClassName = 'text-muted-foreground text-pretty'
 
+type ChoiceCard = {
+  title: string
+  /** The description's id, or undefined while the card has no description. */
+  description: string | undefined
+  descriptionId: string
+  describe: (described: boolean) => void
+  control: Record<string, unknown>
+}
+
 /**
  * What a card hands its indicator, which is the choice's control: the ids of
  * the title and description that name and describe it, and the props the
- * card was given.
+ * card was given. A card is described only while its description is there.
  */
-export const ChoiceCardContext = createContext<{
-  title: string
-  description: string
-  control: Record<string, unknown>
-}>({
+export const ChoiceCardContext = createContext<ChoiceCard>({
   title: '',
-  description: '',
+  description: undefined,
+  descriptionId: '',
+  describe: () => {},
   control: {},
 })
+
+/** A card's context, for the card to hand down. */
+export function useChoiceCard(control: Record<string, unknown>): ChoiceCard {
+  const id = useId()
+  const [described, describe] = useState(false)
+  return {
+    title: `${id}-title`,
+    description: described ? `${id}-description` : undefined,
+    descriptionId: `${id}-description`,
+    describe,
+    control,
+  }
+}
+
+/** The description's id, telling the card it is described while it is there. */
+export function useChoiceCardDescription() {
+  const { descriptionId, describe } = use(ChoiceCardContext)
+  useLayoutEffect(() => {
+    describe(true)
+    return () => describe(false)
+  }, [describe])
+  return descriptionId
+}

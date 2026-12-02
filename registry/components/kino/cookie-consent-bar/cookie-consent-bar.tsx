@@ -55,7 +55,7 @@ function CookieConsentBar<Id extends string>({
       {/* Closed on the server and through hydration, so it opens onto the page once it knows to. */}
       {/* The page opens it and an answer closes it, so an agent answers, as a person does. */}
       <Collapsible open={model.shown} disabled role='group' aria-labelledby={titleId}>
-        <CollapsiblePanel className='p-0'>
+        <CollapsiblePanel inset='none'>
           <section
             ref={surfaceRef}
             aria-labelledby={titleId}
@@ -104,7 +104,7 @@ function CookieConsentBar<Id extends string>({
               role='group'
               aria-label='Cookie categories'
             >
-              <CollapsiblePanel className='p-0'>
+              <CollapsiblePanel inset='none'>
                 <div
                   className={cn(
                     pageColumnClassName,

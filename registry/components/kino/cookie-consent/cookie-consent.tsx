@@ -84,7 +84,7 @@ function CookieConsent<Id extends string>({
           role='group'
           aria-label='Cookie categories'
         >
-          <CollapsiblePanel className='p-0'>
+          <CollapsiblePanel inset='none'>
             <div
               ref={fades}
               className={cn(

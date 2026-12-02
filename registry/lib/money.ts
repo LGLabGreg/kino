@@ -22,6 +22,11 @@ function majorOf(money: Money): number {
   return money.amount / 10 ** minorDigits(money.currency)
 }
 
+/** Money from an amount in whole units, for prices kept in whole units: 19.99 USD is 1999. */
+function moneyOf(amount: number, currency: string): Money {
+  return { amount: Math.round(amount * 10 ** minorDigits(currency)), currency }
+}
+
 /**
  * The format for an amount in whole units. `when-needed` drops the cents of a
  * whole amount (`$10`, `$12.50`), as a pricing page or a seat's price reads;
@@ -61,4 +66,12 @@ function formatMoney(
   return formatAmount(majorOf(money), money.currency, cents, locale)
 }
 
-export { formatAmount, formatMoney, majorOf, minorDigits, moneyFormat, type Money }
+export {
+  formatAmount,
+  formatMoney,
+  majorOf,
+  minorDigits,
+  moneyFormat,
+  moneyOf,
+  type Money,
+}
