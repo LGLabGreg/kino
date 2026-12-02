@@ -14,13 +14,16 @@ import { IconTile } from '@/registry/components/kino/icon-tile'
 import {
   NavigationMenu,
   NavigationMenuContent,
+  NavigationMenuImage,
   NavigationMenuItem,
   NavigationMenuLink,
   NavigationMenuList,
+  NavigationMenuPreview,
   NavigationMenuTrigger,
 } from '@/registry/components/kino/navigation-menu'
 import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
 import { pageColumnClassName } from '@/registry/lib/hero-parts'
+import { rowPictureFrameClassName } from '@/registry/lib/list-rows'
 import { withoutTransition } from '@/registry/lib/resize'
 import { scrollerOf } from '@/registry/lib/scroll'
 import { Button as ButtonPrimitive } from '@ui-sdk/react/button'
@@ -53,13 +56,56 @@ interface SiteHeaderLink {
   current?: boolean
 }
 
-/** A group of links that opens as a panel, such as Product. */
-interface SiteHeaderSection {
-  label: string
-  links: SiteHeaderLink[]
-  /** A card beside the links in the panel, such as what's new: a `NavigationMenuLink`. */
-  feature?: ReactNode
+/** A photo, at the size it was made, which sets its shape before it loads. */
+interface SiteHeaderPicture {
+  src: string
+  width: number
+  height: number
 }
+
+/** A page the header links to with a photo of it, such as a category of a shop: the photo takes the icon's place. */
+interface SiteHeaderPictureLink extends Omit<SiteHeaderLink, 'icon'> {
+  picture: SiteHeaderPicture
+}
+
+/** A product a menu shows: its photo, its name and its price. */
+interface SiteHeaderProduct {
+  label: string
+  href: string
+  picture: SiteHeaderPicture
+  /** As the shop writes its prices, such as Kino's `Price`. */
+  price: ReactNode
+  current?: boolean
+}
+
+/**
+ * A group of links that opens as a panel, such as Product. What it holds
+ * decides how it draws:
+ *
+ * - `links`, the default: each link with its icon and line, and a feature
+ *   card beside them;
+ * - `pictures`: the links, and beside them the photo of the one the
+ *   pointer or focus is on, such as a shop's categories;
+ * - `products`: a link to them all, then the first four products in a row,
+ *   each as a photo with its name and price, such as what's new; the rest
+ *   are behind the link.
+ */
+type SiteHeaderSection =
+  | {
+      kind?: 'links'
+      label: string
+      links: SiteHeaderLink[]
+      /** A card beside the links in the panel, such as what's new: a `NavigationMenuLink`. */
+      feature?: ReactNode
+    }
+  | { kind: 'pictures'; label: string; links: SiteHeaderPictureLink[] }
+  | {
+      kind: 'products'
+      label: string
+      /** The page that lists them all, first in the panel and on a phone: its description says how many. */
+      all: Omit<SiteHeaderLink, 'icon'>
+      products: [SiteHeaderProduct, ...SiteHeaderProduct[]]
+    }
 
 type SiteHeaderItem = SiteHeaderLink | SiteHeaderSection
 
@@ -75,7 +121,24 @@ interface SiteHeaderProps extends Omit<ComponentProps<'header'>, 'children'> {
 }
 
 function isSection(item: SiteHeaderItem): item is SiteHeaderSection {
-  return 'links' in item
+  return !('href' in item)
+}
+
+/** The products a section shows: one row of four at most, so its panel never covers the page; the rest are behind its link to them all. */
+function shownProducts(products: SiteHeaderProduct[]) {
+  return products.slice(0, 4)
+}
+
+/** How many columns a section's panel lays its links or products in. */
+function sectionColumns(section: SiteHeaderSection): number {
+  switch (section.kind) {
+    case 'products':
+      return shownProducts(section.products).length
+    case 'pictures':
+    case 'links':
+    case undefined:
+      return section.links.length >= 4 ? 2 : 1
+  }
 }
 
 /** The header's column: the Hero's, so their edges line up. */
@@ -93,16 +156,55 @@ const siteHeaderActionsClassName =
   'hidden items-center gap-2 @xl/site-header:flex [&>*]:shrink-0'
 const siteHeaderMenuClassName = '@3xl/site-header:group-not-data-crowded/header:hidden'
 
-/** What a section's link shows, in its panel and on a phone: its icon in an Icon tile, its label and the line under it. */
-function SiteHeaderLinkBody({ link }: { link: SiteHeaderLink }) {
+/** A photo the size of an Icon tile, in a phone's row. */
+function SiteHeaderThumbnail({ picture }: { picture: SiteHeaderPicture }) {
+  return (
+    <span
+      data-site-header-thumbnail=''
+      className={cn(
+        rowPictureFrameClassName,
+        // Its row's corner less the row's padding, so the two curves follow each other, never square.
+        'aspect-4/5 w-(--control-height) rounded-[max(0.25rem,calc(var(--control-radius-capped)-var(--control-padding)))]',
+      )}
+    >
+      {/* oxlint-disable-next-line next/no-img-element -- a registry part works in any React project, not only Next.js. */}
+      <img
+        src={picture.src}
+        width={picture.width}
+        height={picture.height}
+        alt=''
+        loading='lazy'
+        decoding='async'
+        draggable={false}
+        className='size-full object-cover'
+      />
+    </span>
+  )
+}
+
+/**
+ * A row of a section, in its panel and on a phone: what leads it (an Icon
+ * tile, a photo or nothing), its label and the line under it, such as a
+ * product's price. Every kind of section fills it.
+ */
+interface SiteHeaderRow {
+  href: string
+  current?: boolean
+  label: string
+  /** The line under the label, such as a product's price. */
+  description?: ReactNode
+  lead?: ReactNode
+}
+
+function SiteHeaderRowBody({ row }: { row: SiteHeaderRow }) {
   return (
     <>
-      {link.icon ? <IconTile size='md'>{link.icon}</IconTile> : null}
-      <span className='flex min-w-0 flex-col gap-0.5'>
-        <span className='leading-snug font-medium'>{link.label}</span>
-        {link.description ? (
-          <span className='text-muted-foreground text-[0.8125rem] leading-snug text-pretty'>
-            {link.description}
+      {row.lead}
+      <span className='flex min-w-0 flex-1 flex-col gap-0.5'>
+        <span className='leading-snug font-medium'>{row.label}</span>
+        {row.description ? (
+          <span className='text-muted-foreground text-[0.8125rem] leading-snug text-pretty tabular-nums'>
+            {row.description}
           </span>
         ) : null}
       </span>
@@ -110,47 +212,210 @@ function SiteHeaderLinkBody({ link }: { link: SiteHeaderLink }) {
   )
 }
 
-/** A link in a section's panel. */
-function PanelLink({ link }: { link: SiteHeaderLink }) {
+/** A plain link's row: its icon in an Icon tile. */
+function linkRow(link: SiteHeaderLink): SiteHeaderRow {
+  return {
+    href: link.href,
+    current: link.current,
+    label: link.label,
+    description: link.description,
+    lead: link.icon ? <IconTile size='md'>{link.icon}</IconTile> : undefined,
+  }
+}
+
+/** A link in a section's panel; with a `preview`, the photo beside the list shows it while the link is under the pointer. */
+function PanelLink({
+  row,
+  preview,
+}: {
+  row: SiteHeaderRow
+  preview?: SiteHeaderPicture
+}) {
   return (
     <NavigationMenuLink
-      href={link.href}
-      current={link.current}
+      href={row.href}
+      current={row.current}
+      preview={
+        preview ? (
+          <NavigationMenuImage
+            src={preview.src}
+            width={preview.width}
+            height={preview.height}
+          />
+        ) : undefined
+      }
       className='flex-row items-start gap-3'
     >
-      <SiteHeaderLinkBody link={link} />
+      <SiteHeaderRowBody row={row} />
     </NavigationMenuLink>
   )
 }
 
-/**
- * A section's panel: its links in one column, or two once there are four,
- * and its feature beside them.
- */
-function SectionPanel({ section }: { section: SiteHeaderSection }) {
-  const twoColumns = section.links.length >= 4
+function ArrowIcon() {
   return (
-    <NavigationMenuContent
-      // Its links are in the page from the start, hidden, so search engines find them.
-      keepMounted
+    <IconPlaceholder
+      lucide='ArrowRightIcon'
+      tabler='IconArrowRight'
+      hugeicons='ArrowRight02Icon'
+      phosphor='ArrowRightIcon'
+      remixicon='RiArrowRightLine'
+      aria-hidden
+      className='ms-auto size-4 shrink-0 self-center rtl:-scale-x-100'
+    />
+  )
+}
+
+/** The link to every product a section shows, first in its panel: its label, how many, and an arrow. */
+function PanelAllLink({ link }: { link: Omit<SiteHeaderLink, 'icon'> }) {
+  return (
+    <NavigationMenuLink
+      href={link.href}
+      current={link.current}
+      className='flex-row items-baseline gap-3'
+    >
+      <span className='leading-snug font-medium'>{link.label}</span>
+      {link.description ? (
+        <span className='text-muted-foreground text-[0.8125rem] leading-snug'>
+          {link.description}
+        </span>
+      ) : null}
+      <ArrowIcon />
+    </NavigationMenuLink>
+  )
+}
+
+/** A product in a section's panel: its photo, which settles as the highlight reaches it, its name and its price. */
+function PanelProduct({ product }: { product: SiteHeaderProduct }) {
+  return (
+    <NavigationMenuLink href={product.href} current={product.current} className='gap-3'>
+      <span
+        className={cn(rowPictureFrameClassName, 'aspect-4/5 rounded-(--item-radius)')}
+      >
+        <NavigationMenuImage
+          src={product.picture.src}
+          width={product.picture.width}
+          height={product.picture.height}
+        />
+      </span>
+      <span className='flex min-w-0 flex-col gap-0.5'>
+        <span className='leading-snug font-medium text-pretty'>{product.label}</span>
+        <span className='text-muted-foreground text-[0.8125rem] leading-snug tabular-nums'>
+          {product.price}
+        </span>
+      </span>
+    </NavigationMenuLink>
+  )
+}
+
+/** A products panel's width and columns, by how many it shows side by side. */
+const productsPanelClassName = ['w-60', 'w-[24rem]', 'w-[35rem]', 'w-[46rem]']
+const productsGridClassName = ['grid-cols-1', 'grid-cols-2', 'grid-cols-3', 'grid-cols-4']
+
+/** A section's panel. Its links are in the page from the start, hidden, so search engines find them. */
+function SectionContent({
+  className,
+  children,
+}: {
+  className: string
+  children: ReactNode
+}) {
+  return (
+    <NavigationMenuContent keepMounted className={className}>
+      {children}
+    </NavigationMenuContent>
+  )
+}
+
+/**
+ * A panel of links in one column, or two once there are four, with `aside`
+ * beside them in a column of its own once the panel has the room.
+ */
+function LinksPanel({
+  columns,
+  links,
+  aside,
+  asideClassName,
+}: {
+  columns: number
+  links: { row: SiteHeaderRow; preview?: SiteHeaderPicture }[]
+  aside?: ReactNode
+  /** The grid's columns once `aside` has the room. */
+  asideClassName?: string
+}) {
+  const twoColumns = columns === 2
+  return (
+    <SectionContent
       className={cn(
         '@container',
-        twoColumns ? 'w-[36rem]' : 'w-80',
-        section.feature && (twoColumns ? 'w-[48rem]' : 'w-[34rem]'),
+        aside
+          ? twoColumns
+            ? 'w-[48rem]'
+            : 'w-[34rem]'
+          : twoColumns
+            ? 'w-[36rem]'
+            : 'w-80',
       )}
     >
-      <div className={cn('grid gap-2', section.feature && '@lg:grid-cols-[1fr_13rem]')}>
+      <div className={cn('grid gap-2', aside ? asideClassName : undefined)}>
         <div
           className={cn('grid content-start gap-0.5', twoColumns && '@md:grid-cols-2')}
         >
-          {section.links.map((link) => (
-            <PanelLink key={link.href} link={link} />
+          {links.map(({ row, preview }) => (
+            <PanelLink key={row.href} row={row} preview={preview} />
           ))}
         </div>
-        {section.feature}
+        {aside}
       </div>
-    </NavigationMenuContent>
+    </SectionContent>
   )
+}
+
+/**
+ * A section's panel, drawn by its kind: its links with its feature beside
+ * them; its links with the photo of the one under the pointer beside them;
+ * or a link to every product, then the products side by side.
+ */
+function SectionPanel({ section }: { section: SiteHeaderSection }) {
+  const columns = sectionColumns(section)
+  switch (section.kind) {
+    case 'products':
+      return (
+        <SectionContent className={productsPanelClassName[columns - 1]}>
+          <div className='grid gap-1'>
+            <PanelAllLink link={section.all} />
+            <div className={cn('grid gap-1', productsGridClassName[columns - 1])}>
+              {shownProducts(section.products).map((product) => (
+                <PanelProduct key={product.href} product={product} />
+              ))}
+            </div>
+          </div>
+        </SectionContent>
+      )
+    case 'pictures':
+      return (
+        <LinksPanel
+          columns={columns}
+          links={section.links.map((link) => ({
+            row: { ...link, lead: undefined },
+            preview: link.picture,
+          }))}
+          aside={
+            <NavigationMenuPreview className='hidden min-h-48 self-stretch @lg:block' />
+          }
+          asideClassName='@lg:grid-cols-[1fr_15rem]'
+        />
+      )
+    case 'links':
+    case undefined:
+      return (
+        <LinksPanel
+          columns={columns}
+          links={section.links.map((link) => ({ row: linkRow(link) }))}
+          aside={section.feature}
+          asideClassName='@lg:grid-cols-[1fr_13rem]'
+        />
+      )
+  }
 }
 
 /** The row of menus a wide screen shows: a section opens its panel, a link goes straight to its page. */
@@ -266,6 +531,28 @@ function ChevronIcon({ back = false }: { back?: boolean }) {
       className='text-muted-foreground ms-auto size-4 shrink-0 rtl:-scale-x-100'
     />
   )
+}
+
+/** A section's rows on a phone, in the panel's order, each photo leading its row and a product's price under its name. */
+function phoneRows(section: SiteHeaderSection): SiteHeaderRow[] {
+  switch (section.kind) {
+    case 'products':
+      return shownProducts(section.products).map((product) => ({
+        href: product.href,
+        current: product.current,
+        label: product.label,
+        description: product.price,
+        lead: <SiteHeaderThumbnail picture={product.picture} />,
+      }))
+    case 'pictures':
+      return section.links.map((link) => ({
+        ...link,
+        lead: <SiteHeaderThumbnail picture={link.picture} />,
+      }))
+    case 'links':
+    case undefined:
+      return section.links.map(linkRow)
+  }
 }
 
 /**
@@ -394,18 +681,28 @@ function SiteHeaderPhoneMenu({
               </ButtonPrimitive>
               {shown && isSection(shown) ? (
                 <>
-                  <h3 className='px-(--control-padding) text-lg font-medium'>
-                    {shown.label}
-                  </h3>
+                  <div className='flex items-baseline justify-between gap-3 px-(--control-padding)'>
+                    <h3 className='text-lg font-medium'>{shown.label}</h3>
+                    {shown.kind === 'products' ? (
+                      <a
+                        href={shown.all.href}
+                        aria-current={shown.all.current ? 'page' : undefined}
+                        className='focus-visible:ring-ring/50 text-muted-foreground hover:text-foreground flex items-center gap-1.5 rounded-(--control-radius-capped) text-sm font-medium transition-colors duration-(--motion-press-duration) ease-(--motion-press-fade-easing) focus-visible:ring-3 focus-visible:outline-hidden'
+                      >
+                        {shown.all.label}
+                        <ArrowIcon />
+                      </a>
+                    ) : null}
+                  </div>
                   <ul className='flex flex-col gap-1'>
-                    {shown.links.map((link) => (
-                      <li key={link.href}>
+                    {phoneRows(shown).map((row) => (
+                      <li key={row.href}>
                         <a
-                          href={link.href}
-                          aria-current={link.current ? 'page' : undefined}
-                          className='focus-visible:ring-ring/50 hover:bg-muted aria-[current=page]:bg-muted flex items-start gap-3 rounded-(--control-radius-capped) p-(--control-padding) transition-colors duration-(--motion-press-duration) ease-(--motion-press-fade-easing) focus-visible:ring-3 focus-visible:outline-hidden'
+                          href={row.href}
+                          aria-current={row.current ? 'page' : undefined}
+                          className='focus-visible:ring-ring/50 hover:bg-muted aria-[current=page]:bg-muted flex items-start gap-3 rounded-(--control-radius-capped) p-(--control-padding) has-data-site-header-thumbnail:items-center transition-colors duration-(--motion-press-duration) ease-(--motion-press-fade-easing) focus-visible:ring-3 focus-visible:outline-hidden'
                         >
-                          <SiteHeaderLinkBody link={link} />
+                          <SiteHeaderRowBody row={row} />
                         </a>
                       </li>
                     ))}
@@ -646,6 +943,8 @@ function useHeaderScroll(
 
 export {
   headerDrawn,
+  isSection,
+  sectionColumns,
   headerFits,
   headerScroll,
   type HeaderScroll,
@@ -656,6 +955,9 @@ export {
   type SiteHeaderItem,
   type SiteHeaderLink,
   SiteHeaderNav,
+  type SiteHeaderPicture,
+  type SiteHeaderPictureLink,
+  type SiteHeaderProduct,
   SiteHeaderPhoneMenu,
   type SiteHeaderProps,
   type SiteHeaderSection,

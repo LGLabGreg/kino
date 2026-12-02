@@ -8,10 +8,9 @@ import {
   InputGroupInput,
   inputGroupPresence,
 } from '@/registry/components/kino/input-group'
-import { KbdGroup } from '@/registry/components/kino/kbd'
 import { Spinner, useSpinner } from '@/registry/components/kino/spinner'
 import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
-import { useAriaKeyshortcuts, useShortcut } from '@/registry/lib/keys'
+import { FieldShortcut, useFieldShortcut } from '@/registry/lib/field-shortcut'
 import { numberFormatter } from '@/registry/lib/number-format'
 import { markMounted, mergeRefs } from '@/registry/lib/refs'
 import { Roll } from '@/registry/lib/roll'
@@ -101,7 +100,7 @@ function SearchField({
   const controller = controllerProp ?? ownController
   const [input, setInput] = useState<HTMLInputElement | null>(null)
   // One callback for the field's life, so React doesn't hand it the element again each render.
-  const ariaKeys = useAriaKeyshortcuts(disabled ? null : shortcut)
+  const ariaKeys = useFieldShortcut(shortcut, input, disabled)
   const inputRef = useMemo(
     () => mergeRefs<HTMLInputElement>(setInput, ariaKeys, ref),
     [ariaKeys, ref],
@@ -121,15 +120,6 @@ function SearchField({
     setCounted({ label, count, trend: count - (counted.count ?? count) })
   }
   const number = countNumber(counted.label)
-
-  useShortcut(
-    disabled || !input ? undefined : shortcut,
-    () => {
-      input?.focus()
-      input?.select()
-    },
-    input,
-  )
 
   return (
     <InputGroup
@@ -230,22 +220,7 @@ function SearchField({
           {counting ? label : ''}
         </span>
         <span className='grid justify-items-end *:col-start-1 *:row-start-1'>
-          {shortcut ? (
-            // The field says the shortcut as `aria-keyshortcuts`. A touch screen
-            // has no keys to press, so its room goes to the text there.
-            <KbdGroup
-              ref={markMounted}
-              data-slot='search-field-shortcut'
-              data-shown={hinting ? '' : undefined}
-              aria-hidden
-              // It leaves the row once hidden, so its room goes to the text.
-              className={cn(
-                inputGroupPresence,
-                'me-1 text-xs not-data-shown:hidden pointer-coarse:hidden data-mounted:starting:opacity-0 motion-safe:data-mounted:starting:scale-95',
-              )}
-              keys={shortcut}
-            />
-          ) : null}
+          {shortcut ? <FieldShortcut keys={shortcut} shown={hinting} /> : null}
           {/* The wrapper shows and hides it, so the button keeps its own hover and press, and its room. */}
           <span
             data-slot='search-field-clear'

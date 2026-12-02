@@ -232,6 +232,8 @@ const listItemClassName =
 function NavigationMenuTrigger({
   className,
   children,
+  onPointerEnter,
+  onFocus,
   ...props
 }: Omit<
   ComponentProps<typeof NavigationMenuTriggerPrimitive>,
@@ -243,6 +245,15 @@ function NavigationMenuTrigger({
   return (
     <NavigationMenuTriggerPrimitive
       className={cn('group/navigation-menu-trigger', listItemClassName, className)}
+      // The panel's pictures load while the pointer waits on the trigger, so they are there as it opens.
+      onPointerEnter={(event) => {
+        loadPictures(event.currentTarget)
+        onPointerEnter?.(event)
+      }}
+      onFocus={(event) => {
+        loadPictures(event.currentTarget)
+        onFocus?.(event)
+      }}
       {...props}
     >
       {children}
@@ -261,6 +272,19 @@ function NavigationMenuTrigger({
       </span>
     </NavigationMenuTriggerPrimitive>
   )
+}
+
+/**
+ * Loads the pictures of the panel `trigger` opens, which wait until then: a
+ * phone, whose sheet holds the links instead, never loads them.
+ */
+function loadPictures(trigger: Element) {
+  for (const image of trigger
+    .closest('li')
+    ?.querySelectorAll<HTMLImageElement>(
+      'img[data-slot=navigation-menu-image][loading=lazy]',
+    ) ?? [])
+    image.loading = 'eager'
 }
 
 /** Inside a panel: its preview's frame, where each link's picture is drawn, once there is one. */
@@ -507,6 +531,7 @@ function NavigationMenuPreview({ className, ref, ...props }: ComponentProps<'div
  * when a `NavigationMenuPreview` changes to it. The picture a preview opens on
  * is already settled, since the panel itself is arriving. Its parent clips it. `alt` is
  * empty by default, since the link around it, or the one it previews, names it.
+ * It loads once its panel's trigger has the pointer or focus.
  */
 function NavigationMenuImage({ className, alt = '', ...props }: ComponentProps<'img'>) {
   return (
@@ -514,6 +539,8 @@ function NavigationMenuImage({ className, alt = '', ...props }: ComponentProps<'
     <img
       data-slot='navigation-menu-image'
       alt={alt}
+      // Its panel's trigger loads it, once the pointer or focus reaches it.
+      loading='lazy'
       decoding='async'
       draggable={false}
       className={cn(

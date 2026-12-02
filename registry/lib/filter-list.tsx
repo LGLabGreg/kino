@@ -190,10 +190,11 @@ function FilterListRows({
  * list of every country opens at once. A skipped row keeps its own height:
  * the intrinsic size is its content's, inside its `py-1`, or the list opens a
  * row too tall, shrinks, and a long one flips to the other side as it does.
+ * A row with a photo (`RowPicture`) is the photo's height.
  */
 const filterListItemClassName = cn(
   menuRowVariants(),
-  'group/menu-row [contain-intrinsic-size:auto_calc(var(--control-height-sm)-0.5rem)] [content-visibility:auto]',
+  'group/menu-row [contain-intrinsic-size:auto_calc(var(--control-height-sm)-0.5rem)] [content-visibility:auto] has-[>[data-row-picture]]:[contain-intrinsic-size:auto_2.75rem]',
 )
 
 /** The marked part of a row's text, the part that matched what was typed. */

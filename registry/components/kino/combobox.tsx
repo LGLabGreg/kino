@@ -40,6 +40,8 @@ import {
   listIndicatorClassName,
   menuIndicatorSlot,
   MenuTick,
+  RowLines,
+  RowPicture,
 } from '@/registry/lib/list-rows'
 import { POPUP_COLLISION_PADDING, usePopupPresentation } from '@/registry/lib/popup'
 import { markMounted, mergeRefs } from '@/registry/lib/refs'
@@ -554,16 +556,26 @@ function ComboboxItem<Value = string>({
 /** A row's text, with the part that matched what was typed in bold. */
 function ComboboxItemText({
   className,
+  description,
   ...props
 }: Omit<ComponentProps<typeof ComboboxItemTextPrimitive>, 'className'> & {
   className?: string
+  /** A line under the text in muted, such as a person's email. */
+  description?: ReactNode
 }) {
   return (
-    <ComboboxItemTextPrimitive
-      className={cn(filterListMatchClassName, className)}
-      {...props}
-    />
+    <RowLines description={description}>
+      <ComboboxItemTextPrimitive
+        className={cn(filterListMatchClassName, className)}
+        {...props}
+      />
+    </RowLines>
   )
+}
+
+/** A row's photo, before its text, such as a product's: 4:5, as tall as two lines. */
+function ComboboxItemImage(props: ComponentProps<typeof RowPicture>) {
+  return <RowPicture {...props} />
 }
 
 /** A row's icon, before its text. */
@@ -756,6 +768,7 @@ export {
   ComboboxInputGroup,
   ComboboxItem,
   ComboboxItemIcon,
+  ComboboxItemImage,
   ComboboxItemText,
   ComboboxLabel,
   ComboboxList,

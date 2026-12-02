@@ -3,6 +3,7 @@
 import { buttonVariants } from '@/registry/components/kino/button'
 import { fieldClearClassName } from '@/registry/components/kino/input'
 import { labelClassName } from '@/registry/components/kino/label'
+import { FieldShortcut, useFieldShortcut } from '@/registry/lib/field-shortcut'
 import {
   FilterListBody,
   FilterListChevron,
@@ -19,6 +20,7 @@ import {
   filterListScrollerClassName,
   filterListSeparatorClassName,
 } from '@/registry/lib/filter-list'
+import { RowLines, RowPicture } from '@/registry/lib/list-rows'
 import { POPUP_COLLISION_PADDING, usePopupPresentation } from '@/registry/lib/popup'
 import { mergeRefs } from '@/registry/lib/refs'
 import { useEdgeFades } from '@/registry/lib/scroll'
@@ -45,6 +47,7 @@ import {
   createContext,
   type ReactNode,
   use,
+  useLayoutEffect,
   useMemo,
   useState,
 } from 'react'
@@ -64,6 +67,10 @@ type AutocompleteContextValue = {
   /** The field's box, which the suggestions open under and are as wide as. */
   group: HTMLElement | null
   setGroup: (element: HTMLElement | null) => void
+  /** Whether the field holds text, for the shortcut's keys. */
+  filled: boolean
+  /** The root's own `disabled`; a `<fieldset>` is read from the input. */
+  disabled: boolean
 }
 
 const AutocompleteContext = createContext<AutocompleteContextValue | null>(null)
@@ -72,13 +79,26 @@ const AutocompleteContext = createContext<AutocompleteContextValue | null>(null)
  * The root. With `presentation='auto'`, a small touch screen opens the
  * suggestions as a sheet, unless motion is reduced (`popupPresentation`).
  */
-function Autocomplete(props: AutocompleteProps) {
+function Autocomplete({ onValueChange, ...props }: AutocompleteProps) {
   const [shown, setControl] = usePopupPresentation(props.presentation ?? 'popover')
   const [group, setGroup] = useState<HTMLElement | null>(null)
-  const context = useMemo(() => ({ setControl, group, setGroup }), [setControl, group])
+  const [typed, setTyped] = useState(() => (props.defaultValue ?? '') !== '')
+  const filled = props.value === undefined ? typed : props.value !== ''
+  const disabled = props.disabled ?? false
+  const context = useMemo(
+    () => ({ setControl, group, setGroup, filled, disabled }),
+    [setControl, group, filled, disabled],
+  )
   return (
     <AutocompleteContext value={context}>
-      <AutocompletePrimitive {...props} presentation={shown} />
+      <AutocompletePrimitive
+        {...props}
+        presentation={shown}
+        onValueChange={(next, details) => {
+          setTyped(next !== '')
+          onValueChange?.(next, details)
+        }}
+      />
     </AutocompleteContext>
   )
 }
@@ -94,33 +114,85 @@ function AutocompleteLabel({
   )
 }
 
+/** The keys that focus the field, and whether its input has focus, from its group to its input. */
+const ShortcutContext = createContext<{
+  keys: string | undefined
+  /** Whether the keys show: the field is empty, not focused and not disabled. */
+  shown: boolean
+  setFocused: (focused: boolean) => void
+  /** An `AutocompleteClear` in the field shows the keys in its own place, so they trade places where they stand. */
+  setCleared: (cleared: boolean) => void
+}>({ keys: undefined, shown: false, setFocused: () => {}, setCleared: () => {} })
+
 /**
  * The field: the input and the buttons beside it, in the box every text
- * control has. The suggestions open under it.
+ * control has. The suggestions open under it. With `shortcut`, those keys
+ * focus the field from anywhere on the page, and show at its end while it
+ * is empty and not focused.
  */
 function AutocompleteInputGroup({
   ref,
+  shortcut,
+  children,
   ...props
-}: ComponentProps<typeof FilterListInputGroup>) {
+}: ComponentProps<typeof FilterListInputGroup> & {
+  /** Keys as ui-sdk writes them, such as `'/'` or `'mod+k'`; not shown on a touch screen. */
+  shortcut?: string
+}) {
   const context = use(AutocompleteContext)
   const refs = useMemo(() => mergeRefs(ref, context?.setGroup), [ref, context])
-  return <FilterListInputGroup ref={refs} data-autocomplete-input-group='' {...props} />
+  const [focused, setFocused] = useState(false)
+  const [cleared, setCleared] = useState(false)
+  const shown = !focused && !context?.filled && !context?.disabled
+  const shortcutContext = useMemo(
+    () => ({ keys: shortcut, shown, setFocused, setCleared }),
+    [shortcut, shown],
+  )
+  return (
+    <ShortcutContext value={shortcutContext}>
+      <FilterListInputGroup ref={refs} data-autocomplete-input-group='' {...props}>
+        {children}
+        {shortcut && !cleared ? <FieldShortcut keys={shortcut} shown={shown} /> : null}
+      </FilterListInputGroup>
+    </ShortcutContext>
+  )
 }
 
 /** The text you type, which is the value. */
 function AutocompleteInput({
   className,
   ref,
+  onFocus,
+  onBlur,
   ...props
 }: Omit<ComponentProps<typeof AutocompleteInputPrimitive>, 'className'> & {
   className?: string
 }) {
-  const setControl = use(AutocompleteContext)?.setControl
-  const refs = useMemo(() => mergeRefs(ref, setControl), [ref, setControl])
+  const context = use(AutocompleteContext)
+  const shortcut = use(ShortcutContext)
+  const [input, setInput] = useState<HTMLInputElement | null>(null)
+  const ariaKeys = useFieldShortcut(
+    shortcut.keys,
+    input,
+    (props.disabled ?? false) || (context?.disabled ?? false),
+  )
+  const setControl = context?.setControl
+  const refs = useMemo(
+    () => mergeRefs<HTMLInputElement>(ref, setControl, setInput, ariaKeys),
+    [ref, setControl, ariaKeys],
+  )
   return (
     <AutocompleteInputPrimitive
       ref={refs}
       className={cn(filterListInputClassName, className)}
+      onFocus={(event) => {
+        shortcut.setFocused(true)
+        onFocus?.(event)
+      }}
+      onBlur={(event) => {
+        shortcut.setFocused(false)
+        onBlur?.(event)
+      }}
       {...props}
     />
   )
@@ -134,7 +206,13 @@ function AutocompleteClear({
 }: Omit<ComponentProps<typeof AutocompleteClearPrimitive>, 'className'> & {
   className?: string
 }) {
-  return (
+  const shortcut = use(ShortcutContext)
+  const { setCleared } = shortcut
+  useLayoutEffect(() => {
+    setCleared(true)
+    return () => setCleared(false)
+  }, [setCleared])
+  const clear = (
     <AutocompleteClearPrimitive
       data-field-clear=''
       aria-label='Clear'
@@ -148,6 +226,14 @@ function AutocompleteClear({
     >
       {children ?? <FilterListClearIcon />}
     </AutocompleteClearPrimitive>
+  )
+  if (!shortcut.keys) return clear
+  // The shortcut's keys and the button share one place, so they trade places where they stand.
+  return (
+    <span className='grid justify-items-end *:col-start-1 *:row-start-1'>
+      <FieldShortcut keys={shortcut.keys} shown={shortcut.shown} />
+      {clear}
+    </span>
   )
 }
 
@@ -243,7 +329,8 @@ function AutocompleteList({
 
 /**
  * A suggestion: the menus' row. Picking it puts its text in the field, or
- * its `label` where it holds more than text.
+ * its `label` where it holds more than text. With an `AutocompleteItemImage`
+ * first, it is as tall as the photo.
  */
 function AutocompleteItem({
   className,
@@ -260,21 +347,31 @@ function AutocompleteItem({
   )
 }
 
+/** A suggestion's photo, before its text, such as a product's: 4:5, as tall as two lines. */
+function AutocompleteItemImage(props: ComponentProps<typeof RowPicture>) {
+  return <RowPicture {...props} />
+}
+
 /**
  * A suggestion's text with the part that matches what was typed in bold, so
  * the eye finds why it matched. Without children, its `label` or value.
  */
 function AutocompleteItemText({
   className,
+  description,
   ...props
 }: Omit<ComponentProps<typeof AutocompleteItemTextPrimitive>, 'className'> & {
   className?: string
+  /** A line under the text in muted, such as a product's category. */
+  description?: ReactNode
 }) {
   return (
-    <AutocompleteItemTextPrimitive
-      className={cn(filterListMatchClassName, className)}
-      {...props}
-    />
+    <RowLines description={description}>
+      <AutocompleteItemTextPrimitive
+        className={cn(filterListMatchClassName, className)}
+        {...props}
+      />
+    </RowLines>
   )
 }
 
@@ -369,6 +466,7 @@ export {
   AutocompleteInputGroup,
   AutocompleteItem,
   AutocompleteItemIcon,
+  AutocompleteItemImage,
   AutocompleteItemText,
   AutocompleteLabel,
   AutocompleteList,

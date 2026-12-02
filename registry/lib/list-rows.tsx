@@ -4,7 +4,7 @@ import { separatorVariants } from '@/registry/components/kino/separator'
 import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
 import { highlightClassName, tintedRowTextClassName } from '@/registry/lib/highlight'
 import { cva } from 'class-variance-authority'
-import type { ComponentProps } from 'react'
+import type { ComponentProps, ReactNode } from 'react'
 
 import { cn } from '@/lib/utils'
 
@@ -52,7 +52,7 @@ const menuInset =
 const menuRowVariants = cva(
   // overflow-wrap: anywhere lets a URL or an ID break, so a long label wraps
   // to the next line and is read in full.
-  "relative flex min-h-(--control-height-sm) cursor-default items-center gap-2 rounded-(--item-radius) px-(--control-padding) py-1 text-start text-sm [overflow-wrap:anywhere] select-none focus:outline-hidden data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 forced-colors:data-highlighted:text-[HighlightText] forced-colors:data-highlighted:forced-color-adjust-none forced-colors:data-highlighted:**:text-[HighlightText]",
+  "relative flex min-h-(--control-height-sm) cursor-default items-center gap-2 has-[>[data-row-picture]]:gap-3 rounded-(--item-radius) px-(--control-padding) py-1 text-start text-sm [overflow-wrap:anywhere] select-none focus:outline-hidden data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 forced-colors:data-highlighted:text-[HighlightText] forced-colors:data-highlighted:forced-color-adjust-none forced-colors:data-highlighted:**:text-[HighlightText]",
   {
     variants: {
       variant: {
@@ -157,10 +157,70 @@ function RowShortcut({ className, children, ...props }: ComponentProps<'span'>) 
   )
 }
 
+/**
+ * The frame of a photo in a list's row, such as a product: a muted fill while
+ * it loads, and a faint line inside its edge so a pale photo doesn't melt into
+ * the row. It takes its size and corner where it is used.
+ */
+const rowPictureFrameClassName =
+  "bg-muted relative shrink-0 overflow-hidden after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:ring-1 after:ring-foreground/10 after:ring-inset after:content-['']"
+
+/**
+ * A photo before a row's text, 4:5 and as tall as two lines, such as a
+ * product in a search's suggestions. A row that holds one is that much
+ * taller and leaves more room after it.
+ */
+function RowPicture({ className, alt = '', ...props }: ComponentProps<'img'>) {
+  return (
+    <span
+      data-row-picture=''
+      className={cn(
+        rowPictureFrameClassName,
+        // The row's corner less its `py-1`, so the two curves follow each other.
+        'aspect-4/5 h-11 rounded-[max(0px,calc(var(--item-radius)-0.25rem))]',
+        className,
+      )}
+    >
+      {/* oxlint-disable-next-line next/no-img-element -- a registry part works in any React project, not only Next.js. */}
+      <img
+        alt={alt}
+        loading='lazy'
+        decoding='async'
+        draggable={false}
+        className='size-full object-cover'
+        {...props}
+      />
+    </span>
+  )
+}
+
+/** A row's text with a line under it in muted, such as a product's category: `children` is the row's text part. */
+function RowLines({
+  description,
+  children,
+}: {
+  description?: ReactNode
+  children: ReactNode
+}) {
+  if (description === undefined) return children
+  return (
+    <span className='flex min-w-0 flex-col'>
+      {children}
+      {/* Muted text on the highlight falls under 4.5:1, so it takes the row's colour there. */}
+      <span className='text-muted-foreground in-data-highlighted:text-accent-foreground/80 text-xs forced-colors:in-data-highlighted:text-[HighlightText]'>
+        {description}
+      </span>
+    </span>
+  )
+}
+
 export {
   MenuHighlight,
   MenuTick,
+  RowLines,
+  RowPicture,
   RowShortcut,
+  rowPictureFrameClassName,
   listIndicatorClassName,
   menuIndicatorClassName,
   menuIndicatorSlot,
