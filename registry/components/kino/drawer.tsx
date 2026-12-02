@@ -16,7 +16,7 @@ import {
   panelFooterClassName,
   panelFooterTint,
   panelHeaderClassName,
-  panelTitleClassName,
+  panelTitleVariants,
   useFollowHeight,
   useScrollRegion,
 } from '@/registry/lib/panel'
@@ -36,6 +36,7 @@ import {
   DrawerTrigger as DrawerTriggerPrimitive,
 } from '@ui-sdk/react/drawer'
 import { type PartProps, renderElement } from '@ui-sdk/react/primitive'
+import type { VariantProps } from 'class-variance-authority'
 import {
   type ComponentProps,
   createContext,
@@ -325,12 +326,17 @@ function DrawerHeader({
 
 function DrawerTitle({
   className,
+  size,
   ...props
-}: Omit<ComponentProps<typeof DrawerTitlePrimitive>, 'className'> & {
-  className?: string
-}) {
+}: Omit<ComponentProps<typeof DrawerTitlePrimitive>, 'className'> &
+  VariantProps<typeof panelTitleVariants> & {
+    className?: string
+  }) {
   return (
-    <DrawerTitlePrimitive className={cn(panelTitleClassName, className)} {...props} />
+    <DrawerTitlePrimitive
+      className={cn(panelTitleVariants({ size }), className)}
+      {...props}
+    />
   )
 }
 

@@ -106,7 +106,7 @@ function useReview(
   props: Pick<
     DiffProps,
     'resolved' | 'defaultResolved' | 'onResolvedChange' | 'complete'
-  >,
+  > & { whole?: boolean },
   ids: readonly string[],
   growing: readonly string[],
   /** What each change is called as the diff reads with `resolved`, such as "change at line 8". */
@@ -126,9 +126,11 @@ function useReview(
       if (details.canceled) return
       const word = details.resolution === 'accepted' ? 'Accepted' : 'Rejected'
       announce(
-        details.ids.length === 1
-          ? `${word} ${namesOf(review.instance.get().resolved).get(details.ids[0]) ?? 'change'}`
-          : `${word} ${integer.format(details.ids.length)} changes`,
+        props.whole
+          ? `${word} the rewrite`
+          : details.ids.length === 1
+            ? `${word} ${namesOf(review.instance.get().resolved).get(details.ids[0]) ?? 'change'}`
+            : `${word} ${integer.format(details.ids.length)} changes`,
       )
       const last = details.ids.at(-1)
       if (last !== undefined && root?.contains(document.activeElement)) {
@@ -140,6 +142,7 @@ function useReview(
     growing,
     complete: props.complete ?? true,
     readOnly: !props.onResolvedChange,
+    whole: props.whole,
   })
 
   // Once the decision has rendered, focus moves on, never back to a change already passed.
@@ -159,7 +162,10 @@ function useReview(
     ;(target ?? root).focus({ preventScroll: target === undefined })
   })
 
-  return { review, root, rootRef: ownRef }
+  const decideAll = (resolution: Resolution, event: Event) =>
+    resolution === 'accepted' ? review.api.acceptAll(event) : review.api.rejectAll(event)
+
+  return { review, root, rootRef: ownRef, decideAll }
 }
 
 /** Accept and Reject for one change, named after where it is. */
@@ -204,40 +210,62 @@ function ChangeButtons({
   )
 }
 
-/** Accept all and Reject all, with how many changes they decide; only while more than one is open. */
-function AllButtons({
-  open,
+/**
+ * Reject and Accept for every open change at once: Accept all and Reject
+ * all, or a whole rewrite's Reject and Accept, by what the caller names them.
+ */
+function DecideAll({
+  words,
+  names,
+  confirm,
+  primary = false,
   disabled,
   onAll,
+  className,
 }: {
-  open: number
+  /** What each button reads: "Reject all" and "Accept all", or "Reject" and "Accept". */
+  words: { reject: string; accept: string }
+  /** What each button is called, such as "Accept all 4 changes". */
+  names: { reject: string; accept: string }
+  /** What the person is asked before an agent's Accept goes through. */
+  confirm?: string
+  /** Accept as the main action, where it is the one decision to make. */
+  primary?: boolean
   disabled: boolean
   onAll: (resolution: Resolution, event: Event) => void
+  className?: string
 }) {
-  if (open < 2) return null
-  const count = `${integer.format(open)} changes`
   return (
-    <div className='flex shrink-0 gap-0.5 @max-sm/diff:basis-full @max-sm/diff:justify-end'>
+    <div className={cn('flex shrink-0 gap-0.5', className)}>
       <Button
         variant='ghost'
         size='xs'
-        aria-label={`Reject all ${count}`}
+        aria-label={names.reject}
         disabled={disabled}
         onClick={(event) => onAll('rejected', event.nativeEvent)}
       >
-        Reject all
+        {words.reject}
       </Button>
       <Button
-        variant='secondary'
+        variant={primary ? 'default' : 'secondary'}
         size='xs'
-        aria-label={`Accept all ${count}`}
+        aria-label={names.accept}
+        data-agent-confirm={confirm}
         disabled={disabled}
         onClick={(event) => onAll('accepted', event.nativeEvent)}
       >
-        Accept all
+        {words.accept}
       </Button>
     </div>
   )
+}
+
+const allWords = { reject: 'Reject all', accept: 'Accept all' }
+
+/** Accept all and Reject all's names, with how many changes they decide. */
+function allNames(open: number) {
+  const count = `${integer.format(open)} changes`
+  return { reject: `Reject all ${count}`, accept: `Accept all ${count}` }
 }
 
 /** Lines added and removed, as signs a person reads and words a screen reader hears. */
@@ -291,19 +319,30 @@ function ReviewStatus({
   open,
   total,
   complete,
+  whole,
 }: {
   open: number
   total: number
   complete: boolean
+  /** Decided as one: the count alone while open, and how the rewrite went once decided. */
+  whole?: Resolution | 'open'
 }) {
+  const changes = (count: number) =>
+    `${integer.format(count)} ${count === 1 ? 'change' : 'changes'}`
   return (
     <span dir='auto' className='text-muted-foreground min-w-0 text-xs tabular-nums'>
       <bdi>
         {total === 0 && !complete
           ? 'Changes arriving'
-          : open === 0
-            ? 'All changes decided'
-            : `${integer.format(open)} of ${integer.format(total)} ${total === 1 ? 'change' : 'changes'} to review`}
+          : whole === 'accepted'
+            ? 'Rewrite accepted'
+            : whole === 'rejected'
+              ? 'Rewrite rejected'
+              : open === 0
+                ? 'All changes decided'
+                : whole === 'open'
+                  ? changes(open)
+                  : `${integer.format(open)} of ${changes(total)} to review`}
       </bdi>
     </span>
   )
@@ -598,7 +637,7 @@ function CodeDiff({
     (resolved: Resolved) => codeChangeNames(diff, resolved, { startLine, file: title }),
     [diff, startLine, title],
   )
-  const { review, root, rootRef } = useReview(
+  const { review, root, rootRef, decideAll } = useReview(
     { resolved, defaultResolved, onResolvedChange, complete },
     ids,
     diff.growing,
@@ -755,15 +794,14 @@ function CodeDiff({
               language={language}
               open={diff.changes.filter((change) => resolved[change.id] === undefined)}
             >
-              {readOnly ? null : (
-                <AllButtons
-                  open={open.length}
+              {readOnly || open.length < 2 ? null : (
+                // Below a phone's width the buttons take a row of their own, so the file keeps its name.
+                <DecideAll
+                  words={allWords}
+                  names={allNames(open.length)}
                   disabled={!complete}
-                  onAll={(resolution, event) =>
-                    resolution === 'accepted'
-                      ? review.api.acceptAll(event)
-                      : review.api.rejectAll(event)
-                  }
+                  onAll={decideAll}
+                  className='@max-sm/diff:basis-full @max-sm/diff:justify-end'
                 />
               )}
             </CodeDiffHeader>
@@ -822,6 +860,10 @@ function TextDiff({
   after,
   complete = true,
   label = 'Suggested changes',
+  decide = 'each',
+  start,
+  acceptLabel = 'Accept the rewrite',
+  rejectLabel = 'Reject the rewrite',
   resolved,
   defaultResolved,
   onResolvedChange,
@@ -831,15 +873,24 @@ function TextDiff({
 }: DiffProps & {
   /** What a screen reader calls the changes. */
   label?: string
+  /** Whether each change is decided where it sits, or every change at once from the foot, as one rewrite. */
+  decide?: 'each' | 'whole'
+  /** What the foot shows first when `decide` is `'whole'`, such as who wrote the rewrite. */
+  start?: ReactNode
+  /** Accept's name when `decide` is `'whole'`, such as "Accept the rewrite of the intro". */
+  acceptLabel?: string
+  /** Reject's name when `decide` is `'whole'`. */
+  rejectLabel?: string
 }) {
+  const whole = decide === 'whole'
   const diff = useMemo(
     () => diffText(before, after, { complete }),
     [before, after, complete],
   )
   const ids = useMemo(() => diff.changes.map((change) => change.id), [diff])
   const namesOf = useCallback(() => textChangeNames(ids), [ids])
-  const { review, rootRef } = useReview(
-    { resolved, defaultResolved, onResolvedChange, complete },
+  const { review, rootRef, decideAll } = useReview(
+    { resolved, defaultResolved, onResolvedChange, complete, whole },
     ids,
     diff.growing,
     namesOf,
@@ -860,6 +911,10 @@ function TextDiff({
       ref: rootRef,
       tabIndex: -1,
       'aria-label': label,
+      // An agent's acceptAll or rejectAll decides the whole rewrite, so the person is asked, as Accept's own press asks.
+      ...(whole && onResolvedChange
+        ? { 'data-agent-confirm': `${acceptLabel} or reject it?` }
+        : {}),
       className: cn(
         'flex min-w-0 flex-col gap-3 rounded-(--surface-radius)',
         reviewFocusClassName,
@@ -930,7 +985,7 @@ function TextDiff({
               hidden: open,
             })
           }
-          if (open && !readOnly) {
+          if (open && !readOnly && !whole) {
             pieces.push({
               kind: 'beside',
               key: `c${change.id}`,
@@ -961,24 +1016,65 @@ function TextDiff({
             >
               <div
                 ref={rowRef}
-                className='group/flow relative isolate text-sm leading-7 whitespace-pre-wrap'
+                // Room for the buttons beside each change; decided as one, the words sit on the lines of the page around them.
+                className={cn(
+                  'group/flow relative isolate text-sm whitespace-pre-wrap',
+                  whole ? 'leading-[inherit]' : 'leading-7',
+                )}
               >
                 {proseItems(pieces, !complete)}
               </div>
             </div>
             {/* Kept while after arrives, so the foot doesn't leave and come back as the first change forms. */}
             {!readOnly && (ids.length > 0 || !complete) ? (
-              <div className='flex flex-wrap items-center justify-between gap-2 border-t pt-2'>
-                <ReviewStatus open={open.length} total={ids.length} complete={complete} />
-                <AllButtons
-                  open={open.length}
-                  disabled={!complete}
-                  onAll={(resolution, event) =>
-                    resolution === 'accepted'
-                      ? review.api.acceptAll(event)
-                      : review.api.rejectAll(event)
-                  }
-                />
+              <div
+                className={cn(
+                  'flex flex-wrap items-center gap-2 border-t pt-2',
+                  !whole && 'justify-between',
+                )}
+              >
+                {whole ? (
+                  // Reject and Accept keep its row while it has room for a few words, and take a row of their own below that.
+                  <div className='flex min-w-0 flex-1 basis-48 flex-wrap items-center gap-x-2 gap-y-0.5'>
+                    {start === undefined ? null : (
+                      <span className='flex min-w-0 items-center gap-1.5 text-xs font-medium [&_svg]:size-4 [&_svg]:shrink-0'>
+                        {start}
+                      </span>
+                    )}
+                    <ReviewStatus
+                      open={open.length}
+                      total={ids.length}
+                      complete={complete}
+                      whole={open.length > 0 ? 'open' : (resolved[ids[0]] ?? 'open')}
+                    />
+                  </div>
+                ) : (
+                  <ReviewStatus
+                    open={open.length}
+                    total={ids.length}
+                    complete={complete}
+                  />
+                )}
+                {whole ? (
+                  open.length > 0 || !complete ? (
+                    <DecideAll
+                      words={{ reject: 'Reject', accept: 'Accept' }}
+                      names={{ reject: rejectLabel, accept: acceptLabel }}
+                      confirm={`${acceptLabel}?`}
+                      primary
+                      disabled={!complete}
+                      onAll={decideAll}
+                      className='ms-auto'
+                    />
+                  ) : null
+                ) : open.length > 1 ? (
+                  <DecideAll
+                    words={allWords}
+                    names={allNames(open.length)}
+                    disabled={!complete}
+                    onAll={decideAll}
+                  />
+                ) : null}
               </div>
             ) : null}
           </>

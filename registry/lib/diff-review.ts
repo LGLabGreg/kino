@@ -34,6 +34,8 @@ type DiffReviewOptions = {
   complete?: boolean
   /** Shows the changes with nothing to decide. */
   readOnly?: boolean
+  /** Decides every change at once, as one rewrite: `accept` and `reject` refuse a change alone. */
+  whole?: boolean
 }
 
 const NONE: Resolved = {}
@@ -50,6 +52,7 @@ const diffReview = definePrimitive({
     growing: 'list',
     complete: 'boolean',
     readOnly: 'boolean',
+    whole: 'boolean',
   },
   controlled: ['resolved'],
   state: (options: DiffReviewOptions) => ({
@@ -58,6 +61,7 @@ const diffReview = definePrimitive({
     growing: options.growing ?? NO_IDS,
     complete: options.complete ?? true,
     readOnly: !!options.readOnly,
+    whole: !!options.whole,
   }),
   sync: (options) => ({
     ...(options.resolved === undefined ? {} : { resolved: options.resolved }),
@@ -65,6 +69,7 @@ const diffReview = definePrimitive({
     growing: options.growing ?? NO_IDS,
     complete: options.complete ?? true,
     readOnly: !!options.readOnly,
+    whole: !!options.whole,
   }),
   api: (context) => {
     const { store } = context
@@ -100,9 +105,10 @@ const diffReview = definePrimitive({
     const all = (resolution: Resolution, event?: Event) =>
       canDecideAll() &&
       decide(open(), resolution, event ? 'all-press' : 'imperative', event)
-    /** The changes an agent can decide now, by id and name: one after may still rewrite is left out until it can't. */
+    /** The changes an agent can decide alone now, by id and name: one after may still rewrite is left out until it can't, and none when they are decided as one. */
     const items = () => {
-      const { changes, resolved } = store.get()
+      const { changes, resolved, whole } = store.get()
+      if (whole) return []
       const names = context.options().namesOf?.(resolved)
       return changes
         .filter(decidable)
@@ -115,9 +121,11 @@ const diffReview = definePrimitive({
       canDecideAll,
       /** Takes change `id`'s after. */
       accept: (id: string, event?: Event) =>
+        !store.get().whole &&
         decide([id], 'accepted', event ? 'accept-press' : 'imperative', event),
       /** Keeps change `id`'s before. */
       reject: (id: string, event?: Event) =>
+        !store.get().whole &&
         decide([id], 'rejected', event ? 'reject-press' : 'imperative', event),
       /** Takes every open change's after, once after has all arrived. */
       acceptAll: (event?: Event) => all('accepted', event),

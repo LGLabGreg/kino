@@ -14,7 +14,7 @@ import {
   panelFooterTint,
   panelHeaderClassName,
   panelOverlayClassName,
-  panelTitleClassName,
+  panelTitleVariants,
   useScrollRegion,
 } from '@/registry/lib/panel'
 import { mergeRefs } from '@/registry/lib/refs'
@@ -29,6 +29,7 @@ import {
   DialogTrigger as DialogTriggerPrimitive,
 } from '@ui-sdk/react/dialog'
 import { type PartProps, renderElement } from '@ui-sdk/react/primitive'
+import type { VariantProps } from 'class-variance-authority'
 import { type ComponentProps, type ReactNode, useMemo, useRef } from 'react'
 
 import { cn } from '@/lib/utils'
@@ -167,12 +168,17 @@ function DialogHeader({
 
 function DialogTitle({
   className,
+  size,
   ...props
-}: Omit<ComponentProps<typeof DialogTitlePrimitive>, 'className'> & {
-  className?: string
-}) {
+}: Omit<ComponentProps<typeof DialogTitlePrimitive>, 'className'> &
+  VariantProps<typeof panelTitleVariants> & {
+    className?: string
+  }) {
   return (
-    <DialogTitlePrimitive className={cn(panelTitleClassName, className)} {...props} />
+    <DialogTitlePrimitive
+      className={cn(panelTitleVariants({ size }), className)}
+      {...props}
+    />
   )
 }
 

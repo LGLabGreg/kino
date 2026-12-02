@@ -9,6 +9,7 @@ import {
   scrollRegionRingClassName,
   useScrollRegion as useSharedScrollRegion,
 } from '@/registry/lib/scroll'
+import { cva } from 'class-variance-authority'
 import { type ReactNode, type RefObject, useEffect, useRef } from 'react'
 
 import { cn } from '@/lib/utils'
@@ -187,9 +188,21 @@ export const panelCloseRoomClassName =
 export const panelHeaderClassName =
   'flex shrink-0 flex-col gap-1.5 p-(--surface-padding-lg) pe-[calc(var(--surface-padding-lg)+var(--panel-close-room,0px))] [[data-panel=handle]+&]:pt-2 [&:has(+[data-panel=body])]:pb-[calc(var(--surface-padding-lg)_-_--spacing(0.75))]'
 
-/** A long unbroken word breaks rather than run out of the panel. */
-export const panelTitleClassName =
-  'text-base leading-snug font-medium text-balance wrap-anywhere'
+/** A long unbroken word breaks rather than run out of the panel. `sm` sits in a bar beside smaller text, such as a chat's header. */
+export const panelTitleVariants = cva(
+  'leading-snug font-medium text-balance wrap-anywhere',
+  {
+    variants: {
+      size: {
+        default: 'text-base',
+        sm: 'text-sm',
+      },
+    },
+    defaultVariants: { size: 'default' },
+  },
+)
+
+export const panelTitleClassName = panelTitleVariants()
 
 export const panelDescriptionClassName =
   'text-muted-foreground *:[a]:hover:text-foreground text-sm text-pretty *:[a]:underline *:[a]:underline-offset-3'

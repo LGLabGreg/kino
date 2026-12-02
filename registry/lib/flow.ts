@@ -113,6 +113,22 @@ export function sizeMoves({
 }
 
 /**
+ * Whether a change to a row was only leaving copies going once they had
+ * faded: nothing came, and every node that went was a copy (`data-leaving`).
+ */
+export function onlyCopiesWent(
+  records: readonly Pick<MutationRecord, 'addedNodes' | 'removedNodes'>[],
+): boolean {
+  return records.every(
+    (record) =>
+      record.addedNodes.length === 0 &&
+      [...record.removedNodes].every(
+        (node) => node instanceof HTMLElement && node.hasAttribute('data-leaving'),
+      ),
+  )
+}
+
+/**
  * Whether items that changed size glide to their new places, or are only
  * measured where they now are. They glide when they moved because of
  * something inside the row: an item that came, went or changed (`inside`).
@@ -574,6 +590,14 @@ export function followFlow(
   })
 
   const mutations = new MutationObserver((records) => {
+    // A copy that has finished leaving sits out of the flow, so going moves
+    // nothing. What was seen may be stale by then, as when the frame around
+    // the row moved it while it followed the row's height, and gliding from
+    // there would move every item a second time.
+    if (onlyCopiesWent(records)) {
+      measure()
+      return
+    }
     // Transitions that started this frame are read before an item leaves with them.
     if (readFrame) {
       cancelAnimationFrame(readFrame)
