@@ -711,17 +711,19 @@ function TableSortButton({
           size='xs'
           data-table-sort=''
           data-sorted={sorted ? '' : undefined}
-          // Its sides' padding sits outside the column, so the label lines up with the cells.
+          // Its sides' padding and border sit outside the column, so the label lines up with the cells.
           className={cn(
-            'group/sort text-muted-foreground -mx-[calc(var(--control-padding)*0.8)] max-w-none data-sorted:text-foreground',
+            'group/sort text-muted-foreground -mx-[calc(var(--control-padding)*0.8+1px)] max-w-none data-sorted:text-foreground',
             // In a column narrowed below its label, the label truncates.
-            'group-data-resizable/table:max-w-[calc(100%+var(--control-padding)*1.6)]',
+            'group-data-resizable/table:max-w-[calc(100%+var(--control-padding)*1.6+2px)]',
           )}
           onClick={(event) => onSort({ shiftKey: event.shiftKey })}
         >
           {numeric ? arrow : null}
-          {/* Says what a press does, and names it apart from a filter on the same column. */}
-          <span className='sr-only'>Sort by</span> {children}
+          {/* Says what a press does, and names it apart from a filter on the same column. The
+              space stays inside, since the Button sets each child apart by its gap. */}
+          <span className='sr-only'>Sort by </span>
+          {children}
           {/* `aria-sort` names only the column sorted first; a later one says its place itself. */}
           {sortIndex !== undefined && sortIndex > 1 && sorted ? (
             <span className='sr-only'>
