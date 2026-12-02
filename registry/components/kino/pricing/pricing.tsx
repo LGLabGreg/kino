@@ -29,6 +29,7 @@ import {
 } from '@/registry/components/kino/pricing/pricing-parts'
 import { announce } from '@/registry/lib/announce'
 import { useControllable } from '@/registry/lib/controllable'
+import { pageGutterClassName } from '@/registry/lib/gutter'
 import { HEADING_BELOW, SectionHeading } from '@/registry/lib/section-heading'
 import { type ComponentProps, type MouseEvent, type ReactNode, useId } from 'react'
 
@@ -129,41 +130,48 @@ function Pricing({
         data-slot='pricing'
         aria-labelledby={titleId}
         className={cn(
-          '@container flex min-h-full w-full min-w-0 flex-col gap-10 bg-background px-(--surface-padding) py-12 @3xl:py-16',
+          '@container flex min-h-full w-full min-w-0 flex-col bg-background',
           className,
         )}
         {...props}
       >
-        <SectionHeading
-          id={titleId}
-          title={title}
-          description={description}
-          heading={heading}
+        <div
+          className={cn(
+            'flex flex-1 flex-col gap-10 py-12 @3xl:py-16',
+            pageGutterClassName,
+          )}
         >
-          <PricingBillingSwitch className='mt-3' />
-        </SectionHeading>
+          <SectionHeading
+            id={titleId}
+            title={title}
+            description={description}
+            heading={heading}
+          >
+            <PricingBillingSwitch className='mt-3' />
+          </SectionHeading>
 
-        <PlanCards recommended={recommended} heading={Subheading} />
+          <PlanCards recommended={recommended} heading={Subheading} />
 
-        {footer}
+          {footer}
 
-        {features ? (
-          <div className='flex min-w-0 flex-col gap-4 bg-inherit'>
-            <Subheading
-              id={featuresId}
-              className='text-xl font-medium tracking-tight @2xl:text-center'
-            >
-              {comparisonTitle}
-            </Subheading>
-            <PricingComparison
-              groups={features}
-              labelledBy={featuresId}
-              band={recommended}
-              plan={plan}
-              onPlanChange={setPlan}
-            />
-          </div>
-        ) : null}
+          {features ? (
+            <div className='flex min-w-0 flex-col gap-4 bg-inherit'>
+              <Subheading
+                id={featuresId}
+                className='text-xl font-medium tracking-tight @2xl:text-center'
+              >
+                {comparisonTitle}
+              </Subheading>
+              <PricingComparison
+                groups={features}
+                labelledBy={featuresId}
+                band={recommended}
+                plan={plan}
+                onPlanChange={setPlan}
+              />
+            </div>
+          ) : null}
+        </div>
       </section>
     </PricingContext>
   )

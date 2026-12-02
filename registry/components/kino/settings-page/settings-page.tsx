@@ -30,6 +30,7 @@ import {
 } from '@/registry/components/kino/settings-page/settings-photo'
 import { Tabs, TabsPanel, TabsList, TabsTab } from '@/registry/components/kino/tabs'
 import { useControllable } from '@/registry/lib/controllable'
+import { pageGutterClassName } from '@/registry/lib/gutter'
 import { revealBehavior, scrollerOf } from '@/registry/lib/scroll'
 import {
   Children,
@@ -283,14 +284,17 @@ function SettingsPage({
       <div
         ref={root}
         data-slot='settings-page'
-        className={cn('@container min-h-full min-w-0', className)}
+        className={cn('@container min-h-full w-full min-w-0', className)}
         {...props}
       >
         <Form
           ref={formRef}
           aria-label={typeof title === 'string' ? title : 'Settings'}
           onFormSubmit={onSave}
-          className='flex min-w-0 flex-col gap-(--surface-padding-lg)'
+          className={cn(
+            'flex min-w-0 flex-col gap-(--surface-padding-lg) py-(--surface-padding-lg)',
+            pageGutterClassName,
+          )}
         >
           <div className='flex min-w-0 flex-col gap-1'>
             <Heading className='text-2xl font-medium tracking-tight'>{title}</Heading>

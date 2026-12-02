@@ -1,5 +1,6 @@
 'use client'
 
+import { pageGutterClassName } from '@/registry/lib/gutter'
 import { useHold } from '@/registry/lib/hold'
 import { dealRows, MarqueeRow } from '@/registry/lib/marquee'
 import { SectionHeading } from '@/registry/lib/section-heading'
@@ -72,7 +73,7 @@ function TestimonialsMarquee({
             reverse={index % 2 === 1}
             running={hold.running}
             driftVariable='--testimonials-drift'
-            trackClassName='gap-4 px-(--surface-padding) py-1 @3xl/testimonials:px-10'
+            trackClassName={cn('gap-4 py-1', pageGutterClassName)}
           >
             {row.map((testimonial) => (
               <TestimonialCard

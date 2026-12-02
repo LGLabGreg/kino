@@ -134,7 +134,7 @@ function Changelog({
             controls={listId}
           />
         </div>
-        <div className='mx-auto flex w-full max-w-5xl min-w-0 flex-col gap-10'>
+        <div className='flex w-full max-w-5xl min-w-0 flex-col gap-10 self-center'>
           <div
             ref={frame}
             className='overflow-clip transition-[height] duration-(--motion-layout-duration) ease-(--motion-layout-easing) [overflow-clip-margin:0.5rem] motion-reduce:transition-none'

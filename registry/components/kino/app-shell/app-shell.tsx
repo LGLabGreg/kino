@@ -33,6 +33,7 @@ import {
 import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
 import { useControllable } from '@/registry/lib/controllable'
 import { CutTooltip } from '@/registry/lib/cut'
+import { pageGutterClassName } from '@/registry/lib/gutter'
 import { useAriaKeyshortcuts, useShortcut } from '@/registry/lib/keys'
 import {
   type ComponentProps,
@@ -679,7 +680,8 @@ function AppShellPageHeader({
       {...props}
       data-slot='app-shell-page-header'
       className={cn(
-        'flex min-w-0 flex-col gap-3 px-(--surface-padding-lg) pt-(--surface-padding-lg) pb-(--surface-padding) @3xl/sidebar-provider:flex-row @3xl/sidebar-provider:items-end',
+        'flex min-w-0 flex-col gap-3 pt-(--surface-padding-lg) pb-(--surface-padding) @3xl/sidebar-provider:flex-row @3xl/sidebar-provider:items-end',
+        pageGutterClassName,
         className,
       )}
     >

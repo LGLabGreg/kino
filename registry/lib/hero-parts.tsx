@@ -2,6 +2,7 @@
 
 import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
 import { CutTooltip } from '@/registry/lib/cut'
+import { pageGutterClassName } from '@/registry/lib/gutter'
 import type { ComponentProps, ReactNode } from 'react'
 
 import { cn } from '@/lib/utils'
@@ -196,12 +197,11 @@ const heroSectionClassName =
   '@container/hero relative isolate flex min-h-full w-full min-w-0 flex-col overflow-x-clip'
 
 /**
- * A landing page's column: as wide as a page's, with a gutter that grows with
- * the room of the container around it. The Hero's content and the Site
- * header's bar both sit in it, so their edges line up.
+ * A landing page's column: the container's whole width, on the page gutter.
+ * The Hero's content and the Site header's bar both sit in it, so their edges
+ * line up.
  */
-const pageColumnClassName =
-  'mx-auto w-full max-w-7xl min-w-0 px-(--surface-padding) @3xl:px-10'
+const pageColumnClassName = cn('w-full min-w-0', pageGutterClassName)
 
 /**
  * A landing page's section in that column, with a section's room above and
