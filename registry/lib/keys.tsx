@@ -1,6 +1,6 @@
 'use client'
 
-import { ariaKeyshortcuts } from '@ui-sdk/core'
+import { ariaKeyshortcuts, isComposing } from '@ui-sdk/core'
 import { shortcuts } from '@ui-sdk/core/shortcuts'
 import {
   Children,
@@ -265,6 +265,35 @@ export function useAriaKeyshortcuts(
     },
     [keys],
   )
+}
+
+/** The parts of a React keyboard event `takeEscape` reads and stops. */
+export type EscapeEvent = Pick<
+  KeyboardEvent,
+  'key' | 'defaultPrevented' | 'preventDefault' | 'stopPropagation'
+> & {
+  nativeEvent: Pick<Event, 'stopImmediatePropagation'> & {
+    isComposing?: boolean
+    keyCode?: number
+  }
+}
+
+/**
+ * Takes an Escape for a box that cancels on it, such as an edit, when `mine`
+ * says the box has something to cancel, and returns whether it did. The key
+ * stops there, so a dialog or sheet around the box stays open: ui-sdk's
+ * dismiss listens on the document and leaves a key whose default was
+ * prevented, and the key stops for every listener after React's there, so a
+ * dismiss of another library's leaves it too. An Escape something in the box
+ * already took, or one that ends an input method's text, isn't the box's.
+ */
+export function takeEscape(event: EscapeEvent, mine: boolean): boolean {
+  if (event.key !== 'Escape' || event.defaultPrevented || isComposing(event) || !mine)
+    return false
+  event.preventDefault()
+  event.stopPropagation()
+  event.nativeEvent.stopImmediatePropagation()
+  return true
 }
 
 /** The keys of ui-sdk's shortcut string, each as `Kbd` names it: `'mod+shift+k'` is Mod, Shift, k. */

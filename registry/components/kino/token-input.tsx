@@ -34,9 +34,11 @@ import {
   TokenInputTokenRemove as TokenInputTokenRemovePrimitive,
   type TokenInputTokenState,
   type TokenInputValue,
+  type TokenInputValueChangeDetails,
   toLabel,
   toText,
 } from '@ui-sdk/react/token-input'
+import { cva, type VariantProps } from 'class-variance-authority'
 import {
   type ComponentProps,
   createContext,
@@ -144,30 +146,71 @@ function defaultToken() {
   return <TokenInputToken />
 }
 
-/** A press on the box, outside the text, puts the caret in the text. */
+/** What takes a press itself, rather than handing it to the text. */
+const PRESSABLE =
+  'button, a[href], input, select, textarea, [contenteditable], [tabindex]'
+
+/**
+ * A press on a box around the text, outside its controls and any popup
+ * opened from one of them, puts the caret in the text as the press starts,
+ * so focus never leaves the box and comes back: the field's own box, or one
+ * a part draws around the field and the controls under it.
+ */
 function focusEditor(event: PointerEvent<HTMLElement>) {
-  if (event.target !== event.currentTarget) return
-  const editor = event.currentTarget.querySelector<HTMLElement>(
-    '[data-slot=token-input-editor]',
-  )
+  if (event.defaultPrevented) return
+  const box = event.currentTarget
+  const target = event.target
+  if (!(target instanceof Element)) return
+  const inBox = (element: Element | null) => element !== null && box.contains(element)
+  if (inBox(target.closest(PRESSABLE)) || inBox(target.closest('[data-presentation]')))
+    return
+  const editor = box.querySelector<HTMLElement>('[data-slot=token-input-editor]')
   if (!editor) return
   event.preventDefault()
   editor.focus()
 }
 
 /**
- * The field: the text and its tokens, in the box every text control has. It
- * grows with its text, then scrolls. `className` goes on the box; every
- * other prop goes to ui-sdk's editor.
+ * The box a part draws around a Token input and the controls under it: a
+ * surface with one ring while the text has focus, the border's own colour
+ * and a soft halo. The field inside it takes the `inset` variant, and the
+ * box takes `focusEditor` on a press.
+ */
+const tokenInputSurfaceClassName = cn(
+  inputBoxVariants(),
+  'bg-background dark:bg-input/30 has-focus-visible:ring-ring/20 flex-col items-stretch overflow-clip rounded-(--surface-radius) shadow-sm',
+)
+
+const tokenInputEditorVariants = cva(
+  'group/input relative flex min-w-0 cursor-text items-stretch has-data-disabled:pointer-events-none has-data-disabled:opacity-50',
+  {
+    variants: {
+      variant: {
+        /** In the box every text control has, `inputBoxVariants` at its `size`. */
+        box: textareaRadiusClassName,
+        /** With no box of its own, inside `tokenInputSurfaceClassName`. */
+        inset: '',
+      },
+    },
+    defaultVariants: { variant: 'box' },
+  },
+)
+
+/**
+ * The field: the text and its tokens, in the box every text control has, or
+ * `inset` in a box around more. It grows with its text, then scrolls.
+ * `className` goes on the box; every other prop goes to ui-sdk's editor.
  */
 function TokenInputEditor({
   className,
+  variant = 'box',
   size,
   ...props
 }: Omit<ComponentProps<typeof TokenInputEditorPrimitive>, 'className'> & {
   className?: string
+  /** The box's size, with the `box` variant: the `inset` field takes its text from the box around it. */
   size?: InputBoxSize
-}) {
+} & VariantProps<typeof tokenInputEditorVariants>) {
   const flow = use(TokenFlowContext)
   const boxRef = useMemo(
     () =>
@@ -182,9 +225,8 @@ function TokenInputEditor({
       data-token-input-box=''
       onPointerDown={focusEditor}
       className={cn(
-        inputBoxVariants({ size }),
-        textareaRadiusClassName,
-        'cursor-text items-stretch has-data-disabled:pointer-events-none has-data-disabled:opacity-50',
+        variant === 'box' && inputBoxVariants({ size }),
+        tokenInputEditorVariants({ variant }),
         className,
       )}
     >
@@ -412,6 +454,17 @@ function TokenInputTokenRemove({
   )
 }
 
+/** The content without white space at its start and end, as a box sends it. */
+function trimContent(content: TokenInputValue): TokenInputValue {
+  const out = [...content]
+  while (typeof out[0] === 'string' && out[0].trim() === '') out.shift()
+  while (typeof out.at(-1) === 'string' && (out.at(-1) as string).trim() === '') out.pop()
+  if (typeof out[0] === 'string') out[0] = out[0].trimStart()
+  const last = out.length - 1
+  if (typeof out[last] === 'string') out[last] = (out[last] as string).trimEnd()
+  return out
+}
+
 export {
   TokenInput,
   TokenInputEditor,
@@ -420,8 +473,18 @@ export {
   clipInside,
   createTokenInputController,
   defaultCodec,
+  focusEditor,
   fromText,
+  tokenInputSurfaceClassName,
   toLabel,
   toText,
+  trimContent,
 }
-export type { Token, TokenCodec, TokenInputController, TokenInputProps, TokenInputValue }
+export type {
+  Token,
+  TokenCodec,
+  TokenInputController,
+  TokenInputProps,
+  TokenInputValue,
+  TokenInputValueChangeDetails,
+}

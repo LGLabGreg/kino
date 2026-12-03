@@ -18,7 +18,7 @@ const textareaRadiusClassName = 'rounded-(--control-radius-capped)'
 
 /** A multiline control's size in its box, which the Token input shares: it grows to a height, then scrolls. */
 const textareaSizeClassName = cn(
-  'max-h-64 min-h-20 w-full px-(--control-padding) scrollbar-thin outline-hidden group-has-aria-invalid/input:pe-9',
+  'max-h-64 min-h-20 w-full px-(--control-padding) scrollbar-thin focus-visible:outline-hidden forced-colors:focus-visible:-outline-offset-2 group-has-aria-invalid/input:pe-9',
   fieldTextClassName,
 )
 
