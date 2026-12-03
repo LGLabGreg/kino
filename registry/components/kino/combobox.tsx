@@ -134,7 +134,8 @@ function Combobox<Value = string, Multiple extends boolean | undefined = false>(
   const [setReturnTo] = useState(() => (element: HTMLElement | null) => {
     returnTo.current = element
   })
-  const [ownQuery, setOwnQuery] = useState(props.defaultQuery ?? '')
+  // Untouched until the text first changes, so ui-sdk starts it at the picked item's label.
+  const [ownQuery, setOwnQuery] = useState(props.defaultQuery)
   const context = useMemo(
     () => ({
       setControl,

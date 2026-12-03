@@ -31,6 +31,7 @@ import {
 import { mergeRefs } from '@/registry/lib/refs'
 import { edgeFadeClassName, followEdges } from '@/registry/lib/scroll'
 import {
+  createSelectController,
   Select as SelectPrimitive,
   SelectContent as SelectContentPrimitive,
   SelectGroup as SelectGroupPrimitive,
@@ -52,8 +53,10 @@ import {
   type ReactNode,
   type RefCallback,
   use,
+  useLayoutEffect,
   useMemo,
   useRef,
+  useState,
 } from 'react'
 
 import { cn } from '@/lib/utils'
@@ -86,6 +89,14 @@ function Select<Value = string, Multiple extends boolean | undefined = false>(
   const trigger = useRef<HTMLButtonElement>(null)
   const [shown, setTrigger] = usePopupPresentation(props.presentation ?? 'popover')
   const context = useMemo(() => ({ trigger, setTrigger }), [setTrigger])
+  const [ownController] = useState(() => createSelectController<Value, Multiple>())
+  const controller = props.controller ?? ownController
+  // Open from the first paint as a press opens it, with the picked row
+  // highlighted: ui-sdk's `defaultOpen` shows the list with no highlight.
+  const [opensAtOnce] = useState(() => !!props.defaultOpen && props.open === undefined)
+  useLayoutEffect(() => {
+    if (opensAtOnce) controller.setOpen(true)
+  }, [opensAtOnce, controller])
   return (
     <TriggerContext value={context}>
       <SelectPrimitive<Value, Multiple>
@@ -93,6 +104,8 @@ function Select<Value = string, Multiple extends boolean | undefined = false>(
         // select-only combobox; a sheet moves it into the rows, for touch screen readers.
         virtualFocus={shown !== 'sheet'}
         {...props}
+        controller={controller}
+        defaultOpen={false}
         presentation={shown}
       />
     </TriggerContext>

@@ -222,8 +222,8 @@ function TagInput({
         allowCustomValue
         controller={controller}
         {...(listed ? {} : { open: false })}
-        value={valueProp}
-        defaultValue={defaultValue}
+        // One of the two: ui-sdk warns when it gets both.
+        {...(valueProp === undefined ? { defaultValue } : { value: valueProp })}
         onValueChange={(next, details) => {
           // A suggestion picked or text kept is added as a tag is: in a
           // suggestion's spelling, and never twice.

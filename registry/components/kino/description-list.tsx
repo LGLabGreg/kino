@@ -9,21 +9,28 @@ import { cn } from '@/lib/utils'
  * starts every value on one line after it, and `align='end'` puts the values
  * on the end edge, as a receipt lines its amounts up over a total. In a
  * narrow column, under 18rem, each value goes under its label. Each row is as
- * tall as a small control, so an action beside a value never makes its row
- * taller than the rest.
+ * tall as a control of the list's `size`, a small one by default, so an
+ * action beside a value never makes its row taller than the rest, and a
+ * row that holds an Inline edit of that size is as tall as the others.
  */
 
-/** Above and below a row's text, so one line makes a row as tall as a small control. */
-const rowPadding = 'py-[calc((var(--control-height-sm)-1lh)/2)]'
+/** Above and below a row's text, so one line makes a row as tall as a control of the list's size. */
+const rowPadding = 'py-[calc((var(--description-list-row)-1lh)/2)]'
 
 const descriptionListVariants = cva(
   [
     'group/description-list @container/description-list grid w-full min-w-0 gap-x-4 text-sm',
     // The first and last rows' padding sits outside, so the text lines up with what's around it.
-    '-my-[calc((var(--control-height-sm)-1lh)/2)]',
+    '-my-[calc((var(--description-list-row)-1lh)/2)]',
   ],
   {
     variants: {
+      /** How tall each row stands: as a control of this size. `lg`, for key facts, sets its values at `text-base`. */
+      size: {
+        sm: '[--description-list-row:var(--control-height-sm)]',
+        default: '[--description-list-row:var(--control-height)]',
+        lg: '[--description-list-row:var(--control-height-lg)] text-base',
+      },
       /** Where the values sit: on one line after the labels, or on the end edge. */
       align: {
         // The labels' column is as wide as the widest label, up to half the list.
@@ -36,12 +43,13 @@ const descriptionListVariants = cva(
         false: '',
       },
     },
-    defaultVariants: { align: 'start', ruled: false },
+    defaultVariants: { size: 'sm', align: 'start', ruled: false },
   },
 )
 
 function DescriptionList({
   className,
+  size,
   align,
   ruled,
   ...props
@@ -49,8 +57,9 @@ function DescriptionList({
   return (
     <dl
       data-slot='description-list'
+      data-size={size ?? 'sm'}
       data-align={align ?? 'start'}
-      className={cn(descriptionListVariants({ align, ruled }), className)}
+      className={cn(descriptionListVariants({ size, align, ruled }), className)}
       {...props}
     />
   )
@@ -60,6 +69,8 @@ const descriptionListItemVariants = cva(
   [
     'group/description-list-item col-span-full grid min-w-0 grid-cols-1 gap-x-4 gap-y-0.5',
     rowPadding,
+    // A row that holds an Inline edit is as tall as its box, which pads its own value; the label keeps the padding.
+    '@2xs/description-list:has-data-inline-edit:py-0',
     // At the start, every row shares the list's columns, so the values line up.
     '@2xs/description-list:group-data-[align=start]/description-list:grid-cols-subgrid',
     // At the end, the label keeps a share of the row, and the value takes what it needs of the rest.
@@ -71,7 +82,7 @@ const descriptionListItemVariants = cva(
         default: '',
         /** The sum of the rows above it, under a line. */
         total: [
-          'mt-[calc((var(--control-height-sm)-1lh)/2)] border-t font-medium',
+          'mt-[calc((var(--description-list-row)-1lh)/2)] border-t font-medium',
           'forced-colors:border-[CanvasText]',
         ],
       },
@@ -96,13 +107,19 @@ function DescriptionListItem({
   )
 }
 
-/** The label: muted, except a total's. A long one wraps. */
+/**
+ * The label: muted, except a total's. A long one wraps. Beside `lg` values it
+ * stays `text-sm`, on their line's height, so the two sit on one line.
+ */
 function DescriptionListTerm({ className, ...props }: ComponentProps<'dt'>) {
   return (
     <dt
       data-slot='description-list-term'
       className={cn(
         'text-muted-foreground min-w-0 text-pretty wrap-anywhere group-data-[variant=total]/description-list-item:text-foreground',
+        'group-data-[size=lg]/description-list:text-sm/6',
+        // Beside an Inline edit's box, centred on it; stacked above one, close to it as to any value.
+        '@2xs/description-list:group-has-data-inline-edit/description-list-item:py-[calc((var(--description-list-row)-1lh)/2)]',
         className,
       )}
       {...props}
@@ -132,19 +149,42 @@ function DescriptionListDetails({ className, ...props }: ComponentProps<'dd'>) {
   )
 }
 
+const descriptionListActionVariants = cva(
+  [
+    // At the row's end, so a value that changes width never moves it; on the end edge, right after the value.
+    'ms-auto flex shrink-0 items-center gap-1 -my-[calc((var(--control-height-xs)-1lh)/2)] @2xs/description-list:group-data-[align=end]/description-list:ms-0',
+    // Beside an Inline edit, centred on its box.
+    'group-has-data-inline-edit/description-list-item:my-[calc((var(--description-list-row)-var(--control-height-xs))/2)]',
+  ],
+  {
+    variants: {
+      /**
+       * Shown while the pointer is over its row or something in the row has
+       * focus, and always on a touch screen, which has no pointer to rest.
+       */
+      reveal: {
+        true: 'opacity-0 transition-opacity duration-(--motion-press-duration) ease-(--motion-press-easing) group-hover/description-list-item:opacity-100 group-focus-within/description-list-item:opacity-100 pointer-coarse:opacity-100',
+        false: '',
+      },
+    },
+    defaultVariants: { reveal: false },
+  },
+)
+
 /**
  * Buttons beside a value, such as Copy or Edit: an `xs` button takes no more
- * than a line's height, so its row stays as tall as the others.
+ * than a line's height, so its row stays as tall as the others. `reveal`
+ * keeps them out of the way until the row is pointed at or reached.
  */
-function DescriptionListAction({ className, ...props }: ComponentProps<'div'>) {
+function DescriptionListAction({
+  className,
+  reveal,
+  ...props
+}: ComponentProps<'div'> & VariantProps<typeof descriptionListActionVariants>) {
   return (
     <div
       data-slot='description-list-action'
-      className={cn(
-        // At the row's end, so a value that changes width never moves it; on the end edge, right after the value.
-        'ms-auto flex shrink-0 items-center gap-1 -my-[calc((var(--control-height-xs)-1lh)/2)] @2xs/description-list:group-data-[align=end]/description-list:ms-0',
-        className,
-      )}
+      className={cn(descriptionListActionVariants({ reveal }), className)}
       {...props}
     />
   )
@@ -171,6 +211,7 @@ export {
   DescriptionListItem,
   DescriptionListTerm,
   DescriptionListValue,
+  descriptionListActionVariants,
   descriptionListItemVariants,
   descriptionListVariants,
 }

@@ -8,6 +8,7 @@ import {
 import { announce } from '@/registry/lib/announce'
 import { refuse } from '@/registry/lib/refuse'
 import { transitionsQuiet } from '@/registry/lib/resize'
+import { sameValue } from '@/registry/lib/same-value'
 import { revealBehavior } from '@/registry/lib/scroll'
 import { shortcuts } from '@ui-sdk/core/shortcuts'
 import {
@@ -31,24 +32,6 @@ import {
 
 type Values = Map<string, unknown>
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    Object.getPrototypeOf(value) === Object.prototype
-  )
-}
-
-function isBlank(value: unknown) {
-  return (
-    value === undefined ||
-    value === null ||
-    value === '' ||
-    // What an empty file input sends: a new one each time it is read.
-    (typeof File !== 'undefined' && value instanceof File && !value.name && !value.size)
-  )
-}
-
 /**
  * What a form sends, by name, in the order it holds its controls: a named
  * control that sends nothing, such as a box that is off, is blank.
@@ -67,22 +50,6 @@ export function formState(form: HTMLFormElement): Values {
 
 /** Where a hook outside a Kino Form reads its form from: nowhere. */
 const noForm: RefObject<HTMLFormElement | null> = { current: null }
-
-/** Whether two field values are the same: equal, both blank, or arrays and plain objects whose items are. */
-export function sameValue(a: unknown, b: unknown): boolean {
-  if (Object.is(a, b) || (isBlank(a) && isBlank(b))) return true
-  if (Array.isArray(a) && Array.isArray(b)) {
-    return a.length === b.length && a.every((item, index) => sameValue(item, b[index]))
-  }
-  if (isPlainObject(a) && isPlainObject(b)) {
-    const keys = Object.keys(a)
-    return (
-      keys.length === Object.keys(b).length &&
-      keys.every((key) => Object.hasOwn(b, key) && sameValue(a[key], b[key]))
-    )
-  }
-  return false
-}
 
 /**
  * The names whose value differs from the baseline's, in the order the form
