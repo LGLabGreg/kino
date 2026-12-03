@@ -232,27 +232,28 @@ function TokenInputEditor({
     >
       <TokenInputEditorPrimitive
         className={cn(
-          // A line fits a token with room around it, at every density.
+          // A Textarea's lines, with tokens as tall as a 14px line; one line
+          // stands as tall as an Input, at every density.
           textareaSizeClassName,
-          'scrollbar-thin relative min-w-0 overflow-y-auto py-1.5 [--field-leading:calc(var(--control-height-xs)+0.25rem)] wrap-break-word whitespace-pre-wrap',
+          'scrollbar-thin relative min-w-0 overflow-y-auto py-[calc((var(--field-height)-1lh)/2)] wrap-break-word whitespace-pre-wrap [--chip-height:1.25rem]',
           'data-readonly:text-muted-foreground',
-          // A token sits in the line as a word does. `align-middle` sits it a
-          // little low beside the text; a tenth of the font size centres it
-          // on the line, at every text size.
-          '[&_[data-slot=token-input-host]]:mx-px [&_[data-slot=token-input-host]]:inline-block [&_[data-slot=token-input-host]]:max-w-full [&_[data-slot=token-input-host]]:-translate-y-[0.1em] [&_[data-slot=token-input-host]]:align-middle',
+          // A token sits in the line as a word does, centred on it. From the
+          // line's top, never `align-middle`, which sets it below the line's
+          // middle and makes the line taller.
+          '[&_[data-slot=token-input-host]]:mx-px [&_[data-slot=token-input-host]]:inline-block [&_[data-slot=token-input-host]]:max-w-full [&_[data-slot=token-input-host]]:translate-y-[calc(0.5lh-50%)] [&_[data-slot=token-input-host]]:align-top',
           // The placeholder, which ui-sdk gives as `aria-placeholder`.
           'data-empty:before:text-muted-foreground data-empty:before:pointer-events-none data-empty:before:absolute data-empty:before:inset-x-(--control-padding) data-empty:before:truncate data-empty:before:content-[attr(aria-placeholder)]',
         )}
         {...props}
       />
-      <InputInvalidIcon className='absolute end-0 top-2.5' />
+      <InputInvalidIcon className='absolute end-0 top-[calc((var(--field-height)-1rem)/2)]' />
     </div>
   )
 }
 
 const tokenSpinnerSwap = cn(
   swapIconClassName,
-  '-me-1 [--button-height:var(--control-height-xs)]',
+  '-me-1 [--button-height:var(--chip-height,var(--control-height-xs))]',
 )
 
 /**
@@ -444,7 +445,8 @@ function TokenInputTokenRemove({
     <TokenInputTokenRemovePrimitive
       className={cn(
         chipRemoveClassName,
-        'data-disabled:hidden data-readonly:hidden',
+        // A token is a line's height, 20px: its press area reaches 24px.
+        'relative after:absolute after:-inset-0.5 data-disabled:hidden data-readonly:hidden',
         className,
       )}
       {...props}

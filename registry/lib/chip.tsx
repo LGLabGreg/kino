@@ -10,9 +10,11 @@ import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
  * Its look. Its side padding is the component's: a remove button at the end
  * takes its place. One that can't be taken as it is (`data-invalid`) turns
  * destructive, and dashed under forced colours; the component says why.
+ * `--chip-height` sets its height, the xs control's by default: a field
+ * whose chips sit in its text's lines sets a line's.
  */
 const chipClassName =
-  'bg-muted text-foreground flex h-(--control-height-xs) max-w-full min-w-0 shrink-0 cursor-default items-center gap-1 rounded-(--control-radius-xs) text-xs font-medium select-none forced-colors:border [&_svg:not([class*="size-"])]:size-3 data-invalid:bg-destructive/10 data-invalid:text-destructive dark:data-invalid:bg-destructive/20 forced-colors:data-invalid:outline-1 forced-colors:data-invalid:outline-offset-1 forced-colors:data-invalid:outline-dashed'
+  'bg-muted text-foreground flex h-(--chip-height,var(--control-height-xs)) max-w-full min-w-0 shrink-0 cursor-default items-center gap-1 rounded-(--control-radius-xs) text-xs font-medium select-none forced-colors:border [&_svg:not([class*="size-"])]:size-3 data-invalid:bg-destructive/10 data-invalid:text-destructive dark:data-invalid:bg-destructive/20 forced-colors:data-invalid:outline-1 forced-colors:data-invalid:outline-offset-1 forced-colors:data-invalid:outline-dashed'
 
 /**
  * How it arrives once its field has painted (`data-mounted` on the element
@@ -35,7 +37,7 @@ const chipFlowClassName =
 
 /** Its remove button: as tall as the chip, square, at its end. */
 const chipRemoveClassName =
-  'text-muted-foreground hover:text-foreground hover:bg-foreground/10 focus-visible:ring-ring/50 grid size-(--control-height-xs) shrink-0 place-items-center rounded-(--control-radius-xs) transition-[color,background-color,box-shadow] duration-(--motion-press-duration) ease-(--motion-press-fade-easing) focus-visible:ring-3 focus-visible:outline-hidden'
+  'text-muted-foreground hover:text-foreground hover:bg-foreground/10 focus-visible:ring-ring/50 grid size-(--chip-height,var(--control-height-xs)) shrink-0 place-items-center rounded-(--control-radius-xs) transition-[color,background-color,box-shadow] duration-(--motion-press-duration) ease-(--motion-press-fade-easing) focus-visible:ring-3 focus-visible:outline-hidden'
 
 /** The cross on a chip's remove button: an xs icon button's size, larger than the chip's own icons. */
 function ChipRemoveIcon() {
