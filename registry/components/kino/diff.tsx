@@ -1,6 +1,7 @@
 'use client'
 
 import { Button } from '@/registry/components/kino/button'
+import { Toggle, ToggleIcon } from '@/registry/components/kino/toggle'
 import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
 import { announce } from '@/registry/lib/announce'
 import {
@@ -22,9 +23,16 @@ import {
   diffText,
   type Resolution,
   type Resolved,
+  type TextChange,
+  type TextDiff as TextDiffResult,
   wordsOf,
 } from '@/registry/lib/diff-math'
-import { type DiffReviewDetails, diffReview } from '@/registry/lib/diff-review'
+import {
+  type DiffReviewDetails,
+  type DiffReviewOptions,
+  type DiffReviewRootState,
+  diffReview,
+} from '@/registry/lib/diff-review'
 import { flowItemClassName, useFlow } from '@/registry/lib/flow'
 import { bringTopBack } from '@/registry/lib/fold'
 import { numberFormatter } from '@/registry/lib/number-format'
@@ -32,8 +40,11 @@ import { markMounted, mergeRefs } from '@/registry/lib/refs'
 import { type CodeLanguage, languageName } from '@/registry/lib/syntax'
 import { type PartProps, usePart, usePrimitive } from '@ui-sdk/react/primitive'
 import {
+  type ComponentProps,
+  createContext,
   type CSSProperties,
   type ReactNode,
+  use,
   useCallback,
   useId,
   useLayoutEffect,
@@ -106,7 +117,8 @@ function useReview(
   props: Pick<
     DiffProps,
     'resolved' | 'defaultResolved' | 'onResolvedChange' | 'complete'
-  > & { whole?: boolean },
+  > &
+    Pick<DiffReviewOptions, 'whole' | 'current' | 'defaultCurrent' | 'onCurrentChange'>,
   ids: readonly string[],
   growing: readonly string[],
   /** What each change is called as the diff reads with `resolved`, such as "change at line 8". */
@@ -117,7 +129,12 @@ function useReview(
   // The root as state, so the buyer's ref and the review's own merge without reading a ref in render.
   const [root, setRoot] = useState<HTMLDivElement | null>(null)
   const ownRef = useMemo(() => mergeRefs(forwarded, setRoot), [forwarded])
-  const moveFocus = useRef<{ after: string; kind: Resolution } | null>(null)
+  const moveFocus = useRef<{
+    after: string
+    kind: Resolution
+    /** The control the decision was made from. */
+    from: Element
+  } | null>(null)
   const review = usePrimitive(diffReview, {
     resolved: props.resolved,
     defaultResolved: props.defaultResolved,
@@ -133,8 +150,9 @@ function useReview(
             : `${word} ${integer.format(details.ids.length)} changes`,
       )
       const last = details.ids.at(-1)
-      if (last !== undefined && root?.contains(document.activeElement)) {
-        moveFocus.current = { after: last, kind: details.resolution }
+      const from = document.activeElement
+      if (last !== undefined && from && root?.contains(from)) {
+        moveFocus.current = { after: last, kind: details.resolution, from }
       }
     },
     changes: ids,
@@ -143,13 +161,17 @@ function useReview(
     complete: props.complete ?? true,
     readOnly: !props.onResolvedChange,
     whole: props.whole,
+    current: props.current,
+    defaultCurrent: props.defaultCurrent,
+    onCurrentChange: props.onCurrentChange,
   })
 
-  // Once the decision has rendered, focus moves on, never back to a change already passed.
+  // Once the decision has rendered, focus left without its control moves on, never back to a change already passed; a control that stays, such as a bar's Accept, keeps it.
   useLayoutEffect(() => {
     const move = moveFocus.current
     if (move === null || !root) return
     moveFocus.current = null
+    if (move.from.isConnected) return
     const from = ids.indexOf(move.after)
     const attribute = move.kind === 'accepted' ? 'data-diff-accept' : 'data-diff-reject'
     const target = review.api
@@ -162,10 +184,7 @@ function useReview(
     ;(target ?? root).focus({ preventScroll: target === undefined })
   })
 
-  const decideAll = (resolution: Resolution, event: Event) =>
-    resolution === 'accepted' ? review.api.acceptAll(event) : review.api.rejectAll(event)
-
-  return { review, root, rootRef: ownRef, decideAll }
+  return { review, root, rootRef: ownRef }
 }
 
 /** Accept and Reject for one change, named after where it is. */
@@ -262,6 +281,18 @@ function DecideAll({
 
 const allWords = { reject: 'Reject all', accept: 'Accept all' }
 
+/** Accept all or Reject all, from a press. */
+function decideAll(
+  review: {
+    acceptAll: (event?: Event) => boolean
+    rejectAll: (event?: Event) => boolean
+  },
+  resolution: Resolution,
+  event: Event,
+) {
+  return resolution === 'accepted' ? review.acceptAll(event) : review.rejectAll(event)
+}
+
 /** Accept all and Reject all's names, with how many changes they decide. */
 function allNames(open: number) {
   const count = `${integer.format(open)} changes`
@@ -314,7 +345,7 @@ function ReviewStatus({
   return (
     <span dir='auto' className='text-muted-foreground min-w-0 text-xs tabular-nums'>
       <bdi>
-        {total === 0 && !complete
+        {!complete
           ? 'Changes arriving'
           : whole === 'accepted'
             ? 'Rewrite accepted'
@@ -358,6 +389,15 @@ function codeChangeNames(
   return names
 }
 
+/** What a person hears as a change is lit: its name, then what it takes out and puts in. */
+function litWords(change: TextChange, name: string) {
+  const words = [
+    change.removed.trim() ? `removes “${change.removed.trim()}”` : '',
+    change.added.trim() ? `adds “${change.added.trim()}”` : '',
+  ].filter(Boolean)
+  return `${name[0].toUpperCase()}${name.slice(1)}: ${words.join(', ')}`
+}
+
 /** Each Text diff change's name, by its place among them. */
 function textChangeNames(ids: readonly string[]) {
   return new Map(
@@ -385,6 +425,16 @@ const removedWordClassName =
 const addedWordClassName =
   'bg-[color-mix(in_oklab,var(--code-added)_14%,transparent)] underline decoration-(--code-added) decoration-2 underline-offset-3 forced-colors:decoration-[CanvasText]'
 
+// A change that steps back while another is lit for a decision: its strike or underline stays, with no tint, in the muted colour.
+const removedQuietClassName =
+  'text-muted-foreground line-through decoration-muted-foreground forced-colors:decoration-[CanvasText]'
+const addedQuietClassName =
+  'text-muted-foreground underline decoration-muted-foreground decoration-2 underline-offset-3 forced-colors:decoration-[CanvasText]'
+
+// The lit change, stepping, where forced colours drop its tint and colour: the system's highlight.
+const litClassName =
+  'forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:forced-color-adjust-none'
+
 // A word's tint and line fade as its change is decided; the item around it moves.
 const wordFadeClassName =
   'transition-[background-color,text-decoration-color,color] duration-(--motion-layout-duration) ease-(--motion-layout-fade-easing)'
@@ -405,6 +455,8 @@ type ProsePiece =
       spaces?: boolean
       /** Shown to the eye only, when `said` reads it out whole. */
       hidden?: boolean
+      /** The change a press on these words lights, with `decide='step'`. */
+      change?: string
     }
   /**
    * Something set among the words: a change's buttons, text only a screen
@@ -427,7 +479,13 @@ function proseItems(
   /** While after arrives: every item lands in place, since a glide every chunk would never settle. */
   held: boolean,
 ): ReactNode[] {
-  type Token = { key: string; text: string; className?: string; hidden?: boolean }
+  type Token = {
+    key: string
+    text: string
+    className?: string
+    hidden?: boolean
+    change?: string
+  }
   type Item =
     | { kind: 'word'; tokens: Token[]; beside?: { key: string; node: ReactNode } }
     | { kind: 'space'; text: string; key: string; className?: string; spaced: boolean }
@@ -483,6 +541,7 @@ function proseItems(
         text,
         className: piece.className,
         hidden: piece.hidden,
+        change: piece.change,
       }
       at += text.length
       if (text.trim() === '') {
@@ -544,6 +603,7 @@ function proseItems(
           <span
             key={token.key}
             aria-hidden={token.hidden || undefined}
+            data-diff-change={token.change}
             className={cn(wordFadeClassName, token.className)}
           >
             {token.text}
@@ -563,9 +623,18 @@ function proseItems(
 const besideClassName = 'ms-0.5 inline-flex translate-y-0.5 gap-px align-text-bottom'
 
 /** An open change's sides as a screen reader hears them: one deletion and one insertion, not a word at a time. */
-function SaidChange({ removed, added }: { removed: string; added: string }) {
+function SaidChange({
+  removed,
+  added,
+  lit = false,
+}: {
+  removed: string
+  added: string
+  /** The change lit for a decision made outside the text. */
+  lit?: boolean
+}) {
   return (
-    <span className='sr-only'>
+    <span className='sr-only' aria-current={lit || undefined}>
       {removed ? <del>{removed}</del> : null}
       {removed && added ? ' ' : null}
       {added ? <ins>{added}</ins> : null}
@@ -619,7 +688,7 @@ function CodeDiff({
     (resolved: Resolved) => codeChangeNames(diff, resolved, { startLine, file: title }),
     [diff, startLine, title],
   )
-  const { review, root, rootRef, decideAll } = useReview(
+  const { review, root, rootRef } = useReview(
     { resolved, defaultResolved, onResolvedChange, complete },
     ids,
     diff.growing,
@@ -782,7 +851,7 @@ function CodeDiff({
                   words={allWords}
                   names={allNames(open.length)}
                   disabled={!complete}
-                  onAll={decideAll}
+                  onAll={(resolution, event) => decideAll(review.api, resolution, event)}
                   className='@max-sm/diff:basis-full @max-sm/diff:justify-end'
                 />
               )}
@@ -837,33 +906,113 @@ function CodeDiff({
   )
 }
 
-function TextDiff({
+/** How a Text diff's changes are decided: each where it sits, one at a time from a bar of the caller's (`step`), or all at once as one rewrite. */
+type TextDiffDecide = 'each' | 'step' | 'whole'
+
+type TextDiffRootProps = DiffProps & {
+  /** What a screen reader calls the changes. */
+  label?: string
+  /** Whether each change is decided where it sits, one at a time from a bar of the caller's, or every change at once from the foot, as one rewrite. */
+  decide?: TextDiffDecide
+  /** Accept's name when `decide` is `'whole'`, such as "Accept the rewrite of the intro": an agent's Accept all asks the person with it. */
+  acceptLabel?: string
+  /** The change lit for a decision made outside the text, with `decide='step'`. */
+  current?: string | null
+  defaultCurrent?: string | null
+  onCurrentChange?: DiffReviewOptions['onCurrentChange']
+  /** Rewritten sentences showing their original, struck, beside the new one. */
+  originals?: readonly string[]
+  defaultOriginals?: readonly string[]
+  onOriginalsChange?: (originals: readonly string[]) => void
+  children?: ReactNode
+}
+
+type TextDiffFootProps = Omit<ComponentProps<'div'>, 'className' | 'children'> & {
+  /** What the foot shows first when `decide` is `'whole'`, such as who wrote the rewrite. */
+  start?: ReactNode
+  /** Accept's name when `decide` is `'whole'`; the root's `acceptLabel` by default. */
+  acceptLabel?: string
+  /** Reject's name when `decide` is `'whole'`. */
+  rejectLabel?: string
+  className?: string
+}
+
+type TextDiffProps = Omit<TextDiffRootProps, 'children'> &
+  Pick<TextDiffFootProps, 'start' | 'rejectLabel'>
+
+/** What a bar of the caller's reads inside `TextDiffRoot`, with `useTextDiff`. */
+interface TextDiffState {
+  /** The changes, each with its `shape`. */
+  diff: TextDiffResult
+  /** Every change's id, in order. */
+  ids: readonly string[]
+  /** The changes not decided yet, in order. */
+  open: readonly string[]
+  /** The change lit for a decision made outside the text: null only once none is open. */
+  current: string | null
+  /** What each change is called: "change 2 of 3". */
+  names: ReadonlyMap<string, string>
+  /** Open rewritten sentences showing their original. */
+  originals: readonly string[]
+  complete: boolean
+  /** `accept`, `reject`, `acceptAll`, `rejectAll`, `next`, `previous` and `show`, each taking the press's event, and `showOriginal` and `hideOriginal`. */
+  review: ReturnType<typeof useReview>['review']['api'] & {
+    showOriginal: (id: string) => void
+    hideOriginal: (id: string) => void
+  }
+}
+
+/** What the parts read beside it: the review itself and how it is decided. */
+interface TextDiffParts {
+  primitive: ReturnType<typeof useReview>['review']
+  resolved: Resolved
+  readOnly: boolean
+  decide: TextDiffDecide
+  acceptLabel: string
+}
+
+const TextDiffContext = createContext<TextDiffState | null>(null)
+const TextDiffPartsContext = createContext<TextDiffParts | null>(null)
+
+/** The Text diff around it, for a bar of the caller's inside `TextDiffRoot`. */
+function useTextDiff(): TextDiffState {
+  const context = use(TextDiffContext)
+  if (context === null) throw new Error('useTextDiff needs a TextDiffRoot around it')
+  return context
+}
+
+function useTextDiffParts() {
+  const parts = use(TextDiffPartsContext)
+  if (parts === null) throw new Error('A Text diff part needs a TextDiffRoot around it')
+  return { ...useTextDiff(), ...parts }
+}
+
+/**
+ * A Text diff's review, with nothing drawn but its group: the text and the
+ * foot are `TextDiffText` and `TextDiffFoot` inside it, or a bar of the
+ * caller's in the foot's place, reading `useTextDiff`.
+ */
+function TextDiffRoot({
   before,
   after,
   complete = true,
   label = 'Suggested changes',
   decide = 'each',
-  start,
   acceptLabel = 'Accept the rewrite',
-  rejectLabel = 'Reject the rewrite',
   resolved,
   defaultResolved,
   onResolvedChange,
+  current,
+  defaultCurrent,
+  onCurrentChange,
+  originals: originalsProp,
+  defaultOriginals = NO_ORIGINALS,
+  onOriginalsChange,
   className,
+  children,
   ref,
   ...props
-}: DiffProps & {
-  /** What a screen reader calls the changes. */
-  label?: string
-  /** Whether each change is decided where it sits, or every change at once from the foot, as one rewrite. */
-  decide?: 'each' | 'whole'
-  /** What the foot shows first when `decide` is `'whole'`, such as who wrote the rewrite. */
-  start?: ReactNode
-  /** Accept's name when `decide` is `'whole'`, such as "Accept the rewrite of the intro". */
-  acceptLabel?: string
-  /** Reject's name when `decide` is `'whole'`. */
-  rejectLabel?: string
-}) {
+}: TextDiffRootProps) {
   const whole = decide === 'whole'
   const diff = useMemo(
     () => diffText(before, after, { complete }),
@@ -871,18 +1020,43 @@ function TextDiff({
   )
   const ids = useMemo(() => diff.changes.map((change) => change.id), [diff])
   const namesOf = useCallback(() => textChangeNames(ids), [ids])
-  const { review, rootRef, decideAll } = useReview(
-    { resolved, defaultResolved, onResolvedChange, complete, whole },
+  const [originals, setOriginals] = useControllable(
+    originalsProp,
+    defaultOriginals,
+    onOriginalsChange,
+  )
+  const { review, rootRef } = useReview(
+    {
+      resolved,
+      defaultResolved,
+      onResolvedChange,
+      complete,
+      whole,
+      current,
+      defaultCurrent,
+      // Where a person moved the lit change, they hear where it went and what it does; landing is the caller's to announce.
+      onCurrentChange: (next, details) => {
+        onCurrentChange?.(next, details)
+        if (details.canceled || next === null || details.reason === 'imperative') return
+        const change = diff.changes.find((one) => one.id === next)
+        if (change) announce(litWords(change, namesOf().get(next) ?? 'change'))
+      },
+    },
     ids,
     diff.growing,
     namesOf,
     ref,
   )
-  const { frame, row } = useFlow<HTMLDivElement, HTMLDivElement>(
-    '[data-diff-word]',
-    'data-diff-key',
-  )
-  const rowRef = useMemo(() => mergeRefs(row, markMounted), [row])
+
+  // Stepping, a change is lit whenever one is open: the first once after lands, or once decisions are taken back.
+  useLayoutEffect(() => {
+    if (decide !== 'step' || !complete) return
+    const lit = review.instance.get().current
+    const open = review.api.open()
+    if (lit !== null && open.includes(lit)) return
+    const [first] = open
+    if (first !== undefined) review.api.show(first)
+  })
 
   return usePart(
     review,
@@ -902,170 +1076,355 @@ function TextDiff({
         reviewFocusClassName,
         className,
       ),
-      children: ({ resolved, readOnly }: { resolved: Resolved; readOnly: boolean }) => {
-        const names = namesOf()
-        const open = ids.filter((id) => resolved[id] === undefined)
-        const pieces: ProsePiece[] = []
-        let atBefore = 0
-        let atAfter = 0
-        for (const part of diff.parts) {
-          if (part.kind === 'same') {
-            pieces.push({ kind: 'words', text: part.text, at: atBefore, side: 'b' })
-            atBefore += part.text.length
-            atAfter += part.text.length
-            continue
-          }
-          if (part.kind === 'pending') {
-            pieces.push({
-              kind: 'words',
-              text: part.text,
-              at: atBefore,
-              side: 'b',
-              className: 'text-muted-foreground',
-            })
-            atBefore += part.text.length
-            continue
-          }
-          const { change } = part
-          const decided = resolved[change.id]
-          const open = decided === undefined
-          if (open) {
-            pieces.push({
-              kind: 'said',
-              key: `s${change.id}`,
-              node: (
-                <SaidChange
-                  key={`s${change.id}`}
-                  removed={change.removed}
-                  added={change.added}
-                />
-              ),
-            })
-          }
-          if (decided !== 'accepted') {
-            pieces.push({
-              kind: 'words',
-              text: change.removed,
-              at: atBefore,
-              side: 'b',
-              className: open ? removedWordClassName : undefined,
-              spaces: true,
-              hidden: open,
-            })
-          }
-          if (open && change.removed && change.added) {
-            pieces.push({ kind: 'gap', key: `g${change.id}`, node: ' ' })
-          }
-          if (decided !== 'rejected') {
-            pieces.push({
-              kind: 'words',
-              text: change.added,
-              at: atAfter,
-              side: 'a',
-              className: open ? addedWordClassName : undefined,
-              spaces: true,
-              hidden: open,
-            })
-          }
-          if (open && !readOnly && !whole) {
-            pieces.push({
-              kind: 'beside',
-              key: `c${change.id}`,
-              node: (
-                <ChangeButtons
-                  id={change.id}
-                  name={names.get(change.id) ?? change.id}
-                  compact
-                  disabled={diff.growing.includes(change.id)}
-                  onDecide={(resolution, event) =>
-                    resolution === 'accepted'
-                      ? review.api.accept(change.id, event)
-                      : review.api.reject(change.id, event)
-                  }
-                />
-              ),
-            })
-          }
-          atBefore += change.removed.length
-          atAfter += change.added.length
-        }
+      children: (state: DiffReviewRootState) => {
+        const open = ids.filter((id) => state.resolved[id] === undefined)
+        // A decided sentence shows its side alone, so only open ones count.
+        const shown = originals.filter((id) => open.includes(id))
         return (
-          <>
-            <div
-              ref={frame}
-              data-arriving={complete ? undefined : ''}
-              className={frameClassName}
+          <TextDiffPartsContext
+            value={{
+              primitive: review,
+              resolved: state.resolved,
+              readOnly: state.readOnly,
+              decide,
+              acceptLabel,
+            }}
+          >
+            <TextDiffContext
+              value={{
+                diff,
+                ids,
+                open,
+                current: state.current,
+                names: namesOf(),
+                originals: shown,
+                complete,
+                review: {
+                  ...review.api,
+                  showOriginal: (id) => {
+                    if (open.includes(id) && !shown.includes(id))
+                      setOriginals([...shown, id])
+                  },
+                  hideOriginal: (id) => {
+                    if (shown.includes(id))
+                      setOriginals(shown.filter((other) => other !== id))
+                  },
+                },
+              }}
             >
-              <div
-                ref={rowRef}
-                // Room for the buttons beside each change; decided as one, the words sit on the lines of the page around them.
-                className={cn(
-                  'group/flow relative isolate text-sm whitespace-pre-wrap',
-                  whole ? 'leading-[inherit]' : 'leading-7',
-                )}
-              >
-                {proseItems(pieces, !complete)}
-              </div>
-            </div>
-            {/* Kept while after arrives, so the foot doesn't leave and come back as the first change forms. */}
-            {!readOnly && (ids.length > 0 || !complete) ? (
-              <div
-                className={cn(
-                  'flex flex-wrap items-center gap-2 border-t pt-2',
-                  !whole && 'justify-between',
-                )}
-              >
-                {whole ? (
-                  // Reject and Accept keep its row while it has room for a few words, and take a row of their own below that.
-                  <div className='flex min-w-0 flex-1 basis-48 flex-wrap items-center gap-x-2 gap-y-0.5'>
-                    {start === undefined ? null : (
-                      <span className='flex min-w-0 items-center gap-1.5 text-xs font-medium [&_svg]:size-4 [&_svg]:shrink-0'>
-                        {start}
-                      </span>
-                    )}
-                    <ReviewStatus
-                      open={open.length}
-                      total={ids.length}
-                      complete={complete}
-                      whole={open.length > 0 ? 'open' : (resolved[ids[0]] ?? 'open')}
-                    />
-                  </div>
-                ) : (
-                  <ReviewStatus
-                    open={open.length}
-                    total={ids.length}
-                    complete={complete}
-                  />
-                )}
-                {whole ? (
-                  open.length > 0 || !complete ? (
-                    <DecideAll
-                      words={{ reject: 'Reject', accept: 'Accept' }}
-                      names={{ reject: rejectLabel, accept: acceptLabel }}
-                      confirm={`${acceptLabel}?`}
-                      primary
-                      disabled={!complete}
-                      onAll={decideAll}
-                      className='ms-auto'
-                    />
-                  ) : null
-                ) : open.length > 1 ? (
-                  <DecideAll
-                    words={allWords}
-                    names={allNames(open.length)}
-                    disabled={!complete}
-                    onAll={decideAll}
-                  />
-                ) : null}
-              </div>
-            ) : null}
-          </>
+              {children}
+            </TextDiffContext>
+          </TextDiffPartsContext>
         )
       },
     },
   )
 }
 
-export { CodeDiff, TextDiff }
+const NO_ORIGINALS: readonly string[] = []
+
+/** Show original for a rewritten sentence, beside its Reject and Accept. */
+function OriginalToggle({
+  name,
+  pressed,
+  onPressedChange,
+}: {
+  name: string
+  pressed: boolean
+  onPressedChange: (pressed: boolean) => void
+}) {
+  return (
+    <Toggle
+      size='icon-xs'
+      aria-label={`Show the original of ${name}`}
+      pressed={pressed}
+      onPressedChange={(next) => onPressedChange(next)}
+    >
+      <ToggleIcon
+        pressedIcon={
+          <IconPlaceholder
+            lucide='EyeOffIcon'
+            tabler='IconEyeOff'
+            hugeicons='ViewOffSlashIcon'
+            phosphor='EyeSlashIcon'
+            remixicon='RiEyeOffLine'
+            aria-hidden
+          />
+        }
+      >
+        <IconPlaceholder
+          lucide='EyeIcon'
+          tabler='IconEye'
+          hugeicons='ViewIcon'
+          phosphor='EyeIcon'
+          remixicon='RiEyeLine'
+          aria-hidden
+        />
+      </ToggleIcon>
+    </Toggle>
+  )
+}
+
+/**
+ * The prose of a Text diff. While after arrives it shows after's words plain
+ * and before past them muted, since marks would regroup as each sentence
+ * ends; once complete, each change is marked, and with `decide='step'` only
+ * the lit one in its colours, the others stepped back.
+ */
+function TextDiffText({
+  className,
+  ...props
+}: Omit<ComponentProps<'div'>, 'className' | 'children'> & { className?: string }) {
+  const {
+    diff,
+    names,
+    current,
+    originals,
+    complete,
+    resolved,
+    readOnly,
+    decide,
+    review,
+    primitive,
+  } = useTextDiffParts()
+  const { frame, row } = useFlow<HTMLDivElement, HTMLDivElement>(
+    '[data-diff-word]',
+    'data-diff-key',
+  )
+  const rowRef = useMemo(() => mergeRefs(row, markMounted), [row])
+  const step = decide === 'step'
+  const pieces: ProsePiece[] = []
+  let atBefore = 0
+  let atAfter = 0
+  for (const part of diff.parts) {
+    if (part.kind === 'same') {
+      pieces.push({ kind: 'words', text: part.text, at: atBefore, side: 'b' })
+      atBefore += part.text.length
+      atAfter += part.text.length
+      continue
+    }
+    if (part.kind === 'pending') {
+      pieces.push({
+        kind: 'words',
+        text: part.text,
+        at: atBefore,
+        side: 'b',
+        className: 'text-muted-foreground',
+      })
+      atBefore += part.text.length
+      continue
+    }
+    const { change } = part
+    if (!complete) {
+      pieces.push({ kind: 'words', text: change.added, at: atAfter, side: 'a' })
+      atBefore += change.removed.length
+      atAfter += change.added.length
+      continue
+    }
+    const decided = resolved[change.id]
+    const open = decided === undefined
+    const lit = !step || current === change.id
+    const sentence = open && change.shape === 'sentence' && decide !== 'whole'
+    // A rewritten sentence shows only the new one until its original is asked for; decided as one, the person sees what goes.
+    const folded = sentence && !originals.includes(change.id)
+    // Beside its own Reject and Accept, a sentence's original comes after them, so showing it never moves them.
+    const originalLast = sentence && decide === 'each' && !readOnly
+    const pressable = open && step && !readOnly ? change.id : undefined
+    const removed: ProsePiece = {
+      kind: 'words',
+      text: change.removed,
+      at: atBefore,
+      side: 'b',
+      className: open
+        ? lit
+          ? cn(removedWordClassName, step && litClassName)
+          : removedQuietClassName
+        : undefined,
+      spaces: true,
+      hidden: open,
+      change: pressable,
+    }
+    if (open) {
+      pieces.push({
+        kind: 'said',
+        key: `s${change.id}`,
+        node: (
+          <SaidChange
+            key={`s${change.id}`}
+            removed={change.removed}
+            added={change.added}
+            lit={step && lit}
+          />
+        ),
+      })
+    }
+    if (decided !== 'accepted' && !folded && !originalLast) pieces.push(removed)
+    if (open && change.removed && change.added && !folded && !originalLast) {
+      pieces.push({ kind: 'gap', key: `g${change.id}`, node: ' ' })
+    }
+    if (decided !== 'rejected') {
+      pieces.push({
+        kind: 'words',
+        text: change.added,
+        at: atAfter,
+        side: 'a',
+        className: open
+          ? lit
+            ? cn(addedWordClassName, step && litClassName)
+            : addedQuietClassName
+          : undefined,
+        spaces: true,
+        hidden: open,
+        change: pressable,
+      })
+    }
+    if (open && !readOnly && decide === 'each') {
+      const name = names.get(change.id) ?? change.id
+      pieces.push({
+        kind: 'beside',
+        key: `c${change.id}`,
+        node: (
+          <>
+            {sentence ? (
+              <OriginalToggle
+                name={name}
+                pressed={!folded}
+                onPressedChange={(show) =>
+                  show ? review.showOriginal(change.id) : review.hideOriginal(change.id)
+                }
+              />
+            ) : null}
+            <ChangeButtons
+              id={change.id}
+              name={name}
+              compact
+              disabled={false}
+              onDecide={(resolution, event) =>
+                resolution === 'accepted'
+                  ? review.accept(change.id, event)
+                  : review.reject(change.id, event)
+              }
+            />
+          </>
+        ),
+      })
+    }
+    if (originalLast && !folded) {
+      pieces.push({ kind: 'gap', key: `g${change.id}`, node: ' ' })
+      pieces.push(removed)
+    }
+    atBefore += change.removed.length
+    atAfter += change.added.length
+  }
+  return (
+    <div
+      {...props}
+      ref={frame}
+      data-arriving={complete ? undefined : ''}
+      className={cn(frameClassName, className)}
+    >
+      {usePart(
+        primitive,
+        'content',
+        {},
+        {
+          ref: rowRef,
+          // Room for the buttons beside each change; decided elsewhere, the words sit on the lines of the page around them.
+          className: cn(
+            'group/flow relative isolate text-sm whitespace-pre-wrap',
+            decide === 'each' ? 'leading-7' : 'leading-[inherit]',
+          ),
+          children: proseItems(pieces, !complete),
+        },
+      )}
+    </div>
+  )
+}
+
+/** The foot under a Text diff: how many changes are open, and Accept all and Reject all, or the rewrite's Reject and Accept. */
+function TextDiffFoot({
+  start,
+  acceptLabel,
+  rejectLabel = 'Reject the rewrite',
+  className,
+  ...props
+}: TextDiffFootProps) {
+  const { ids, open, complete, resolved, readOnly, decide, review, ...parts } =
+    useTextDiffParts()
+  const accept = acceptLabel ?? parts.acceptLabel
+  const whole = decide === 'whole'
+  const onAll = (resolution: Resolution, event: Event) =>
+    decideAll(review, resolution, event)
+  // Kept while after arrives, so the foot doesn't leave and come back as the first change forms.
+  if (readOnly || (ids.length === 0 && complete)) return null
+  return (
+    <div
+      {...props}
+      className={cn(
+        'flex flex-wrap items-center gap-2 border-t pt-2',
+        !whole && 'justify-between',
+        className,
+      )}
+    >
+      {whole ? (
+        // Reject and Accept keep its row while it has room for a few words, and take a row of their own below that.
+        <div className='flex min-w-0 flex-1 basis-48 flex-wrap items-center gap-x-2 gap-y-0.5'>
+          {start === undefined ? null : (
+            <span className='flex min-w-0 items-center gap-1.5 text-xs font-medium [&_svg]:size-4 [&_svg]:shrink-0'>
+              {start}
+            </span>
+          )}
+          <ReviewStatus
+            open={open.length}
+            total={ids.length}
+            complete={complete}
+            whole={open.length > 0 ? 'open' : (resolved[ids[0]] ?? 'open')}
+          />
+        </div>
+      ) : (
+        <ReviewStatus open={open.length} total={ids.length} complete={complete} />
+      )}
+      {whole ? (
+        open.length > 0 || !complete ? (
+          <DecideAll
+            words={{ reject: 'Reject', accept: 'Accept' }}
+            names={{ reject: rejectLabel, accept }}
+            confirm={`${accept}?`}
+            primary
+            disabled={!complete}
+            onAll={onAll}
+            className='ms-auto'
+          />
+        ) : null
+      ) : open.length > 1 ? (
+        <DecideAll
+          words={allWords}
+          names={allNames(open.length)}
+          disabled={!complete}
+          onAll={onAll}
+        />
+      ) : null}
+    </div>
+  )
+}
+
+/** A Text diff whole: its text and its foot. */
+function TextDiff({ start, rejectLabel, ...props }: TextDiffProps) {
+  return (
+    <TextDiffRoot {...props}>
+      <TextDiffText />
+      <TextDiffFoot start={start} rejectLabel={rejectLabel} />
+    </TextDiffRoot>
+  )
+}
+
+export { CodeDiff, TextDiff, TextDiffFoot, TextDiffRoot, TextDiffText, useTextDiff }
 export { codeChangeNames }
-export type { DiffProps }
+export type {
+  DiffProps,
+  TextDiffDecide,
+  TextDiffFootProps,
+  TextDiffProps,
+  TextDiffRootProps,
+  TextDiffState,
+}

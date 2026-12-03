@@ -8,6 +8,13 @@ import { type ChangeDetails, createChange, definePrimitive } from '@ui-sdk/core'
  * in `details.source` and the changes it decided in `details.ids`, so an app
  * can refuse one with `details.cancel()`. An agent decides through the same
  * actions.
+ *
+ * For a decision made outside the text, `current` is the change lit for it:
+ * Next and Previous move it over the open changes and stop at the ends, and
+ * once it is decided it moves on to the next open change, else back to the
+ * one before, else to none. It is what a person sees, not what an agent
+ * decides, so stepping is no agent's action. A press on a change marked
+ * `data-diff-change` inside `content` lights it.
  */
 
 /** Why changes were decided: a press on a change's own button or on Accept all or Reject all, or code and agents (`imperative`). */
@@ -19,6 +26,9 @@ type DiffReviewDetails = ChangeDetails<DiffReviewReason> & {
   ids: readonly string[]
   resolution: Resolution
 }
+
+/** Why the lit change moved: Next or Previous, a press on a change's words, a decision of the lit one, or code (`imperative`). */
+type DiffCurrentReason = 'step-press' | 'change-press' | 'decided' | 'imperative'
 
 type DiffReviewOptions = {
   resolved?: Resolved
@@ -36,6 +46,20 @@ type DiffReviewOptions = {
   readOnly?: boolean
   /** Decides every change at once, as one rewrite: `accept` and `reject` refuse a change alone. */
   whole?: boolean
+  /** The change lit for a decision made outside the text. */
+  current?: string | null
+  defaultCurrent?: string | null
+  onCurrentChange?: (
+    current: string | null,
+    details: ChangeDetails<DiffCurrentReason>,
+  ) => void
+}
+
+/** What the root renders from. */
+type DiffReviewRootState = {
+  resolved: Resolved
+  readOnly: boolean
+  current: string | null
 }
 
 const NONE: Resolved = {}
@@ -53,10 +77,14 @@ const diffReview = definePrimitive({
     complete: 'boolean',
     readOnly: 'boolean',
     whole: 'boolean',
+    current: 'value',
+    defaultCurrent: 'value',
+    onCurrentChange: 'callback',
   },
-  controlled: ['resolved'],
+  controlled: ['resolved', 'current'],
   state: (options: DiffReviewOptions) => ({
     resolved: options.resolved ?? options.defaultResolved ?? NONE,
+    current: options.current ?? options.defaultCurrent ?? null,
     changes: options.changes ?? NO_IDS,
     growing: options.growing ?? NO_IDS,
     complete: options.complete ?? true,
@@ -65,6 +93,7 @@ const diffReview = definePrimitive({
   }),
   sync: (options) => ({
     ...(options.resolved === undefined ? {} : { resolved: options.resolved }),
+    ...(options.current === undefined ? {} : { current: options.current }),
     changes: options.changes ?? NO_IDS,
     growing: options.growing ?? NO_IDS,
     complete: options.complete ?? true,
@@ -90,12 +119,43 @@ const diffReview = definePrimitive({
       if (open.length === 0) return false
       const next = { ...resolved }
       for (const id of open) next[id] = resolution
-      return change('resolved', next, { reason, event, ids: open, resolution })
+      const { current, changes } = store.get()
+      if (!change('resolved', next, { reason, event, ids: open, resolution }))
+        return false
+      // The lit change, once decided, hands on to the next one still open, else the one before.
+      if (current !== null && open.includes(current)) {
+        const at = changes.indexOf(current)
+        const left = changes.filter((id) => next[id] === undefined)
+        const moved =
+          left.find((id) => changes.indexOf(id) > at) ??
+          left.findLast((id) => changes.indexOf(id) < at) ??
+          null
+        change('current', moved, { reason: 'decided', event })
+      }
+      return true
     }
     /** The changes not decided yet, by id. */
     const open = () => {
       const { changes, resolved } = store.get()
       return changes.filter((id) => resolved[id] === undefined)
+    }
+    /** Lights open change `id`. */
+    const light = (id: string | null, reason: DiffCurrentReason, event?: Event) =>
+      id !== null &&
+      id !== store.get().current &&
+      open().includes(id) &&
+      change('current', id, { reason, event })
+    /** The open change `by` one step from the lit one, or from either end when none is lit; null past the ends. */
+    const step = (by: 1 | -1) => {
+      const { changes, current } = store.get()
+      const at =
+        current === null ? (by === 1 ? -1 : changes.length) : changes.indexOf(current)
+      const left = open()
+      return (
+        (by === 1
+          ? left.find((id) => changes.indexOf(id) > at)
+          : left.findLast((id) => changes.indexOf(id) < at)) ?? null
+      )
     }
     /** Whether Accept all and Reject all can decide now: after has all arrived and a change is open. */
     const canDecideAll = () => {
@@ -131,15 +191,39 @@ const diffReview = definePrimitive({
       acceptAll: (event?: Event) => all('accepted', event),
       /** Keeps every open change's before, once after has all arrived. */
       rejectAll: (event?: Event) => all('rejected', event),
+      /** Lights the next open change; false at the last. */
+      next: (event?: Event) => light(step(1), event ? 'step-press' : 'imperative', event),
+      /** Lights the open change before the lit one; false at the first. */
+      previous: (event?: Event) =>
+        light(step(-1), event ? 'step-press' : 'imperative', event),
+      /** Lights open change `id`, such as on a press on its words. */
+      show: (id: string, event?: Event) =>
+        light(id, event ? 'change-press' : 'imperative', event),
     }
   },
   slots: (slot) => ({
-    root: slot<Record<never, never>, { resolved: Resolved; readOnly: boolean }>({
-      state: (state) => ({ resolved: state.resolved, readOnly: state.readOnly }),
+    root: slot<Record<never, never>, DiffReviewRootState>({
+      state: (state) => ({
+        resolved: state.resolved,
+        readOnly: state.readOnly,
+        current: state.current,
+      }),
       attrs: (state) => ({
         role: 'group',
         'data-read-only': state.readOnly ? '' : undefined,
       }),
+    }),
+    // What holds the changes: a press on an open change marked `data-diff-change`, where a bar of the caller's decides, lights it.
+    content: slot({
+      on: {
+        click: (event, { api }) => {
+          const target = event.target instanceof Element ? event.target : null
+          const id = target
+            ?.closest('[data-diff-change]')
+            ?.getAttribute('data-diff-change')
+          if (id) api.show(id, event)
+        },
+      },
     }),
   }),
   agent: {
@@ -151,4 +235,10 @@ const diffReview = definePrimitive({
 })
 
 export { diffReview }
-export type { DiffReviewDetails, DiffReviewOptions, DiffReviewReason }
+export type {
+  DiffCurrentReason,
+  DiffReviewDetails,
+  DiffReviewOptions,
+  DiffReviewReason,
+  DiffReviewRootState,
+}

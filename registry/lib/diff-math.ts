@@ -271,7 +271,7 @@ interface Hunk {
 /** Runs as unchanged stretches and changes, in order. */
 type Piece =
   | { kind: 'same'; a: number; b: number; length: number }
-  | ({ kind: 'change' } & Hunk)
+  | ({ kind: 'change'; sentence?: true } & Hunk)
 
 function piecesOf(runs: readonly Run[]): Piece[] {
   const pieces: Piece[] = []
@@ -517,6 +517,8 @@ interface TextChange {
   id: string
   removed: string
   added: string
+  /** `'sentence'` when more than half of one sentence's words change: the whole sentence is the change. */
+  shape: 'words' | 'sentence'
 }
 
 type TextDiffPart =
@@ -528,13 +530,119 @@ type TextDiffPart =
 interface TextDiff {
   parts: TextDiffPart[]
   changes: TextChange[]
-  /** The changes after may still rewrite while it arrives, which can't be decided yet. */
+  /** Every change while after arrives, since a sentence's grouping is known only once it ends; none once complete. */
   growing: string[]
+}
+
+let sentenceSegmenter: Intl.Segmenter | null = null
+
+/** Each sentence of `text` as the range of its tokens, from `Intl.Segmenter`, by where each token starts. */
+function sentencesOf(text: string, starts: readonly number[]) {
+  sentenceSegmenter ??= new Intl.Segmenter(undefined, { granularity: 'sentence' })
+  const ranges: { lo: number; hi: number }[] = []
+  let token = 0
+  for (const { index, segment } of sentenceSegmenter.segment(text)) {
+    const end = index + segment.length
+    const lo = token
+    while (token < starts.length - 1 && starts[token] < end) token++
+    ranges.push({ lo, hi: token })
+  }
+  return ranges
+}
+
+/** Where before's token `at` falls in after, past (`'last'`) or short of (`'first'`) any words only added there. */
+function placeIn(pieces: readonly Piece[], at: number, end: 'first' | 'last') {
+  const places: number[] = []
+  for (const piece of pieces) {
+    if (piece.kind === 'same') {
+      if (at >= piece.a && at <= piece.a + piece.length)
+        places.push(piece.b + at - piece.a)
+    } else {
+      if (at === piece.a) places.push(piece.b)
+      if (at === piece.a + piece.removed) places.push(piece.b + piece.added)
+    }
+  }
+  return end === 'first' ? Math.min(...places) : Math.max(...places)
+}
+
+/**
+ * Pieces with before's tokens `[lo, hi)` as one change, and every change
+ * that reaches into them taken in whole: the stretches kept on either side
+ * are cut where it starts and ends.
+ */
+function joinRange(pieces: readonly Piece[], lo: number, hi: number): Piece[] {
+  for (let grew = true; grew;) {
+    grew = false
+    for (const piece of pieces) {
+      if (piece.kind !== 'change' || piece.removed === 0) continue
+      if (piece.a < hi && piece.a + piece.removed > lo) {
+        const from = Math.min(lo, piece.a)
+        const to = Math.max(hi, piece.a + piece.removed)
+        grew ||= from !== lo || to !== hi
+        lo = from
+        hi = to
+      }
+    }
+  }
+  const bLo = placeIn(pieces, lo, 'last')
+  const bHi = placeIn(pieces, hi, 'first')
+  const head: Piece[] = []
+  const tail: Piece[] = []
+  for (const piece of pieces) {
+    if (piece.kind === 'same') {
+      const end = piece.a + piece.length
+      if (piece.a < lo) head.push({ ...piece, length: Math.min(end, lo) - piece.a })
+      const from = Math.max(piece.a, hi)
+      if (from < end)
+        tail.push({ ...piece, a: from, b: piece.b + from - piece.a, length: end - from })
+    } else if (piece.a + piece.removed <= lo && piece.b + piece.added <= bLo)
+      head.push(piece)
+    else if (piece.a >= hi && piece.b >= bHi) tail.push(piece)
+  }
+  const joined: Piece = {
+    kind: 'change',
+    a: lo,
+    b: bLo,
+    removed: hi - lo,
+    added: bHi - bLo,
+    sentence: true,
+  }
+  return [...head, joined, ...tail]
+}
+
+/**
+ * Each sentence of before that the changes rewrote, more than half of its
+ * words removed, as one change from its first word to its last: a sentence
+ * mostly rewritten reads as one change, not a wall of marks.
+ */
+function joinSentences(
+  pieces: Piece[],
+  before: string,
+  a: readonly string[],
+  starts: readonly number[],
+): Piece[] {
+  const removed = new Set<number>()
+  for (const piece of pieces) {
+    if (piece.kind !== 'change') continue
+    for (let index = piece.a; index < piece.a + piece.removed; index++) removed.add(index)
+  }
+  let joined = pieces
+  for (const { lo, hi } of sentencesOf(before, starts)) {
+    const words: number[] = []
+    for (let index = lo; index < hi; index++) if (meaningful(a[index])) words.push(index)
+    const gone = words.filter((index) => removed.has(index)).length
+    if (words.length === 0 || gone * 2 <= words.length) continue
+    joined = joinRange(joined, words[0], words.at(-1)! + 1)
+  }
+  return joined
 }
 
 /**
  * The changes between two texts by word. Two changes with only white space
- * between them are one, so "the quick" to "a slow" is one change, not two.
+ * between them are one, so "the quick" to "a slow" is one change, not two,
+ * and once after is complete a sentence more than half rewritten is one
+ * change. While after arrives nothing is grouped by sentence, since where a
+ * sentence ends is only known once it does.
  */
 function diffText(
   before: string,
@@ -566,8 +674,7 @@ function diffText(
   const trusted = (piece: Piece & { kind: 'same' }) =>
     a.slice(piece.a, piece.a + piece.length).filter(meaningful).length >= 2
   const pending = holdTail(pieces, complete, trusted)
-  const growing = new Set(growingOf(pieces, complete, trusted))
-  // Where each token starts in before, for the changes' ids.
+  // Where each token starts in before, for the changes' ids and its sentences.
   const starts: number[] = []
   let offset = 0
   for (const token of a) {
@@ -578,8 +685,7 @@ function diffText(
 
   const parts: TextDiffPart[] = []
   const changes: TextChange[] = []
-  const growingIds: string[] = []
-  for (const piece of pieces) {
+  for (const piece of complete ? joinSentences(pieces, before, a, starts) : pieces) {
     if (piece.kind === 'same') {
       parts.push({
         kind: 'same',
@@ -591,14 +697,18 @@ function diffText(
       id: `at-${starts[piece.a]}`,
       removed: a.slice(piece.a, piece.a + piece.removed).join(''),
       added: b.slice(piece.b, piece.b + piece.added).join(''),
+      shape: piece.sentence ? 'sentence' : 'words',
     }
     changes.push(change)
-    if (growing.has(piece)) growingIds.push(change.id)
     parts.push({ kind: 'change', change })
   }
   if (pending > 0)
     parts.push({ kind: 'pending', text: a.slice(a.length - pending).join('') })
-  return { parts, changes, growing: growingIds }
+  return {
+    parts,
+    changes,
+    growing: complete ? [] : changes.map((change) => change.id),
+  }
 }
 
 /** What a change leaves: after's text once accepted, before's once rejected, and `rest`'s for one not decided. */
