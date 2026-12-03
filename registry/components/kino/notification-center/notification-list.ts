@@ -1,4 +1,4 @@
-import { compareInstants, wallClock } from '@/registry/lib/dates'
+import { compareInstants } from '@/registry/lib/dates'
 import type { ReactNode } from 'react'
 
 /*
@@ -73,27 +73,6 @@ export function visibleItems(
   return items
     .filter((item) => tab === 'all' || !item.read || kept.includes(item.id))
     .sort((a, b) => compareInstants(b.at, a.at))
-}
-
-/** Notifications that fall on one day (`yyyy-mm-dd`), in the order given. */
-export interface DayGroup {
-  day: string
-  items: NotificationItem[]
-}
-
-/** `items`, newest first, split into the days they fall on in `timeZone`. */
-export function dayGroups(
-  items: readonly NotificationItem[],
-  timeZone?: string,
-): DayGroup[] {
-  const groups: DayGroup[] = []
-  for (const item of items) {
-    const day = wallClock(item.at, timeZone).slice(0, 10)
-    const last = groups.at(-1)
-    if (last?.day === day) last.items.push(item)
-    else groups.push({ day, items: [item] })
-  }
-  return groups
 }
 
 /** `items` with those in `ids` marked read, or unread. */

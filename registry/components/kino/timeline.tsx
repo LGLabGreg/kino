@@ -1,6 +1,7 @@
 'use client'
 
 import { IconTile, iconTileShapeClassName } from '@/registry/components/kino/icon-tile'
+import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
 import { flowItemClassName, useFlow } from '@/registry/lib/flow'
 import { markMounted, mergeRefs } from '@/registry/lib/refs'
 import {
@@ -58,6 +59,11 @@ import { cn } from '@/lib/utils'
  * draws down to the next, and one that goes fades where it was on `exit`.
  * Nothing moves when the page loads.
  *
+ * A `TimelineHeading` between events, such as a day's, heads the events
+ * after it: the rail stops at it, the arrow keys pass it by, and it comes
+ * and goes as an event does. A `TimelineChange` in an event's details says
+ * one field went from one value to another.
+ *
  * The `split` variant centres the rail, with what happened on one side and
  * an aside on the other (a date, a version, a quarter); in a box narrower
  * than 28rem it goes back to a rail at the start, the aside above the title.
@@ -94,8 +100,11 @@ const TrackContext = createContext<Track | null>(null)
 /** Which drawing of a track's marker a `TimelineProgress` is: the row down the page, or the caption and the marker on the bar across it. */
 const ProgressPart = createContext<'row' | 'caption' | 'marker'>('row')
 
-/** An event's place among the timeline's events, from 0, which a track reads. */
-const IndexContext = createContext(-1)
+/** An event's place among the timeline's events, from 0, which a track reads, and whether it ends a run: a heading or nothing comes next, so no line goes out of it. */
+const PlaceContext = createContext<{ index: number; ends: boolean; id?: string }>({
+  index: -1,
+  ends: false,
+})
 
 /**
  * Where a track's marker sits, in steps from the first: half way past the
@@ -145,9 +154,10 @@ function flatChildren(children: ReactNode, prefix = ''): [ReactNode, string][] {
 /**
  * `className` is for the list itself, as `<ol>`'s; `containerClassName` for
  * the box around it, which follows the list's height as events come and go.
- * Name it with `aria-label` or `aria-labelledby`. A track reads its steps and
- * its `TimelineProgress` from its children, so they sit straight inside it or
- * in a fragment there.
+ * Name it with `aria-label` or `aria-labelledby`. It reads its events, its
+ * headings and a track's `TimelineProgress` from its children, so they sit
+ * straight inside it or in a fragment there. Headings go in the `default`
+ * and `split` variants: a track's steps and a feed's articles have none.
  */
 function Timeline({
   className,
@@ -170,8 +180,11 @@ function Timeline({
    */
   variant?: 'default' | 'split' | 'track'
 }) {
+  // An event or a heading put back while it still leaves turns back from
+  // where it had got to, known by its key.
   const { frame, row } = useFlow<HTMLDivElement, HTMLDivElement>(
-    '[data-slot=timeline-item], [data-slot=timeline-progress]',
+    '[data-slot=timeline-item], [data-slot=timeline-heading], [data-slot=timeline-progress]',
+    'data-timeline-key',
   )
   const listRef = useMemo(() => mergeRefs(row, markMounted, ref), [row, ref])
   const track = variant === 'track'
@@ -182,25 +195,53 @@ function Timeline({
   let current = -1
   let lastDone = -1
   let progress: ReactElement<TimelineProgressProps> | null = null
+  const flat = flatChildren(children)
+  // Every element that isn't a heading or a track's marker is an event, a
+  // `TimelineItem` or a component that renders one. Whether each is the last
+  // before a heading or the end: no line goes out of it.
+  const isEvent = (child: ReactNode) =>
+    isValidElement(child) &&
+    child.type !== TimelineHeading &&
+    child.type !== TimelineProgress
+  const ends: boolean[] = []
+  let runEnds = true
+  for (let place = flat.length - 1; place >= 0; place--) {
+    const child = flat[place]![0]
+    ends[place] = runEnds
+    if (isValidElement(child) && child.type === TimelineHeading) runEnds = true
+    else if (isEvent(child)) runEnds = false
+  }
   const items: ReactNode[] = []
-  for (const [child, key] of flatChildren(children)) {
+  for (const [place, [child, key]] of flat.entries()) {
     if (isValidElement<TimelineProgressProps>(child) && child.type === TimelineProgress) {
       progress = child
       continue
     }
-    if (
-      !isValidElement<{ status?: TimelineStatus }>(child) ||
-      child.type !== TimelineItem
-    ) {
+    if (isValidElement(child) && child.type === TimelineHeading && (track || props.feed))
+      throw new Error('A Timeline heading goes in the default and split variants only')
+    if (isValidElement(child) && child.type === TimelineHeading) {
+      items.push(
+        <PlaceContext key={key} value={{ index: -1, ends: false, id: key }}>
+          {child}
+        </PlaceContext>,
+      )
+      continue
+    }
+    if (!isEvent(child)) {
       items.push(<Fragment key={key}>{child}</Fragment>)
       continue
     }
-    if (child.props.status === 'current') current = count
-    if (child.props.status === 'complete') lastDone = count
+    if (
+      isValidElement<{ status?: TimelineStatus }>(child) &&
+      child.type === TimelineItem
+    ) {
+      if (child.props.status === 'current') current = count
+      if (child.props.status === 'complete') lastDone = count
+    }
     items.push(
-      <IndexContext key={key} value={count}>
+      <PlaceContext key={key} value={{ index: count, ends: ends[place]!, id: key }}>
         {child}
-      </IndexContext>,
+      </PlaceContext>,
     )
     count += 1
   }
@@ -293,7 +334,7 @@ function TimelineItem({
   status?: TimelineStatus
 }) {
   const track = use(TrackContext)
-  const index = use(IndexContext)
+  const { index, ends, id } = use(PlaceContext)
   return (
     <TimelineItemPrimitive
       // ui-sdk knows the three steps of a process; an error and a skipped step are ours.
@@ -303,6 +344,8 @@ function TimelineItem({
           : undefined
       }
       data-status={status}
+      data-ends={ends ? '' : undefined}
+      data-timeline-key={id}
       style={
         track
           ? ({ '--stop-wait': track.waitOf(index), order: index * 2 } as CSSProperties)
@@ -316,15 +359,14 @@ function TimelineItem({
         // `enter` once the timeline has painted, and its copy fades on
         // `exit` (`flowItemClassName`).
         flowItemClassName,
-        // The last event has no line out of it, not counting the copies of
-        // events that leave.
         // A current step after another lights once the line reaching it looks
         // arrived, halfway through `draw` (the step lib's STEP_ARRIVAL).
         track
           ? // A step on a track lights as the bar reaches it.
             'motion-safe:[--step-wait:calc(var(--motion-draw-duration)*var(--stop-wait))]'
           : 'motion-safe:[[data-slot=timeline-item]~&[data-status=current]]:[--step-wait:calc(var(--motion-draw-duration)*0.5)]',
-        '[--timeline-line:1] [&:not(:has(~[data-slot=timeline-item]:not([data-leaving])))]:[--timeline-line:0]',
+        // The last event, and the last before a heading, has no line out of it.
+        '[--timeline-line:1] data-ends:[--timeline-line:0]',
         // Across, its mark sits over its title and time, centred in its column.
         track &&
           '@2xl/timeline:row-start-2 @2xl/timeline:flex @2xl/timeline:flex-col @2xl/timeline:items-center @2xl/timeline:gap-(--control-padding) @2xl/timeline:px-(--control-padding) @2xl/timeline:text-center',
@@ -569,6 +611,96 @@ function TimelineMarker({
   )
 }
 
+/**
+ * A heading over the events after it, such as a day's: an `<h3>`, which
+ * `render` makes another level, in a list item of its own. Muted and small,
+ * with more room above it than below, and the rail stops at it.
+ */
+function TimelineHeading({
+  className,
+  render,
+  ...props
+}: Omit<PartProps<'h3'>, 'className'> & { className?: string }) {
+  const { id } = use(PlaceContext)
+  return (
+    <div
+      role='listitem'
+      data-slot='timeline-heading'
+      data-timeline-key={id}
+      className={cn(
+        '-mb-[calc(var(--timeline-gap)/2)] [:not([data-leaving])~&]:pt-[calc(var(--timeline-gap)/2)]',
+        flowItemClassName,
+      )}
+    >
+      {renderElement(
+        'h3',
+        mergeProps(
+          { className: cn('text-muted-foreground text-xs leading-5', className) },
+          props,
+        ),
+        render,
+      )}
+    </div>
+  )
+}
+
+/**
+ * One field that changed, from its old value to its new one, on a line that
+ * wraps: "Amount $29,400 → $35,280", which a screen reader hears as the
+ * sentence "Amount changed from $29,400 to $35,280.". Both values are
+ * required: an empty one is the caller's word for it, such as "None".
+ */
+function TimelineChange({
+  field,
+  from,
+  to,
+  className,
+  render,
+  ...props
+}: Omit<PartProps<'span'>, 'className' | 'children'> & {
+  /** What changed: "Amount". */
+  field: ReactNode
+  from: ReactNode
+  to: ReactNode
+  className?: string
+}) {
+  return renderElement(
+    'span',
+    mergeProps(
+      {
+        'data-slot': 'timeline-change',
+        className: cn('text-muted-foreground block wrap-anywhere', className),
+        children: (
+          <>
+            {field}
+            <span className='sr-only'> changed from</span> {from}
+            <span className='sr-only'> to</span>{' '}
+            {/* The arrow and the new value never part: a line breaks before the arrow, or inside the value. */}
+            <span className='whitespace-nowrap'>
+              {/* The offset sits the 16px arrow on the middle of the 20px line. */}
+              <span className='me-1 inline-flex align-[-0.1875rem] rtl:-scale-x-100 [&_svg]:size-4'>
+                <IconPlaceholder
+                  lucide='ArrowRightIcon'
+                  tabler='IconArrowRight'
+                  hugeicons='ArrowRight02Icon'
+                  phosphor='ArrowRightIcon'
+                  remixicon='RiArrowRightLine'
+                  aria-hidden
+                />
+              </span>
+              <span className='text-foreground whitespace-normal'>{to}</span>
+            </span>
+            {/* Changes one after another are heard as sentences, not run together. */}
+            <span className='sr-only'>. </span>
+          </>
+        ),
+      },
+      props,
+    ),
+    render,
+  )
+}
+
 /** What happened: the header, then any details, a quote or a card. */
 function TimelineContent({
   className,
@@ -707,9 +839,11 @@ function TimelineDescription({
 export {
   Timeline,
   TimelineAside,
+  TimelineChange,
   TimelineContent,
   TimelineDescription,
   TimelineHeader,
+  TimelineHeading,
   TimelineItem,
   TimelineMarker,
   TimelineProgress,

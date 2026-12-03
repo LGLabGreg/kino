@@ -538,7 +538,10 @@ export function followFlow(
         lifted.set(item, { position, zIndex })
       }
     }
-    if (starts.length > 0) commitStyles(row)
+    // Each item's own style: reading the row's commits only what the row
+    // needs, so in Firefox the items would never take their start and land
+    // at once.
+    for (const [item] of starts) commitStyles(item)
     for (const [item] of starts) {
       delete item.dataset.flow
       item.style.translate = ''

@@ -886,6 +886,37 @@ export function wallClock(instant: string | number, timeZone?: string): string {
   return `${today(timeZone, time)}T${currentTime(timeZone, time)}`
 }
 
+/** The day `instant` falls on in `timeZone` (the visitor's own by default), `yyyy-mm-dd`. */
+export function dayOf(instant: string | number, timeZone?: string): string {
+  return today(timeZone, instantTime(instant))
+}
+
+/** Items that fall on one day (`yyyy-mm-dd`), in the order given. */
+export interface DayGroup<Item> {
+  day: string
+  items: Item[]
+}
+
+/**
+ * `items` split into the days they fall on in `timeZone`: each day once,
+ * where its first item comes, and the items in the order given, so a list
+ * newest first gives its days newest first, and one oldest first oldest
+ * first.
+ */
+export function byDay<Item extends { at: string | number }>(
+  items: readonly Item[],
+  timeZone?: string,
+): DayGroup<Item>[] {
+  const groups = new Map<string, DayGroup<Item>>()
+  for (const item of items) {
+    const day = dayOf(item.at, timeZone)
+    const group = groups.get(day)
+    if (group) group.items.push(item)
+    else groups.set(day, { day, items: [item] })
+  }
+  return [...groups.values()]
+}
+
 /**
  * The instant `timeZone`'s wall clock reads as `dateTime` (`yyyy-mm-ddTHH:mm`):
  * 10:00 on 3 December in Los Angeles is 18:00 UTC. A time the clock skips
@@ -989,7 +1020,7 @@ export function shortAge(
     )
   if (seconds < 3600) return unit(Math.floor(seconds / 60), 'minute')
   if (seconds < 86_400) return unit(Math.floor(seconds / 3600), 'hour')
-  const day = today(timeZone, instantTime(instant))
+  const day = dayOf(instant, timeZone)
   const on = today(timeZone, now)
   if (daysBetween(day, on) < 7) return formatDate(day, locale, { weekday: 'short' })
   return formatDate(day, locale, {

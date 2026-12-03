@@ -14,7 +14,6 @@ import { IconTile } from '@/registry/components/kino/icon-tile'
 import { NotificationBell } from '@/registry/components/kino/notification-center/notification-bell'
 import {
   type Archived,
-  dayGroups,
   focusAfterLeaving,
   markRead,
   type NotificationChange,
@@ -52,7 +51,8 @@ import {
   timeAgo,
   useLocale,
   useNow,
-  wallClock,
+  byDay,
+  dayOf,
 } from '@/registry/lib/dates'
 import { useFlow } from '@/registry/lib/flow'
 import {
@@ -500,8 +500,8 @@ function NotificationList({
     onFocused()
   }, [focusNext, list, onFocused])
 
-  const today = now === null ? null : wallClock(now, timeZone).slice(0, 10)
-  const groups = dayGroups(items, timeZone)
+  const today = now === null ? null : dayOf(now, timeZone)
+  const groups = byDay(items, timeZone)
   const listRef = useMemo(() => mergeRefs(list, markMounted), [list])
   return (
     <TooltipGroup>
@@ -520,7 +520,7 @@ function NotificationList({
               data-slot='notification-day'
               data-flow-key={`day-${group.day}`}
               className={cn(
-                'text-muted-foreground px-(--notification-inset) pt-3 pb-1 text-xs font-medium first:pt-1.5',
+                'text-muted-foreground px-(--notification-inset) pt-3 pb-1 text-xs first:pt-1.5',
                 flowItemClassName,
               )}
             >
@@ -697,8 +697,8 @@ function NotificationMedia({
 function NotificationTime({ className }: { className?: string }) {
   const { locale, timeZone, now } = useCenter()
   const { item } = useRow()
-  const today = now === null ? null : wallClock(now, timeZone).slice(0, 10)
-  const day = wallClock(item.at, timeZone).slice(0, 10)
+  const today = now === null ? null : dayOf(now, timeZone)
+  const day = dayOf(item.at, timeZone)
   const text =
     now === null
       ? ' '
