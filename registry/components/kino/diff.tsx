@@ -1,6 +1,5 @@
 'use client'
 
-import { AnimatedNumber } from '@/registry/components/kino/animated-number'
 import { Button } from '@/registry/components/kino/button'
 import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
 import { announce } from '@/registry/lib/announce'
@@ -16,6 +15,7 @@ import {
   useCodeTokens,
 } from '@/registry/lib/code-lines'
 import { useControllable } from '@/registry/lib/controllable'
+import { DiffCounts } from '@/registry/lib/diff-counts'
 import {
   type CodeDiff as CodeDiffResult,
   diffCode,
@@ -268,24 +268,6 @@ function allNames(open: number) {
   return { reject: `Reject all ${count}`, accept: `Accept all ${count}` }
 }
 
-/** Lines added and removed, as signs a person reads and words a screen reader hears. */
-function Counts({ added, removed }: { added: number; removed: number }) {
-  return (
-    <span dir='ltr' className='flex shrink-0 gap-1.5 font-mono text-xs tabular-nums'>
-      <span className='text-(--code-added)'>
-        <span aria-hidden>+</span>
-        <AnimatedNumber value={added} />
-        <span className='sr-only'> added,</span>
-      </span>
-      <span className='text-(--code-removed)'>
-        <span aria-hidden>−</span>
-        <AnimatedNumber value={removed} />
-        <span className='sr-only'> removed</span>
-      </span>
-    </span>
-  )
-}
-
 /** A Code diff's header: the file, the lines it adds and removes, and what decides them all. */
 function CodeDiffHeader({
   title,
@@ -308,7 +290,7 @@ function CodeDiffHeader({
       className={cn(codeHeaderClassName, '@max-sm/diff:flex-wrap @max-sm/diff:py-1.5')}
     >
       <CodeTitle title={title} language={language} />
-      {added + removed > 0 ? <Counts added={added} removed={removed} /> : null}
+      {added + removed > 0 ? <DiffCounts added={added} removed={removed} /> : null}
       {children}
     </div>
   )

@@ -17,6 +17,14 @@
  * sortable list: it is measured, so it glides once let go, but never glided
  * while held. One marked `data-flow-away` as it is taken out has moved to
  * another row, which shows it arrive, so it leaves no copy here.
+ *
+ * An item whose place in the order changed, such as a task that moves up
+ * to another group, glides over the items that only make room for it,
+ * marked `data-flow-over`, so its words never pass under theirs. A part
+ * that starts a move of its own in the commit that moves its item, such as
+ * a Swap's box closing as what it held leaves, marks itself
+ * `data-own-move` while it moves: its item being put back in the row keeps
+ * that move rather than landing it at once.
  */
 
 import { translateOf } from '@/registry/lib/highlight'
@@ -90,6 +98,35 @@ export function flowStart(
   const x = was.x + moving[0] - now.x
   const y = was.y + moving[1] - now.y
   return Math.abs(x) < 0.5 && Math.abs(y) < 0.5 ? null : [x, y]
+}
+
+/**
+ * The items whose place in the order changed, from the order they were in
+ * (`before`) to the one they are in now (`after`): the fewest that, taken
+ * out, leave the rest in the same order. The others only make room. An item
+ * in only one of the two came or went and is neither.
+ */
+export function reordered<T>(before: readonly T[], after: readonly T[]): Set<T> {
+  const was = new Map(before.map((item, index) => [item, index]))
+  const kept = after.filter((item) => was.has(item))
+  const ranks = kept.map((item) => was.get(item)!)
+  // The longest run of ranks that rises: the items that kept their order.
+  const tails: number[] = []
+  const previous: number[] = []
+  for (const [index, rank] of ranks.entries()) {
+    let low = 0
+    let high = tails.length
+    while (low < high) {
+      const middle = (low + high) >> 1
+      if (ranks[tails[middle]!]! < rank) low = middle + 1
+      else high = middle
+    }
+    previous[index] = low > 0 ? tails[low - 1]! : -1
+    tails[low] = index
+  }
+  const stayed = new Set<number>()
+  for (let at = tails.at(-1) ?? -1; at !== -1; at = previous[at]!) stayed.add(at)
+  return new Set(kept.filter((_, index) => !stayed.has(index)))
 }
 
 /**
@@ -459,6 +496,8 @@ export function followFlow(
     row.querySelectorAll<HTMLElement>(`:scope > :is(${items}):not([data-leaving])`)
   const rtl = () => getComputedStyle(row).direction === 'rtl'
   let seen = new Map<Element, { spot: Placed; running: Running[] }>()
+  // The inline `position` and `z-index` each item lifted over the others had.
+  const lifted = new Map<HTMLElement, { position: string; zIndex: string }>()
   const measure = () => {
     const box = row.getBoundingClientRect()
     const right = rtl()
@@ -472,7 +511,7 @@ export function followFlow(
   }
 
   /** Every item that moved glides there from where it was seen. Reads first, then writes, so the row is laid out once. */
-  const glide = () => {
+  const glide = (over: ReadonlySet<Element> = new Set()) => {
     const held = holding?.()
     const box = row.getBoundingClientRect()
     const right = rtl()
@@ -491,6 +530,13 @@ export function followFlow(
     for (const [item, [x, y]] of starts) {
       item.dataset.flow = 'start'
       item.style.translate = `${x}px ${y}px`
+      if (over.has(item) && !item.hasAttribute('data-flow-over')) {
+        item.dataset.flowOver = ''
+        const { position, zIndex } = item.style
+        if (getComputedStyle(item).position === 'static') item.style.position = 'relative'
+        item.style.zIndex = '1'
+        lifted.set(item, { position, zIndex })
+      }
     }
     if (starts.length > 0) commitStyles(row)
     for (const [item] of starts) {
@@ -499,7 +545,13 @@ export function followFlow(
       item.dataset.flowing = ''
       const latest = startRun(item)
       void transitionsSettled(item, { property: 'translate' }).then(() => {
-        if (latest()) delete item.dataset.flowing
+        if (!latest()) return
+        delete item.dataset.flowing
+        const was = lifted.get(item)
+        if (!was) return
+        lifted.delete(item)
+        delete item.dataset.flowOver
+        Object.assign(item.style, was)
       })
     }
     measure()
@@ -570,7 +622,13 @@ export function followFlow(
   // marks this code puts on its items as they glide.
   let changedInside = false
   let changeCount = 0
-  const own = new Set(['style', 'data-flow', 'data-flowing', 'data-leaving'])
+  const own = new Set([
+    'style',
+    'data-flow',
+    'data-flowing',
+    'data-flow-over',
+    'data-leaving',
+  ])
   const changes = new MutationObserver((records) => {
     if (
       records.some(
@@ -627,17 +685,26 @@ export function followFlow(
         // A held one keeps its other transitions, such as a lift, but its
         // `translate` is its holder's.
         if (node instanceof HTMLElement && was) {
-          const running = node.hasAttribute('data-flow-held')
-            ? was.running.filter(
-                ({ transition }) => transition.transitionProperty !== 'translate',
-              )
-            : was.running
+          // A part on a move of its own keeps it, and what it ran before.
+          const owning = [
+            ...(node.matches('[data-own-move]') ? [node] : []),
+            ...node.querySelectorAll<HTMLElement | SVGElement>('[data-own-move]'),
+          ]
+          const running = was.running.filter(
+            ({ transition, path }) =>
+              !(
+                node.hasAttribute('data-flow-held') &&
+                transition.transitionProperty === 'translate'
+              ) && !owning.includes(atPath(node, path) as HTMLElement),
+          )
           // Its parts too: a part with an entrance of its own, such as a bar
           // that grows, would play its starting style again once the node
           // is back.
-          withoutTransition(node, () => moved.push(...takeOver(node, running)), {
-            subtree: true,
-          })
+          const parts = [
+            node,
+            ...node.querySelectorAll<HTMLElement | SVGElement>('*'),
+          ].filter((part) => !owning.includes(part))
+          withoutTransition(parts, () => moved.push(...takeOver(node, running)))
         } else if (
           node instanceof HTMLElement &&
           key &&
@@ -669,7 +736,7 @@ export function followFlow(
       }
     }
     if (gone.length > 0) leaveAsCopies(gone)
-    glide()
+    glide(reordered([...seen.keys()], [...matching()]))
     // Handed back to their transitions, from where they were.
     for (const [part, property] of moved) part.style.removeProperty(property)
     for (const item of matching()) resizes.observe(item)

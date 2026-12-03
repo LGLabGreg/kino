@@ -78,15 +78,19 @@ function CollapsibleIndicator({
 const collapsibleTriggerVariants = cva(
   cn(
     collapsibleRowClassName,
-    'group/collapsible-trigger text-foreground focus-visible:ring-ring/50 data-disabled:text-foreground/40 font-medium transition-[color,background-color,box-shadow] duration-(--motion-press-duration) ease-(--motion-press-fade-easing) focus-visible:ring-3 focus-visible:outline-hidden data-disabled:hover:bg-transparent',
+    'group/collapsible-trigger text-foreground focus-visible:ring-ring/50 data-disabled:text-foreground/40 transition-[color,background-color,box-shadow] duration-(--motion-press-duration) ease-(--motion-press-fade-easing) focus-visible:ring-3 focus-visible:outline-hidden data-disabled:hover:bg-transparent',
   ),
   {
     variants: {
       variant: {
-        default: 'hover:bg-muted',
+        default: 'hover:bg-muted font-medium',
         // A bar across a tinted band, such as an order folded on a phone: square, a lighter
         // hover, and its chevron after its label.
-        bar: 'hover:bg-muted/60 rounded-none [&>[data-slot=collapsible-indicator]]:order-1',
+        bar: 'hover:bg-muted/60 rounded-none font-medium [&>[data-slot=collapsible-indicator]]:order-1',
+        // A list row's title that opens the row in place: as wide as its words, with no fill,
+        // its chevron before them, so it stays by the first line when the title wraps, and the
+        // weight of the row it heads.
+        title: '-mx-1 w-fit max-w-full gap-1 px-1 py-0',
       },
     },
     defaultVariants: { variant: 'default' },

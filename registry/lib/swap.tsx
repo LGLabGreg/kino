@@ -215,9 +215,11 @@ function useSettled(
 // `--swap-roll`, on the box or anything above it, wins over the default each
 // kind of box keeps in `--swap-default-roll`. With reduced motion nothing
 // travels, so what leaves goes at once: two contents never fade over each
-// other in one place.
+// other in one place. What leaves in the commit that moves its box, such as
+// a row a flowing list puts elsewhere, is styled there for the first time,
+// so it starts from shown.
 const swapItemMotion =
-  'transition-[opacity,translate] duration-(--motion-enter-duration) ease-(--motion-enter-easing) data-[phase=out]:opacity-0 data-[phase=out]:duration-(--motion-exit-duration) data-[phase=out]:ease-(--motion-exit-easing) data-fresh:starting:opacity-0 motion-reduce:data-[phase=out]:transition-none'
+  'transition-[opacity,translate] duration-(--motion-enter-duration) ease-(--motion-enter-easing) data-[phase=out]:opacity-0 data-[phase=out]:duration-(--motion-exit-duration) data-[phase=out]:ease-(--motion-exit-easing) data-fresh:starting:opacity-0 data-[phase=out]:starting:opacity-100 motion-reduce:data-[phase=out]:transition-none'
 
 // What arrives waits for a fifth of the exit, so two labels never read at once.
 // Under reduced motion what leaves goes at once, so there is nothing to wait for.
@@ -549,10 +551,14 @@ function Swap({
     // Clipped only while the height moves, so what leaves never shows past
     // the box as it shrinks, and a focus ring at its edge stays whole at rest.
     element.dataset.resizingHeight = ''
+    // Its own move, kept when a list that flows puts the box's row back
+    // elsewhere in the same commit (`registry/lib/flow.ts`).
+    element.dataset.ownMove = ''
     void animateSize(element, 'height', from, to).then((latest) => {
       if (!latest) return
       element.style.height = ''
       delete element.dataset.resizingHeight
+      delete element.dataset.ownMove
     })
   }, [id, lastHeight, block, dock])
 
@@ -597,6 +603,7 @@ function Swap({
             data-side={item.side ? (item.side === 1 ? 'end' : 'start') : undefined}
             data-depth={item.depth}
             data-returned={item.returned ? '' : undefined}
+            data-own-move={item.phase === 'out' ? '' : undefined}
             aria-hidden={current ? undefined : true}
             // A control on its way out, such as a button, can't take focus.
             inert={!current}
