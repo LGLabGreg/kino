@@ -1,5 +1,6 @@
 'use client'
 
+import type { InputBoxSize } from '@/registry/components/kino/input'
 import { useLocale } from '@/registry/lib/dates'
 import { SegmentedBody, segmentedBoxClassName } from '@/registry/lib/segmented-input'
 import {
@@ -20,16 +21,18 @@ import { cn } from '@/lib/utils'
 function DateInput({
   locale,
   className,
+  size,
   ...props
 }: Omit<ComponentProps<typeof DateInputPrimitive>, 'className' | 'children'> & {
   className?: string
+  size?: InputBoxSize
 }) {
   const resolved = useLocale(locale)
   const time = props.granularity !== undefined && props.granularity !== 'day'
   return (
     <DateInputPrimitive
       locale={resolved}
-      className={cn(segmentedBoxClassName, className)}
+      className={cn(segmentedBoxClassName(size), className)}
       // A group's disabled state, which ui-sdk shows only on its segments, so its label reads as inactive too.
       render={(own: ComponentProps<'div'>, state: { disabled: boolean }) => (
         <div {...own} aria-disabled={state.disabled || undefined} />

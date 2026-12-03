@@ -5,7 +5,9 @@ import {
   focusControl,
   InputInvalidIcon,
   InputControl,
-  inputBoxClassName,
+  fieldAsideTextClassName,
+  inputBoxVariants,
+  type InputBoxSize,
 } from '@/registry/components/kino/input'
 import { TextareaControl } from '@/registry/components/kino/textarea'
 import { InputGroup as InputGroupPrimitive } from '@ui-sdk/react/input'
@@ -23,17 +25,19 @@ import { cn } from '@/lib/utils'
 function InputGroup({
   className,
   children,
+  size,
   ...props
 }: Omit<ComponentProps<typeof InputGroupPrimitive>, 'className' | 'children'> & {
   className?: string
   children?: ReactNode
+  size?: InputBoxSize
 }) {
   return (
     <InputGroupPrimitive
       role='group'
       onPointerDown={focusControl}
       className={cn(
-        inputBoxClassName,
+        inputBoxVariants({ size }),
         'cursor-text has-[>[data-align=block-end]]:flex-col has-[>[data-align=block-end]]:items-stretch has-[textarea]:items-stretch',
         'has-[textarea]:rounded-(--control-radius-capped)',
         className,
@@ -47,7 +51,10 @@ function InputGroup({
 }
 
 const inputGroupAddonVariants = cva(
-  'text-muted-foreground flex shrink-0 items-center gap-1.5 text-sm select-none',
+  cn(
+    'text-muted-foreground flex shrink-0 items-center gap-1.5 select-none',
+    fieldAsideTextClassName,
+  ),
   {
     variants: {
       align: {
@@ -85,7 +92,11 @@ function InputGroupText({ className, ...props }: ComponentProps<'span'>) {
   return (
     <span
       data-slot='input-group-text'
-      className={cn('text-muted-foreground flex items-center gap-1.5 text-sm', className)}
+      className={cn(
+        'text-muted-foreground flex items-center gap-1.5',
+        fieldAsideTextClassName,
+        className,
+      )}
       {...props}
     />
   )

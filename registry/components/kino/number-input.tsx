@@ -2,7 +2,9 @@
 
 import {
   InputInvalidIcon,
-  inputBoxClassName,
+  fieldTextClassName,
+  inputBoxVariants,
+  type InputBoxSize,
   inputControlClassName,
 } from '@/registry/components/kino/input'
 import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
@@ -154,13 +156,15 @@ function NumberInput({
 
 function NumberInputGroup({
   className,
+  size,
   ...props
 }: Omit<ComponentProps<typeof NumberInputGroupPrimitive>, 'className'> & {
   className?: string
+  size?: InputBoxSize
 }) {
   return (
     <NumberInputGroupPrimitive
-      className={cn(inputBoxClassName, 'w-full overflow-hidden', className)}
+      className={cn(inputBoxVariants({ size }), 'w-full overflow-hidden', className)}
       {...props}
     />
   )
@@ -265,7 +269,8 @@ function RollingInput({
       <span
         aria-hidden
         className={cn(
-          'pointer-events-none absolute inset-0 flex items-center overflow-hidden px-(--control-padding) text-base tabular-nums md:text-sm',
+          'pointer-events-none absolute inset-0 flex items-center overflow-hidden px-(--control-padding) tabular-nums',
+          fieldTextClassName,
           className,
           !rolling && 'invisible',
         )}

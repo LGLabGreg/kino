@@ -1,6 +1,11 @@
 'use client'
 
-import { InputInvalidIcon, inputBoxClassName } from '@/registry/components/kino/input'
+import {
+  fieldTextClassName,
+  InputInvalidIcon,
+  inputBoxVariants,
+  type InputBoxSize,
+} from '@/registry/components/kino/input'
 import { dayPeriodNames } from '@/registry/lib/dates'
 import { followFocus, highlightClassName } from '@/registry/lib/highlight'
 import { Roll } from '@/registry/lib/roll'
@@ -336,13 +341,17 @@ const segmentRowPadding = 'ps-[calc(var(--control-padding)-0.375rem)]'
  * with its row inside and the invalid mark at its end. ui-sdk puts focus in
  * the nearest segment on a press outside them.
  */
-const segmentedBoxClassName = cn(
-  inputBoxClassName,
-  'h-(--control-height) cursor-text text-base md:text-sm',
-  // The box is the control a Field marks invalid, so it reads its own state as well as its segments'.
-  'aria-invalid:border-destructive aria-invalid:has-focus-visible:border-destructive aria-invalid:has-focus-visible:ring-destructive/20 forced-colors:aria-invalid:outline-2 forced-colors:aria-invalid:outline-offset-1 forced-colors:aria-invalid:outline-dashed dark:aria-invalid:border-destructive/70 dark:aria-invalid:has-focus-visible:ring-destructive/40',
-  segmentRowPadding,
-)
+function segmentedBoxClassName(size?: InputBoxSize) {
+  return cn(
+    inputBoxVariants({ size }),
+    // As tall as a control of its size: no control inside it stands it up.
+    'h-[calc(var(--field-height)+2px)] cursor-text',
+    fieldTextClassName,
+    // The box is the control a Field marks invalid, so it reads its own state as well as its segments'.
+    'aria-invalid:border-destructive aria-invalid:has-focus-visible:border-destructive aria-invalid:has-focus-visible:ring-destructive/20 forced-colors:aria-invalid:outline-2 forced-colors:aria-invalid:outline-offset-1 forced-colors:aria-invalid:outline-dashed dark:aria-invalid:border-destructive/70 dark:aria-invalid:has-focus-visible:ring-destructive/40',
+    segmentRowPadding,
+  )
+}
 
 /** What goes inside the root: the row, then the invalid mark. */
 function SegmentedBody(props: ComponentProps<typeof SegmentRow>) {

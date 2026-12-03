@@ -1,6 +1,9 @@
 'use client'
 
-import { inputControlClassName } from '@/registry/components/kino/input'
+import {
+  type InputBoxSize,
+  inputControlClassName,
+} from '@/registry/components/kino/input'
 import { InputGroup, inputGroupBesideStart } from '@/registry/components/kino/input-group'
 import { AddonPicker, type AddonPickerOption } from '@/registry/lib/addon-picker'
 import { countryAliases, CountryFlag, countryName } from '@/registry/lib/countries'
@@ -57,6 +60,7 @@ interface PhoneInputProps extends Omit<
   | 'type'
   | 'className'
   | 'children'
+  | 'size'
 > {
   /** The number in E.164, such as `+442079460958`, or `''`. */
   value?: string
@@ -76,6 +80,8 @@ interface PhoneInputProps extends Omit<
   label?: string
   searchPlaceholder?: string
   className?: string
+  /** The box's size, never the HTML attribute that sets an input's width in letters. */
+  size?: InputBoxSize
   ref?: Ref<HTMLInputElement>
 }
 
@@ -97,6 +103,7 @@ function PhoneInput({
   readOnly = false,
   placeholder,
   className,
+  size,
   ref,
   id: idProp,
   onKeyDown,
@@ -215,7 +222,7 @@ function PhoneInput({
   }, [countries, locale])
 
   return (
-    <InputGroup data-phone-input='' className={className}>
+    <InputGroup data-phone-input='' size={size} className={className}>
       <AddonPicker
         options={options}
         value={country}

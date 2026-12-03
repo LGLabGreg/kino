@@ -4,7 +4,8 @@ import { buttonVariants } from '@/registry/components/kino/button'
 import {
   focusControl,
   InputInvalidIcon,
-  inputBoxClassName,
+  inputBoxVariants,
+  type InputBoxSize,
   inputControlClassName,
 } from '@/registry/components/kino/input'
 import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
@@ -30,9 +31,11 @@ function PasswordInput({
   autoComplete = 'current-password',
   toggleLabel = 'Show password',
   children,
+  size,
   ...props
 }: Omit<ComponentProps<typeof PasswordInputPrimitive>, 'className' | 'children'> & {
   className?: string
+  size?: InputBoxSize
   /** The default toggle's name; give each password field on a page its own, such as "Show new password". */
   toggleLabel?: string
   /** The box and the button, when you lay them out yourself; a `PasswordInputControl` and a `PasswordInputToggle` by default. */
@@ -42,7 +45,7 @@ function PasswordInput({
     <PasswordInputPrimitive
       autoComplete={autoComplete}
       onPointerDown={focusControl}
-      className={cn(inputBoxClassName, 'cursor-text', className)}
+      className={cn(inputBoxVariants({ size }), 'cursor-text', className)}
       {...props}
     >
       {children ?? (

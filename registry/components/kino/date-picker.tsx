@@ -5,7 +5,8 @@ import { CalendarMonths } from '@/registry/components/kino/calendar'
 import {
   focusControl,
   InputInvalidIcon,
-  inputBoxClassName,
+  inputBoxVariants,
+  type InputBoxSize,
   inputControlClassName,
 } from '@/registry/components/kino/input'
 import {
@@ -296,10 +297,13 @@ function DatePickerInput({
   placeholder,
   'aria-label': ariaLabel,
   'aria-labelledby': ariaLabelledBy,
+  size,
   ...props
-}: Omit<ComponentProps<typeof DatePickerInputPrimitive>, 'className' | 'end'> & {
+}: Omit<ComponentProps<typeof DatePickerInputPrimitive>, 'className' | 'end' | 'size'> & {
   className?: string
   children?: ReactNode
+  /** The box's size, never the HTML attribute that sets an input's width in letters. */
+  size?: InputBoxSize
 }) {
   const { state, locale, labels, setBox } = useDatePicker('DatePickerInput')
   const range = state.mode === 'range'
@@ -332,7 +336,7 @@ function DatePickerInput({
       data-date-picker-box=''
       data-range={range ? '' : undefined}
       onPointerDown={focusControl}
-      className={cn(inputBoxClassName, 'cursor-text', className)}
+      className={cn(inputBoxVariants({ size }), 'cursor-text', className)}
     >
       <DatePickerInputPrimitive
         placeholder={hint}
@@ -341,7 +345,10 @@ function DatePickerInput({
         className={cn(
           inputControlClassName,
           'tabular-nums',
-          range && [rangeDateClassName, 'pe-0 text-end placeholder:text-sm'],
+          range && [
+            rangeDateClassName,
+            'pe-0 text-end placeholder:text-[length:var(--field-aside-text,var(--text-sm))]',
+          ],
         )}
         {...props}
       />
@@ -360,7 +367,7 @@ function DatePickerInput({
             className={cn(
               inputControlClassName,
               rangeDateClassName,
-              'px-0 text-start tabular-nums placeholder:text-sm supports-[field-sizing:content]:grow',
+              'px-0 text-start tabular-nums placeholder:text-[length:var(--field-aside-text,var(--text-sm))] supports-[field-sizing:content]:grow',
             )}
           />
         </>

@@ -4,7 +4,7 @@ import { Field, FieldError } from '@/registry/components/kino/field'
 import {
   focusControl,
   InputInvalidIcon,
-  inputBoxClassName,
+  inputBoxVariants,
 } from '@/registry/components/kino/input'
 import {
   InputGroupAddon,
@@ -64,7 +64,7 @@ type InlineEditOutcome =
  */
 const inlineEditBoxVariants = cva(
   [
-    inputBoxClassName,
+    inputBoxVariants(),
     '[grid-area:control] not-data-editing:border-transparent not-data-editing:bg-transparent not-data-editing:shadow-none forced-colors:not-data-editing:border-[Canvas] dark:not-data-editing:bg-transparent',
     'not-data-editing:not-data-disabled:hover:bg-muted dark:not-data-editing:not-data-disabled:hover:bg-muted/50',
     'not-data-editing:has-focus-visible:border-ring not-data-editing:has-focus-visible:bg-muted dark:not-data-editing:has-focus-visible:bg-muted/50 data-disabled:opacity-50',

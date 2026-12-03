@@ -2,7 +2,8 @@
 
 import {
   InputInvalidIcon,
-  inputBoxClassName,
+  inputBoxVariants,
+  type InputBoxSize,
   inputControlClassName,
 } from '@/registry/components/kino/input'
 import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
@@ -29,9 +30,12 @@ function NativeSelect({
   children,
   name,
   onValueChange,
+  size,
   ...props
-}: Omit<ComponentProps<'select'>, 'className'> & {
+}: Omit<ComponentProps<'select'>, 'className' | 'size'> & {
   className?: string
+  /** The box's size, never the HTML attribute that shows a select as a list. */
+  size?: InputBoxSize
 } & NativeSelectOptions) {
   const field = useFieldControl()
   const select = usePrimitive(nativeSelectControl, {
@@ -58,7 +62,7 @@ function NativeSelect({
     children,
   }
   return (
-    <div data-slot='native-select' className={cn(inputBoxClassName, className)}>
+    <div data-slot='native-select' className={cn(inputBoxVariants({ size }), className)}>
       {usePart(select, 'root', {}, field ? field.props(own) : own, 'select')}
       <span className='pointer-events-none absolute end-(--control-padding) flex items-center gap-1.5'>
         <InputInvalidIcon className='pe-0' />

@@ -6,9 +6,34 @@ import {
   InputGroup as InputGroupPrimitive,
   Input as InputPrimitive,
 } from '@ui-sdk/react/input'
+import { cva, type VariantProps } from 'class-variance-authority'
 import type { ComponentProps, PointerEvent } from 'react'
 
 import { cn } from '@/lib/utils'
+
+/*
+ * A field's size, as variables its box sets and every part inside reads:
+ * `--field-height` is the control's height inside the box's 1px borders, so
+ * a field stands as tall as a Button of the same size; `--field-text` and
+ * `--field-leading` are the value's text, and `--field-aside-text` and
+ * `--field-aside-leading` the text beside it, such as a unit. Below `md`
+ * the value is 16px, so a phone doesn't zoom in on it. The buttons in a box
+ * keep their own size, as its icons do.
+ */
+const fieldSizes = {
+  sm: '[--field-height:calc(var(--control-height-sm)-2px)] [--field-text:var(--text-base)] [--field-leading:var(--text-base--line-height)] md:[--field-text:var(--text-sm)] md:[--field-leading:var(--text-sm--line-height)] [--field-aside-text:var(--text-sm)] [--field-aside-leading:var(--text-sm--line-height)]',
+  default:
+    '[--field-height:calc(var(--control-height)-2px)] [--field-text:var(--text-base)] [--field-leading:var(--text-base--line-height)] md:[--field-text:var(--text-sm)] md:[--field-leading:var(--text-sm--line-height)] [--field-aside-text:var(--text-sm)] [--field-aside-leading:var(--text-sm--line-height)]',
+  lg: '[--field-height:calc(var(--control-height-lg)-2px)] [--field-text:var(--text-base)] [--field-leading:var(--text-base--line-height)] [--field-aside-text:var(--text-base)] [--field-aside-leading:var(--text-base--line-height)]',
+}
+
+/** The value's text at its box's size, and at the default size with no box around it. */
+const fieldTextClassName =
+  'text-[length:var(--field-text,var(--text-base))]/[var(--field-leading,var(--text-base--line-height))] md:text-[length:var(--field-text,var(--text-sm))]/[var(--field-leading,var(--text-sm--line-height))]'
+
+/** Text beside the value, such as a unit or a message, at its box's size. */
+const fieldAsideTextClassName =
+  'text-[length:var(--field-aside-text,var(--text-sm))]/[var(--field-aside-leading,var(--text-sm--line-height))]'
 
 /*
  * The box every text control sits in: Input, Textarea, Input group, Number
@@ -16,17 +41,26 @@ import { cn } from '@/lib/utils'
  * the control inside it, so it works in a Field or on its own; a hidden
  * input that only holds a form's value, such as a File input's, isn't it.
  */
-// `--field-height` is the control height inside the box's 1px borders, so a field stands as tall as a Button.
-const inputBoxClassName =
-  "[--field-height:calc(var(--control-height)-2px)] group/input relative flex min-w-0 items-center rounded-(--control-radius) border border-input bg-transparent shadow-xs transition-[color,background-color,border-color,box-shadow] duration-(--motion-press-duration) ease-(--motion-press-fade-easing) has-focus-visible:border-ring has-focus-visible:ring-3 has-focus-visible:ring-ring/50 has-aria-invalid:border-destructive has-aria-invalid:has-focus-visible:border-destructive has-aria-invalid:has-focus-visible:ring-destructive/20 forced-colors:has-aria-invalid:outline-2 forced-colors:has-aria-invalid:outline-offset-1 forced-colors:has-aria-invalid:outline-dashed has-[:is(input:not([aria-hidden=true]),textarea,select):disabled]:pointer-events-none has-[:is(input:not([aria-hidden=true]),textarea,select):disabled]:opacity-50 has-[:is(input,textarea,select)[aria-disabled=true]]:opacity-50 dark:bg-input/30 dark:has-aria-invalid:border-destructive/70 dark:has-aria-invalid:has-focus-visible:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-']):not(:is(button,[data-slot=button]):is([data-variant=default],[data-variant=destructive],[aria-pressed])_*)]:text-muted-foreground"
+const inputBoxVariants = cva(
+  "group/input relative flex min-w-0 items-center rounded-(--control-radius) border border-input bg-transparent shadow-xs transition-[color,background-color,border-color,box-shadow] duration-(--motion-press-duration) ease-(--motion-press-fade-easing) has-focus-visible:border-ring has-focus-visible:ring-3 has-focus-visible:ring-ring/50 has-aria-invalid:border-destructive has-aria-invalid:has-focus-visible:border-destructive has-aria-invalid:has-focus-visible:ring-destructive/20 forced-colors:has-aria-invalid:outline-2 forced-colors:has-aria-invalid:outline-offset-1 forced-colors:has-aria-invalid:outline-dashed has-[:is(input:not([aria-hidden=true]),textarea,select):disabled]:pointer-events-none has-[:is(input:not([aria-hidden=true]),textarea,select):disabled]:opacity-50 has-[:is(input,textarea,select)[aria-disabled=true]]:opacity-50 dark:bg-input/30 dark:has-aria-invalid:border-destructive/70 dark:has-aria-invalid:has-focus-visible:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-']):not(:is(button,[data-slot=button]):is([data-variant=default],[data-variant=destructive],[aria-pressed])_*)]:text-muted-foreground",
+  {
+    variants: { size: fieldSizes },
+    defaultVariants: { size: 'default' },
+  },
+)
+
+/** A box's size: `lg` stands as tall as a large Button, with its value at `text-base`. */
+type InputBoxSize = NonNullable<VariantProps<typeof inputBoxVariants>['size']>
 
 /**
  * The text inside a box, at the control's height. A search box hides the
  * browser's own clear button, which only some browsers draw and none lets us
  * style: a clear button is an `InputGroupButton`, as in the docs.
  */
-const inputControlClassName =
-  '[&::-webkit-search-cancel-button]:appearance-none h-(--field-height) w-full min-w-0 flex-1 bg-transparent px-(--control-padding) text-base focus-visible:outline-hidden placeholder:text-muted-foreground read-only:text-muted-foreground md:text-sm'
+const inputControlClassName = cn(
+  '[&::-webkit-search-cancel-button]:appearance-none h-(--field-height) w-full min-w-0 flex-1 bg-transparent px-(--control-padding) focus-visible:outline-hidden placeholder:text-muted-foreground read-only:text-muted-foreground',
+  fieldTextClassName,
+)
 
 /**
  * A press on a box, outside its value and its buttons, puts the caret in the
@@ -96,12 +130,20 @@ function InputControl({ className, ...props }: InputControlProps) {
   return <InputPrimitive className={cn(inputControlClassName, className)} {...props} />
 }
 
-/** The box the input sits in, with its invalid mark; the props go to the input, `className` to the box. */
-function Input({ className, ...props }: InputControlProps) {
+/**
+ * The box the input sits in, with its invalid mark; the props go to the
+ * input, `className` and `size` to the box. `size` is the box's, never the
+ * HTML attribute that sets an input's width in letters.
+ */
+function Input({
+  className,
+  size,
+  ...props
+}: Omit<InputControlProps, 'size'> & { size?: InputBoxSize }) {
   return (
     <InputGroupPrimitive
       onPointerDown={focusControl}
-      className={cn(inputBoxClassName, 'cursor-text', className)}
+      className={cn(inputBoxVariants({ size }), 'cursor-text', className)}
     >
       <InputControl {...props} />
       <InputInvalidIcon />
@@ -143,14 +185,17 @@ const searchLineIcon = (
 )
 
 export {
+  fieldAsideTextClassName,
   fieldClearClassName,
+  fieldTextClassName,
   focusControl,
   Input,
   InputControl,
   InputInvalidIcon,
-  inputBoxClassName,
+  inputBoxVariants,
   inputControlClassName,
   searchLineClassName,
   searchLineIcon,
   searchLineInputClassName,
 }
+export type { InputBoxSize }

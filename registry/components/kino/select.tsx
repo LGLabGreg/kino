@@ -140,6 +140,7 @@ const selectTriggerVariants = cva(
       size: {
         default: 'h-(--control-height) px-(--control-padding)',
         sm: 'h-(--control-height-sm) px-(--control-padding)',
+        lg: 'h-(--control-height-lg) px-(--control-padding) text-base',
       },
     },
     defaultVariants: { size: 'default' },

@@ -3,7 +3,9 @@
 import {
   focusControl,
   InputInvalidIcon,
-  inputBoxClassName,
+  fieldTextClassName,
+  inputBoxVariants,
+  type InputBoxSize,
 } from '@/registry/components/kino/input'
 import { InputGroup as InputGroupPrimitive } from '@ui-sdk/react/input'
 import { Textarea as TextareaPrimitive } from '@ui-sdk/react/textarea'
@@ -15,8 +17,10 @@ import { cn } from '@/lib/utils'
 const textareaRadiusClassName = 'rounded-(--control-radius-capped)'
 
 /** A multiline control's size in its box, which the Token input shares: it grows to a height, then scrolls. */
-const textareaSizeClassName =
-  'max-h-64 min-h-20 w-full px-(--control-padding) text-base scrollbar-thin outline-hidden group-has-aria-invalid/input:pe-9 md:text-sm'
+const textareaSizeClassName = cn(
+  'max-h-64 min-h-20 w-full px-(--control-padding) scrollbar-thin outline-hidden group-has-aria-invalid/input:pe-9',
+  fieldTextClassName,
+)
 
 /** The textarea inside a box: it grows with its text, then scrolls. */
 const textareaControlClassName = cn(
@@ -46,13 +50,17 @@ function TextareaControl({ className, autoResize = true, ...props }: TextareaPro
   )
 }
 
-/** The box the textarea sits in, with its invalid mark; the props go to the textarea, `className` to the box. */
-function Textarea({ className, ...props }: TextareaProps) {
+/** The box the textarea sits in, with its invalid mark; the props go to the textarea, `className` and `size` to the box: its text follows the size, and its height its lines. */
+function Textarea({
+  className,
+  size,
+  ...props
+}: TextareaProps & { size?: InputBoxSize }) {
   return (
     <InputGroupPrimitive
       onPointerDown={focusControl}
       className={cn(
-        inputBoxClassName,
+        inputBoxVariants({ size }),
         textareaRadiusClassName,
         'cursor-text items-stretch',
         className,

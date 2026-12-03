@@ -1,6 +1,10 @@
 'use client'
 
-import { InputInvalidIcon, inputBoxClassName } from '@/registry/components/kino/input'
+import {
+  InputInvalidIcon,
+  inputBoxVariants,
+  type InputBoxSize,
+} from '@/registry/components/kino/input'
 import { Spinner, useSpinner } from '@/registry/components/kino/spinner'
 import {
   textareaRadiusClassName,
@@ -158,9 +162,11 @@ function focusEditor(event: PointerEvent<HTMLElement>) {
  */
 function TokenInputEditor({
   className,
+  size,
   ...props
 }: Omit<ComponentProps<typeof TokenInputEditorPrimitive>, 'className'> & {
   className?: string
+  size?: InputBoxSize
 }) {
   const flow = use(TokenFlowContext)
   const boxRef = useMemo(
@@ -176,7 +182,7 @@ function TokenInputEditor({
       data-token-input-box=''
       onPointerDown={focusEditor}
       className={cn(
-        inputBoxClassName,
+        inputBoxVariants({ size }),
         textareaRadiusClassName,
         'cursor-text items-stretch has-data-disabled:pointer-events-none has-data-disabled:opacity-50',
         className,
@@ -186,7 +192,7 @@ function TokenInputEditor({
         className={cn(
           // A line fits a token with room around it, at every density.
           textareaSizeClassName,
-          'scrollbar-thin relative min-w-0 overflow-y-auto py-1.5 leading-[calc(var(--control-height-xs)+0.25rem)] wrap-break-word whitespace-pre-wrap',
+          'scrollbar-thin relative min-w-0 overflow-y-auto py-1.5 [--field-leading:calc(var(--control-height-xs)+0.25rem)] wrap-break-word whitespace-pre-wrap',
           'data-readonly:text-muted-foreground',
           // A token sits in the line as a word does. `align-middle` sits it a
           // little low beside the text; a tenth of the font size centres it

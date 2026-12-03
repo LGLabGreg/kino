@@ -3,7 +3,8 @@
 import {
   focusControl,
   InputInvalidIcon,
-  inputBoxClassName,
+  inputBoxVariants,
+  type InputBoxSize,
   inputControlClassName,
 } from '@/registry/components/kino/input'
 import { selectTriggerVariants } from '@/registry/components/kino/select'
@@ -52,17 +53,19 @@ function FilterListInputGroup({
   className,
   children,
   render,
+  size,
   ...props
 }: Omit<PartProps<'div'>, 'className' | 'children'> & {
   className?: string
   children?: ReactNode
+  size?: InputBoxSize
 }) {
   return renderElement(
     'div',
     {
       onPointerDown: focusControl,
       className: cn(
-        inputBoxClassName,
+        inputBoxVariants({ size }),
         // The buttons sit at the end, after the invalid mark, 4px from the edge.
         'cursor-text gap-0.5 has-[>button]:pe-1',
         className,
@@ -118,7 +121,8 @@ function FilterListChevron() {
 }
 
 /** A trigger with the value inside, for a list whose search sits at its top: it looks like a select. */
-const filterListValueTriggerClassName = selectTriggerVariants()
+const filterListValueTriggerClassName = (size?: InputBoxSize) =>
+  selectTriggerVariants({ size })
 
 /** What a trigger with the value inside shows, before its invalid mark and chevron. */
 function FilterListValue({ id, children }: { id?: string; children: ReactNode }) {

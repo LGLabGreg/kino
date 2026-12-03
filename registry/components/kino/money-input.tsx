@@ -3,7 +3,9 @@
 import {
   focusControl,
   InputInvalidIcon,
-  inputBoxClassName,
+  fieldTextClassName,
+  inputBoxVariants,
+  type InputBoxSize,
 } from '@/registry/components/kino/input'
 import { NumberInput, RollingInput } from '@/registry/components/kino/number-input'
 import { AddonPicker, type AddonPickerOption } from '@/registry/lib/addon-picker'
@@ -477,15 +479,17 @@ function MoneyInput({
 
 function MoneyInputGroup({
   className,
+  size,
   ...props
 }: Omit<ComponentProps<typeof NumberInputGroupPrimitive>, 'className'> & {
   className?: string
+  size?: InputBoxSize
 }) {
   return (
     <NumberInputGroupPrimitive
       data-money-input-group=''
       onPointerDown={focusControl}
-      className={cn(inputBoxClassName, 'w-full', className)}
+      className={cn(inputBoxVariants({ size }), 'w-full', className)}
       {...props}
     />
   )
@@ -632,7 +636,8 @@ function MoneyInputInput({
       aria-hidden
       suppressHydrationWarning
       className={cn(
-        'text-muted-foreground shrink-0 text-base whitespace-nowrap select-none md:text-sm',
+        'text-muted-foreground shrink-0 whitespace-nowrap select-none',
+        fieldTextClassName,
         format.side === 'start' ? 'order-first ps-(--control-padding)' : 'order-last',
         format.side === 'end' && 'pe-(--control-padding)',
       )}

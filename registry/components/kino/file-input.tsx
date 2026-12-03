@@ -5,7 +5,12 @@ import { Button, buttonVariants } from '@/registry/components/kino/button'
 import { Collapsible, CollapsiblePanel } from '@/registry/components/kino/collapsible'
 import { emptyVariants } from '@/registry/components/kino/empty'
 import { IconTile } from '@/registry/components/kino/icon-tile'
-import { InputInvalidIcon, inputBoxClassName } from '@/registry/components/kino/input'
+import {
+  fieldAsideTextClassName,
+  InputInvalidIcon,
+  inputBoxVariants,
+  type InputBoxSize,
+} from '@/registry/components/kino/input'
 import { Progress } from '@/registry/components/kino/progress'
 import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
 import { announce } from '@/registry/lib/announce'
@@ -1411,13 +1416,15 @@ function FileInputDropzone({
  * the way in by keyboard.
  */
 
-const boxClassName = cn(
-  inputBoxClassName,
-  'h-(--control-height) gap-2 ps-(--control-padding) pe-[calc((var(--control-height)-var(--control-height-xs))/2-1px)]',
-  'data-page-drag:border-dashed data-page-drag:border-foreground/30',
-  'data-dragging:border-solid data-dragging:border-ring data-dragging:ring-3 data-dragging:ring-ring/50 forced-colors:data-dragging:outline-2 forced-colors:data-dragging:outline-[Highlight]',
-  'data-drag-reject:border-destructive data-drag-reject:ring-destructive/20 dark:data-drag-reject:ring-destructive/40',
-)
+/** The box at a size: as tall as a control of that size, with its button as far from the end as from the top. */
+const boxClassName = (size?: InputBoxSize) =>
+  cn(
+    inputBoxVariants({ size }),
+    'h-[calc(var(--field-height)+2px)] gap-2 ps-(--control-padding) pe-[calc((var(--field-height)-var(--control-height-xs))/2)]',
+    'data-page-drag:border-dashed data-page-drag:border-foreground/30',
+    'data-dragging:border-solid data-dragging:border-ring data-dragging:ring-3 data-dragging:ring-ring/50 forced-colors:data-dragging:outline-2 forced-colors:data-dragging:outline-[Highlight]',
+    'data-drag-reject:border-destructive data-drag-reject:ring-destructive/20 dark:data-drag-reject:ring-destructive/40',
+  )
 
 /** What the box says: what to do, or what a drop of the files over it will do. */
 function boxText(
@@ -1437,15 +1444,17 @@ function FileInputBox({
   className,
   placeholder,
   children,
+  size,
   ...props
 }: Omit<ComponentProps<typeof FileInputDropzonePrimitive>, 'className' | 'children'> & {
   className?: string
+  size?: InputBoxSize
   /** What it says while no file is over it: “Drop files here”, or “Drop a file here” for one file. */
   placeholder?: string
   children?: ReactNode
 }) {
   const { rules } = useFileInput()
-  const { page, props: own } = useDropzone(boxClassName, className)
+  const { page, props: own } = useDropzone(boxClassName(size), className)
   return (
     <FileInputDropzonePrimitive
       {...props}
@@ -1467,7 +1476,8 @@ function FileInputBox({
             />
             <span
               className={cn(
-                'text-muted-foreground flex min-w-0 flex-1 text-sm transition-colors duration-(--motion-press-duration) ease-(--motion-press-fade-easing)',
+                'text-muted-foreground flex min-w-0 flex-1 transition-colors duration-(--motion-press-duration) ease-(--motion-press-fade-easing)',
+                fieldAsideTextClassName,
                 drag.dragging && 'text-foreground',
                 drag.dragReject && 'text-destructive',
               )}

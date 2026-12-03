@@ -5,7 +5,8 @@ import {
   fieldClearClassName,
   focusControl,
   InputInvalidIcon,
-  inputBoxClassName,
+  inputBoxVariants,
+  type InputBoxSize,
 } from '@/registry/components/kino/input'
 import { labelClassName } from '@/registry/components/kino/label'
 import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
@@ -289,10 +290,13 @@ function ComboboxTrigger({
   children,
   ref,
   render,
+  size,
   ...props
 }: Omit<ComponentProps<typeof ComboboxTriggerPrimitive>, 'className' | 'children'> & {
   className?: string
   children?: ReactNode
+  /** With the value inside, its height and text, as a Select trigger's. */
+  size?: InputBoxSize
 }) {
   const context = use(ComboboxContext)
   const withValue = children !== undefined
@@ -330,7 +334,7 @@ function ComboboxTrigger({
     )
   }
   return (
-    <ComboboxValueTrigger ref={refs} className={className} {...props}>
+    <ComboboxValueTrigger ref={refs} size={size} className={className} {...props}>
       {children}
     </ComboboxValueTrigger>
   )
@@ -340,10 +344,12 @@ function ComboboxTrigger({
 function ComboboxValueTrigger({
   className,
   children,
+  size,
   ...props
 }: Omit<ComponentProps<typeof ComboboxTriggerPrimitive>, 'className' | 'children'> & {
   className?: string
   children?: ReactNode
+  size?: InputBoxSize
 }) {
   const valueId = useId()
   const { props: own } = useFieldProps(props)
@@ -352,7 +358,7 @@ function ComboboxValueTrigger({
     <CutTooltip
       render={
         <ComboboxTriggerPrimitive
-          className={cn(filterListValueTriggerClassName, className)}
+          className={cn(filterListValueTriggerClassName(size), className)}
           {...own}
           // Named by its label and the value it shows, as a select is.
           aria-labelledby={labelledBy ? `${labelledBy} ${valueId}` : undefined}
@@ -389,11 +395,13 @@ const flowItems = '[data-slot=combobox-chip], [data-slot=combobox-input]'
 function ComboboxChips({
   className,
   children,
+  size,
   ref,
   ...props
 }: Omit<ComponentProps<typeof ComboboxChipsPrimitive>, 'className' | 'children'> & {
   className?: string
   children?: ReactNode
+  size?: InputBoxSize
 }) {
   const refs = useMemo(() => mergeRefs(markMounted, ref), [ref])
   return (
@@ -401,9 +409,9 @@ function ComboboxChips({
       ref={refs}
       onPointerDown={focusControl}
       className={cn(
-        inputBoxClassName,
+        inputBoxVariants({ size }),
         // It wraps, so its corner is capped.
-        'group/chips min-h-(--control-height) cursor-text rounded-(--control-radius-capped)',
+        'group/chips min-h-[calc(var(--field-height)+2px)] cursor-text rounded-(--control-radius-capped)',
         className,
       )}
       {...props}
@@ -430,7 +438,7 @@ function ChipsFlow({ children }: { children: ReactNode }) {
         data-combobox-chips-row=''
         // A chip sits the same distance from every edge of the box as from
         // the next chip, at every density.
-        className='relative isolate flex min-h-[calc(var(--control-height)-2px)] flex-wrap items-center gap-1 p-[calc((var(--control-height)-var(--control-height-xs)-2px)/2)]'
+        className='relative isolate flex min-h-(--field-height) flex-wrap items-center gap-1 p-[calc((var(--field-height)-var(--control-height-xs))/2)]'
       >
         {children}
       </div>

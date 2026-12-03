@@ -24,7 +24,7 @@ import { cn } from '@/lib/utils'
  * A picker that sits in a text control's box, at its start or end: a country
  * for a phone number, a currency for an amount. Its button shows the pick;
  * its list is the Combobox's, as wide as the box, with its search at the
- * top. The box is an Input group, or any built on `inputBoxClassName`.
+ * top. The box is an Input group, or any built on `inputBoxVariants`.
  */
 
 interface AddonPickerOption {

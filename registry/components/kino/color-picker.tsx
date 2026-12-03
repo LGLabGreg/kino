@@ -624,10 +624,10 @@ function ColorPickerChannelInput({
   children?: ReactNode
 }) {
   return (
-    <InputGroup className={cn('h-(--control-height-sm) w-24 shrink-0', className)}>
+    <InputGroup size='sm' className={cn('w-24 shrink-0', className)}>
       <ColorPickerChannelInputPrimitive
         dir='ltr'
-        className={cn(colorTextClassName, 'h-full text-end rtl:text-left')}
+        className={cn(colorTextClassName, 'text-end rtl:text-left')}
         {...props}
       />
       {children}
