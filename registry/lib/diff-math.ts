@@ -1,3 +1,10 @@
+import {
+  codeValueFrom,
+  type MarkdownBlock,
+  type MarkdownInline,
+  type MarkdownRange,
+  parseMarkdown,
+} from '@/registry/lib/markdown-parse'
 import { codeLines } from '@/registry/lib/syntax'
 
 /*
@@ -654,7 +661,14 @@ function joinSentences(
 function diffText(
   before: string,
   after: string,
-  { complete = true }: { complete?: boolean } = {},
+  {
+    complete = true,
+    sentences = true,
+  }: {
+    complete?: boolean
+    /** Whether a sentence more than half rewritten is one change, as a person deciding it wants; a view only to read marks just the words. */
+    sentences?: boolean
+  } = {},
 ): TextDiff {
   const a = wordsOf(before)
   const b = wordsOf(after)
@@ -692,7 +706,9 @@ function diffText(
 
   const parts: TextDiffPart[] = []
   const changes: TextChange[] = []
-  for (const piece of complete ? joinSentences(pieces, before, a, starts) : pieces) {
+  for (const piece of complete && sentences
+    ? joinSentences(pieces, before, a, starts)
+    : pieces) {
     if (piece.kind === 'same') {
       parts.push({
         kind: 'same',
@@ -716,6 +732,432 @@ function diffText(
     changes,
     growing: complete ? [] : changes.map((change) => change.id),
   }
+}
+
+/** Words taken out of a Markdown text: what a reader saw of them, and where they go in after. */
+interface MarkdownRemoval {
+  /** Where they go in after's source. */
+  at: number
+  /** What a reader saw of them, with the Markdown syntax taken out. */
+  words: string
+  /** Before's lines, with the breaks that set them apart, when the removal is whole blocks such as a paragraph or list items: put in at `at` and drawn as blocks of their own. */
+  lines?: string
+}
+
+/** A fenced code block a change reached, drawn as a Code diff where it sits in after. */
+interface MarkdownCodeChange extends MarkdownRange {
+  language: string | null
+  /** Its code in before: empty for a block after added. */
+  before: string
+  /** Its code in after: empty for a block before had, whose range in after is empty, where it was. */
+  after: string
+}
+
+/** What changed between two Markdown texts, as a reader sees them. */
+interface MarkdownChanges {
+  /** Ranges of after's source, outside fenced code, whose words are new. */
+  added: MarkdownRange[]
+  removed: MarkdownRemoval[]
+  code: MarkdownCodeChange[]
+}
+
+/** A stretch of the text a reader sees: `verbatim` when it is the source itself, so a part of it can be cut. */
+interface Seen extends MarkdownRange {
+  value: string
+  verbatim: boolean
+}
+
+/** Every stretch of a Markdown source a reader sees outside fenced code, in order: its text and alt text, never its syntax. */
+function seenOf(blocks: readonly MarkdownBlock[], source: string): Seen[] {
+  const out: Seen[] = []
+  const leaf = (from: number, to: number, value: string) =>
+    out.push({ from, to, value, verbatim: source.slice(from, to) === value })
+  const walk = (list: readonly MarkdownInline[]) => {
+    for (const inline of list) {
+      if ('children' in inline) walk(inline.children)
+      else if (inline.type === 'text' || inline.type === 'code')
+        leaf(inline.from, inline.to, inline.value)
+      else if (inline.type === 'image') leaf(inline.from, inline.to, inline.alt)
+    }
+  }
+  const visit = (block: MarkdownBlock) => {
+    switch (block.type) {
+      case 'paragraph':
+      case 'heading':
+        return walk(block.children)
+      case 'quote':
+        return block.children.forEach(visit)
+      case 'list':
+        return block.items.forEach((item) => item.children.forEach(visit))
+      case 'table':
+        block.head.forEach(walk)
+        return block.rows.forEach((row) => row.forEach(walk))
+      case 'html':
+        return leaf(block.from, block.to, block.value)
+    }
+  }
+  blocks.forEach(visit)
+  return out
+}
+
+/** What a reader sees of `[from, to)` of a source: its words, one space between them. */
+function seenText(seen: readonly Seen[], from: number, to: number): string {
+  let text = ''
+  let last: Seen | null = null
+  for (const stretch of seen) {
+    if (stretch.to <= from || stretch.from >= to) continue
+    const piece = stretch.verbatim
+      ? stretch.value.slice(
+          Math.max(from, stretch.from) - stretch.from,
+          Math.min(to, stretch.to) - stretch.from,
+        )
+      : stretch.value
+    text += last !== null && last.to < stretch.from ? ` ${piece}` : piece
+    last = stretch
+  }
+  return text.replace(/\s+/g, ' ').trim()
+}
+
+const lineStart = (text: string, at: number) => text.lastIndexOf('\n', at - 1) + 1
+const lineEnd = (text: string, at: number) => {
+  const end = text.indexOf('\n', at)
+  return end === -1 ? text.length : end
+}
+
+/** The line breaks that run on from `at`. */
+const breaksAt = (text: string, at: number) => /^\n*/.exec(text.slice(at))![0]
+
+/** What starts a line before its words: list markers, a quote's `>`, a heading's `#`s. */
+const LINE_MARKERS = /^(?:[ \t]*(?:[-+*]|\d{1,9}[.)]|>|#{1,6})(?:[ \t]+|$))*[ \t]*$/
+
+/** `[from, to)` of `text` without the white space at its ends. */
+function trimmed(text: string, from: number, to: number): MarkdownRange {
+  while (from < to && /\s/.test(text[from])) from++
+  while (to > from && /\s/.test(text[to - 1])) to--
+  return { from, to }
+}
+
+/** Whether `[from, to)` of `text`, without white space at its ends, is whole lines, their markers aside. */
+function isWholeLines(text: string, from: number, to: number) {
+  const range = trimmed(text, from, to)
+  return (
+    range.from < range.to &&
+    LINE_MARKERS.test(text.slice(lineStart(text, range.from), range.from)) &&
+    range.to === lineEnd(text, range.to)
+  )
+}
+
+/** The markers a line starts with, its numbers as one, so "2." and "3." match. */
+function lineMarkers(text: string, at: number) {
+  const line = text.slice(lineStart(text, at), lineEnd(text, at))
+  return /^[ \t]*(?:(?:[-+*]|\d{1,9}[.)]|>|#{1,6})[ \t]+)*/
+    .exec(line)![0]
+    .replace(/\d+/g, '1')
+    .trim()
+}
+
+/**
+ * Whether before's line `range` was rewritten inside one line of after of
+ * the same kind, such as a heading's words or a list item's: its words are
+ * then struck inside that block, not as a block of their own.
+ */
+function inOneLine(
+  before: string,
+  range: MarkdownRange,
+  after: string,
+  b: number,
+  bEnd: number,
+) {
+  const words = trimmed(after, b, bEnd)
+  return (
+    words.from < words.to &&
+    !before.slice(range.from, range.to).includes('\n') &&
+    lineEnd(after, words.from) >= words.to &&
+    lineMarkers(before, range.from) === lineMarkers(after, words.from)
+  )
+}
+
+/** A top-level fenced code block. */
+interface Fence extends MarkdownRange {
+  language: string | null
+  value: string
+}
+
+function fencesOf(blocks: readonly MarkdownBlock[], source: string): Fence[] {
+  return blocks.flatMap((block) =>
+    block.type === 'code' && codeValueFrom(source, block) !== null
+      ? [{ from: block.from, to: block.to, language: block.language, value: block.value }]
+      : [],
+  )
+}
+
+/** `[from, to)` less the ranges `out`, as the pieces left. */
+function less(from: number, to: number, out: readonly MarkdownRange[]): MarkdownRange[] {
+  const pieces: MarkdownRange[] = []
+  let at = from
+  for (const range of out) {
+    if (range.to <= at || range.from >= to) continue
+    if (range.from > at) pieces.push({ from: at, to: range.from })
+    at = Math.max(at, range.to)
+  }
+  if (at < to) pieces.push({ from: at, to })
+  return pieces
+}
+
+/**
+ * Where removed blocks go back in after, near `b`: the start of the line
+ * that holds `b` when only markers come before it there, or else of the
+ * next line, past any blank lines.
+ */
+function blockPlace(after: string, b: number) {
+  const start = lineStart(after, b)
+  let at = LINE_MARKERS.test(after.slice(start, b)) ? start : lineEnd(after, b) + 1
+  at = Math.min(at, after.length)
+  return Math.min(at + breaksAt(after, at).length, after.length)
+}
+
+/**
+ * Before's whole lines `[from, to)`, with their markers, as the text to put
+ * back at `at` in after: a paragraph set apart by blank lines, so it never
+ * runs on into the line beside it, and a list item, a quote or a heading by
+ * the breaks it had in before.
+ */
+function wholeLines(
+  before: string,
+  after: string,
+  { from, to }: MarkdownRange,
+  at: number,
+  words: string,
+): MarkdownRemoval {
+  const text = before.slice(lineStart(before, from), to)
+  const paragraph = !/^[ \t]*(?:[-+*]|\d{1,9}[.)]|>|#|\|)/.test(text)
+  if (at >= after.length) {
+    const has = /\n*$/.exec(after)![0].length
+    const want = /\n*$/.exec(before.slice(0, lineStart(before, from)))![0].length || 2
+    return { at, words, lines: '\n'.repeat(Math.max(0, want - has)) + text }
+  }
+  const ends = /\n*$/.exec(after.slice(0, at))![0].length
+  const head = at === 0 ? '' : '\n'.repeat(Math.max(0, (paragraph ? 2 : 1) - ends))
+  const tail = paragraph ? '\n\n' : breaksAt(before, to) || '\n'
+  return { at, words, lines: head + text + tail }
+}
+
+/**
+ * The changes between two Markdown texts as a reader sees them, on the
+ * Text diff's word diff of their sources. A change to syntax alone, such as
+ * a word made bold or a link's address, isn't one. Whole blocks taken out,
+ * such as a paragraph, or several lines rewritten as others, come back as
+ * `lines`, drawn as blocks of their own where they were; a change inside one
+ * line is marked inside its block. A fenced code block a change reached is
+ * a `code` change, drawn as a Code diff, since a word struck in code reads
+ * as code; one in a list or a quote isn't marked.
+ */
+function markdownChanges(
+  before: string,
+  after: string,
+  { complete = true }: { complete?: boolean } = {},
+): MarkdownChanges {
+  const blocksBefore = parseMarkdown(before).blocks
+  const blocksAfter = parseMarkdown(after).blocks
+  const seenBefore = seenOf(blocksBefore, before)
+  const seenAfter = seenOf(blocksAfter, after)
+  const fencesBefore = fencesOf(blocksBefore, before)
+  const fencesAfter = fencesOf(blocksAfter, after)
+  const added: MarkdownRange[] = []
+  const removed: MarkdownRemoval[] = []
+  // Each run of the diff, to find where a place in before is in after.
+  const runs: { a: number; aEnd: number; b: number; same: boolean }[] = []
+  const { parts } = diffText(before, after, { complete, sentences: false })
+  let a = 0
+  let b = 0
+  parts.forEach((part, index) => {
+    if (part.kind === 'pending') return
+    if (part.kind === 'same') {
+      runs.push({ a, aEnd: a + part.text.length, b, same: true })
+      a += part.text.length
+      b += part.text.length
+      return
+    }
+    const { change } = part
+    const aEnd = a + change.removed.length
+    const bEnd = b + change.added.length
+    runs.push({ a, aEnd, b, same: false })
+    for (const piece of less(b, bEnd, fencesAfter)) {
+      const words = seenText(seenAfter, piece.from, piece.to)
+      if (meaningful(words) && words !== seenText(seenBefore, a, aEnd))
+        added.push(trimmed(after, piece.from, piece.to))
+    }
+    const pieces = less(a, aEnd, fencesBefore)
+    for (const piece of pieces) {
+      const words = seenText(seenBefore, piece.from, piece.to)
+      // The same words, only marked up anew, such as a word made bold, are no change.
+      if (!meaningful(words) || words === seenText(seenAfter, b, bEnd)) continue
+      let { from, to } = piece
+      // A removal alone may slide over the same text on either side to whole lines, since a diff may cut "B.\n\nPara " out of "Para A.\n\nPara B.\n\nPara".
+      let place = b
+      if (change.added === '' && pieces.length === 1 && !isWholeLines(before, from, to)) {
+        const back = sameLength(parts[index - 1])
+        const on = sameLength(parts[index + 1])
+        let shift = 0
+        while (shift < back && before[from - shift - 1] === before[to - shift - 1])
+          shift++
+        for (let by = -shift; by <= on; by++) {
+          if (by > -shift && before[from + by - 1] !== before[to + by - 1]) break
+          if (isWholeLines(before, from + by, to + by)) {
+            from += by
+            to += by
+            place += by
+            break
+          }
+        }
+      }
+      const range = trimmed(before, from, to)
+      const seen = seenText(seenBefore, range.from, range.to)
+      if (isWholeLines(before, from, to) && !inOneLine(before, range, after, b, bEnd))
+        removed.push(wholeLines(before, after, range, blockPlace(after, place), seen))
+      else removed.push({ at: place, words: seen })
+    }
+    a = aEnd
+    b = bEnd
+  })
+  const toAfter = (at: number) => {
+    const run = runs.find((one) => at >= one.a && at < one.aEnd) ?? runs.at(-1)
+    if (!run) return 0
+    return run.same ? run.b + Math.min(at, run.aEnd) - run.a : run.b
+  }
+  const code: MarkdownCodeChange[] = []
+  const paired = new Set<Fence>()
+  for (const fence of fencesBefore) {
+    const from = toAfter(fence.from)
+    const to = toAfter(fence.to - 1) + 1
+    const match = fencesAfter.find(
+      (other) => !paired.has(other) && other.from < to && other.to > from,
+    )
+    if (match) {
+      paired.add(match)
+      if (match.value !== fence.value)
+        code.push({
+          from: match.from,
+          to: match.to,
+          language: match.language,
+          before: fence.value,
+          after: match.value,
+        })
+    } else {
+      const at = blockPlace(after, from)
+      code.push({
+        from: at,
+        to: at,
+        language: fence.language,
+        before: fence.value,
+        after: '',
+      })
+    }
+  }
+  for (const fence of fencesAfter)
+    if (!paired.has(fence))
+      code.push({
+        from: fence.from,
+        to: fence.to,
+        language: fence.language,
+        before: '',
+        after: fence.value,
+      })
+  code.sort((x, y) => x.from - y.from)
+  return { added, removed, code }
+}
+
+const sameLength = (part: TextDiffPart | undefined) =>
+  part?.kind === 'same' ? part.text.length : 0
+
+/** A stretch of a Markdown text's changes to draw: Markdown with its changes, or a fenced code block's Code diff. */
+type MarkdownDrawnPart =
+  | {
+      kind: 'markdown'
+      source: string
+      /** Ranges of `source` whose words are new. */
+      added: MarkdownRange[]
+      /** Ranges of `source` that hold removed blocks. */
+      removedLines: MarkdownRange[]
+      /** Removed words, each where it goes in `source`. */
+      removedWords: { at: number; words: string }[]
+    }
+  | { kind: 'code'; language: string | null; before: string; after: string }
+
+/**
+ * After's source with each removal of whole blocks put back where it was,
+ * cut where each changed code block sits, and every change moved to where
+ * it then sits. What was removed shows before what was added in its place.
+ */
+function drawMarkdownChanges(
+  after: string,
+  { added, removed, code }: MarkdownChanges,
+): MarkdownDrawnPart[] {
+  const inserts = removed
+    .filter((removal) => removal.lines !== undefined)
+    .map((removal) => ({ at: removal.at, lines: removal.lines! }))
+    .sort((x, y) => x.at - y.at)
+  // Where `at` of after lands once the lines are in: past those put in at it when `past`.
+  const moved = (at: number, past: boolean) => {
+    let shift = 0
+    for (const insert of inserts)
+      if (insert.at < at || (past && insert.at === at)) shift += insert.lines.length
+    return at + shift
+  }
+  let source = ''
+  let from = 0
+  const removedLines: MarkdownRange[] = []
+  for (const insert of inserts) {
+    source += after.slice(from, insert.at)
+    removedLines.push(trimmed(insert.lines, 0, insert.lines.length))
+    removedLines[removedLines.length - 1] = {
+      from: source.length + removedLines.at(-1)!.from,
+      to: source.length + removedLines.at(-1)!.to,
+    }
+    source += insert.lines
+    from = insert.at
+  }
+  source += after.slice(from)
+  const addedAt = added.map((range) => ({
+    from: moved(range.from, true),
+    to: moved(range.to, false),
+  }))
+  const wordsAt = removed
+    .filter((removal) => removal.lines === undefined)
+    .map(({ at, words }) => ({ at: moved(at, true), words }))
+  const parts: MarkdownDrawnPart[] = []
+  const prose = (start: number, end: number, last: boolean) => {
+    const inside = (range: MarkdownRange) => range.from < end && range.to > start
+    const clip = (range: MarkdownRange) => ({
+      from: Math.max(range.from, start) - start,
+      to: Math.min(range.to, end) - start,
+    })
+    const text = source.slice(start, end)
+    const words = wordsAt.filter(({ at }) => at >= start && (last ? at <= end : at < end))
+    if (!text.trim() && !words.length) return
+    parts.push({
+      kind: 'markdown',
+      source: text,
+      added: addedAt.filter(inside).map(clip),
+      removedLines: removedLines.filter(inside).map(clip),
+      removedWords: words.map(({ at, words }) => ({ at: at - start, words })),
+    })
+  }
+  let at = 0
+  for (const change of code) {
+    const start = moved(change.from, true)
+    const end = change.to === change.from ? start : moved(change.to, false)
+    prose(at, start, false)
+    parts.push({
+      kind: 'code',
+      language: change.language,
+      before: change.before,
+      after: change.after,
+    })
+    at = end
+  }
+  prose(at, source.length, true)
+  return parts
 }
 
 /** What a change leaves: after's text once accepted, before's once rejected, and `rest`'s for one not decided. */
@@ -809,6 +1251,8 @@ export {
   diffText,
   diffTokens,
   directionRuns,
+  drawMarkdownChanges,
+  markdownChanges,
   resolveCode,
   resolveText,
   wordsOf,
@@ -821,6 +1265,10 @@ export type {
   DiffOp,
   DiffSpan,
   DirectionRun,
+  MarkdownChanges,
+  MarkdownCodeChange,
+  MarkdownDrawnPart,
+  MarkdownRemoval,
   Resolution,
   Resolved,
   Run,

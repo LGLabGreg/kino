@@ -1594,6 +1594,23 @@ export function plain(list: MarkdownInline[]): string {
     .join('')
 }
 
+/**
+ * Where a fenced code block's code starts in the source, when the code is
+ * the source's own lines, as it is unless the fence is indented: null when
+ * it isn't, or the block has no fence.
+ */
+export function codeValueFrom(
+  source: string,
+  block: MarkdownRange & { type: 'code'; value: string },
+): number | null {
+  if (!/^ {0,3}(`{3,}|~{3,})/.test(source.slice(block.from))) return null
+  const from = source.indexOf('\n', block.from) + 1
+  if (from === 0) return null
+  return source.startsWith(block.value, from) && from + block.value.length <= block.to
+    ? from
+    : null
+}
+
 /* The tree */
 
 function inlines(

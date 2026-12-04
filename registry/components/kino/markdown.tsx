@@ -49,13 +49,24 @@ import { cn } from '@/lib/utils'
  * shows as text.
  */
 
-/** Something to put at the end of a range of the source, such as a citation. */
+/** Something to put at the end of a range of the source, such as a citation, or at its start. */
 export interface MarkdownMark {
   /** Where its range starts in the source; the range lights while the mark has the pointer or focus. */
   from: number
-  /** Where its range ends in the source, and where the mark goes. */
+  /** Where its range ends in the source. */
   to: number
+  /** Where the mark goes: after the range's end, or before what its start begins, such as words taken out there. */
+  side?: 'end' | 'start'
   content: ReactNode
+}
+
+/** A range of the source whose words are drawn with a class, such as the words a change added. */
+export interface MarkdownSpan {
+  from: number
+  to: number
+  className?: string
+  /** The element around its words: `ins` or `del` when they are an insertion or a deletion, which a screen reader can say. */
+  element?: 'span' | 'ins' | 'del'
 }
 
 /** Draws the code of one fenced language, in place of the Code block: a diagram, a chart. */
@@ -104,19 +115,25 @@ interface PlacedMark {
   mark: MarkdownMark
 }
 
-/** The marks a block holds or lights. */
+/** The marks a block holds or lights, and the spans that reach into it. */
 interface BlockMarks {
   /** Marks whose content goes in this block. */
   placed: readonly PlacedMark[]
   /** The lit mark, when its range reaches into this block. */
   lit: MarkdownMark | null
+  /** Spans that reach into this block. */
+  spans?: readonly MarkdownSpan[]
 }
 
 const NO_MARKS: BlockMarks = { placed: [], lit: null }
 const NO_MARK_LIST: readonly MarkdownMark[] = []
+const NO_SPANS: readonly MarkdownSpan[] = []
 
-/** A leaf's place for each mark it ends: the source offset its content follows. */
-type Placements = Map<number, PlacedMark[]>
+/** By source offset, the marks a leaf's content follows there (`after`), and those that go before an inline that starts there (`before`). */
+interface Placements {
+  after: Map<number, PlacedMark[]>
+  before: Map<number, PlacedMark[]>
+}
 
 function MarkdownBlockView({
   block,
@@ -349,7 +366,19 @@ function CodeView({ block }: { block: Extract<MarkdownBlock, { type: 'code' }> }
 /* Inlines */
 
 function inlines(list: MarkdownInline[], scope: Scope): ReactNode[] {
-  return list.map((inline) => inlineElement(inline, scope))
+  return list.map((inline) => {
+    const before = scope.placements.before.get(inline.from)
+    return before ? (
+      <Fragment key={`${inline.type}-${inline.from}`}>
+        {before.map((item) => (
+          <MarkSlot key={item.index} placed={item} scope={scope} />
+        ))}
+        {inlineElement(inline, scope)}
+      </Fragment>
+    ) : (
+      inlineElement(inline, scope)
+    )
+  })
 }
 
 function inlineElement(inline: MarkdownInline, scope: Scope): ReactNode {
@@ -438,10 +467,13 @@ function Leaf({
   scope: Scope
   children: ReactNode
 }) {
-  const placed = scope.placements.get(inline.to)
+  const placed = scope.placements.after.get(inline.to)
+  const spans = (scope.marks.spans ?? NO_SPANS).filter(
+    (span) => span.from < inline.to && span.to > inline.from,
+  )
   return (
     <>
-      {children}
+      {spans.reduce<ReactNode>((inner, span) => spanned(span, inner), children)}
       {placed?.map((item) => (
         <MarkSlot key={item.index} placed={item} scope={scope} />
       ))}
@@ -466,12 +498,21 @@ function TextRun({
       </Leaf>
     )
   const lit = marks.lit
-  const points = textCuts(inline, lit, placements.keys())
+  const spans = marks.spans ?? NO_SPANS
+  const points = textCuts(inline, lit, [
+    ...placements.after.keys(),
+    ...spans.flatMap((span) => [span.from, span.to]),
+  ])
   const pieces: ReactNode[] = []
   for (let i = 0; i < points.length - 1; i++) {
     const from = points[i]
     const to = points[i + 1]
-    const text = inline.value.slice(from - inline.from, to - inline.from)
+    const text = spans
+      .filter((span) => span.from <= from && span.to >= to)
+      .reduce<ReactNode>(
+        (inner, span) => spanned(span, inner),
+        inline.value.slice(from - inline.from, to - inline.from),
+      )
     pieces.push(
       lit && from >= lit.from && to <= lit.to ? (
         <span
@@ -487,11 +528,23 @@ function TextRun({
         </span>
       ),
     )
-    for (const placed of placements.get(to) ?? []) {
+    for (const placed of placements.after.get(to) ?? []) {
       pieces.push(<MarkSlot key={`mark-${placed.index}`} placed={placed} scope={scope} />)
     }
   }
   return pieces
+}
+
+/** Words inside a span's element, with its class. */
+function spanned(
+  { element: Element = 'span', className }: MarkdownSpan,
+  children: ReactNode,
+) {
+  return (
+    <Element data-slot='markdown-span' className={className}>
+      {children}
+    </Element>
+  )
 }
 
 function MarkSlot({ placed, scope }: { placed: PlacedMark; scope: Scope }) {
@@ -522,6 +575,7 @@ function Markdown({
   streaming = false,
   stopped = false,
   marks = NO_MARK_LIST,
+  spans = NO_SPANS,
   renderers,
   headingLevel = 1,
   className,
@@ -535,6 +589,8 @@ function Markdown({
   stopped?: boolean
   /** Keep each mark's `content` the same node, or an element with the same props, so a new chunk renders only the block being written. */
   marks?: readonly MarkdownMark[]
+  /** Ranges of the source whose words are drawn with a class, such as a change's words. Fenced code keeps its own look. */
+  spans?: readonly MarkdownSpan[]
   /** Draws fenced code by its language, in place of the Code block: `{ mermaid: (code) => <Diagram source={code} /> }`. Made once, outside the component or in `useMemo`, since a new object renders every code block again. */
   renderers?: Record<string, MarkdownCodeRenderer>
   /** The level a `#` heading takes on the page, so a reply's headings sit under the page's own; deeper ones follow, up to `h6`. */
@@ -563,8 +619,8 @@ function Markdown({
     [headingLevel],
   )
   const perBlock = useMemo(
-    () => blockMarks(doc.blocks, marks, lit),
-    [doc.blocks, marks, lit],
+    () => blockMarks(doc.blocks, marks, lit, spans),
+    [doc.blocks, marks, lit, spans],
   )
 
   return (
@@ -624,13 +680,13 @@ export function textCuts(
   return [...cuts].sort((a, b) => a - b)
 }
 
-/** The leaves of a block, in order: what a mark can follow. */
-function leavesOf(block: MarkdownBlock): MarkdownInline[] {
+/** Every inline of a block, each before those inside it. */
+function inlinesOf(block: MarkdownBlock): MarkdownInline[] {
   const out: MarkdownInline[] = []
   const walk = (list: MarkdownInline[]) => {
     for (const inline of list) {
+      out.push(inline)
       if ('children' in inline) walk(inline.children)
-      else out.push(inline)
     }
   }
   const visit = (block: MarkdownBlock) => {
@@ -651,55 +707,97 @@ function leavesOf(block: MarkdownBlock): MarkdownInline[] {
   return out
 }
 
+/** The leaves of a block, in order: what a mark can follow. */
+function leavesOf(block: MarkdownBlock): MarkdownInline[] {
+  return inlinesOf(block).filter((inline) => !('children' in inline))
+}
+
 /**
  * Where each mark of a block goes: the end of its range, inside the text
- * that holds it, or after the last leaf before it when it ends on markup.
+ * that holds it, or after the last leaf before it when it ends on markup. A
+ * mark on the `start` side goes at its range's start, before what follows:
+ * before the leaf that starts there, or the first after it.
  */
 export function placeMarks(
   block: MarkdownBlock,
   placed: readonly PlacedMark[],
 ): Placements {
-  const placements: Placements = new Map()
+  const placements: Placements = { after: new Map(), before: new Map() }
   if (!placed.length) return placements
   const leaves = leavesOf(block)
+  const put = (map: Map<number, PlacedMark[]>, at: number, item: PlacedMark) =>
+    map.set(at, [...(map.get(at) ?? []), item])
+  const splittable = (leaf: MarkdownInline) =>
+    leaf.type === 'text' && leaf.value.length === leaf.to - leaf.from
   for (const item of placed) {
     const to = item.mark.to
+    if (item.mark.side === 'start') {
+      const from = item.mark.from
+      const next = leaves.find((leaf) => leaf.to > from)
+      if (next && next.from >= from) {
+        // Before the outermost inline that starts there, so a bold or a link that follows never takes it in.
+        const outer = inlinesOf(block).find((inline) => inline.from >= from)!
+        put(placements.before, outer.from, item)
+        continue
+      }
+      if (next) {
+        put(placements.after, splittable(next) ? from : next.to, item)
+        continue
+      }
+      const last = leaves.at(-1)
+      if (last) put(placements.after, last.to, item)
+      continue
+    }
     let at: number | null = null
     for (const leaf of leaves) {
       if (leaf.from >= to) break
-      const splittable = leaf.type === 'text' && leaf.value.length === leaf.to - leaf.from
-      at = to <= leaf.to && splittable ? to : leaf.to
+      at = to <= leaf.to && splittable(leaf) ? to : leaf.to
       if (to <= leaf.to) break
     }
-    if (at === null) continue
-    placements.set(at, [...(placements.get(at) ?? []), item])
+    if (at !== null) put(placements.after, at, item)
   }
   return placements
 }
 
-/** Which block each mark goes in, the last that starts before the mark's end, and which blocks the lit mark reaches. */
+/**
+ * Which block each mark goes in: the last that starts before the mark's
+ * end, or at or before its start on the `start` side; which blocks the lit
+ * mark reaches; and the spans that reach into each block.
+ */
 export function blockMarks(
   blocks: readonly MarkdownRange[],
   marks: readonly MarkdownMark[],
   lit: number | null,
+  spans: readonly MarkdownSpan[] = NO_SPANS,
 ): BlockMarks[] {
   const placed: PlacedMark[][] = blocks.map(() => [])
   marks.forEach((mark, index) => {
+    const start = mark.side === 'start'
     let target = -1
-    for (let i = 0; i < blocks.length && blocks[i].from < mark.to; i++) target = i
+    for (let i = 0; i < blocks.length; i++) {
+      if (start ? blocks[i].from > mark.from : blocks[i].from >= mark.to) break
+      target = i
+    }
     if (target >= 0) placed[target].push({ index, mark })
   })
   const litMark = lit === null ? null : (marks[lit] ?? null)
   return blocks.map((block, i) => {
     const reaches = litMark !== null && litMark.from < block.to && litMark.to > block.from
-    return placed[i].length || reaches
-      ? { placed: placed[i], lit: reaches ? litMark : null }
+    const inside = spans.filter((span) => span.from < block.to && span.to > block.from)
+    return placed[i].length || reaches || inside.length
+      ? {
+          placed: placed[i],
+          lit: reaches ? litMark : null,
+          ...(inside.length ? { spans: inside } : {}),
+        }
       : NO_MARKS
   })
 }
 
-/** Whether a block's marks would draw the same: the same lit range, and the same marks with the same ranges and content. */
+/** Whether a block's marks would draw the same: the same lit range, the same marks with the same ranges and content, and the same spans. */
 export function sameBlockMarks(a: BlockMarks, b: BlockMarks): boolean {
+  const aSpans = a.spans ?? NO_SPANS
+  const bSpans = b.spans ?? NO_SPANS
   return (
     a.lit?.from === b.lit?.from &&
     a.lit?.to === b.lit?.to &&
@@ -709,7 +807,16 @@ export function sameBlockMarks(a: BlockMarks, b: BlockMarks): boolean {
         item.index === b.placed[i].index &&
         item.mark.from === b.placed[i].mark.from &&
         item.mark.to === b.placed[i].mark.to &&
+        item.mark.side === b.placed[i].mark.side &&
         sameContent(item.mark.content, b.placed[i].mark.content),
+    ) &&
+    aSpans.length === bSpans.length &&
+    aSpans.every(
+      (span, i) =>
+        span.from === bSpans[i].from &&
+        span.to === bSpans[i].to &&
+        span.className === bSpans[i].className &&
+        span.element === bSpans[i].element,
     )
   )
 }

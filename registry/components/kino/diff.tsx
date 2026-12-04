@@ -1,6 +1,11 @@
 'use client'
 
 import { Button } from '@/registry/components/kino/button'
+import {
+  Markdown,
+  type MarkdownMark,
+  type MarkdownSpan,
+} from '@/registry/components/kino/markdown'
 import { Switch } from '@/registry/components/kino/switch'
 import { Toggle, ToggleIcon } from '@/registry/components/kino/toggle'
 import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
@@ -23,6 +28,9 @@ import {
   diffCode,
   diffText,
   directionRuns,
+  drawMarkdownChanges,
+  type MarkdownDrawnPart,
+  markdownChanges,
   type Resolution,
   type Resolved,
   type TextChange,
@@ -1308,8 +1316,24 @@ type TextDiffFootProps = Omit<ComponentProps<'div'>, 'className' | 'children'> &
   className?: string
 }
 
-type TextDiffProps = Omit<TextDiffRootProps, 'children'> &
-  Pick<TextDiffFootProps, 'start' | 'rejectLabel'>
+type TextDiffProps =
+  | (Omit<TextDiffRootProps, 'children'> &
+      Pick<TextDiffFootProps, 'start' | 'rejectLabel'> & { format?: undefined })
+  | TextDiffMarkdownProps
+
+interface TextDiffMarkdownProps {
+  /** Reads before and after as Markdown and draws after rendered, read only. */
+  format: 'markdown'
+  before: string
+  after: string
+  /** Whether after has all arrived. */
+  complete?: boolean
+  /** What a screen reader calls the changes. */
+  label?: string
+  /** The level a `#` heading takes on the page, as the Markdown's. */
+  headingLevel?: 1 | 2 | 3 | 4 | 5 | 6
+  className?: string
+}
 
 /** What a bar of the caller's reads inside `TextDiffRoot`, with `useTextDiff`. */
 interface TextDiffState {
@@ -2124,13 +2148,119 @@ function TextDiffDecideAll(
   )
 }
 
-/** A Text diff whole: its text and its foot. */
-function TextDiff({ start, rejectLabel, ...props }: TextDiffProps) {
+/** A Text diff whole: its text and its foot, or its Markdown drawn rendered with its changes marked. */
+function TextDiff(props: TextDiffProps) {
+  if (props.format === 'markdown') return <MarkdownTextDiff {...props} />
+  const { start, rejectLabel, ...rest } = props
   return (
-    <TextDiffRoot {...props}>
+    <TextDiffRoot {...rest}>
       <TextDiffText />
       <TextDiffFoot start={start} rejectLabel={rejectLabel} />
     </TextDiffRoot>
+  )
+}
+
+/** A letter or a number: a space parts removed words from one. */
+const wordEdge = /[\p{L}\p{N}]/u
+
+const addedSpan = { className: addedWordClassName, element: 'ins' } as const
+const removedSpan = { className: removedWordClassName, element: 'del' } as const
+
+/** A stretch of prose's changes as Markdown's spans and marks. */
+function proseChanges(part: Extract<MarkdownDrawnPart, { kind: 'markdown' }>) {
+  const { source } = part
+  return {
+    spans: [
+      ...part.added.map((range): MarkdownSpan => ({ ...range, ...addedSpan })),
+      ...part.removedLines.map((range): MarkdownSpan => ({ ...range, ...removedSpan })),
+    ].sort((x, y) => x.from - y.from),
+    marks: part.removedWords.map(({ at, words }): MarkdownMark => ({
+      from: at,
+      to: at,
+      side: 'start',
+      content: (
+        <RemovedWords
+          words={words}
+          // A space parts them from a word beside them, never from punctuation that ends or starts them.
+          lead={at > 0 && !/\s/.test(source[at - 1]) && wordEdge.test(words[0])}
+          tail={!/^$|[\s.,;:!?)\]’”]/u.test(source[at] ?? '')}
+        />
+      ),
+    })),
+  }
+}
+
+/**
+ * A Markdown text's changes, drawn rendered: words added underlined where
+ * they sit, words removed struck where they were, removed blocks, such as a
+ * paragraph, struck as blocks of their own, and a fenced code block that
+ * changed as a Code diff where it sits. Read only.
+ */
+function MarkdownTextDiff({
+  before,
+  after,
+  complete = true,
+  label = 'Changes',
+  headingLevel,
+  className,
+}: TextDiffMarkdownProps) {
+  const parts = useMemo(
+    () =>
+      drawMarkdownChanges(after, markdownChanges(before, after, { complete })).map(
+        (part) => (part.kind === 'markdown' ? { ...part, ...proseChanges(part) } : part),
+      ),
+    [before, after, complete],
+  )
+  // The review's own root, read only, so an agent finds the changes as it does the text format's.
+  return (
+    <TextDiffRoot
+      before={before}
+      after={after}
+      complete={complete}
+      label={label}
+      className={className}
+    >
+      {parts.map((part, index) =>
+        part.kind === 'markdown' ? (
+          <Markdown
+            key={index}
+            spans={part.spans}
+            marks={part.marks}
+            streaming={index === parts.length - 1 && !complete}
+            headingLevel={headingLevel}
+            className={className}
+          >
+            {part.source}
+          </Markdown>
+        ) : (
+          <CodeDiff
+            key={index}
+            language={part.language ?? 'text'}
+            before={part.before}
+            after={part.after}
+          />
+        ),
+      )}
+    </TextDiffRoot>
+  )
+}
+
+/** Words taken out, struck where they were, set apart from the words beside them by a space. */
+function RemovedWords({
+  words,
+  lead,
+  tail,
+}: {
+  words: string
+  lead: boolean
+  tail: boolean
+}) {
+  return (
+    <>
+      {lead ? ' ' : null}
+      <del className={removedWordClassName}>{words}</del>
+      {tail ? ' ' : null}
+    </>
   )
 }
 
@@ -2156,6 +2286,7 @@ export type {
   SplitSpot,
   TextDiffDecide,
   TextDiffFootProps,
+  TextDiffMarkdownProps,
   TextDiffProps,
   TextDiffRange,
   TextDiffRootProps,
