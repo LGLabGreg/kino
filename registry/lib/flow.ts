@@ -562,7 +562,15 @@ export function followFlow(
   let seen = new Map<Element, { spot: Placed; running: Running[] }>()
   // The inline `position` and `z-index` each item lifted over the others had.
   const lifted = new Map<HTMLElement, { position: string; zIndex: string }>()
+  // A row that isn't drawn, under `display: none` or skipped by
+  // `content-visibility`, has no places: what is seen there is forgotten, so
+  // a row drawn again starts where it is, with nothing gliding or fading in.
+  const drawn = () => row.checkVisibility({ contentVisibilityAuto: true })
   const measure = () => {
+    if (!drawn()) {
+      seen = new Map()
+      return
+    }
     const box = row.getBoundingClientRect()
     const all = matching()
     // Every item's transitions in one read, not one read each: a whole rewrite has hundreds of words.
@@ -583,6 +591,10 @@ export function followFlow(
 
   /** Every item that moved glides there from where it was seen. Reads first, then writes, so the row is laid out once. */
   const glide = (over: ReadonlySet<Element> = new Set()) => {
+    if (!drawn()) {
+      measure()
+      return
+    }
     const held = holding?.()
     const box = row.getBoundingClientRect()
     const starts: [HTMLElement, readonly [number, number]][] = []
@@ -692,6 +704,9 @@ export function followFlow(
   const resizes = new ResizeObserver((entries) => {
     let moves = false
     let narrowed = false
+    // The row's height moves in one read for every entry: one read each
+    // walked every running animation on the page once per word.
+    let sizing: readonly CSSTransition[] | undefined
     for (const entry of entries) {
       if (around.has(entry.target)) {
         const width = entry.borderBoxSize[0]?.inlineSize ?? 0
@@ -705,11 +720,13 @@ export function followFlow(
         sizeMoves({
           stacked,
           heightChanged: heights.get(entry.target) !== height,
-          sizing:
-            runningTransitions(entry.target, {
-              property: 'height',
-              subtree: true,
-            }).length > 0,
+          sizing: (sizing ??= runningTransitions(row, {
+            property: 'height',
+            subtree: true,
+          })).some((transition) => {
+            const target = (transition.effect as KeyframeEffect | null)?.target
+            return target ? entry.target.contains(target) : false
+          }),
         })
       )
         moves = true

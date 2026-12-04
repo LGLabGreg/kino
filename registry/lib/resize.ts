@@ -320,8 +320,25 @@ export function followSize(
     return Math.min(inside + chrome, max)
   }
   let last = measure()
+  // Under `display: none` it has no size to move from or to: a move under
+  // way is dropped, and once drawn again it takes its size at once, rather
+  // than growing from nothing each time a tab around it opens.
+  let hidden = false
   const observer = new ResizeObserver(() => {
+    if (!inner.checkVisibility()) {
+      if (hidden) return
+      hidden = true
+      startRun(surface)
+      surface.style[size] = ''
+      return
+    }
     const inside = measure()
+    if (hidden) {
+      hidden = false
+      last = inside
+      settled?.()
+      return
+    }
     if (inside === last) return
     if (instant?.()) {
       last = inside

@@ -27,16 +27,36 @@ export function mergeRefs<T>(...refs: (Ref<T> | undefined)[]): RefCallback<T> {
   }
 }
 
+const marked = new WeakSet<HTMLElement>()
+let hiding: ResizeObserver | undefined
+
 /**
  * Marks an element as mounted a frame after it first paints, so `data-mounted:`
- * can hold back entrances that would otherwise play on page load.
+ * can hold back entrances that would otherwise play on page load. The mark is
+ * off while the element is under `display: none` and back once it is drawn
+ * again, since an element shown again takes its starting style anew: a Text
+ * diff in a tab faded in every word each time the tab opened.
  */
 export function markMounted(node: HTMLElement | null) {
   if (!node) return undefined
-  const frame = requestAnimationFrame(() => {
-    node.dataset.mounted = ''
+  hiding ??= new ResizeObserver((entries) => {
+    for (const { target } of entries) {
+      if (!(target instanceof HTMLElement) || !marked.has(target)) continue
+      if (target.checkVisibility()) target.dataset.mounted = ''
+      else delete target.dataset.mounted
+    }
   })
-  return () => cancelAnimationFrame(frame)
+  const observer = hiding
+  observer.observe(node)
+  const frame = requestAnimationFrame(() => {
+    marked.add(node)
+    if (node.checkVisibility()) node.dataset.mounted = ''
+  })
+  return () => {
+    cancelAnimationFrame(frame)
+    observer.unobserve(node)
+    marked.delete(node)
+  }
 }
 
 /**
