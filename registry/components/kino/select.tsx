@@ -215,19 +215,21 @@ function overTrigger(list: Edges, trigger: Edges) {
 }
 
 /**
- * How far, in px along the x axis, to move a list placed over its trigger so
- * its rows' content starts where the trigger's does: `textStart` and
- * `valueStart` are where each starts on screen (its left edge, or its right
- * in right to left), and `current` how far the list is moved now, which
- * `textStart` and `list` include. It stays `padding` inside the screen's
- * edges, `viewport` wide.
+ * How far, in px, a list's box placed over its trigger reaches past the
+ * list's start so its rows' content starts where the trigger's does:
+ * `textStart` and `valueStart` are where each starts on screen (its left
+ * edge, or its right in right to left), `current` the reach now, which
+ * `textStart` includes, and `list` where ui-sdk placed the list, which the
+ * reach doesn't change. It only reaches outward, so the box never narrows
+ * below the list, and stops `padding` inside the screen's edge, `viewport` wide.
  */
-function triggerShift({
+function triggerReach({
   textStart,
   valueStart,
   list,
   current,
   viewport,
+  rtl = false,
   padding = POPUP_COLLISION_PADDING,
 }: {
   textStart: number
@@ -235,12 +237,12 @@ function triggerShift({
   list: Pick<Edges, 'left' | 'right'>
   current: number
   viewport: number
+  rtl?: boolean
   padding?: number
 }) {
-  const wanted = current + valueStart - textStart
-  const least = padding - (list.left - current)
-  const most = viewport - padding - (list.right - current)
-  return Math.round(Math.min(Math.max(wanted, least), most))
+  const wanted = current + (rtl ? valueStart - textStart : textStart - valueStart)
+  const room = rtl ? viewport - padding - list.right : list.left - padding
+  return Math.round(Math.max(0, Math.min(wanted, room)))
 }
 
 /** Where a row's or a trigger's content starts on screen: past its tick and gap, or past its border and padding. */
@@ -274,12 +276,15 @@ function triggerInset(box: Edges, trigger: Edges, rtl: boolean): Edges {
 }
 
 /*
- * Over its trigger, the list is marked `data-over-trigger`, moved so the
- * picked row's text lines up with the value (`--select-shift`) and widened
- * by as much (`--select-reach`), and its box unfolds from the trigger's own
- * outline (`--select-trigger-box`). Measured whenever ui-sdk places the list
- * and whenever it grows. Kept outside the component: the React Compiler can
- * drop side effects written inside one.
+ * Over its trigger, the list is marked `data-over-trigger`, its box reaches
+ * past the list's start so the picked row's text lines up with the value
+ * (`--select-reach`), and the box unfolds
+ * from the trigger's own outline (`--select-trigger-box`). Only the box
+ * reaches: the list ui-sdk places and measures keeps the trigger's width, so
+ * ui-sdk never moves it back in from the screen's edge, which moved the text
+ * off the value and the box back and forth on every frame. Measured whenever
+ * ui-sdk places the list and whenever it grows. Kept outside the component:
+ * the React Compiler can drop side effects written inside one.
  */
 function trackTrigger(content: HTMLElement, box: HTMLElement, trigger: HTMLElement) {
   const write = () => {
@@ -293,27 +298,35 @@ function trackTrigger(content: HTMLElement, box: HTMLElement, trigger: HTMLEleme
     const row = content.querySelector<HTMLElement>(
       '[data-slot=select-item][data-selected]',
     )
-    const current = parseFloat(content.style.getPropertyValue('--select-shift')) || 0
-    const shift = row
-      ? triggerShift({
+    const current = parseFloat(content.style.getPropertyValue('--select-reach')) || 0
+    const reach = row
+      ? triggerReach({
           textStart: contentStart(row, rtl),
           valueStart: contentStart(trigger, rtl),
           list: placed,
           current,
           viewport: document.documentElement.clientWidth,
+          rtl,
         })
       : current
-    if (shift !== current) {
-      content.style.setProperty('--select-shift', `${shift}px`)
-      content.style.setProperty('--select-reach', `${Math.abs(shift)}px`)
-    }
-    // Read once the move and the reach are written, which the box takes at once.
+    if (reach !== current) content.style.setProperty('--select-reach', `${reach}px`)
+    // Read once the reach is written, which the box takes at once.
     const shown = box.getBoundingClientRect()
     const { top, right, bottom, left } = triggerInset(shown, at, rtl)
     box.style.setProperty(
       '--select-trigger-box',
       `inset(${top}px ${right}px ${bottom}px ${left}px round max(0px, calc(var(--control-radius-capped) - 1px)))`,
     )
+    // The box starts on the trigger's outline: a glide toward it while it
+    // starts, from the box ui-sdk styled before it was placed (in Chromium),
+    // would start the unfold elsewhere.
+    if (content.hasAttribute('data-starting-style')) {
+      for (const glide of box.getAnimations()) {
+        if (glide instanceof CSSTransition && glide.transitionProperty === 'clip-path') {
+          glide.cancel()
+        }
+      }
+    }
   }
   // A close that interrupts the unfold fades where the box is, rather than
   // letting it grow on while it fades; once it has closed, the next open
@@ -411,9 +424,7 @@ function SelectContent({
       className={cn(
         popupPlacedClassName,
         panelSheetBackdropClassName,
-        // Over the trigger, it starts a tick's width before the trigger, so
-        // its rows' text lines up with the value, and reaches as far past its end.
-        'flex max-h-[min(var(--available-height),24rem)] max-w-[min(20rem,var(--available-width))] min-w-(--anchor-width) flex-col text-sm data-over-trigger:min-w-[calc(var(--anchor-width)+var(--select-reach,0px))] data-over-trigger:[translate:var(--select-shift,0px)_0]',
+        'flex max-h-[min(var(--available-height),24rem)] max-w-[min(20rem,var(--available-width))] min-w-(--anchor-width) flex-col text-sm',
         popupSheetClassName,
       )}
       {...props}
@@ -425,7 +436,9 @@ function SelectContent({
             presentation === 'sheet'
               ? popupSheetPanelClassName
               : cn(
-                  'relative overflow-hidden rounded-(--list-radius)',
+                  // Over the trigger, it starts a tick's width before the
+                  // trigger, so its rows' text lines up with the value.
+                  'relative overflow-hidden rounded-(--list-radius) group-data-over-trigger/popup:-ms-(--select-reach,0px)',
                   popupSurfaceClassName,
                   popupGrowBoxClassName,
                   selectUnfoldClassName,
@@ -552,5 +565,5 @@ export {
   selectTriggerVariants,
   overTrigger,
   triggerInset,
-  triggerShift,
+  triggerReach,
 }
