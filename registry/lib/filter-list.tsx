@@ -211,21 +211,25 @@ type MatchMode = Parameters<typeof matchRanges>[2]
 /**
  * `children` with the parts that match `query` in bold, so the eye finds why
  * a row matched: for a list that filters rows of its own, as ui-sdk's lists
- * mark theirs. With no query or no `mode`, the text as it is.
+ * mark theirs. With no query or no `mode`, the text as it is. `ranges` marks
+ * parts found some other way, such as each word of a question.
  */
 function MatchText({
-  query,
+  query = '',
   mode = 'contains',
+  ranges,
   className,
   children,
   ...props
 }: Omit<ComponentProps<'span'>, 'children'> & {
   children: string
-  query: string
+  query?: string
   mode?: MatchMode | null
+  /** The parts to mark, in place of `query`'s matches. */
+  ranges?: readonly { start: number; end: number }[]
 }) {
-  const segments =
-    query && mode ? matchSegments(children, matchRanges(children, query, mode)) : []
+  const found = ranges ?? (query && mode ? matchRanges(children, query, mode) : [])
+  const segments = found.length > 0 ? matchSegments(children, [...found]) : []
   return (
     <span className={cn(filterListMatchClassName, className)} {...props}>
       {segments.length > 0

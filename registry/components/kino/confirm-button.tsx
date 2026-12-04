@@ -1,6 +1,6 @@
 'use client'
 
-import { Button } from '@/registry/components/kino/button'
+import { Button, buttonVariants } from '@/registry/components/kino/button'
 import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
 import { announce } from '@/registry/lib/announce'
 import { CutTooltip } from '@/registry/lib/cut'
@@ -56,7 +56,8 @@ const resultSize = {
  * spinner while the action runs, then says how it went, with Undo. Escape, a
  * press elsewhere and Tab away cancel the question; the result is announced
  * and goes back to rest after `timeout`, which waits while it is hovered or
- * focused.
+ * focused. With `over`, it keeps its rest size in the layout and asks over
+ * what sits before it, as a row's Remove asks over the row.
  */
 function ConfirmButton({
   onConfirm,
@@ -72,6 +73,7 @@ function ConfirmButton({
   undoFailedLabel = 'Couldn’t undo',
   retryLabel = 'Try again',
   timeout = 5000,
+  over = false,
   variant = 'outline',
   size = 'default',
   className,
@@ -98,6 +100,12 @@ function ConfirmButton({
   retryLabel?: string
   /** How long the result shows before the button goes back to rest, in ms. `Infinity` keeps it. */
   timeout?: number
+  /**
+   * Keeps the button's rest size in the layout: the question, its spinner and
+   * the result grow from its end over what sits before it, on one line, on
+   * `--confirm-button-surface` (the page's background), so nothing beside it moves.
+   */
+  over?: boolean
 }) {
   const [status, setStatus] = useState<ConfirmStatus>('rest')
   const [undoing, setUndoing] = useState(false)
@@ -205,14 +213,18 @@ function ConfirmButton({
       <span
         role='group'
         aria-labelledby={questionId}
-        // A question too long for one line takes its own, and the buttons go below it.
-        className='inline-flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-2'
+        // A question too long for one line takes its own, and the buttons go below it; over its neighbours, it stays on one.
+        className={cn(
+          'inline-flex min-w-0 items-center gap-x-1.5 gap-y-2',
+          over ? 'flex-nowrap' : 'flex-wrap',
+        )}
       >
         <span
           id={questionId}
           className={cn(
             // It wraps, never truncates: what it asks is the point of the step.
-            'min-w-0 flex-[1_1_auto] pe-0.5 font-medium break-words text-pretty',
+            'min-w-0 flex-[1_1_auto] pe-0.5 font-medium',
+            over ? 'whitespace-nowrap' : 'break-words text-pretty',
             shownSize === 'xs' ? 'text-xs' : 'text-sm',
           )}
         >
@@ -309,7 +321,7 @@ function ConfirmButton({
       ref={rootRef}
       data-slot='confirm-button'
       data-status={status}
-      className={cn('inline-flex max-w-full min-w-0', className)}
+      className={cn('inline-flex max-w-full min-w-0', over && 'relative', className)}
       onKeyDown={keyDown}
       // A press on the question or a gap, such as a double click's second,
       // keeps focus on Cancel, where Escape still cancels.
@@ -324,8 +336,24 @@ function ConfirmButton({
       onPointerEnter={() => setHovered(true)}
       onPointerLeave={() => setHovered(false)}
     >
+      {over ? (
+        // Holds the rest button's place, so what sits beside it never moves.
+        <span aria-hidden className={cn(buttonVariants({ variant, size }), 'invisible')}>
+          {children}
+        </span>
+      ) : null}
       {/* A block, so a question that wraps onto a second line grows the height on `layout` too. */}
-      <Swap align='start' block id={viewOf(status)} className='max-w-full'>
+      <Swap
+        align={over ? 'end' : 'start'}
+        block
+        id={viewOf(status)}
+        className={cn(
+          over ? 'absolute end-0 top-0 rounded-(--control-radius)' : 'max-w-full',
+          over &&
+            status !== 'rest' &&
+            'z-1 bg-(--confirm-button-surface,var(--background))',
+        )}
+      >
         {view}
       </Swap>
     </span>
