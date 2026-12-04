@@ -30,7 +30,7 @@ import { cn } from '@/lib/utils'
  * How a popup that a group of triggers shares opens, slides and closes: one
  * box that grows out of a strip on the edge facing its trigger, slides to
  * the next trigger of its group, and folds back into the strip. Tooltip,
- * Hover card and Navigation menu share it.
+ * Hover card, Navigation menu and a gliding Popover share it.
  *
  * The popup paints nothing itself. Its surface reaches far past it, and the
  * surface and the content are clipped to one box, written as CSS variables
@@ -711,6 +711,26 @@ export function GlideClip({ children }: { children: ReactNode }) {
     >
       {children}
     </div>
+  )
+}
+
+/**
+ * A card's box: the glide popup, with a surface's corner, as the Hover card
+ * and a gliding Popover draw it.
+ */
+export const popupCardClassName = cn(
+  glidePopupClassName,
+  'text-popover-foreground max-w-(--available-width) text-sm [--glide-radius:var(--surface-radius)] [--popup-available-height:var(--available-height)]',
+)
+
+/** A card's fill, hairline and shadow, as every popup's surface draws them. */
+export function PopupCardSurface() {
+  return (
+    <GlideSurface
+      fill='bg-popover'
+      ring='bg-foreground/10 forced-colors:bg-[CanvasText]'
+      shadow
+    />
   )
 }
 

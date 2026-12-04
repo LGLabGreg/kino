@@ -5,8 +5,8 @@ import {
   GlideContent,
   type GlideGroup,
   GlideGroupMemory,
-  glidePopupClassName,
-  GlideSurface,
+  popupCardClassName,
+  PopupCardSurface,
   useGlideGroup,
   useGlideGroupItem,
 } from '@/registry/lib/glide'
@@ -164,11 +164,7 @@ function HoverCardBox<Payload>({
       sideOffset={sideOffset}
       collisionPadding={POPUP_COLLISION_PADDING}
       arrowPadding={0}
-      className={cn(
-        glidePopupClassName,
-        'text-popover-foreground max-w-(--available-width) text-sm [--glide-radius:var(--surface-radius)] [--popup-available-height:var(--available-height)]',
-        className,
-      )}
+      className={cn(popupCardClassName, className)}
       {...props}
     />
   )
@@ -194,11 +190,7 @@ function HoverCardInside({
   const fades = useEdgeFades<HTMLDivElement>()
   return (
     <>
-      <GlideSurface
-        fill='bg-popover'
-        ring='bg-foreground/10 forced-colors:bg-[CanvasText]'
-        shadow
-      />
+      <PopupCardSurface />
       <GlideContent>
         <div
           ref={fades}

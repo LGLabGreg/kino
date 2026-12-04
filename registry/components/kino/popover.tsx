@@ -1,10 +1,12 @@
 'use client'
 
+import { GlideContent, popupCardClassName, PopupCardSurface } from '@/registry/lib/glide'
 import {
   PanelHandle,
   panelBodyFrameClassName,
   panelFooterTint,
   panelSheetBackdropClassName,
+  panelSheetClearBackdropClassName,
   popupSheetClassName,
   popupSheetPanelClassName,
   useScrollRegion,
@@ -35,8 +37,10 @@ import {
   type ReactNode,
   type Ref,
   use,
+  useLayoutEffect,
   useMemo,
   useRef,
+  useState,
 } from 'react'
 
 import { cn } from '@/lib/utils'
@@ -88,15 +92,17 @@ const popoverFooterClassName = cn(
   '[--popover-footer-safe:0px] [--popover-footer-y:--spacing(2)] [--popover-footer:transparent] data-[presentation=sheet]:[--popover-footer-safe:env(safe-area-inset-bottom)] data-[presentation=sheet]:[--popover-footer-y:var(--surface-padding)] data-[presentation=sheet]:[--popover-footer:var(--panel-footer)]',
 )
 
-/** What every popup on Popover's look puts on ui-sdk's content: placed, and as a sheet, as wide as the screen up to 40rem. */
+/** What every popup on Popover's look puts on ui-sdk's content: placed, and as a sheet, as wide as the screen up to 40rem, its backdrop aside. */
 const popoverContentClassName = cn(
   popupPlacedClassName,
-  panelSheetBackdropClassName,
   'border-0 p-0',
   'flex max-h-(--available-height) max-w-(--available-width) flex-col text-sm',
   popupSheetClassName,
   popoverFooterClassName,
 )
+
+/** How a placed popover opens, closes and moves: `grow` out of its trigger, or `glide` as a Hover card, to a new anchor too. */
+type PopoverMotion = 'grow' | 'glide'
 
 /**
  * The box inside ui-sdk's content, and what's in it: it grows out from under
@@ -127,7 +133,10 @@ function PopoverBox({
       )}
     >
       {presentation === 'sheet' ? <PanelHandle /> : null}
-      <PopoverScroller sheet={presentation === 'sheet'} className={className}>
+      <PopoverScroller
+        shown={presentation === 'sheet' ? 'sheet' : 'grow'}
+        className={className}
+      >
         {children}
       </PopoverScroller>
     </div>
@@ -136,10 +145,13 @@ function PopoverBox({
 
 /**
  * The box and what's in it. It grows out from under its trigger and folds
- * back into it; as a sheet, it is as wide as the screen up to 40rem.
- * `className` goes to the content inside the box, which is
- * `--popover-width` wide (18rem); every other prop goes to ui-sdk's
- * content. Content taller than the space left on screen scrolls.
+ * back into it, or with `motion='glide'`, opens and closes as a Hover card
+ * and glides to its new place and size when its anchor moves. As a sheet, it
+ * is as wide as the screen up to 40rem, over a dim unless `backdrop` is
+ * false, for a popup that brings its own. `className` goes to the content
+ * inside the box, which is `--popover-width` wide (18rem); every other prop
+ * goes to ui-sdk's content. Content taller than the space left on screen
+ * scrolls.
  */
 function PopoverContent({
   className,
@@ -148,29 +160,73 @@ function PopoverContent({
   align = 'center',
   sideOffset = 6,
   inline,
+  motion = 'grow',
+  backdrop = true,
+  anchor,
   ref,
   ...props
 }: Omit<ComponentProps<typeof PopoverContentPrimitive>, 'className' | 'children'> & {
   className?: string
   children?: ReactNode
+  motion?: PopoverMotion
+  backdrop?: boolean
 }) {
-  const content = usePopoverContent(ref)
+  const [element, setElement] = useState<HTMLDivElement | null>(null)
+  const own = useMemo(() => mergeRefs(ref, setElement), [ref])
+  const {
+    props: { className: contentClassName, ...contentProps },
+  } = usePopoverContent(undefined, { backdrop })
+  useLayoutEffect(() => {
+    if (element) placeAgain(element)
+  }, [element, anchor])
+  const glides = (presentation: 'popover' | 'sheet') =>
+    presentation === 'popover' && motion === 'glide'
   return (
     <PopoverContentPrimitive
-      {...content.props}
+      {...contentProps}
+      ref={own}
+      className={({ presentation }) =>
+        cn(contentClassName, glides(presentation) && popupCardClassName)
+      }
       side={side}
       align={align}
       sideOffset={sideOffset}
       inline={inline}
+      anchor={anchor}
       {...props}
     >
-      {({ presentation }) => (
-        <PopoverBox presentation={presentation} className={className}>
-          {children}
-        </PopoverBox>
-      )}
+      {({ presentation }) =>
+        glides(presentation) ? (
+          <>
+            <PopupCardSurface />
+            <GlideContent>
+              <PopoverScroller shown='glide' className={className}>
+                {children}
+              </PopoverScroller>
+            </GlideContent>
+          </>
+        ) : (
+          <PopoverBox presentation={presentation} className={className}>
+            {children}
+          </PopoverBox>
+        )
+      }
     </PopoverContentPrimitive>
   )
+}
+
+/**
+ * Places a popup again at once, for a new anchor. ui-sdk (0.1.0-beta.24)
+ * places it again when its side or offsets change, not its anchor: it waits
+ * for a change on the page outside the popup, or for its check every 500ms,
+ * so a tour's card sat still for up to half a second after Next. An
+ * attribute on its parent, set and taken off in one go, is such a change.
+ */
+function placeAgain(popup: HTMLElement) {
+  const parent = popup.parentElement
+  if (!parent) return
+  parent.toggleAttribute('data-popover-placing')
+  parent.toggleAttribute('data-popover-placing')
 }
 
 /**
@@ -180,11 +236,11 @@ function PopoverContent({
  * popup, so it measures what it holds then.
  */
 function PopoverScroller({
-  sheet,
+  shown,
   className,
   children,
 }: {
-  sheet: boolean
+  shown: 'sheet' | PopoverMotion
   className?: string
   children: ReactNode
 }) {
@@ -192,7 +248,15 @@ function PopoverScroller({
   const contentRef = useRef<HTMLDivElement>(null)
   const region = useScrollRegion(scrollerRef, contentRef)
   return (
-    <div className={cn(panelBodyFrameClassName, 'rounded-[inherit]')}>
+    <div
+      className={cn(
+        panelBodyFrameClassName,
+        // A gliding box is drawn by its clip, so the frame takes its corner and its room on screen.
+        shown === 'glide'
+          ? 'max-h-(--popup-available-height) rounded-(--surface-radius)'
+          : 'rounded-[inherit]',
+      )}
+    >
       <div
         ref={scrollerRef}
         {...region}
@@ -205,11 +269,12 @@ function PopoverScroller({
           ref={contentRef}
           className={cn(
             'flex max-w-full flex-col gap-(--surface-gap) p-(--popover-edge)',
-            sheet
+            shown === 'sheet'
               ? 'w-full [--popover-edge:var(--surface-padding-lg)]'
               : cn(
                   'w-(--popover-width,--spacing(72)) [--popover-edge:var(--surface-padding)]',
                   popupGrowContentClassName,
+                  shown === 'glide' && 'group-data-instant/popup:transition-none',
                 ),
             className,
           )}
@@ -322,16 +387,23 @@ function PopoverFooter({
 
 /**
  * What a popup on the Popover's look puts on ui-sdk's content part: its ref,
- * its offset and padding from the screen's edges, and its class.
+ * its offset and padding from the screen's edges, and its class, which as a
+ * sheet dims and blurs the page behind it unless `backdrop` is false.
  */
-function usePopoverContent(ref: Ref<HTMLDivElement> | undefined) {
+function usePopoverContent(
+  ref: Ref<HTMLDivElement> | undefined,
+  { backdrop = true }: { backdrop?: boolean } = {},
+) {
   return {
     props: {
       ref,
       sideOffset: 6,
       collisionPadding: POPUP_COLLISION_PADDING,
       arrowPadding: 0,
-      className: popoverContentClassName,
+      className: cn(
+        popoverContentClassName,
+        backdrop ? panelSheetBackdropClassName : panelSheetClearBackdropClassName,
+      ),
     },
   }
 }
@@ -349,4 +421,4 @@ export {
   PopoverTrigger,
   usePopoverContent,
 }
-export type { PopoverOpenChangeDetails }
+export type { PopoverMotion, PopoverOpenChangeDetails }

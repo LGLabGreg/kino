@@ -47,6 +47,13 @@ export const panelSheetBackdropClassName =
   '[--sheet-backdrop:--alpha(var(--color-black)/15%)] dark:[--sheet-backdrop:--alpha(var(--color-black)/45%)] supports-backdrop-filter:[*:has(>&[data-presentation=sheet])::backdrop]:backdrop-blur-xs'
 
 /**
+ * No dim and no blur behind such a sheet, for a popup that brings its own
+ * dim, such as a tour's cutout: ui-sdk paints its own dim when
+ * `--sheet-backdrop` is unset, so it is set clear.
+ */
+export const panelSheetClearBackdropClassName = '[--sheet-backdrop:transparent]'
+
+/**
  * The dim over a dialog's surface while another dialog opens on top of it
  * (ui-sdk marks the content around the surface `data-nested-open`). Only the
  * content's own surface dims: the dialog on top sits inside it. A drawer's
