@@ -42,7 +42,10 @@ export function markMounted(node: HTMLElement | null) {
   hiding ??= new ResizeObserver((entries) => {
     for (const { target } of entries) {
       if (!(target instanceof HTMLElement) || !marked.has(target)) continue
-      if (target.checkVisibility()) target.dataset.mounted = ''
+      // Written only when it changes: a write of the same value is still a mutation, which a flow reads as a change inside its row.
+      const shown = target.checkVisibility()
+      if (shown === 'mounted' in target.dataset) continue
+      if (shown) target.dataset.mounted = ''
       else delete target.dataset.mounted
     }
   })

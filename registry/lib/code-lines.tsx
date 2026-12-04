@@ -17,6 +17,7 @@ import {
 import {
   type ComponentProps,
   type CSSProperties,
+  type ReactNode,
   useEffect,
   useMemo,
   useRef,
@@ -158,7 +159,11 @@ function lineMarks({
 const lineMarkClassName =
   "relative before:pointer-events-none before:absolute before:inset-y-0 before:start-0 before:w-0.5 before:content-[''] data-[mark=added]:bg-[color-mix(in_oklab,var(--code-added)_14%,transparent)] data-[mark=added]:before:bg-(--code-added) data-[mark=highlighted]:bg-[color-mix(in_oklab,var(--primary)_9%,transparent)] data-[mark=highlighted]:before:bg-primary data-[mark=removed]:bg-[color-mix(in_oklab,var(--code-removed)_14%,transparent)] data-[mark=removed]:before:bg-(--code-removed) forced-colors:data-mark:before:bg-[CanvasText]"
 
-const SIGNS: Record<LineMark, string> = { added: '+', removed: '−', highlighted: '' }
+const SIGNS: Record<LineMark, string> = {
+  added: '+',
+  removed: '−',
+  highlighted: '',
+}
 
 /** A stretch of a line's text, and whether the line kept it or changed it, such as a diff's words. */
 type LineWord = { op: 'same' | 'added' | 'removed'; text: string }
@@ -220,9 +225,17 @@ function markWords(
 const changedWordClassName =
   'rounded-[2px] data-[mark=added]:bg-[color-mix(in_oklab,var(--code-added)_16%,transparent)] data-[mark=removed]:bg-[color-mix(in_oklab,var(--code-removed)_16%,transparent)] forced-colors:underline'
 
+/** How many characters of white space a line starts with, a tab counted as two. */
+function indentOf(tokens: readonly CodeToken[]) {
+  const text = tokens.map((token) => token.content).join('')
+  const lead = /^[ \t]*/.exec(text)?.[0] ?? ''
+  return lead.length + (lead.split('\t').length - 1)
+}
+
 /** One line: its number, its sign when it is added or removed, and its tokens, with the words it changed marked. */
 function CodeLine({
   number,
+  gutter,
   mark,
   tokens,
   words,
@@ -233,6 +246,8 @@ function CodeLine({
 }: ComponentProps<'span'> & {
   /** Left out for a line the shown text doesn't number, such as a diff's removed line. */
   number?: number
+  /** What the gutter shows in place of `number`. */
+  gutter?: ReactNode
   mark?: LineMark
   tokens: CodeToken[]
   /** The words an added or removed line kept and changed, from its partner on the other side. */
@@ -259,7 +274,7 @@ function CodeLine({
           data-slot='code-line-number'
           className='w-(--code-gutter) shrink-0 pe-4 text-end text-(--code-comment) tabular-nums select-none'
         >
-          {number}
+          {gutter ?? number}
         </span>
       ) : null}
       {signs ? (
@@ -272,7 +287,11 @@ function CodeLine({
           {mark ? SIGNS[mark] : ''}
         </span>
       ) : null}
-      <span className='flex-1 whitespace-pre'>
+      {/* A view that wraps its lines, such as a split diff, sets `--code-wrap` and `--code-break`, and `--code-hang: 1` to carry each line on two steps past its own indent. */}
+      <span
+        style={{ '--code-indent': `${indentOf(tokens)}ch` } as CSSProperties}
+        className='min-w-0 flex-1 [overflow-wrap:var(--code-break,normal)] [white-space:var(--code-wrap,pre)] [padding-inline-start:calc((var(--code-indent)+2ch)*var(--code-hang,0))] [text-indent:calc((var(--code-indent)+2ch)*var(--code-hang,0)*-1)]'
+      >
         {pieces.map((token, index) => (
           <span
             key={index}
@@ -411,7 +430,10 @@ function CodeScroller({
         style={
           collapsedLines === undefined
             ? style
-            : ({ '--code-collapsed-lines': collapsedLines, ...style } as CSSProperties)
+            : ({
+                '--code-collapsed-lines': collapsedLines,
+                ...style,
+              } as CSSProperties)
         }
         {...props}
       >

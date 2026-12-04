@@ -41,6 +41,7 @@ import { numberFormatter } from '@/registry/lib/number-format'
 import { markMounted, mergeRefs } from '@/registry/lib/refs'
 import { type CodeLanguage, languageName } from '@/registry/lib/syntax'
 import { type PartProps, usePart, usePrimitive } from '@ui-sdk/react/primitive'
+import { cva } from 'class-variance-authority'
 import {
   type ComponentProps,
   createContext,
@@ -730,6 +731,241 @@ function SaidChange({
   )
 }
 
+/** Where an item of a split Code diff sits: its grid row, from 1, its side, and how many rows it takes. */
+interface SplitSpot {
+  row: number
+  side: 'before' | 'after'
+  span: number
+}
+
+/** A line of a change, as diff-math gives it. */
+type ChangeLine = CodeDiffResult['changes'][number]['removed'][number]
+
+/** One item of a Code diff, in the order it reads, and where a split puts it. */
+type CodeDiffItem =
+  | {
+      kind: 'line'
+      key: string
+      /** The text its colours come from, and its line there. */
+      from: 'before' | 'after'
+      line: number
+      text: string
+      mark?: 'added' | 'removed'
+      words?: ChangeLine['words']
+      /** Its number as the code reads with the decisions made so far; none for a line that reading leaves out. */
+      number?: number
+      /** Its number in before, which a split shows on before's side. */
+      beforeNumber?: number
+      /** Before that after hasn't reached yet. */
+      pending?: boolean
+      /** Only a split shows it: the other side's copy of a line both sides read. */
+      splitOnly?: boolean
+      spot?: SplitSpot
+    }
+  | { kind: 'fill'; key: string; spot: SplitSpot }
+  | {
+      kind: 'buttons'
+      key: string
+      change: CodeDiffResult['changes'][number]
+      spot?: SplitSpot
+    }
+
+/**
+ * A Code diff's items in the order they read: each kept line, each pending
+ * line, and each change's removed lines, then its added lines, then its
+ * buttons while it is open. Split, each item also has its spot, and each
+ * side reads as a whole file: before's on the start side and the code as
+ * decided so far on the end side, so a kept line and a decided change's
+ * lines show on both, the second side through a copy only the split shows.
+ * The buttons sit on a row above their change, on after's side, and the
+ * shorter side of a change is hatched down to the longer one, so the next
+ * kept line lines up across.
+ */
+function codeDiffItems(
+  diff: CodeDiffResult,
+  resolved: Resolved,
+  {
+    split,
+    buttons,
+    startLine = 1,
+  }: { split: boolean; buttons: boolean; startLine?: number },
+): CodeDiffItem[] {
+  const items: CodeDiffItem[] = []
+  const inBefore = (line: number) => startLine - 1 + line
+  let number = startLine - 1
+  let row = 1
+  const at = (side: SplitSpot['side'], top: number, span = 1) =>
+    split ? { row: top, side, span } : undefined
+  for (const entry of diff.rows) {
+    if (entry.kind === 'same') {
+      if (split) {
+        items.push({
+          kind: 'line',
+          key: `k${entry.before}`,
+          from: 'before',
+          line: entry.before,
+          text: entry.text,
+          beforeNumber: inBefore(entry.before),
+          splitOnly: true,
+          spot: at('before', row),
+        })
+      }
+      items.push({
+        kind: 'line',
+        key: `b${entry.before}`,
+        from: 'after',
+        line: entry.after,
+        text: entry.text,
+        number: ++number,
+        spot: at('after', row),
+      })
+      row++
+      continue
+    }
+    if (entry.kind === 'pending') {
+      items.push({
+        kind: 'line',
+        key: `b${entry.before}`,
+        from: 'before',
+        line: entry.before,
+        text: entry.text,
+        number: ++number,
+        beforeNumber: inBefore(entry.before),
+        pending: true,
+        spot: at('before', row),
+      })
+      row++
+      continue
+    }
+    const { change } = entry
+    const decided = resolved[change.id]
+    const open = decided === undefined
+    const top = row
+    if (open && buttons) row++
+    const restored: number[] = []
+    for (const [index, removed] of change.removed.entries()) {
+      // Accepted, it leaves the code as it reads now, and only before's side keeps it.
+      const kept = decided !== 'accepted'
+      if (!kept && !split) continue
+      const shown = decided === 'rejected' ? ++number : undefined
+      if (shown !== undefined) restored.push(shown)
+      items.push({
+        kind: 'line',
+        key: kept ? `b${removed.number}` : `x${removed.number}`,
+        from: 'before',
+        line: removed.number,
+        text: removed.text,
+        mark: open ? 'removed' : undefined,
+        words: removed.words,
+        number: shown,
+        beforeNumber: inBefore(removed.number),
+        splitOnly: !kept || undefined,
+        spot: at('before', row + index),
+      })
+    }
+    const beforeRows = split || decided !== 'accepted' ? change.removed.length : 0
+    let afterRows = 0
+    if (decided === 'rejected') {
+      // Rejected, the code as it reads now has before's lines back, which a split shows on after's side too.
+      if (split) {
+        change.removed.forEach((removed, index) =>
+          items.push({
+            kind: 'line',
+            key: `r${removed.number}`,
+            from: 'before',
+            line: removed.number,
+            text: removed.text,
+            number: restored[index],
+            splitOnly: true,
+            spot: at('after', row + index),
+          }),
+        )
+        afterRows = change.removed.length
+      }
+    } else {
+      for (const [index, added] of change.added.entries()) {
+        items.push({
+          kind: 'line',
+          key: `a${added.number}`,
+          from: 'after',
+          line: added.number,
+          text: added.text,
+          mark: open ? 'added' : undefined,
+          words: added.words,
+          number: ++number,
+          spot: at('after', row + index),
+        })
+      }
+      afterRows = change.added.length
+    }
+    if (split) {
+      const rows = Math.max(beforeRows, afterRows)
+      if (beforeRows < rows)
+        items.push({
+          kind: 'fill',
+          key: `fb${change.id}`,
+          spot: { row: row + beforeRows, side: 'before', span: rows - beforeRows },
+        })
+      if (afterRows < rows)
+        items.push({
+          kind: 'fill',
+          key: `fa${change.id}`,
+          spot: { row: row + afterRows, side: 'after', span: rows - afterRows },
+        })
+      row += rows
+    }
+    if (open && buttons)
+      items.push({
+        kind: 'buttons',
+        key: `c${change.id}`,
+        change,
+        spot: at('after', top),
+      })
+  }
+  return items
+}
+
+// Split once the diff is 50rem wide: two columns with a rule between, each line wrapping at its side's width with a hanging indent past its own, and before on the start side of the diff's own direction. A selection stays on the side it starts in.
+const codeDiffLinesVariants = cva('group/flow relative isolate grid w-max min-w-full', {
+  variants: {
+    layout: {
+      unified: '',
+      split:
+        "@min-[50rem]/diff:w-full @min-[50rem]/diff:grid-cols-2 @min-[50rem]/diff:[--code-wrap:pre-wrap] @min-[50rem]/diff:[--code-break:anywhere] @min-[50rem]/diff:[--code-hang:1] @min-[50rem]/diff:[direction:var(--diff-direction,ltr)] @min-[50rem]/diff:*:[direction:ltr] @min-[50rem]/diff:data-[selecting=before]:*:data-[diff-side=after]:select-none @min-[50rem]/diff:data-[selecting=after]:*:data-[diff-side=before]:select-none @min-[50rem]/diff:before:absolute @min-[50rem]/diff:before:inset-y-0 @min-[50rem]/diff:before:start-1/2 @min-[50rem]/diff:before:z-1 @min-[50rem]/diff:before:w-px @min-[50rem]/diff:before:bg-border @min-[50rem]/diff:before:content-[''] forced-colors:before:bg-[CanvasText]",
+    },
+  },
+  defaultVariants: { layout: 'unified' },
+})
+
+// An item placed on its side once split; a leaving copy (inert) sits where it was seen instead.
+const splitItemClassName =
+  '@min-[50rem]/diff:[&:not([inert])]:[grid-area:var(--diff-row)/var(--diff-column)/span_var(--diff-span)/span_1]'
+
+// A line fills its row, so its band runs as tall as the other side's line when that one wraps further.
+const splitLineClassName = '@min-[50rem]/diff:grid'
+
+// Buttons at the end of after's side, which is the left in right to left.
+const splitEndClassName = '@min-[50rem]/diff:[justify-content:var(--diff-end,flex-end)]'
+
+// What only the split shows (a kept line's before side, a change's fill) takes no room and no paint until then, so nothing mounts or fades in as the width crosses 50rem.
+const splitOnlyClassName =
+  'invisible absolute size-0 overflow-clip @min-[50rem]/diff:visible @min-[50rem]/diff:static @min-[50rem]/diff:size-auto @min-[50rem]/diff:overflow-visible'
+
+// The side a change doesn't reach: hatched, and decorative, so forced colours drop it.
+// A tile of soft-edged stripes, which Firefox draws as Chromium does; hard 1px stops in a repeating gradient it drew as stray lines.
+const splitFillClassName =
+  'bg-[linear-gradient(135deg,var(--border)_0_12%,transparent_12%_50%,var(--border)_50%_62%,transparent_62%)] bg-size-[0.5rem_0.5rem] forced-colors:bg-none'
+
+/** An item's spot as the CSS variables its placement reads. */
+function spotStyle(spot: SplitSpot | undefined): CSSProperties | undefined {
+  if (spot === undefined) return undefined
+  return {
+    '--diff-row': spot.row,
+    '--diff-column': spot.side === 'before' ? 1 : 2,
+    '--diff-span': spot.span,
+  } as CSSProperties
+}
+
 function CodeDiff({
   before,
   after,
@@ -745,11 +981,14 @@ function CodeDiff({
   resolved,
   defaultResolved,
   onResolvedChange,
+  layout = 'unified',
   className,
   ref,
   ...props
 }: DiffProps & {
   language: CodeLanguage
+  /** `split` shows before beside after once the diff is 50rem wide, and unified lines when narrower. */
+  layout?: 'unified' | 'split'
   /** A file name, such as `invoice.ts`. Without one, the header names the language. */
   title?: string
   lineNumbers?: boolean
@@ -825,93 +1064,57 @@ function CodeDiff({
       className: cn(
         codeCardClassName,
         '@container/diff',
+        // The split's direction, read here: the scroller inside is always left to right.
+        layout === 'split' && 'rtl:[--diff-direction:rtl] rtl:[--diff-end:flex-start]',
         reviewFocusClassName,
         className,
       ),
       children: ({ resolved, readOnly }: { resolved: Resolved; readOnly: boolean }) => {
         const names = namesOf(resolved)
         const open = ids.filter((id) => resolved[id] === undefined)
-        let number = startLine - 1
-        const lines: ReactNode[] = []
-        const line = (
-          key: string,
-          text: string,
-          tokens: Parameters<typeof CodeLine>[0]['tokens'] | undefined,
-          options: {
-            mark?: 'added' | 'removed'
-            words?: Parameters<typeof CodeLine>[0]['words']
-            counted: boolean
-            pending?: boolean
-          },
-        ) => {
-          if (options.counted) number++
-          lines.push(
-            <div
-              key={key}
-              data-diff-row=''
-              data-diff-key={key}
-              data-flow-held={complete ? undefined : ''}
-              data-pending={options.pending ? '' : undefined}
-              className={flowItemClassName}
-            >
-              <CodeLine
-                number={options.counted ? number : undefined}
-                mark={options.mark}
-                tokens={
-                  (options.pending ? undefined : tokens) ??
-                  (text ? [{ content: text }] : [])
-                }
-                words={options.words}
-                lineNumbers={lineNumbers}
-                signs
-                className={cn(lineFadeClassName, options.pending && pendingLineClassName)}
-              />
-            </div>,
-          )
-        }
-        for (const row of diff.rows) {
-          if (row.kind === 'same') {
-            line(`b${row.before}`, row.text, afterTokens[row.after - 1], {
-              counted: true,
-            })
-            continue
-          }
-          if (row.kind === 'pending') {
-            line(`b${row.before}`, row.text, undefined, {
-              counted: true,
-              pending: true,
-            })
-            continue
-          }
-          const { change } = row
-          const decided = resolved[change.id]
-          if (decided !== 'accepted') {
-            for (const removed of change.removed) {
-              line(`b${removed.number}`, removed.text, beforeTokens[removed.number - 1], {
-                mark: decided === undefined ? 'removed' : undefined,
-                words: removed.words,
-                counted: decided === 'rejected',
-              })
-            }
-          }
-          if (decided !== 'rejected') {
-            for (const added of change.added) {
-              line(`a${added.number}`, added.text, afterTokens[added.number - 1], {
-                mark: decided === undefined ? 'added' : undefined,
-                words: added.words,
-                counted: true,
-              })
-            }
-          }
-          if (decided === undefined && !readOnly) {
-            // Under the change, in a row of its own, so the buttons never cover the code they decide.
-            lines.push(
+        const split = layout === 'split'
+        const placed = (spot: SplitSpot | undefined) => ({
+          'data-diff-side': spot?.side,
+          style: spotStyle(spot),
+        })
+        const lines = codeDiffItems(diff, resolved, {
+          split,
+          buttons: !readOnly,
+          startLine,
+        }).map((item) => {
+          if (item.kind === 'fill') {
+            return (
               <div
-                key={`c${change.id}`}
+                key={item.key}
+                aria-hidden
                 data-diff-row=''
-                data-diff-key={`c${change.id}`}
+                data-diff-key={item.key}
                 data-flow-held={complete ? undefined : ''}
-                className={cn(flowItemClassName, 'flex justify-end')}
+                {...placed(item.spot)}
+                className={cn(
+                  flowItemClassName,
+                  splitItemClassName,
+                  splitOnlyClassName,
+                  splitFillClassName,
+                )}
+              />
+            )
+          }
+          if (item.kind === 'buttons') {
+            const { change } = item
+            return (
+              // Unified, under the change in a row of its own, so the buttons never cover the code they decide; split, on a row above it, on after's side.
+              <div
+                key={item.key}
+                data-diff-row=''
+                data-diff-key={item.key}
+                data-flow-held={complete ? undefined : ''}
+                {...placed(item.spot)}
+                className={cn(
+                  flowItemClassName,
+                  'flex justify-end',
+                  split && [splitItemClassName, splitEndClassName],
+                )}
               >
                 <div className='sticky end-0 flex gap-0.5 px-1.5 py-1 font-sans'>
                   <ChangeButtons
@@ -925,10 +1128,57 @@ function CodeDiff({
                     }
                   />
                 </div>
-              </div>,
+              </div>
             )
           }
-        }
+          const tokens = item.pending
+            ? undefined
+            : (item.from === 'before' ? beforeTokens : afterTokens)[item.line - 1]
+          // A line both layouts show whose number differs between them: as the code reads now, and in before once split.
+          const both =
+            split &&
+            !item.splitOnly &&
+            item.beforeNumber !== undefined &&
+            item.beforeNumber !== item.number
+          return (
+            <div
+              key={item.key}
+              data-diff-row=''
+              data-diff-key={item.key}
+              data-flow-held={complete ? undefined : ''}
+              data-pending={item.pending ? '' : undefined}
+              aria-hidden={item.splitOnly || undefined}
+              {...placed(item.spot)}
+              className={cn(
+                flowItemClassName,
+                split && [splitItemClassName, splitLineClassName],
+                item.splitOnly && splitOnlyClassName,
+              )}
+            >
+              <CodeLine
+                number={item.splitOnly ? undefined : item.number}
+                gutter={
+                  item.splitOnly ? (
+                    (item.beforeNumber ?? item.number)
+                  ) : both ? (
+                    <>
+                      <span className='@min-[50rem]/diff:hidden'>{item.number}</span>
+                      <span className='hidden @min-[50rem]/diff:inline'>
+                        {item.beforeNumber}
+                      </span>
+                    </>
+                  ) : undefined
+                }
+                mark={item.mark}
+                tokens={tokens ?? (item.text ? [{ content: item.text }] : [])}
+                words={item.words}
+                lineNumbers={lineNumbers}
+                signs
+                className={cn(lineFadeClassName, item.pending && pendingLineClassName)}
+              />
+            </div>
+          )
+        })
         return (
           <>
             <CodeDiffHeader
@@ -962,12 +1212,28 @@ function CodeDiff({
                 <div
                   ref={frame}
                   data-arriving={complete ? undefined : ''}
-                  className={cn(frameClassName, 'w-max min-w-full')}
+                  className={cn(
+                    frameClassName,
+                    'w-max min-w-full',
+                    layout === 'split' && '@min-[50rem]/diff:w-full',
+                  )}
                 >
                   <code
                     ref={rowRef}
                     data-slot='code-lines'
-                    className='group/flow relative isolate grid w-max min-w-full'
+                    className={codeDiffLinesVariants({ layout })}
+                    onPointerDown={
+                      layout === 'split'
+                        ? (event) => {
+                            // The side a selection starts in, so it never takes in the other's lines.
+                            const side = (event.target as Element)
+                              .closest('[data-diff-side]')
+                              ?.getAttribute('data-diff-side')
+                            if (side) event.currentTarget.dataset.selecting = side
+                            else delete event.currentTarget.dataset.selecting
+                          }
+                        : undefined
+                    }
                     style={
                       {
                         '--code-gutter': gutterWidth(
@@ -1883,9 +2149,11 @@ export {
   TextDiffText,
   useTextDiff,
 }
-export { codeChangeNames }
+export { codeChangeNames, codeDiffItems }
 export type {
   DiffProps,
+  CodeDiffItem,
+  SplitSpot,
   TextDiffDecide,
   TextDiffFootProps,
   TextDiffProps,
