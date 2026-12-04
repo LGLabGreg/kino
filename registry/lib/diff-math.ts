@@ -586,8 +586,8 @@ function joinRange(pieces: readonly Piece[], lo: number, hi: number): Piece[] {
       }
     }
   }
-  const bLo = placeIn(pieces, lo, 'last')
-  const bHi = placeIn(pieces, hi, 'first')
+  const bLo = placeIn(pieces, lo, 'first')
+  const bHi = placeIn(pieces, hi, 'last')
   const head: Piece[] = []
   const tail: Piece[] = []
   for (const piece of pieces) {
