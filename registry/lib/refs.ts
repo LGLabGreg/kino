@@ -70,3 +70,8 @@ export function markMounted(node: HTMLElement | null) {
 export function commitStyles(el: Element) {
   return getComputedStyle(el).transitionProperty
 }
+
+/** Whether a picture has loaded and can be drawn, as one from the cache already has when it mounts. */
+export function imageLoaded(image: HTMLImageElement) {
+  return image.complete && image.naturalWidth > 0
+}

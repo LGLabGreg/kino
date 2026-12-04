@@ -16,6 +16,14 @@ export const placeholderFillClassName =
 export const placeholderInkClassName =
   'text-foreground/8 dark:text-foreground/12 forced-colors:text-[GrayText]!'
 
+/**
+ * A still frame, half the fill's tint, for a picture not asked for yet or one
+ * that won't come, such as a failed one. Outlined in GrayText in forced
+ * colours, where a tint this faint is gone.
+ */
+export const placeholderFrameClassName =
+  'bg-foreground/4 dark:bg-foreground/6 forced-colors:outline forced-colors:-outline-offset-1 forced-colors:outline-[GrayText]'
+
 /** The slow breath. */
 export const placeholderBreatheClassName =
   'animate-[pulse_calc(var(--motion-layout-duration)*6)_ease-in-out_infinite]'
