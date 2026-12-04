@@ -1138,7 +1138,7 @@ function followOutside(
 
 /**
  * Moves the item a pointer drags in `root` to where the others are laid
- * out, not where they are drawn. ui-sdk 0.1.0-beta.23 finds the place from
+ * out, not where they are drawn. ui-sdk 0.1.0-beta.24 finds the place from
  * each item's box as drawn, so a neighbour still gliding to its new place,
  * as one that wraps to the next row of a grid does, passes back under the
  * pointer and sends the item back, and the two swing to and fro; it takes
