@@ -39,12 +39,14 @@ import { cn } from '@/lib/utils'
 /*
  * A carousel of slides, moved by a drag, Previous and Next, the indicators
  * and the arrow keys. The track is ui-sdk's Carousel: a row that scrolls
- * natively under a window, a page at a time. The deck stacks the slides as
- * cards and throws the top one off, on the deck primitive. Both take the
- * same props and parts, and page from 1.
+ * natively under a window, a page at a time. The reel is the same row with
+ * one slide to a page, centred, each as wide as what it holds, and the ones
+ * either side dimmed. The deck stacks the slides as cards and throws the top
+ * one off, on the deck primitive. All three take the same props and parts,
+ * and page from 1.
  */
 
-type CarouselVariant = 'track' | 'deck'
+type CarouselVariant = 'track' | 'reel' | 'deck'
 
 interface CarouselContextValue {
   variant: CarouselVariant
@@ -87,7 +89,7 @@ type CarouselProps = Omit<
   onPageChange?: (page: number, details: ChangeDetails<CarouselPageChangeReason>) => void
   /** Whether the last page goes on to the first. The deck always does. */
   loop?: boolean
-  /** `track` scrolls a row along; `deck` stacks the slides as cards. */
+  /** `track` scrolls a row along; `reel` centres one slide at a time between its dimmed neighbours; `deck` stacks the slides as cards. */
   variant?: CarouselVariant
 }
 
@@ -134,13 +136,16 @@ function Carousel({
   }
   return (
     <CarouselPrimitive
-      data-variant='track'
+      data-variant={variant}
       page={page}
       defaultPage={defaultPage}
       onPageChange={onPageChange}
       loop={loop}
-      // A page is as many slides as show, so Next moves a whole view.
-      slidesPerPage='auto'
+      // A track's page is as many slides as show, so Next moves a whole view;
+      // a reel's is one slide, centred, with its neighbours peeking in.
+      {...(variant === 'reel'
+        ? { slidesPerPage: 1, align: 'center' as const }
+        : { slidesPerPage: 'auto' as const })}
       className={rootClassName}
       {...props}
     >
@@ -181,10 +186,11 @@ function CarouselScope({
  * arrow keys reach it: ui-sdk's on the track, the deck's own on the deck. Its
  * outline sits outside, since the slides would cover one inside. The track
  * scrolls, which clips what it holds: room above and below keeps a slide's
- * shadow and focus ring whole.
+ * shadow and focus ring whole. Full width, since Firefox carries a max height
+ * through an aspect ratio into a stretched width and pins it to the start.
  */
 const viewportClassName =
-  'group/carousel-viewport -my-1 scrollbar-none rounded-(--surface-radius) py-1 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring/50 data-dragging:select-none'
+  'group/carousel-viewport -my-1 w-full scrollbar-none rounded-(--surface-radius) py-1 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring/50 data-dragging:select-none'
 
 function CarouselViewport({ className, ...props }: CarouselPartProps<'div'>) {
   const { variant } = useCarousel()
@@ -192,7 +198,11 @@ function CarouselViewport({ className, ...props }: CarouselPartProps<'div'>) {
     return <DeckViewport className={cn(viewportClassName, className)} {...props} />
   }
   return (
-    <CarouselViewportPrimitive className={cn(viewportClassName, className)} {...props} />
+    <CarouselViewportPrimitive
+      // A reel's slides measure their widest against it.
+      className={cn(viewportClassName, variant === 'reel' && '@container', className)}
+      {...props}
+    />
   )
 }
 
@@ -229,6 +239,13 @@ function CarouselContent({ className, children, ...props }: CarouselPartProps<'d
       </DeckContent>
     )
   }
+  if (variant === 'reel') {
+    return (
+      <ReelContent className={className} {...props}>
+        {children}
+      </ReelContent>
+    )
+  }
   return (
     <CarouselContentPrimitive className={className} {...props}>
       {children}
@@ -239,6 +256,7 @@ function CarouselContent({ className, children, ...props }: CarouselPartProps<'d
 function CarouselItem({ className, ...props }: CarouselPartProps<'div'>) {
   const { variant } = useCarousel()
   if (variant === 'deck') return <DeckItem className={className} {...props} />
+  if (variant === 'reel') return <ReelItem className={className} {...props} />
   return (
     <CarouselItemPrimitive className={cn('min-w-0 basis-full', className)} {...props} />
   )
@@ -465,6 +483,42 @@ function IndicatorPill({
     >
       <span className='h-1.5 w-4 rounded-full bg-foreground forced-colors:bg-[Highlight]' />
     </span>
+  )
+}
+
+/** A reel's row, padded half the viewport at each end so the first and last slides centre too; each slide learns its place, so the one in view shows from the first paint. */
+function ReelContent({ className, children, ...props }: CarouselPartProps<'div'>) {
+  const slides = Children.toArray(children)
+  return (
+    <CarouselContentPrimitive
+      className={cn(
+        'h-full w-max min-w-full gap-(--surface-gap) ps-[50%] pe-[50%]',
+        className,
+      )}
+      {...props}
+    >
+      {slides.map((child, index) => (
+        <ItemIndexProvider key={keyOf(child, index)} index={index} count={slides.length}>
+          {child}
+        </ItemIndexProvider>
+      ))}
+    </CarouselContentPrimitive>
+  )
+}
+
+/** A reel's slide: as wide as what it holds, never wider than the viewport. The one in view is lit, the rest wait dimmed and brighten under a pointer, since a press takes the reel to them. */
+function ReelItem({ className, ...props }: CarouselPartProps<'div'>) {
+  const { page } = useCarousel()
+  const { index } = use(ItemIndexContext)
+  return (
+    <CarouselItemPrimitive
+      data-current={index === page - 1 ? '' : undefined}
+      className={cn(
+        'h-full w-fit max-w-[100cqw] min-w-0 basis-auto opacity-40 transition-opacity duration-(--motion-layout-duration) ease-(--motion-layout-fade-easing) pointer-fine:hover:opacity-60 data-current:opacity-100',
+        className,
+      )}
+      {...props}
+    />
   )
 }
 
