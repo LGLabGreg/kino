@@ -25,6 +25,12 @@
  * a Swap's box closing as what it held leaves, marks itself
  * `data-own-move` while it moves: its item being put back in the row keeps
  * that move rather than landing it at once.
+ *
+ * Items may sit one level down, in a child of the row marked
+ * `data-flow-group`, such as a Text diff's run of one direction: a copy goes
+ * back into its group, or into the row once the group has gone, and with a
+ * `key`, an item mounted again in another group under the same key is the
+ * same item, so it moves rather than leaving and arriving.
  */
 
 import { translateOf } from '@/registry/lib/highlight'
@@ -52,14 +58,37 @@ export interface Spot {
   y: number
 }
 
-/** A spot, with what a copy of the item needs once it is gone: its size, and its place in the row and the row's in its parent. */
+/** A spot, with what a copy of the item needs once it is gone: its size, its direction, and its place in the row and the row's in its parent. */
 interface Placed extends Spot {
   left: number
   top: number
   width: number
   height: number
+  direction: string
+  /** `x` from the other edge, for an item that changed direction since. */
+  across: number
   rowLeft: number
   rowTop: number
+}
+
+/**
+ * How an item that moved to another line goes there: `glide` carries it
+ * across, and `fade` fades it out where it was and in where it now is, so
+ * words in running prose never cross the lines between.
+ */
+export type FlowAcross = 'glide' | 'fade'
+
+/**
+ * Whether an item that moved by `start`, `height` px tall, glides there or
+ * fades: with `across: 'fade'`, one whose top moved more than half its
+ * height has changed line and fades; one that stays on its line glides.
+ */
+export function flowMoveOf(
+  start: readonly [number, number],
+  height: number,
+  across: FlowAcross,
+): FlowAcross {
+  return across === 'fade' && Math.abs(start[1]) > height / 2 ? 'fade' : 'glide'
 }
 
 /** An element, HTML or SVG, whose inline style can be set. */
@@ -212,11 +241,12 @@ function borderBoxOf(item: HTMLElement, style: CSSStyleDeclaration): [number, nu
 
 /**
  * The item's spot, from its centre and its layout size, so a scale on its
- * way in or out doesn't move it. `x` runs from the start edge, so an item
- * whose end moves (an input that fills the rest of a line) keeps its place
- * in right to left as it does in left to right.
+ * way in or out doesn't move it. `x` runs from the item's own start edge,
+ * so an item whose end moves (an input that fills the rest of a line, a word
+ * of a run in the other direction whose width changes) keeps its place in
+ * right to left as it does in left to right.
  */
-function spotOf(item: HTMLElement, row: HTMLElement, box: DOMRect, rtl: boolean): Placed {
+function spotOf(item: HTMLElement, row: HTMLElement, box: DOMRect): Placed {
   const itemBox = item.getBoundingClientRect()
   const style = getComputedStyle(item)
   const [width, height] = borderBoxOf(item, style)
@@ -224,14 +254,18 @@ function spotOf(item: HTMLElement, row: HTMLElement, box: DOMRect, rtl: boolean)
   const left = (itemBox.left + itemBox.right) / 2 - x - box.left - width / 2
   const top = (itemBox.top + itemBox.bottom) / 2 - y - box.top - height / 2
   const parentWidth = row.offsetParent?.clientWidth ?? box.width
-  const start = rtl ? parentWidth - row.offsetLeft - row.offsetWidth : row.offsetLeft
+  const fromLeft = row.offsetLeft + left
+  const fromRight = parentWidth - row.offsetLeft - left - width
+  const rtl = style.direction === 'rtl'
   return {
-    x: start + (rtl ? row.offsetWidth - left - width : left),
+    x: rtl ? fromRight : fromLeft,
+    across: rtl ? fromLeft : fromRight,
     y: row.offsetTop + top,
     left,
     top,
     width,
     height,
+    direction: style.direction,
     rowLeft: row.offsetLeft,
     rowTop: row.offsetTop,
   }
@@ -253,9 +287,12 @@ function atPath(root: Element, path: readonly number[]): Element | undefined {
 }
 
 /** The CSS transitions `item` and everything in it are running, as they stand now. */
-function runningOn(item: HTMLElement): Running[] {
+function runningOn(
+  item: HTMLElement,
+  transitions: readonly CSSTransition[] = runningTransitions(item, { subtree: true }),
+): Running[] {
   const read = performance.now()
-  return runningTransitions(item, { subtree: true }).flatMap((transition) => {
+  return transitions.flatMap((transition) => {
     const effect = transition.effect as KeyframeEffect | null
     // One on a pseudo-element can't be put on an inline style.
     if (!effect?.target || effect.pseudoElement) return []
@@ -404,15 +441,17 @@ export function leaveAsCopies(leaving: readonly Leaving[]): HTMLElement[] {
 }
 
 /**
- * What a copy of an item needs to fade where it was, back in `row` before
- * `next`, then go. Everything it reads from the row is read now, before any
- * copy goes in, so copies made together lay the row out once.
+ * What a copy of an item needs to fade where it was, back in `parent` (the
+ * row, or its group) before `next`, then go. Everything it reads from the
+ * row is read now, before any copy goes in, so copies made together lay the
+ * row out once.
  */
 function leaving(
   item: HTMLElement,
   spot: Placed,
   running: readonly Running[],
   row: HTMLElement,
+  parent: HTMLElement,
   next: Node | null,
 ): Leaving {
   const table = row.closest('table')
@@ -422,9 +461,11 @@ function leaving(
     table && item instanceof HTMLTableRowElement ? columnWidths(table) : null
   return {
     item,
-    parent: row,
+    parent,
     next,
     style: {
+      // Its run's direction, which it no longer sits in once that has gone.
+      direction: spot.direction,
       // Where it was seen, though the row may have moved since.
       left: `${spot.left + spot.rowLeft - row.offsetLeft}px`,
       top: `${spot.top + spot.rowTop - row.offsetTop}px`,
@@ -460,7 +501,7 @@ function leaving(
 }
 
 /**
- * Follows `row`'s direct children that match `items`: each one that moves,
+ * Follows `row`'s direct children that match `items`, and its groups' (above): each one that moves,
  * because another came or went or because it changed size, glides there
  * from where it was seen, and each one removed leaves as a copy where it
  * was. `row` must be positioned and isolated (`relative isolate`). An item is marked `data-flowing` while it glides. Returns a
@@ -473,6 +514,7 @@ export function followFlow(
     resized,
     holding,
     key,
+    across = 'glide',
   }: {
     /**
      * The attribute that says which thing an item is, such as
@@ -490,22 +532,51 @@ export function followFlow(
      * that centres it doesn't move the row while it is measured.
      */
     holding?: () => (() => void) | undefined
+    /** How an item that changed line goes there: see `flowMoveOf`. */
+    across?: FlowAcross
   } = {},
 ): () => void {
+  const own = `:is(${items}):not([data-leaving])`
   const matching = () =>
-    row.querySelectorAll<HTMLElement>(`:scope > :is(${items}):not([data-leaving])`)
-  const rtl = () => getComputedStyle(row).direction === 'rtl'
+    row.querySelectorAll<HTMLElement>(
+      `:scope > ${own}, :scope > [data-flow-group] > ${own}`,
+    )
+  const isGroup = (node: Node): node is HTMLElement =>
+    node instanceof HTMLElement && node.hasAttribute('data-flow-group')
+  // The items a node taken out or put in brings: itself, or a group's.
+  const itemsIn = (node: Node): HTMLElement[] =>
+    isGroup(node)
+      ? [...node.querySelectorAll<HTMLElement>(`:scope > ${own}`)]
+      : node instanceof HTMLElement
+        ? [node]
+        : []
+  // The copy of `item` still leaving, found by its key.
+  const copyOf = (item: HTMLElement) => {
+    const id = key ? item.getAttribute(key) : null
+    if (!key || id === null) return null
+    const copy = `[data-leaving][${key}="${CSS.escape(id)}"]`
+    return row.querySelector<HTMLElement>(
+      `:scope > ${copy}, :scope > [data-flow-group] > ${copy}`,
+    )
+  }
   let seen = new Map<Element, { spot: Placed; running: Running[] }>()
   // The inline `position` and `z-index` each item lifted over the others had.
   const lifted = new Map<HTMLElement, { position: string; zIndex: string }>()
   const measure = () => {
     const box = row.getBoundingClientRect()
-    const right = rtl()
+    const all = matching()
+    // Every item's transitions in one read, not one read each: a whole rewrite has hundreds of words.
+    const mine = new Map<Element, CSSTransition[]>([...all].map((item) => [item, []]))
+    for (const transition of runningTransitions(row, { subtree: true })) {
+      let at = (transition.effect as KeyframeEffect | null)?.target ?? null
+      while (at && at !== row && !mine.has(at)) at = at.parentElement
+      if (at && at !== row) mine.get(at)!.push(transition)
+    }
     seen = new Map()
-    for (const item of matching()) {
+    for (const item of all) {
       seen.set(item, {
-        spot: spotOf(item, row, box, right),
-        running: runningOn(item),
+        spot: spotOf(item, row, box),
+        running: runningOn(item, mine.get(item)),
       })
     }
   }
@@ -514,18 +585,54 @@ export function followFlow(
   const glide = (over: ReadonlySet<Element> = new Set()) => {
     const held = holding?.()
     const box = row.getBoundingClientRect()
-    const right = rtl()
     const starts: [HTMLElement, readonly [number, number]][] = []
+    const fades: [HTMLElement, { spot: Placed; running: Running[] }][] = []
     for (const item of matching()) {
       const was = seen.get(item)
       if (!was || item.hasAttribute('data-flow-held')) continue
       const [x, y] = translateOf(getComputedStyle(item).translate)
-      const start = flowStart(
-        was.spot,
-        [right ? -x : x, y],
-        spotOf(item, row, box, right),
+      const now = spotOf(item, row, box)
+      const right = now.direction === 'rtl'
+      const from =
+        was.spot.direction === now.direction
+          ? was.spot
+          : { ...was.spot, x: was.spot.across }
+      const start = flowStart(from, [right ? -x : x, y], now)
+      if (!start) continue
+      if (flowMoveOf(start, now.height, across) === 'fade') fades.push([item, was])
+      else starts.push([item, right ? [-start[0], start[1]] : start])
+    }
+    if (fades.length > 0) {
+      // One fading back to where its copy still fades out, as on an undo,
+      // turns back from that copy rather than fading in from nothing.
+      const back = new Map<HTMLElement, HTMLElement>()
+      for (const [item] of fades) {
+        const copy = copyOf(item)
+        if (!copy) continue
+        const box = item.getBoundingClientRect()
+        const at = copy.getBoundingClientRect()
+        if (
+          Math.abs(box.top - at.top) < box.height / 2 &&
+          Math.abs(box.left - at.left) < box.width
+        )
+          back.set(item, copy)
+      }
+      // Out where it was seen, as a copy, and in where it now is, from no glide of before.
+      leaveAsCopies(
+        fades.map(([item, was]) =>
+          leaving(item, was.spot, was.running, row, item.parentElement ?? row, item),
+        ),
       )
-      if (start) starts.push([item, right ? [-start[0], start[1]] : start])
+      const faded = fades.map(([item]) => item)
+      for (const item of faded)
+        for (const transition of runningTransitions(item, { property: 'translate' }))
+          transition.cancel()
+      for (const [item, copy] of back) returnFromCopy(item, copy)
+      const fresh = faded.filter((item) => !back.has(item))
+      withoutTransition(fresh, () => {
+        for (const item of fresh) item.style.opacity = '0'
+      })
+      for (const item of fresh) item.style.removeProperty('opacity')
     }
     for (const [item, [x, y]] of starts) {
       item.dataset.flow = 'start'
@@ -625,7 +732,7 @@ export function followFlow(
   // marks this code puts on its items as they glide.
   let changedInside = false
   let changeCount = 0
-  const own = new Set([
+  const ownAttributes = new Set([
     'style',
     'data-flow',
     'data-flowing',
@@ -635,7 +742,8 @@ export function followFlow(
   const changes = new MutationObserver((records) => {
     if (
       records.some(
-        (record) => record.type !== 'attributes' || !own.has(record.attributeName ?? ''),
+        (record) =>
+          record.type !== 'attributes' || !ownAttributes.has(record.attributeName ?? ''),
       )
     ) {
       // Only for the frame it lands in: a resize it causes reaches the
@@ -650,7 +758,39 @@ export function followFlow(
     }
   })
 
-  const mutations = new MutationObserver((records) => {
+  const mutations = new MutationObserver((all) => {
+    // Only the row's own children and its groups': what changes inside an item is the item's.
+    const records = all.filter(
+      (record) =>
+        record.target === row ||
+        (record.target.parentNode === row && isGroup(record.target)),
+    )
+    if (records.length === 0) return
+    // An item mounted again under the same key, such as a word whose run of
+    // one direction merged into the one before it, is the item it replaces.
+    const replaced = new Map<HTMLElement, { spot: Placed; running: Running[] }>()
+    const taken = new Set<Element>()
+    if (key) {
+      const goneByKey = new Map<string, Element>()
+      for (const record of records)
+        for (const node of record.removedNodes)
+          for (const item of itemsIn(node)) {
+            const id = item.getAttribute(key)
+            if (id !== null && seen.has(item) && !row.contains(item))
+              goneByKey.set(id, item)
+          }
+      for (const record of records)
+        for (const node of record.addedNodes)
+          for (const item of itemsIn(node)) {
+            const id = item.getAttribute(key)
+            const was = id === null ? undefined : goneByKey.get(id)
+            if (was === undefined || seen.has(item) || item.hasAttribute('data-leaving'))
+              continue
+            replaced.set(item, seen.get(was)!)
+            taken.add(was)
+            goneByKey.delete(id!)
+          }
+    }
     // A copy that has finished leaving sits out of the flow, so going moves
     // nothing. What was seen may be stale by then, as when the frame around
     // the row moved it while it followed the row's height, and gliding from
@@ -679,15 +819,16 @@ export function followFlow(
       )
     }
     for (const record of records) {
-      for (const node of record.addedNodes) {
-        const was = node instanceof HTMLElement ? seen.get(node) : undefined
+      for (const node of [...record.addedNodes].flatMap(itemsIn)) {
+        const was = seen.get(node) ?? replaced.get(node)
+        if (was) seen.set(node, was)
         // One moved to another place (a list that reorders) is put back as it
         // was: put in again, it would play its entrance's starting style, and
         // taken out, it lost the glide it was on, so it takes up where that
         // had got to.
         // A held one keeps its other transitions, such as a lift, but its
         // `translate` is its holder's.
-        if (node instanceof HTMLElement && was) {
+        if (was) {
           // A part on a move of its own keeps it, and what it ran before.
           const owning = [
             ...(node.matches('[data-own-move]') ? [node] : []),
@@ -708,34 +849,29 @@ export function followFlow(
             ...node.querySelectorAll<HTMLElement | SVGElement>('*'),
           ].filter((part) => !owning.includes(part))
           withoutTransition(parts, () => moved.push(...takeOver(node, running)))
-        } else if (
-          node instanceof HTMLElement &&
-          key &&
-          !node.hasAttribute('data-leaving')
-        ) {
+        } else if (!node.hasAttribute('data-leaving')) {
           // Not a copy this code just put in for one that left.
-          const id = node.getAttribute(key)
-          const copy =
-            id === null
-              ? null
-              : row.querySelector<HTMLElement>(
-                  `:scope > [data-leaving][${key}="${CSS.escape(id)}"]`,
-                )
+          const copy = copyOf(node)
           if (copy) returnFromCopy(node, copy)
         }
       }
+      // A group taken out takes its items with it: their copies go into the row where it was.
+      const target = record.target as HTMLElement
+      const into = row.contains(target) ? target : row
+      const next = record.nextSibling?.parentNode === into ? record.nextSibling : null
       for (const node of record.removedNodes) {
-        const was = seen.get(node as Element)
-        // One moved to another place in the row (a list that reorders) is still there.
-        if (!(node instanceof HTMLElement) || !was || node.parentNode === row) continue
-        resizes.unobserve(node)
-        if (node.hasAttribute('data-flow-away')) continue
-        // A copy no one could see isn't made: many rows going at once, such
-        // as a long list cut back to a few, would each be styled and laid
-        // out for nothing.
-        if (!inView(was.spot)) continue
-        const next = record.nextSibling?.parentNode === row ? record.nextSibling : null
-        gone.push(leaving(node, was.spot, was.running, row, next))
+        for (const item of itemsIn(node)) {
+          const was = seen.get(item)
+          // One moved to another place in the row (a list that reorders) is still there.
+          if (!was || row.contains(item) || taken.has(item)) continue
+          resizes.unobserve(item)
+          if (item.hasAttribute('data-flow-away')) continue
+          // A copy no one could see isn't made: many rows going at once, such
+          // as a long list cut back to a few, would each be styled and laid
+          // out for nothing.
+          if (!inView(was.spot)) continue
+          gone.push(leaving(item, was.spot, was.running, row, into, next))
+        }
       }
     }
     if (gone.length > 0) leaveAsCopies(gone)
@@ -756,13 +892,13 @@ export function followFlow(
     readFrame = 0
     for (const item of startedIn) {
       const was = seen.get(item)
-      if (was && item.parentElement === row) was.running = runningOn(item)
+      if (was && item.isConnected) was.running = runningOn(item)
     }
     startedIn.clear()
   }
   const started = (event: Event) => {
     let item = event.target instanceof Element ? event.target : null
-    while (item && item.parentElement !== row) item = item.parentElement
+    while (item && item !== row && !seen.has(item)) item = item.parentElement
     if (!(item instanceof HTMLElement) || !seen.has(item)) return
     startedIn.add(item)
     // Animation frame callbacks run after the frame's transition events, in the same frame.
@@ -772,7 +908,7 @@ export function followFlow(
   for (const element of around) resizes.observe(element)
   for (const item of matching()) resizes.observe(item)
   measure()
-  mutations.observe(row, { childList: true })
+  mutations.observe(row, { childList: true, subtree: true })
   changes.observe(row, {
     subtree: true,
     childList: true,
@@ -808,6 +944,7 @@ export function useFlow<Frame extends HTMLElement, Row extends HTMLElement>(
   items: string,
   /** The attribute that says which thing an item is: see `followFlow`. */
   key?: string,
+  { across }: Pick<Parameters<typeof followFlow>[2] & {}, 'across'> = {},
 ) {
   const frame = useRef<Frame>(null)
   const row = useRef<Row>(null)
@@ -829,6 +966,7 @@ export function useFlow<Frame extends HTMLElement, Row extends HTMLElement>(
     sizes.observe(frameNode)
     const stopFlow = followFlow(rowNode, items, {
       key,
+      across,
       resized: (next) => {
         jumps = next
       },
@@ -886,7 +1024,7 @@ export function useFlow<Frame extends HTMLElement, Row extends HTMLElement>(
       stopFlow()
       sizes.disconnect()
     }
-  }, [items, key])
+  }, [items, key, across])
   return { frame, row }
 }
 

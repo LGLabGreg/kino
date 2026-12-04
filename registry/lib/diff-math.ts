@@ -538,7 +538,9 @@ let sentenceSegmenter: Intl.Segmenter | null = null
 
 /** Each sentence of `text` as the range of its tokens, from `Intl.Segmenter`, by where each token starts. */
 function sentencesOf(text: string, starts: readonly number[]) {
-  sentenceSegmenter ??= new Intl.Segmenter(undefined, { granularity: 'sentence' })
+  sentenceSegmenter ??= new Intl.Segmenter(undefined, {
+    granularity: 'sentence',
+  })
   const ranges: { lo: number; hi: number }[] = []
   let token = 0
   for (const { index, segment } of sentenceSegmenter.segment(text)) {
@@ -594,7 +596,12 @@ function joinRange(pieces: readonly Piece[], lo: number, hi: number): Piece[] {
       if (piece.a < lo) head.push({ ...piece, length: Math.min(end, lo) - piece.a })
       const from = Math.max(piece.a, hi)
       if (from < end)
-        tail.push({ ...piece, a: from, b: piece.b + from - piece.a, length: end - from })
+        tail.push({
+          ...piece,
+          a: from,
+          b: piece.b + from - piece.a,
+          length: end - from,
+        })
     } else if (piece.a + piece.removed <= lo && piece.b + piece.added <= bLo)
       head.push(piece)
     else if (piece.a >= hi && piece.b >= bHi) tail.push(piece)
@@ -753,7 +760,59 @@ function resolveText(diff: TextDiff, resolved: Resolved, rest: Resolution): stri
     .join('')
 }
 
-export { diffCode, diffText, diffTokens, resolveCode, resolveText, wordsOf }
+/** A run of pieces that read in one direction: `start` to `end`, not including `end`. */
+interface DirectionRun {
+  /** Undefined when nothing in it has a letter that sets a direction, such as a row of numbers. */
+  dir: 'ltr' | 'rtl' | undefined
+  start: number
+  end: number
+}
+
+// Letters of the scripts written right to left.
+const rightToLeft =
+  /[\p{Script=Hebrew}\p{Script=Arabic}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}\p{Script=Samaritan}\p{Script=Mandaic}\p{Script=Adlam}\p{Script=Hanifi_Rohingya}]/u
+
+/** The direction of a piece's first letter, or undefined when it has none. */
+function directionOf(piece: string): 'ltr' | 'rtl' | undefined {
+  const letter = /\p{L}/u.exec(piece)
+  return letter === null ? undefined : rightToLeft.test(letter[0]) ? 'rtl' : 'ltr'
+}
+
+/**
+ * Prose's pieces (words, marks, white space, and '' for something set among
+ * them with no text) grouped into runs of one direction, in order, so each
+ * run can sit in an isolate of its own and its words read as plain text
+ * would. A piece takes the direction of its first letter; one with none, such
+ * as a number, joins the run it sits in, or the next one at the start. White
+ * space and '' at a run's edges belong to no run: between two runs, plain
+ * text gives it the passage's direction, and inside a run it would sit at
+ * the wrong end of one written the other way.
+ */
+function directionRuns(pieces: readonly string[]): DirectionRun[] {
+  const directions = pieces.map(directionOf)
+  const filling = (piece: string) => piece.trim() === ''
+  // What fills the gap between two pieces of one run is the run's, as `end` reaches past it.
+  const runs: DirectionRun[] = []
+  let current: 'ltr' | 'rtl' | undefined = directions.find((dir) => dir !== undefined)
+  for (const [index, piece] of pieces.entries()) {
+    current = directions[index] ?? current
+    if (filling(piece)) continue
+    const last = runs.at(-1)
+    if (last && last.dir === current) last.end = index + 1
+    else runs.push({ dir: current, start: index, end: index + 1 })
+  }
+  return runs
+}
+
+export {
+  diffCode,
+  diffText,
+  diffTokens,
+  directionRuns,
+  resolveCode,
+  resolveText,
+  wordsOf,
+}
 export type {
   CodeChange,
   CodeDiff,
@@ -761,6 +820,7 @@ export type {
   DiffLine,
   DiffOp,
   DiffSpan,
+  DirectionRun,
   Resolution,
   Resolved,
   Run,

@@ -1,6 +1,7 @@
 'use client'
 
 import { Button } from '@/registry/components/kino/button'
+import { Switch } from '@/registry/components/kino/switch'
 import { Toggle, ToggleIcon } from '@/registry/components/kino/toggle'
 import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
 import { announce } from '@/registry/lib/announce'
@@ -21,6 +22,7 @@ import {
   type CodeDiff as CodeDiffResult,
   diffCode,
   diffText,
+  directionRuns,
   type Resolution,
   type Resolved,
   type TextChange,
@@ -44,6 +46,7 @@ import {
   createContext,
   type CSSProperties,
   type ReactNode,
+  type RefObject,
   use,
   useCallback,
   useId,
@@ -241,7 +244,8 @@ function DecideAll({
   disabled,
   onAll,
   className,
-}: {
+  ...props
+}: Omit<ComponentProps<'div'>, 'className' | 'children'> & {
   /** What each button reads: "Reject all" and "Accept all", or "Reject" and "Accept". */
   words: { reject: string; accept: string }
   /** What each button is called, such as "Accept all 4 changes". */
@@ -255,7 +259,7 @@ function DecideAll({
   className?: string
 }) {
   return (
-    <div className={cn('flex shrink-0 gap-0.5', className)}>
+    <div {...props} className={cn('flex shrink-0 gap-0.5', className)}>
       <Button
         variant='ghost'
         size='xs'
@@ -450,6 +454,8 @@ type ProsePiece =
       /** Where the text starts in its side, for keys that hold as decisions change. */
       at: number
       side: 'b' | 'a'
+      /** Where it starts in the text as drawn (`TextDiffRange`); none for words only before has. */
+      drawn?: number
       className?: string
       /** Spaces inside it are items, so a change's tint runs unbroken across them. */
       spaces?: boolean
@@ -482,14 +488,32 @@ function proseItems(
   type Token = {
     key: string
     text: string
+    drawn?: number
     className?: string
     hidden?: boolean
     change?: string
   }
   type Item =
-    | { kind: 'word'; tokens: Token[]; beside?: { key: string; node: ReactNode } }
-    | { kind: 'space'; text: string; key: string; className?: string; spaced: boolean }
-    | { kind: 'node'; key: string; node: ReactNode; joins: boolean }
+    | {
+        kind: 'word'
+        tokens: Token[]
+        beside?: { key: string; node: ReactNode }
+      }
+    | {
+        kind: 'space'
+        text: string
+        key: string
+        drawn?: number
+        className?: string
+        spaced: boolean
+      }
+    | {
+        kind: 'node'
+        key: string
+        node: ReactNode
+        joins: boolean
+        text: string
+      }
   const items: Item[] = []
   for (const piece of pieces) {
     // A change's buttons sit in its last word's item, past the spaces after it, so they never start a line alone.
@@ -510,6 +534,7 @@ function proseItems(
         kind: 'node',
         key: piece.key,
         joins: true,
+        text: '',
         node: (
           <span
             key={piece.key}
@@ -530,6 +555,8 @@ function proseItems(
         key: piece.key,
         node: piece.node,
         joins: piece.kind !== 'gap',
+        // The space between a change's sides is white space; the rest has no text to read.
+        text: piece.kind === 'gap' ? ' ' : '',
       })
       continue
     }
@@ -539,6 +566,7 @@ function proseItems(
       const token = {
         key: `${piece.side}${at}`,
         text,
+        drawn: piece.drawn === undefined ? undefined : piece.drawn + at - piece.at,
         className: piece.className,
         hidden: piece.hidden,
         change: piece.change,
@@ -549,6 +577,7 @@ function proseItems(
           kind: 'space',
           text,
           key: token.key,
+          drawn: token.drawn,
           // Only a space between two of its words takes a change's look: one at its edge would strike or tint past them.
           className:
             index === 0 || index === words.length - 1 ? undefined : piece.className,
@@ -572,7 +601,37 @@ function proseItems(
       items.push({ kind: 'word', tokens: [token] })
     }
   }
-  return items.map((item) => {
+  // A word and the marks after it, as one item that flows.
+  const wordNode = (tokens: Token[], beside?: { key: string; node: ReactNode }) => {
+    const key = tokens[0]?.key ?? beside!.key
+    return (
+      <span
+        key={key}
+        data-diff-word=''
+        data-diff-key={key}
+        data-flow-held={held ? '' : undefined}
+        className={cn('inline-block whitespace-pre', flowItemClassName)}
+      >
+        {tokens.map((token) => (
+          <span
+            key={token.key}
+            aria-hidden={token.hidden || undefined}
+            data-diff-at={token.drawn}
+            data-diff-change={token.change}
+            className={cn(wordFadeClassName, token.className)}
+          >
+            {token.text}
+          </span>
+        ))}
+        {beside ? (
+          <span key={beside.key} className={besideClassName}>
+            {beside.node}
+          </span>
+        ) : null}
+      </span>
+    )
+  }
+  const nodes = items.map((item) => {
     if (item.kind === 'node') return item.node
     if (item.kind === 'space') {
       return item.spaced ? (
@@ -584,39 +643,68 @@ function proseItems(
           data-flow-held={held ? '' : undefined}
           className={cn('inline-block whitespace-pre', flowItemClassName)}
         >
-          <span className={cn(wordFadeClassName, item.className)}>{item.text}</span>
+          <span
+            data-diff-at={item.drawn}
+            className={cn(wordFadeClassName, item.className)}
+          >
+            {item.text}
+          </span>
         </span>
       ) : (
-        item.text
+        <span key={item.key} data-diff-at={item.drawn}>
+          {item.text}
+        </span>
       )
     }
-    const [first] = item.tokens
-    return (
-      <span
-        key={first.key}
-        data-diff-word=''
-        data-diff-key={first.key}
-        data-flow-held={held ? '' : undefined}
-        className={cn('inline-block whitespace-pre', flowItemClassName)}
-      >
-        {item.tokens.map((token) => (
-          <span
-            key={token.key}
-            aria-hidden={token.hidden || undefined}
-            data-diff-change={token.change}
-            className={cn(wordFadeClassName, token.className)}
-          >
-            {token.text}
-          </span>
-        ))}
-        {item.beside ? (
-          <span key={item.beside.key} className={besideClassName}>
-            {item.beside.node}
-          </span>
-        ) : null}
-      </span>
-    )
+    return wordNode(item.tokens, item.beside)
   })
+  // Each run of one direction in an isolate of its own, by its place, so prose in one direction never mounts again.
+  // A run is found from its words alone: the marks and buttons after them are neutral, as in plain text.
+  const runs = directionRuns(
+    items.map((item) =>
+      item.kind === 'word'
+        ? wordTokens(item.tokens)
+            .map((token) => token.text)
+            .join('')
+        : item.text,
+    ),
+  )
+  const grouped: ReactNode[] = []
+  let at = 0
+  for (const [index, run] of runs.entries()) {
+    grouped.push(...nodes.slice(at, run.start))
+    const inRun = nodes.slice(run.start, run.end)
+    // What sits after a run's last word, its marks and a change's buttons,
+    // goes after the run, where plain text sets it: in the run, a comma at the
+    // end of a Hebrew phrase in English would land between its words. A word
+    // joiner keeps it on the word's line.
+    const last = items[run.end - 1]
+    const words = last.kind === 'word' ? wordTokens(last.tokens) : []
+    const tail =
+      last.kind === 'word' && (words.length < last.tokens.length || last.beside)
+        ? { tokens: last.tokens.slice(words.length), beside: last.beside }
+        : undefined
+    if (tail) inRun[inRun.length - 1] = wordNode(words)
+    grouped.push(
+      <bdi key={`r${index}`} dir={run.dir} data-diff-run='' data-flow-group=''>
+        {inRun}
+      </bdi>,
+    )
+    if (tail) {
+      grouped.push('\u2060')
+      grouped.push(wordNode(tail.tokens, tail.beside))
+    }
+    at = run.end
+  }
+  grouped.push(...nodes.slice(at))
+  return grouped
+}
+
+// A word's own tokens: the first, and those after it up to its marks.
+function wordTokens<T extends { text: string }>(tokens: readonly T[]): T[] {
+  let end = tokens.length
+  while (end > 1 && isMark(tokens[end - 1].text)) end--
+  return tokens.slice(0, end)
 }
 
 // A change's buttons after its words, on the text's line.
@@ -789,7 +877,10 @@ function CodeDiff({
             continue
           }
           if (row.kind === 'pending') {
-            line(`b${row.before}`, row.text, undefined, { counted: true, pending: true })
+            line(`b${row.before}`, row.text, undefined, {
+              counted: true,
+              pending: true,
+            })
             continue
           }
           const { change } = row
@@ -924,7 +1015,21 @@ type TextDiffRootProps = DiffProps & {
   originals?: readonly string[]
   defaultOriginals?: readonly string[]
   onOriginalsChange?: (originals: readonly string[]) => void
+  /** A part of the text tinted under its words, such as the part being asked about. */
+  mark?: TextDiffRange | null
   children?: ReactNode
+}
+
+/**
+ * A part of a Text diff's text, in characters of the text as drawn: the
+ * passage as it now reads, `after` with each rejected change's original,
+ * then what still waits of `before`. A word an open change strikes out has
+ * no place in it. A decision moves what comes after it, so a held `mark` is
+ * set again by its owner.
+ */
+interface TextDiffRange {
+  start: number
+  end: number
 }
 
 type TextDiffFootProps = Omit<ComponentProps<'div'>, 'className' | 'children'> & {
@@ -955,6 +1060,8 @@ interface TextDiffState {
   /** Open rewritten sentences showing their original. */
   originals: readonly string[]
   complete: boolean
+  /** Where `selection` lies in the text as drawn, without white space at its edges: null when it selects nothing or reaches past the text. */
+  rangeOf: (selection: Selection) => TextDiffRange | null
   /** `accept`, `reject`, `acceptAll`, `rejectAll`, `next`, `previous` and `show`, each taking the press's event, and `showOriginal` and `hideOriginal`. */
   review: ReturnType<typeof useReview>['review']['api'] & {
     showOriginal: (id: string) => void
@@ -969,6 +1076,10 @@ interface TextDiffParts {
   readOnly: boolean
   decide: TextDiffDecide
   acceptLabel: string
+  mark: TextDiffRange | null
+  /** Takes the element that holds the text's words, for `rangeOf`. */
+  /** The passage's text, which `rangeOf` reads. */
+  content: RefObject<HTMLElement | null>
 }
 
 const TextDiffContext = createContext<TextDiffState | null>(null)
@@ -1008,6 +1119,7 @@ function TextDiffRoot({
   originals: originalsProp,
   defaultOriginals = NO_ORIGINALS,
   onOriginalsChange,
+  mark = null,
   className,
   children,
   ref,
@@ -1018,6 +1130,7 @@ function TextDiffRoot({
     () => diffText(before, after, { complete }),
     [before, after, complete],
   )
+  const content = useRef<HTMLElement>(null)
   const ids = useMemo(() => diff.changes.map((change) => change.id), [diff])
   const namesOf = useCallback(() => textChangeNames(ids), [ids])
   const [originals, setOriginals] = useControllable(
@@ -1088,6 +1201,8 @@ function TextDiffRoot({
               readOnly: state.readOnly,
               decide,
               acceptLabel,
+              mark,
+              content,
             }}
           >
             <TextDiffContext
@@ -1099,6 +1214,14 @@ function TextDiffRoot({
                 names: namesOf(),
                 originals: shown,
                 complete,
+                rangeOf: (selection) =>
+                  content.current
+                    ? rangeIn(
+                        content.current,
+                        drawnText(diff, state.resolved, complete),
+                        selection,
+                      )
+                    : null,
                 review: {
                   ...review.api,
                   showOriginal: (id) => {
@@ -1136,7 +1259,7 @@ function OriginalToggle({
   return (
     <Toggle
       size='icon-xs'
-      aria-label={`Show the original of ${name}`}
+      aria-label={`Show changes in ${name}`}
       pressed={pressed}
       onPressedChange={(next) => onPressedChange(next)}
     >
@@ -1165,6 +1288,123 @@ function OriginalToggle({
   )
 }
 
+const flowOptions = { across: 'fade' } as const
+
+/** The name of the highlight that tints a Text diff's `mark`, in CSS's highlight registry. */
+const MARK = 'text-diff-mark'
+
+// The marked part, tinted and underlined under its words without touching them, so a selection made over it holds; the line marks it where the tint is faint.
+const markClassName =
+  '[&_*::highlight(text-diff-mark)]:bg-foreground/10 [&_*::highlight(text-diff-mark)]:[text-decoration:underline_dotted] forced-colors:[&_*::highlight(text-diff-mark)]:bg-[Highlight] forced-colors:[&_*::highlight(text-diff-mark)]:text-[HighlightText]'
+
+/** The text as drawn: the passage as it now reads, with what still waits of before. */
+function drawnText(diff: TextDiffResult, resolved: Resolved, complete: boolean): string {
+  return diff.parts
+    .map((part) =>
+      part.kind !== 'change'
+        ? part.text
+        : complete && resolved[part.change.id] === 'rejected'
+          ? part.change.removed
+          : part.change.added,
+    )
+    .join('')
+}
+
+/** The pieces of text that have a place in the text as drawn, in order, with that place. */
+function drawnPieces(content: HTMLElement) {
+  return [...content.querySelectorAll<HTMLElement>('[data-diff-at]')]
+    .filter((piece) => !piece.closest('[data-leaving]'))
+    .map((piece) => ({
+      piece,
+      at: Number(piece.dataset.diffAt),
+      length: piece.textContent?.length ?? 0,
+    }))
+}
+
+/** DOM ranges over characters `start` to `end` of the text as drawn, one for each piece they reach. */
+function drawnRanges(content: HTMLElement, { start, end }: TextDiffRange): Range[] {
+  const ranges: Range[] = []
+  for (const { piece, at, length } of drawnPieces(content)) {
+    const from = Math.max(start, at)
+    const to = Math.min(end, at + length)
+    const text = piece.firstChild
+    if (from >= to || !(text instanceof Text)) continue
+    const range = content.ownerDocument.createRange()
+    range.setStart(text, from - at)
+    range.setEnd(text, to - at)
+    ranges.push(range)
+  }
+  return ranges
+}
+
+/**
+ * Where a selection's edge, `node` and `offset`, falls in the text as drawn:
+ * inside a piece, its place there; between pieces or in a word only before
+ * has, the start of the next piece for a start, the end of the one before
+ * for an end.
+ */
+function drawnOffset(
+  document: Document,
+  pieces: ReturnType<typeof drawnPieces>,
+  node: Node,
+  offset: number,
+  edge: 'start' | 'end',
+  total: number,
+): number {
+  const point = document.createRange()
+  point.setStart(node, offset)
+  const within = ({ piece, at, length }: (typeof pieces)[number]) =>
+    at + (node === piece ? (offset === 0 ? 0 : length) : Math.min(offset, length))
+  if (edge === 'start') {
+    for (const one of pieces) {
+      if (one.piece.contains(node)) return within(one)
+      if (point.comparePoint(one.piece, 0) >= 0) return one.at
+    }
+    return total
+  }
+  for (const one of pieces.toReversed()) {
+    if (one.piece.contains(node)) return within(one)
+    if (point.comparePoint(one.piece, one.piece.childNodes.length) <= 0)
+      return one.at + one.length
+  }
+  return 0
+}
+
+/** Where `selection` lies in the text as drawn, `drawn`, without white space at its edges. */
+function rangeIn(
+  content: HTMLElement,
+  drawn: string,
+  selection: Selection,
+): TextDiffRange | null {
+  if (selection.rangeCount === 0 || selection.isCollapsed) return null
+  const range = selection.getRangeAt(0)
+  if (!content.contains(range.startContainer) || !content.contains(range.endContainer))
+    return null
+  const pieces = drawnPieces(content)
+  const at = (node: Node, offset: number, edge: 'start' | 'end') =>
+    drawnOffset(content.ownerDocument, pieces, node, offset, edge, drawn.length)
+  let start = at(range.startContainer, range.startOffset, 'start')
+  let end = at(range.endContainer, range.endOffset, 'end')
+  while (start < end && /\s/u.test(drawn.charAt(start))) start++
+  while (end > start && /\s/u.test(drawn.charAt(end - 1))) end--
+  return end > start ? { start, end } : null
+}
+
+/** Tints `mark` of the text in `content`, with CSS's highlights, so its words stay as they are. */
+function useMarked(content: RefObject<HTMLElement | null>, mark: TextDiffRange | null) {
+  useLayoutEffect(() => {
+    const element = content.current
+    if (!mark || !element || typeof CSS === 'undefined' || !('highlights' in CSS)) return
+    const ranges = drawnRanges(element, mark)
+    const highlight = CSS.highlights.get(MARK) ?? new Highlight()
+    CSS.highlights.set(MARK, highlight)
+    for (const range of ranges) highlight.add(range)
+    return () => {
+      for (const range of ranges) highlight.delete(range)
+    }
+  })
+}
+
 /**
  * The prose of a Text diff. While after arrives it shows after's words plain
  * and before past them muted, since marks would regroup as each sentence
@@ -1174,7 +1414,9 @@ function OriginalToggle({
 function TextDiffText({
   className,
   ...props
-}: Omit<ComponentProps<'div'>, 'className' | 'children'> & { className?: string }) {
+}: Omit<ComponentProps<'div'>, 'className' | 'children'> & {
+  className?: string
+}) {
   const {
     diff,
     names,
@@ -1186,21 +1428,35 @@ function TextDiffText({
     decide,
     review,
     primitive,
+    mark,
+    content,
   } = useTextDiffParts()
+  // A word that changes line fades rather than crossing the words between; words sit in runs of one direction.
   const { frame, row } = useFlow<HTMLDivElement, HTMLDivElement>(
     '[data-diff-word]',
     'data-diff-key',
+    flowOptions,
   )
-  const rowRef = useMemo(() => mergeRefs(row, markMounted), [row])
+  const rowRef = useMemo(() => mergeRefs(row, markMounted, content), [row, content])
+  useMarked(row, mark)
   const step = decide === 'step'
   const pieces: ProsePiece[] = []
   let atBefore = 0
   let atAfter = 0
+  // Where each piece starts in the text as drawn: after's, then before's still to come.
+  let drawn = 0
   for (const part of diff.parts) {
     if (part.kind === 'same') {
-      pieces.push({ kind: 'words', text: part.text, at: atBefore, side: 'b' })
+      pieces.push({
+        kind: 'words',
+        text: part.text,
+        at: atBefore,
+        side: 'b',
+        drawn,
+      })
       atBefore += part.text.length
       atAfter += part.text.length
+      drawn += part.text.length
       continue
     }
     if (part.kind === 'pending') {
@@ -1209,19 +1465,29 @@ function TextDiffText({
         text: part.text,
         at: atBefore,
         side: 'b',
+        drawn,
         className: 'text-muted-foreground',
       })
       atBefore += part.text.length
+      drawn += part.text.length
       continue
     }
     const { change } = part
+    const decided = resolved[change.id]
+    const addedAt = drawn
+    drawn += (complete && decided === 'rejected' ? change.removed : change.added).length
     if (!complete) {
-      pieces.push({ kind: 'words', text: change.added, at: atAfter, side: 'a' })
+      pieces.push({
+        kind: 'words',
+        text: change.added,
+        at: atAfter,
+        side: 'a',
+        drawn: addedAt,
+      })
       atBefore += change.removed.length
       atAfter += change.added.length
       continue
     }
-    const decided = resolved[change.id]
     const open = decided === undefined
     const lit = !step || current === change.id
     const sentence = open && change.shape === 'sentence' && decide !== 'whole'
@@ -1235,6 +1501,7 @@ function TextDiffText({
       text: change.removed,
       at: atBefore,
       side: 'b',
+      drawn: decided === 'rejected' ? addedAt : undefined,
       className: open
         ? lit
           ? cn(removedWordClassName, step && litClassName)
@@ -1268,6 +1535,7 @@ function TextDiffText({
         text: change.added,
         at: atAfter,
         side: 'a',
+        drawn: addedAt,
         className: open
           ? lit
             ? cn(addedWordClassName, step && litClassName)
@@ -1332,6 +1600,7 @@ function TextDiffText({
           // Room for the buttons beside each change; decided elsewhere, the words sit on the lines of the page around them.
           className: cn(
             'group/flow relative isolate text-sm whitespace-pre-wrap',
+            markClassName,
             decide === 'each' ? 'leading-7' : 'leading-[inherit]',
           ),
           children: proseItems(pieces, !complete),
@@ -1396,15 +1665,196 @@ function TextDiffFoot({
             className='ms-auto'
           />
         ) : null
-      ) : open.length > 1 ? (
-        <DecideAll
-          words={allWords}
-          names={allNames(open.length)}
-          disabled={!complete}
-          onAll={onAll}
-        />
-      ) : null}
+      ) : (
+        <TextDiffDecideAll />
+      )}
     </div>
+  )
+}
+
+/*
+ * A step bar's parts, for a bar of the caller's under the text with
+ * `decide='step'`: they act on the lit change, and on every open one.
+ */
+
+type StepButtonProps = Omit<
+  ComponentProps<typeof Button>,
+  'children' | 'onClick' | 'disabled' | 'aria-label'
+>
+
+/** Lights the open change before the lit one; disabled when none is before it. */
+function TextDiffPrevious(props: StepButtonProps) {
+  return <StepButton {...props} way={-1} />
+}
+
+/** Lights the open change after the lit one; disabled when none is after it. */
+function TextDiffNext(props: StepButtonProps) {
+  return <StepButton {...props} way={1} />
+}
+
+function StepButton({ way, ...props }: StepButtonProps & { way: -1 | 1 }) {
+  const { ids, open, current, complete, review } = useTextDiff()
+  const at = current === null ? -1 : ids.indexOf(current)
+  const there = open.some((id) =>
+    way === 1 ? ids.indexOf(id) > at : ids.indexOf(id) < at,
+  )
+  return (
+    <Button
+      variant='ghost'
+      size='icon-sm'
+      {...props}
+      aria-label={way === 1 ? 'Next change' : 'Previous change'}
+      data-text-diff-next={way === 1 ? '' : undefined}
+      data-text-diff-previous={way === 1 ? undefined : ''}
+      focusableWhenDisabled
+      disabled={!complete || current === null || !there}
+      onClick={(event) =>
+        way === 1 ? review.next(event.nativeEvent) : review.previous(event.nativeEvent)
+      }
+    >
+      {way === 1 ? (
+        <IconPlaceholder
+          lucide='ChevronDownIcon'
+          tabler='IconChevronDown'
+          hugeicons='ArrowDown01Icon'
+          phosphor='CaretDownIcon'
+          remixicon='RiArrowDownSLine'
+          aria-hidden
+        />
+      ) : (
+        <IconPlaceholder
+          lucide='ChevronUpIcon'
+          tabler='IconChevronUp'
+          hugeicons='ArrowUp01Icon'
+          phosphor='CaretUpIcon'
+          remixicon='RiArrowUpSLine'
+          aria-hidden
+        />
+      )}
+    </Button>
+  )
+}
+
+/** Where the lit change is among them all: "Change 2 of 4". */
+function TextDiffPosition({
+  className,
+  ...props
+}: Omit<ComponentProps<'span'>, 'className' | 'children'> & {
+  className?: string
+}) {
+  const { ids, current } = useTextDiff()
+  if (current === null) return null
+  return (
+    <span
+      {...props}
+      data-text-diff-position=''
+      className={cn('shrink-0 font-medium tabular-nums', className)}
+    >
+      Change {integer.format(ids.indexOf(current) + 1)} of {integer.format(ids.length)}
+    </span>
+  )
+}
+
+/** Rejects the lit change, named after it: "Reject change 2 of 4". */
+function TextDiffReject(props: StepButtonProps) {
+  return <DecideLit {...props} resolution='rejected' />
+}
+
+/** Accepts the lit change, named after it: "Accept change 2 of 4". */
+function TextDiffAccept(props: StepButtonProps) {
+  return <DecideLit {...props} resolution='accepted' />
+}
+
+function DecideLit({
+  resolution,
+  ...props
+}: StepButtonProps & { resolution: Resolution }) {
+  const { current, names, complete, readOnly, review } = useTextDiffParts()
+  const accept = resolution === 'accepted'
+  const word = accept ? 'Accept' : 'Reject'
+  return (
+    <Button
+      variant={accept ? 'default' : 'ghost'}
+      size='sm'
+      {...props}
+      aria-label={`${word} ${current === null ? 'change' : (names.get(current) ?? 'change')}`}
+      data-text-diff-accept={accept ? '' : undefined}
+      data-text-diff-reject={accept ? undefined : ''}
+      focusableWhenDisabled
+      disabled={current === null || !complete || readOnly}
+      onClick={(event) => {
+        if (current === null) return
+        if (accept) review.accept(current, event.nativeEvent)
+        else review.reject(current, event.nativeEvent)
+      }}
+    >
+      {word}
+    </Button>
+  )
+}
+
+/**
+ * Shows a rewritten sentence's original, struck, beside the new one, while
+ * the lit change is one. It keeps its room while another change is lit, so
+ * a bar that wraps never moves its buttons as the changes are stepped through.
+ */
+function TextDiffShowChanges({
+  className,
+  ...props
+}: Omit<ComponentProps<'label'>, 'className' | 'children'> & {
+  className?: string
+}) {
+  const { diff, current, names, originals, review } = useTextDiff()
+  const change = diff.changes.find((one) => one.id === current)
+  const sentence = change?.shape === 'sentence' ? change : undefined
+  // Its room, the small Switch's size, kept while another change is lit.
+  if (!sentence)
+    return (
+      <span
+        aria-hidden
+        data-text-diff-show-changes=''
+        className={cn('invisible flex shrink-0 items-center gap-2', className)}
+      >
+        <span className='h-4 w-7' />
+        Show changes
+      </span>
+    )
+  return (
+    <label
+      {...props}
+      data-text-diff-show-changes=''
+      className={cn('flex shrink-0 items-center gap-2', className)}
+    >
+      <Switch
+        size='sm'
+        aria-label={`Show changes in ${names.get(sentence.id) ?? 'change'}`}
+        checked={originals.includes(sentence.id)}
+        onCheckedChange={(show) =>
+          show ? review.showOriginal(sentence.id) : review.hideOriginal(sentence.id)
+        }
+      />
+      Show changes
+    </label>
+  )
+}
+
+/** Reject all and Accept all, named with how many they decide, while more than one change is open. */
+function TextDiffDecideAll(
+  props: Omit<ComponentProps<'div'>, 'className' | 'children'> & {
+    className?: string
+  },
+) {
+  const { open, complete, readOnly, review } = useTextDiffParts()
+  if (readOnly || open.length < 2) return null
+  return (
+    <DecideAll
+      {...props}
+      data-text-diff-decide-all=''
+      words={allWords}
+      names={allNames(open.length)}
+      disabled={!complete}
+      onAll={(resolution, event) => decideAll(review, resolution, event)}
+    />
   )
 }
 
@@ -1418,13 +1868,28 @@ function TextDiff({ start, rejectLabel, ...props }: TextDiffProps) {
   )
 }
 
-export { CodeDiff, TextDiff, TextDiffFoot, TextDiffRoot, TextDiffText, useTextDiff }
+export {
+  CodeDiff,
+  TextDiff,
+  TextDiffAccept,
+  TextDiffDecideAll,
+  TextDiffFoot,
+  TextDiffNext,
+  TextDiffPosition,
+  TextDiffPrevious,
+  TextDiffReject,
+  TextDiffRoot,
+  TextDiffShowChanges,
+  TextDiffText,
+  useTextDiff,
+}
 export { codeChangeNames }
 export type {
   DiffProps,
   TextDiffDecide,
   TextDiffFootProps,
   TextDiffProps,
+  TextDiffRange,
   TextDiffRootProps,
   TextDiffState,
 }
