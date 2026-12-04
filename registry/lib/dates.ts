@@ -743,7 +743,10 @@ export function formatTime(
   const time = timeParts(value)
   if (!time) return value
   return formatDate(`2000-01-01T${value}`, locale, {
-    hour: 'numeric',
+    // A 24-hour clock pads its hour itself: left to the locale, Node and the
+    // browsers write it differently ("09:40", "9:40"), and a page rendered
+    // on the server fails to hydrate.
+    hour: hourCycle === 12 ? 'numeric' : '2-digit',
     minute: '2-digit',
     ...(time.seconds ? { second: '2-digit' } : {}),
     hourCycle: hourCycle === 12 ? 'h12' : 'h23',

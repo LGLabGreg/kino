@@ -42,7 +42,7 @@ type StepperStatus = Exclude<AnyStepStatus, 'skipped'>
  *
  * A horizontal stepper puts each title beside its marker; in a box narrower
  * than 42rem the titles go under the markers, so every one stays readable,
- * and below 28rem the descriptions are left to screen readers.
+ * and below 28rem only the current step's description shows, a size smaller.
  */
 
 type StepperOrientation = 'horizontal' | 'vertical'
@@ -223,6 +223,7 @@ function StepperItem({
         'data-slot': 'stepper-item',
         'data-status': status,
         'data-passed': step < value ? '' : undefined,
+        'data-current': step === value ? '' : undefined,
         // A trigger carries it instead, where a screen reader meets it.
         'aria-current': step === value && !hasTrigger ? 'step' : undefined,
         style: { ...timingStyle(step, from, value), ...style },
@@ -399,9 +400,10 @@ function StepperContent({
 }
 
 /**
- * Muted while upcoming, destructive on an error. A long unbroken word breaks
- * rather than run out of the box. Under the markers of a narrow horizontal
- * stepper it is a size smaller.
+ * Muted while upcoming, destructive on an error. A word too long for its
+ * column is hyphenated, and breaks only where it can't be, rather than run
+ * out of the box. Under the markers of a narrow horizontal stepper it is a
+ * size smaller.
  */
 function StepperTitle({
   className,
@@ -414,7 +416,7 @@ function StepperTitle({
       {
         'data-slot': 'stepper-title',
         className: cn(
-          'text-sm leading-5 font-medium wrap-anywhere transition-colors @max-md/stepper:group-data-[orientation=horizontal]/stepper:text-xs @max-md/stepper:group-data-[orientation=horizontal]/stepper:leading-4 duration-(--motion-morph-duration) ease-(--motion-morph-fade-easing) [transition-delay:var(--step-wait,0s)] group-data-[status=error]/step:text-destructive group-data-[status=upcoming]/step:text-muted-foreground',
+          'text-sm leading-5 font-medium wrap-break-word hyphens-auto transition-colors @max-md/stepper:group-data-[orientation=horizontal]/stepper:text-xs @max-md/stepper:group-data-[orientation=horizontal]/stepper:leading-4 duration-(--motion-morph-duration) ease-(--motion-morph-fade-easing) [transition-delay:var(--step-wait,0s)] group-data-[status=error]/step:text-destructive group-data-[status=upcoming]/step:text-muted-foreground',
           className,
         ),
       },
@@ -426,8 +428,9 @@ function StepperTitle({
 
 /**
  * A line under the title: what the step asks for, or that it's optional.
- * Under the markers of a narrow horizontal stepper only a screen reader
- * reads it, since the columns are too narrow for it.
+ * Under the markers of a narrow horizontal stepper the columns are too narrow
+ * for every one, so only the current step's shows, a size smaller, and a
+ * screen reader reads the rest.
  */
 function StepperDescription({
   className,
@@ -440,7 +443,7 @@ function StepperDescription({
       {
         'data-slot': 'stepper-description',
         className: cn(
-          'text-muted-foreground text-sm leading-5 text-pretty wrap-anywhere @max-md/stepper:group-data-[orientation=horizontal]/stepper:sr-only',
+          'text-muted-foreground text-sm leading-5 text-pretty wrap-break-word hyphens-auto @max-md/stepper:group-data-[orientation=horizontal]/stepper:text-xs @max-md/stepper:group-data-[orientation=horizontal]/stepper:leading-4 @max-md/stepper:group-data-[orientation=horizontal]/stepper:not-group-data-current/step:sr-only',
           className,
         ),
       },

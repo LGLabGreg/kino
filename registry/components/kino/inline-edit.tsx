@@ -122,12 +122,13 @@ const ownControlClassName =
 
 /*
  * The text at rest and in the field share these, so they sit at the same
- * place to the pixel. Below the `md` breakpoint the text is at least 16px,
- * as in the Input, or iOS zooms the page when the field takes focus; above
- * it, the text is the size of what surrounds it, such as a heading.
+ * place to the pixel, at the size of what surrounds it, such as a heading.
+ * Below the `md` breakpoint the field's text is at least 16px, as in the
+ * Input, or iOS zooms the page when it takes focus; the text at rest keeps
+ * its size, so a value in a row of small text doesn't stand out on a phone.
  */
-const textClassName =
-  'min-h-(--field-height) w-full min-w-0 px-(--control-padding) max-md:text-[max(1rem,1em)]'
+const textClassName = 'min-h-(--field-height) w-full min-w-0 px-(--control-padding)'
+const fieldTextClassName = 'max-md:text-[max(1rem,1em)]'
 
 /*
  * Actions' pencil sits at the box's end, where Save and Cancel arrive. It
@@ -524,6 +525,7 @@ function InlineEdit<T = string>(props: InlineEditProps<T>) {
                       onChange={(event) => changeDraft(event.currentTarget.value as T)}
                       className={cn(
                         textClassName,
+                        fieldTextClassName,
                         'bg-transparent placeholder:text-muted-foreground focus-visible:outline-hidden',
                       )}
                     />

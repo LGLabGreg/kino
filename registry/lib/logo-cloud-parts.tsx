@@ -2,8 +2,9 @@
 
 import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
 import { pageColumnClassName } from '@/registry/lib/hero-parts'
+import { type MarkPicture, MaskedMark } from '@/registry/lib/masked-mark'
 import type { SectionHeadingLevel } from '@/registry/lib/section-heading'
-import type { ComponentProps, CSSProperties, ReactNode } from 'react'
+import type { ComponentProps, ReactNode } from 'react'
 
 import { cn } from '@/lib/utils'
 
@@ -14,18 +15,9 @@ import { cn } from '@/lib/utils'
  */
 
 /** A customer's logo: a picture of it, and its size, so it takes its room before it loads. */
-interface CustomerLogo {
+interface CustomerLogo extends MarkPicture {
   /** The company's name, read out in place of the logo. */
   name: string
-  /**
-   * An SVG or a PNG with a clear background. Its shape is drawn in the text
-   * colour, as a CSS mask, so a picture on another site must be served with
-   * CORS (`Access-Control-Allow-Origin`), or it draws nothing.
-   */
-  src: string
-  /** The picture's width and height in any unit: only their ratio is used. */
-  width: number
-  height: number
   /** Where their story is told, such as a case study: the logo leads there. */
   href?: string
 }
@@ -65,22 +57,14 @@ function logoScale({ width, height }: Pick<CustomerLogo, 'width' | 'height'>) {
  */
 function LogoCloudLogo({ logo, className }: { logo: CustomerLogo; className?: string }) {
   return (
-    <span
-      role='img'
-      aria-label={logo.name}
+    <MaskedMark
+      picture={logo}
+      label={logo.name}
       data-slot='logo-cloud-logo'
-      style={
-        {
-          '--logo-cloud-src': `url(${JSON.stringify(logo.src)})`,
-          aspectRatio: `${logo.width} / ${logo.height}`,
-          width: `calc(var(--logo-cloud-size,clamp(2.5rem,7cqi,3.25rem))*${logoScale(logo).toFixed(4)})`,
-        } as CSSProperties
-      }
-      className={cn(
-        // The shape of the picture, filled with the text colour; forced colours take the text's system colour.
-        'block max-w-full shrink-0 bg-current [mask:var(--logo-cloud-src)_center/contain_no-repeat] forced-colors:bg-[CanvasText]',
-        className,
-      )}
+      style={{
+        width: `calc(var(--logo-cloud-size,clamp(2.5rem,7cqi,3.25rem))*${logoScale(logo).toFixed(4)})`,
+      }}
+      className={cn('max-w-full', className)}
     />
   )
 }
