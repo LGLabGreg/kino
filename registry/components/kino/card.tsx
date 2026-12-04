@@ -2,6 +2,7 @@
 
 import { panelDescriptionClassName, panelTitleClassName } from '@/registry/lib/panel'
 import { mergeProps, type PartProps, renderElement } from '@ui-sdk/react/primitive'
+import { cva, type VariantProps } from 'class-variance-authority'
 import type { ComponentProps } from 'react'
 
 import { cn } from '@/lib/utils'
@@ -18,22 +19,39 @@ import { cn } from '@/lib/utils'
  * focus. The link's name stays the title, never the whole card's text.
  */
 
+const cardVariants = cva(
+  [
+    'group/card relative flex min-w-0 flex-col gap-(--surface-gap) py-(--surface-padding) text-sm',
+    // A footer, and a section at either end, reach the card's edge.
+    'has-[>[data-slot=card-footer]:last-child]:pb-0 has-[>[data-slot=card-section]:first-child]:pt-0 has-[>[data-slot=card-section]:last-child]:pb-0',
+  ],
+  {
+    variants: {
+      variant: {
+        default:
+          'bg-card text-card-foreground rounded-(--surface-radius) border shadow-xs',
+        // No surface: the parts keep their padding, for a card inside a frame of its own, such as a tile in a row.
+        plain: '',
+      },
+    },
+    defaultVariants: { variant: 'default' },
+  },
+)
+
 function Card({
   className,
+  variant,
   render,
   ...props
-}: Omit<PartProps<'div'>, 'className'> & { className?: string }) {
+}: Omit<PartProps<'div'>, 'className'> & {
+  className?: string
+} & VariantProps<typeof cardVariants>) {
   return renderElement(
     'div',
     mergeProps(
       {
         'data-slot': 'card',
-        className: cn(
-          'group/card bg-card text-card-foreground relative flex min-w-0 flex-col gap-(--surface-gap) rounded-(--surface-radius) border py-(--surface-padding) text-sm shadow-xs',
-          // A footer, and a section at either end, reach the card's edge.
-          'has-[>[data-slot=card-footer]:last-child]:pb-0 has-[>[data-slot=card-section]:first-child]:pt-0 has-[>[data-slot=card-section]:last-child]:pb-0',
-          className,
-        ),
+        className: cn(cardVariants({ variant }), className),
       },
       props,
     ),
@@ -185,6 +203,7 @@ function CardLink({
 
 export {
   Card,
+  cardVariants,
   CardAction,
   CardContent,
   CardDescription,
