@@ -94,7 +94,7 @@ const chart = definePrimitive({
         context.options().status === 'ready' ? agentRows(context.options().table) : [],
       /** Moves the browse stop to the row with this key, and shows its tooltip. */
       focus: (key: string) => moves().focus(key),
-      /** Opens the row with this key, as Enter does: a Treemap or a Sunburst zooms into it. */
+      /** Opens the row with this key, as Enter does: a Treemap or a Sunburst zooms into it, and a chart with things to pick picks it, or lets it go. */
       open: (key: string) => moves().open(key),
       /** Closes the tooltip and goes back out of what was opened, as Escape does. */
       back: () => moves().back(),

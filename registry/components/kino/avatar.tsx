@@ -49,6 +49,8 @@ const avatarSizes = {
   sm: '[--avatar-size:var(--control-height-sm)] text-xs/none',
   default: '[--avatar-size:var(--control-height)] text-xs/none',
   lg: '[--avatar-size:var(--control-height-lg)] text-sm/none',
+  // A person's own page, such as a profile: the one size that isn't a control's height.
+  xl: '[--avatar-size:7.5rem] text-3xl/none',
 }
 
 type AvatarSize = keyof typeof avatarSizes

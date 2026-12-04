@@ -1707,9 +1707,12 @@ function ChartBrowse({
         agentReveal.current = true
         reach(rowOf(key).target)
       },
+      // As Enter: what opens opens, and on a chart with things to pick, the row is picked or let go.
       open: (key) => {
         const { target, name } = rowOf(key)
-        if (!openAt(target)) throw new Error(`"${name}" doesn't open.`)
+        if (openAt(target)) return
+        if (!selectable) throw new Error(`"${name}" doesn't open.`)
+        togglePicked(target)
       },
       // As Escape: the tooltip closes first, and only then does what was opened close.
       back: () => {

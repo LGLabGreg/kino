@@ -205,12 +205,16 @@ function stepStrength(step: number, steps: number): number {
 /**
  * What the colour reaches: from zero, or the lowest value when it is below
  * zero, to the highest, so the lightest step means little and the darkest
- * the most. 0 to 1 with no values.
+ * the most. 0 to 1 with no values. When every value is zero it reaches
+ * to 2, so there are two steps and zero is the faintest, as an empty
+ * year's days are, never the whole colour.
  */
 function stepExtent(values: readonly (number | null)[]): Span {
   const numbers = values.filter((value): value is number => value !== null)
+  const low = Math.min(0, ...numbers)
+  const high = Math.max(0, ...numbers)
   if (numbers.length === 0) return [0, 1]
-  return [Math.min(0, ...numbers), Math.max(0, ...numbers)]
+  return low === high ? [0, 2] : [low, high]
 }
 
 /*
