@@ -21,6 +21,7 @@ export function numberFormatter(
     typeof locale === 'string' || locale === undefined
       ? locale
       : Intl.NumberFormat.supportedLocalesOf(locale)[0]
+  if (format && DURATION in format) return durationFormatter(tag, format)
   const formatter = madeOnce(tag, format)
   if (!optionsOf.has(formatter)) optionsOf.set(formatter, format)
   return formatter
@@ -31,6 +32,88 @@ export function formatOptionsOf(
   formatter: Intl.NumberFormat,
 ): Intl.NumberFormatOptions | undefined {
   return optionsOf.get(formatter)
+}
+
+const DURATION = Symbol.for('kino.duration')
+
+/**
+ * How a time in seconds is written as a duration, in whole hours, minutes
+ * and seconds: `45s`, `2m 14s`, `1h 5m`. Pass it as the `format` of any part
+ * that writes numbers (a KPI, a rolling number, a chart); spread it to add
+ * `signDisplay`. A part that reads the options gets seconds with no decimals.
+ */
+export function durationFormat(): Intl.NumberFormatOptions {
+  return {
+    style: 'unit',
+    unit: 'second',
+    unitDisplay: 'narrow',
+    maximumFractionDigits: 0,
+    [DURATION]: true,
+  } as Intl.NumberFormatOptions
+}
+
+const SPANS = [
+  ['hour', 3600],
+  ['minute', 60],
+  ['second', 1],
+] as const
+
+/** Whole hours, minutes and seconds in `seconds`, rounded to the second, leaving out each that is zero but the last. */
+export function durationSpans(seconds: number): [unit: string, size: number][] {
+  let left = Math.round(Math.abs(seconds))
+  const spans: [string, number][] = []
+  for (const [unit, size] of SPANS) {
+    const count = Math.floor(left / size)
+    left -= count * size
+    if (count > 0) spans.push([unit, count])
+  }
+  return spans.length > 0 ? spans : [['second', 0]]
+}
+
+const durations = new Map<string, Intl.NumberFormat>()
+
+/**
+ * A formatter that writes durations as `Intl.NumberFormat` writes numbers,
+ * parts included, so a rolling number rolls each unit's digits. Its sign
+ * follows `signDisplay`, and each unit is written in the locale's narrow form.
+ */
+function durationFormatter(
+  tag: string | undefined,
+  format: Intl.NumberFormatOptions,
+): Intl.NumberFormat {
+  const key = `${tag}|${format.signDisplay ?? 'auto'}`
+  const made = durations.get(key)
+  if (made) return made
+  const sign = madeOnce(tag, { signDisplay: format.signDisplay })
+  const unit = (name: string) =>
+    madeOnce(tag, { style: 'unit', unit: name, unitDisplay: 'narrow' })
+  const formatToParts = (value: number | bigint): Intl.NumberFormatPart[] => {
+    const seconds = Math.round(Number(value))
+    const signs = sign
+      .formatToParts(Math.sign(seconds))
+      .filter((part) => part.type === 'minusSign' || part.type === 'plusSign')
+    const spans = durationSpans(seconds).flatMap(([name, count], at) => [
+      ...(at > 0 ? [{ type: 'literal' as const, value: ' ' }] : []),
+      ...unit(name).formatToParts(count),
+    ])
+    return [...signs, ...spans]
+  }
+  const formatter = {
+    format: (value: number | bigint) =>
+      formatToParts(value)
+        .map((part) => part.value)
+        .join(''),
+    formatToParts,
+    resolvedOptions: () => ({
+      ...unit('second').resolvedOptions(),
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+      signDisplay: format.signDisplay ?? 'auto',
+    }),
+  } as unknown as Intl.NumberFormat
+  optionsOf.set(formatter, format)
+  durations.set(key, formatter)
+  return formatter
 }
 
 const UNITS = ['kilobyte', 'megabyte', 'gigabyte', 'terabyte'] as const

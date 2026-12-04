@@ -986,12 +986,14 @@ const ChartTooltipTotal = createContext<boolean | undefined>(undefined)
  * The values of the stop at `index`: its name, then a row for each shown
  * series, with its change since the stop before when the stops run in
  * order, and their total with `total`, which follows the tooltip's own, and
- * the chart's, by default.
+ * the chart's, by default; last the `note`, a quiet line in line with the
+ * series' names, such as the day a value is set against.
  */
 function ChartTooltipContent({
   index,
   total: own,
   hideLabel = false,
+  note,
   className,
   children,
   ...props
@@ -999,6 +1001,7 @@ function ChartTooltipContent({
   index: number
   total?: boolean
   hideLabel?: boolean
+  note?: ReactNode
 }) {
   const words = use(SeriesWordsContext)
   const told = use(ChartTooltipTotal)
@@ -1083,6 +1086,12 @@ function ChartTooltipContent({
         </div>
       )}
       {children}
+      {note ? (
+        // In line with the series' names, past their swatches.
+        <div className='text-background/75 ps-4 forced-colors:text-[CanvasText]'>
+          {note}
+        </div>
+      ) : null}
     </div>
   )
 }

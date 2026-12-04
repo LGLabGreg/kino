@@ -87,6 +87,8 @@ interface KpiMessages {
   noData: string
   /** A change in percentage points, already written as a number. */
   points: (size: string) => string
+  /** The change and the value it is from, both written: "+8,336 from 39,874". */
+  from: (change: string, previous: string) => string
   /** The share of the goal reached, or of the limit used, already written as a percentage. */
   ofTarget: (share: string, target: string) => string
   achieved: string
@@ -111,6 +113,7 @@ const kpiMessages: KpiMessages = {
   none: 'New',
   noData: 'No data',
   points: (size) => `${size} pts`,
+  from: (change, previous) => `${change} from ${previous}`,
   ofTarget: (share, target) => `${share} of ${target}`,
   achieved: 'Achieved',
   onTrack: 'On track',
@@ -196,6 +199,78 @@ function kpiChange(
         ? 'positive'
         : 'negative'
   return { size, direction, tone }
+}
+
+/**
+ * The change in words, as the badge says it to a screen reader: "Up 21%",
+ * "Down 2.3 pts", "No change", or "New" with a zero before a share; null
+ * with no value, or none before to compare with.
+ */
+function kpiChangeWords(
+  kpi: Pick<
+    KpiContextValue,
+    'value' | 'previous' | 'locale' | 'format' | 'better' | 'messages'
+  >,
+  kind: KpiChangeKind,
+): string | null {
+  const { value, previous, locale, format, better, messages } = kpi
+  if (value === null || previous === null) return null
+  const { size, direction } = kpiChange(
+    value,
+    previous,
+    kind,
+    better,
+    numberFormatter(locale, amountFormat(format)).resolvedOptions().maximumFractionDigits,
+  )
+  if (direction === 'none' || size === null) return messages.none
+  if (direction === 'flat') return messages.flat
+  const magnitude = Math.abs(size)
+  const written =
+    kind === 'points'
+      ? messages.points(
+          numberFormatter(locale, pointsFormat(magnitude)).format(magnitude),
+        )
+      : numberFormatter(locale, changeFormat(kind, magnitude, format)).format(magnitude)
+  return `${messages[direction]} ${written}`
+}
+
+/**
+ * The change with its sign, from the value before, as a line under the value
+ * says it: "+8,336 from 39,874", or "+0.8 pts from 6.2%" for a change in
+ * points; null with no value, or none before. A share is written as the
+ * difference, since the badge beside it gives the share.
+ */
+function kpiFromWords(
+  kpi: Pick<KpiContextValue, 'value' | 'previous' | 'locale' | 'format' | 'messages'>,
+  kind: KpiChangeKind,
+): string | null {
+  const { value, previous, locale, format, messages } = kpi
+  if (value === null || previous === null) return null
+  const difference = value - previous
+  const change =
+    kind === 'points'
+      ? messages.points(
+          numberFormatter(locale, {
+            ...pointsFormat(difference * 100),
+            signDisplay: 'exceptZero',
+          }).format(difference * 100),
+        )
+      : numberFormatter(locale, { ...format, signDisplay: 'exceptZero' }).format(
+          difference,
+        )
+  return messages.from(change, numberFormatter(locale, format).format(previous))
+}
+
+/** The KPI's value and change in words, for a name that says them, such as a tile's. */
+function useKpiWords(kind: KpiChangeKind | null) {
+  const kpi = useKpi()
+  return {
+    value:
+      kpi.value === null
+        ? null
+        : numberFormatter(kpi.locale, kpi.format).format(kpi.value),
+    change: kind === null ? null : kpiChangeWords(kpi, kind),
+  }
 }
 
 /** How a share is written: with its decimal below 10%, whole from 10% up, as 18% and 250% read. */
@@ -351,6 +426,8 @@ const kpiValueVariants = cva('leading-none font-medium tracking-tight tabular-nu
   variants: {
     size: {
       sm: 'text-xl',
+      // A tile's value in a row of five, such as Metric tiles'.
+      md: 'text-2xl',
       default: 'text-3xl',
       lg: 'text-5xl',
     },
@@ -523,6 +600,27 @@ function PointsNumber({ size }: { size: number }) {
       {before}
       <AnimatedNumber value={size} locale={locale} format={pointsFormat(size)} />
       {after}
+    </bdi>
+  )
+}
+
+/**
+ * The change with its sign and the value it is from, "+8,336 from 39,874":
+ * the words under a value when a badge beside it gives the share. Nothing
+ * with no value, or none before.
+ */
+function KpiFrom({
+  kind = 'percent',
+  ...props
+}: Omit<ComponentProps<'bdi'>, 'children'> & {
+  /** How the badge beside it measures the change: points write the difference in points. */
+  kind?: KpiChangeKind
+}) {
+  const words = kpiFromWords(useKpi(), kind)
+  if (words === null) return null
+  return (
+    <bdi data-slot='kpi-from' {...props}>
+      {words}
     </bdi>
   )
 }
@@ -1248,10 +1346,13 @@ export {
   KpiChange,
   type KpiChangeKind,
   kpiChange,
+  kpiChangeWords,
   KpiContent,
   type KpiDayState,
   KpiFigure,
   KpiFooter,
+  KpiFrom,
+  kpiFromWords,
   KpiHeader,
   KpiHistory,
   KpiLabel,
@@ -1266,4 +1367,5 @@ export {
   pointsFormat,
   sharesOf,
   targetStatus,
+  useKpiWords,
 }

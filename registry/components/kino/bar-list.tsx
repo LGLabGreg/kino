@@ -618,6 +618,93 @@ const BarListRow = memo(function BarListRow({
     },
     onBlur: () => setActive(null),
   }
+  /**
+   * The row's words. Over its picked bar they are drawn again, `over`: a
+   * copy for the eye only, in a colour that reads on the bar's full colour.
+   */
+  const words = (over: boolean) => (
+    <>
+      {icon !== undefined && icon !== null && (
+        <span
+          aria-hidden
+          data-slot={over ? undefined : 'bar-list-icon'}
+          className='flex size-4 shrink-0 items-center justify-center [&_img]:size-4 [&_img]:object-contain [&_svg]:size-4'
+        >
+          {icon}
+        </span>
+      )}
+      {interactive || over ? (
+        <span
+          data-cut={over ? undefined : ''}
+          data-slot={over ? undefined : 'bar-list-name'}
+          className={cn(nameClassName, 'truncate')}
+        >
+          <bdi>{name}</bdi>
+        </span>
+      ) : (
+        <CutTooltip
+          labels={NAME}
+          render={
+            <span
+              data-cut
+              data-slot='bar-list-name'
+              className={cn(nameClassName, 'truncate')}
+            >
+              <bdi>{name}</bdi>
+            </span>
+          }
+        />
+      )}
+      <span className={over ? 'hidden' : 'sr-only'}>, </span>
+      <span data-slot={over ? undefined : 'bar-list-value'} className={valueClassName}>
+        {value === null ? (
+          <span className='text-muted-foreground'>{noValue}</span>
+        ) : (
+          <ChartNumber value={value} format={format} locale={locale} />
+        )}
+        {/* A value written its own way says what it is; a missing one has nothing to name. */}
+        {valueLabel && value !== null && typeof format !== 'function' && (
+          <span className={over ? 'hidden' : 'sr-only'}> {valueLabel}</span>
+        )}
+      </span>
+      {compared && (
+        <>
+          {value !== null && before !== null && (
+            <span className={over ? 'hidden' : 'sr-only'}>, </span>
+          )}
+          {/* In the text colour, as the share: a muted colour over a bar falls below 4.5:1. */}
+          <span
+            data-slot={over ? undefined : 'bar-list-change'}
+            className='min-w-12 shrink-0 text-end tabular-nums forced-colors:text-[CanvasText]!'
+          >
+            {value !== null && before !== null && (
+              <>
+                <bdi>{writeChange(value - before)}</bdi>
+                <span className={over ? 'hidden' : 'sr-only'}>
+                  {' '}
+                  {changedFrom(formatterOf(locale, format)(before))}
+                </span>
+              </>
+            )}
+          </span>
+        </>
+      )}
+      {share !== null && (
+        <>
+          {share !== 'none' && <span className={over ? 'hidden' : 'sr-only'}>, </span>}
+          {/* In the text colour, lighter than the value: a muted colour over a bar falls below 4.5:1. */}
+          <span
+            data-slot={over ? undefined : 'bar-list-share'}
+            className='min-w-12 shrink-0 text-end tabular-nums forced-colors:text-[CanvasText]!'
+          >
+            {share !== 'none' && (
+              <AnimatedNumber value={share} locale={locale} format={SHARE_FORMAT} />
+            )}
+          </span>
+        </>
+      )}
+    </>
+  )
   const content = (
     <>
       <span
@@ -657,82 +744,31 @@ const BarListRow = memo(function BarListRow({
           />
         </span>
       )}
-      {icon !== undefined && icon !== null && (
+      {words(false)}
+      {pressable && (
         <span
           aria-hidden
-          data-slot='bar-list-icon'
-          className='flex size-4 shrink-0 items-center justify-center [&_img]:size-4 [&_img]:object-contain [&_svg]:size-4'
-        >
-          {icon}
-        </span>
-      )}
-      {interactive ? (
-        <span
-          data-cut
-          data-slot='bar-list-name'
-          className={cn(nameClassName, 'truncate')}
-        >
-          <bdi>{name}</bdi>
-        </span>
-      ) : (
-        <CutTooltip
-          labels={NAME}
-          render={
-            <span
-              data-cut
-              data-slot='bar-list-name'
-              className={cn(nameClassName, 'truncate')}
-            >
-              <bdi>{name}</bdi>
-            </span>
+          data-slot='bar-list-over'
+          data-picked={picked ? '' : undefined}
+          data-entering={entering ? '' : undefined}
+          className={overClassName}
+          style={
+            {
+              '--mark-color': color,
+              '--bar-from': from,
+              '--bar-clip': clip,
+              transitionDelay: delay,
+            } as CSSProperties
           }
-        />
-      )}
-      <span className='sr-only'>, </span>
-      <span data-slot='bar-list-value' className={valueClassName}>
-        {value === null ? (
-          <span className='text-muted-foreground'>{noValue}</span>
-        ) : (
-          <ChartNumber value={value} format={format} locale={locale} />
-        )}
-        {/* A value written its own way says what it is; a missing one has nothing to name. */}
-        {valueLabel && value !== null && typeof format !== 'function' && (
-          <span className='sr-only'> {valueLabel}</span>
-        )}
-      </span>
-      {compared && (
-        <>
-          {value !== null && before !== null && <span className='sr-only'>, </span>}
-          {/* In the text colour, as the share: a muted colour over a bar falls below 4.5:1. */}
-          <span
-            data-slot='bar-list-change'
-            className='min-w-12 shrink-0 text-end tabular-nums forced-colors:text-[CanvasText]!'
-          >
-            {value !== null && before !== null && (
-              <>
-                <bdi>{writeChange(value - before)}</bdi>
-                <span className='sr-only'>
-                  {' '}
-                  {changedFrom(formatterOf(locale, format)(before))}
-                </span>
-              </>
-            )}
-          </span>
-        </>
-      )}
-      {share !== null && (
-        <>
-          {share !== 'none' && <span className='sr-only'>, </span>}
-          {/* In the text colour, lighter than the value: a muted colour over a bar falls below 4.5:1. */}
-          <span
-            data-slot='bar-list-share'
-            className='min-w-12 shrink-0 text-end tabular-nums forced-colors:text-[CanvasText]!'
-          >
-            {share !== 'none' && (
-              <AnimatedNumber value={share} locale={locale} format={SHARE_FORMAT} />
-            )}
-          </span>
-        </>
+        >
+          {previousLine !== null && (
+            <span
+              className={overPreviousClassName}
+              style={{ '--bar-list-previous': previousLine } as CSSProperties}
+            />
+          )}
+          {words(true)}
+        </span>
       )}
     </>
   )
@@ -833,6 +869,20 @@ function BarListPlaceholder({ count }: { count: number }) {
  */
 const barClassName =
   'pointer-events-none absolute inset-0 -z-10 rounded-(--item-radius) bg-[color-mix(in_oklab,var(--mark-ink)_var(--bar-list-tint,22%),transparent)] [clip-path:var(--bar-clip)] transition-none group-data-mounted/chart:transition-[background-color,clip-path] duration-(--motion-layout-duration) ease-[var(--motion-layout-fade-easing),var(--motion-layout-easing)] group-data-mounted/chart:starting:[clip-path:var(--bar-from)] data-entering:duration-(--motion-draw-duration) data-entering:ease-[var(--motion-draw-fade-easing),var(--motion-draw-easing)] motion-reduce:group-data-mounted/chart:transition-[background-color] motion-reduce:ease-(--motion-layout-fade-easing) forced-colors:top-auto forced-colors:h-1 forced-colors:bg-[CanvasText]! forced-colors:data-dim:bg-[GrayText]!'
+
+/**
+ * Over a picked row, its bar in its colour's full strength and its words
+ * drawn again on it, cut to the bar's length (`--bar-clip`, on the bar's own
+ * transition), in white or black, whichever reads on that colour. It fades
+ * in and out on `layout`'s fade as the pick lands and leaves, and forced
+ * colours keep the outline the row already takes.
+ */
+const overClassName =
+  'pointer-events-none absolute inset-0 flex items-center gap-2 rounded-(--item-radius) px-(--control-padding) bg-(--mark-color) [color:oklch(from_var(--mark-color)_clamp(0,(0.565_-_l)*999,1)_0_0)] [clip-path:var(--bar-clip)] opacity-0 data-picked:opacity-100 transition-none group-data-mounted/chart:transition-[opacity,clip-path] duration-(--motion-layout-duration) ease-[var(--motion-layout-fade-easing),var(--motion-layout-easing)] group-data-mounted/chart:starting:[clip-path:var(--bar-from)] data-entering:duration-(--motion-draw-duration) data-entering:ease-[var(--motion-draw-fade-easing),var(--motion-draw-easing)] motion-reduce:group-data-mounted/chart:transition-[opacity] motion-reduce:ease-(--motion-layout-fade-easing) forced-colors:hidden [&_*]:text-inherit!'
+
+/** The row's earlier value over its picked bar: the same line, in the words' colour. */
+const overPreviousClassName =
+  'absolute inset-x-0 bottom-0 h-0.5 origin-left rtl:origin-right bg-current/60 [transform:var(--bar-list-previous)] transition-transform duration-(--motion-layout-duration) ease-(--motion-layout-easing) motion-reduce:transition-none'
 
 /**
  * The line at a row's earlier value: along the foot of the row, under its
