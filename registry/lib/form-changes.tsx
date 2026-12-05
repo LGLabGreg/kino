@@ -6,22 +6,13 @@ import {
   formValues,
   useFormSubmission,
 } from '@/registry/components/kino/field'
+import { useActionBar } from '@/registry/lib/action-bar'
 import { announce } from '@/registry/lib/announce'
 import { refuse } from '@/registry/lib/refuse'
 import { transitionsQuiet } from '@/registry/lib/resize'
 import { sameValue } from '@/registry/lib/same-value'
-import { revealBehavior } from '@/registry/lib/scroll'
 import { shortcuts } from '@ui-sdk/core/shortcuts'
-import {
-  type FocusEvent as ReactFocusEvent,
-  type KeyboardEvent as ReactKeyboardEvent,
-  type RefObject,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react'
+import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 /*
  * What a form has changed since it was last saved, read from what it sends:
@@ -273,106 +264,22 @@ const SAVE_BAR_TEXT: Record<SaveBarView, string> = {
   blocked: 'Save or discard first',
 }
 
-/** The controls in `form` that can take focus, outside its save bar. */
-function formControls(form: HTMLElement | null, bar: HTMLElement | null) {
-  return [...(form?.querySelectorAll<HTMLElement>(CONTROLS) ?? [])].filter(
-    (control) => !bar?.contains(control),
-  )
-}
-
-/** The bars open now, in the order they opened. */
-const stacked: { box: HTMLElement; element: HTMLElement }[] = []
-
-/** The space between two stacked bars, in px. */
-const STACK_GAP = 8
-
-/** Lifts each open bar above the ones that opened before it; a bar placed in the page rather than on the screen takes no part. */
-function restack() {
-  let lift = 0
-  for (const { box, element } of stacked) {
-    if (getComputedStyle(box).position !== 'fixed') continue
-    box.style.setProperty('--save-bar-stack', `${lift}px`)
-    lift += element.offsetHeight + STACK_GAP
-  }
-}
-
-/** What can take focus, for handing focus back by its place, and on around a bar that renders away from its form. */
-const CONTROLS =
-  'a[href], input:not([type=hidden]):not([disabled]), textarea:not([disabled]), select:not([disabled]), button:not([disabled]), [tabindex]:not([tabindex="-1"])'
-
-/**
- * The element Tab reaches before or after `from` in the page's order,
- * outside every element in `skip`: shown, not inert, and not taken out of
- * the Tab order, as a list's unpicked tabs are.
- */
-function tabNeighbour(from: Element, after: boolean, skip: (Element | null)[]) {
-  const all = [...from.ownerDocument.querySelectorAll<HTMLElement>(CONTROLS)].filter(
-    (element) =>
-      element !== from &&
-      element.tabIndex >= 0 &&
-      !skip.some((part) => part?.contains(element)) &&
-      element.getClientRects().length > 0 &&
-      !element.closest('[inert]'),
-  )
-  const following = (element: Element) =>
-    Boolean(from.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING)
-  return after ? all.find(following) : all.findLast((element) => !following(element))
-}
-
-interface Box {
-  top: number
-  bottom: number
-  left: number
-  right: number
-}
-
-/**
- * How far a control must keep from the screen's edge to clear a fixed bar on
- * that edge, with a little room: the bar's edge and the scroll margin for it,
- * or `null` when the bar doesn't cover the control.
- */
-export function clearance(
-  control: Box,
-  bar: Box,
-  screenHeight: number,
-  room = 8,
-): { side: 'top' | 'bottom'; size: number } | null {
-  const across = control.left < bar.right && control.right > bar.left
-  const down = control.top < bar.bottom && control.bottom > bar.top
-  if (!across || !down) return null
-  const onBottom = bar.top + bar.bottom > screenHeight
-  return onBottom
-    ? { side: 'bottom', size: screenHeight - bar.top + room }
-    : { side: 'top', size: bar.bottom + room }
-}
-
 /**
  * Everything a save bar does besides how it looks, for the Save bar inside a
  * Kino Form: whether it shows, what it says, Discard and Save, ⌘S, the leave
- * guard with its swell, the announcements, and where focus goes when it
- * leaves with focus inside.
+ * guard with its swell and the announcements. Where it renders and how focus
+ * goes round it are the action bar's, in `bar`, for `ActionBar`.
  */
 export function useSaveBar({
-  frame,
   onDiscard,
   container,
 }: {
-  /** The fixed box the bar sits in: it takes the form's `--save-bar-left` and `--save-bar-width`, so the bar lines up with the form. */
-  frame: RefObject<HTMLElement | null>
   onDiscard?: () => void
   /** Where the bar renders, in place of the end of the page. */
   container?: HTMLElement | null
 }) {
   const submission = useFormSubmission()
   const elementRef = submission?.formRef ?? noForm
-  // The bar's element, which says no, and which focus leaves as it goes. As
-  // state too: it mounts after its form, outside it, once the page has loaded.
-  const bar = useRef<HTMLElement | null>(null)
-  const [barElement, setBarElement] = useState<HTMLElement | null>(null)
-  const barRef = useCallback((node: HTMLElement | null) => {
-    bar.current = node
-    setBarElement(node)
-  }, [])
   const status: FormStatus = submission?.status ?? 'idle'
   const { changed: changes, current } = useFormChanges()
   const changed = changes.length > 0
@@ -384,6 +291,8 @@ export function useSaveBar({
   const [released, setReleased] = useState(0)
   const holding = status === 'saved' && current && !changed && released !== savedCount
   const open = changed || saving || holding
+  const bar = useActionBar({ owner: elementRef, open, container })
+  const { surface } = bar
 
   // The warning holds until a new change, a save or a discard answers it.
   const moment = [
@@ -409,16 +318,15 @@ export function useSaveBar({
   const problem = view === 'failed' ? (submission?.problem ?? null) : null
 
   useEffect(() => {
-    const element = bar.current
-    if (!holding || !element) return undefined
+    if (!holding || !surface) return undefined
     let cancelled = false
-    void transitionsQuiet(element, { subtree: true }).then(() => {
+    void transitionsQuiet(surface, { subtree: true }).then(() => {
       if (!cancelled) setReleased(savedCount)
     })
     return () => {
       cancelled = true
     }
-  }, [holding, savedCount])
+  }, [holding, savedCount, surface])
 
   // Said once each time it changes: the bar showing, a save starting, a
   // failure, and the save done.
@@ -438,96 +346,16 @@ export function useSaveBar({
     else if (open && !last.open) announce(SAVE_BAR_TEXT.changed)
   }, [open, status, view, problem])
 
-  // The control the person last used in the form, to hand focus back to, and
-  // its place among the form's controls, which a discard's remount keeps.
-  const lastControl = useRef<{ element: HTMLElement; index: number } | null>(null)
-
-  // A control the fixed bar covers is scrolled clear of it, as the Tabs reveal
-  // a tab, so focus is never hidden under the bar.
-  const clear = (control: Element) => {
-    const box = frame.current?.getBoundingClientRect()
-    if (!box || !(control instanceof HTMLElement)) return
-    const margin = clearance(control.getBoundingClientRect(), box, window.innerHeight)
-    if (!margin) return
-    const property =
-      margin.side === 'bottom' ? 'scroll-margin-bottom' : 'scroll-margin-top'
-    const before = control.style.getPropertyValue(property)
-    control.style.setProperty(property, `${margin.size}px`)
-    control.scrollIntoView({
-      block: 'nearest',
-      behavior: revealBehavior(control),
-    })
-    control.style.setProperty(property, before)
-  }
-  const clearRef = useRef(clear)
+  const surfaceRef = useRef(surface)
   useEffect(() => {
-    clearRef.current = clear
+    surfaceRef.current = surface
   })
-
-  useEffect(() => {
-    const form = elementRef.current
-    if (!form) return undefined
-    const onFocusIn = (event: FocusEvent) => {
-      const target = event.target
-      if (!(target instanceof HTMLElement) || bar.current?.contains(target)) return
-      lastControl.current = {
-        element: target,
-        index: formControls(form, bar.current).indexOf(target),
-      }
-      if (bar.current?.hasAttribute('data-open')) clearRef.current(target)
-    }
-    form.addEventListener('focusin', onFocusIn)
-    return () => form.removeEventListener('focusin', onFocusIn)
-  }, [elementRef])
-
-  // Arriving under the control in use, as it can on the first change, it moves that control clear.
-  useEffect(() => {
-    const active = document.activeElement
-    if (open && active && elementRef.current?.contains(active)) clearRef.current(active)
-  }, [open, elementRef])
-
-  // Leaving with focus inside, it hands focus back to that control, or to its
-  // remounted self after a discard, so focus never falls to the page.
-  useLayoutEffect(() => {
-    if (open) return
-    const element = bar.current
-    if (!element?.contains(document.activeElement)) return
-    const last = lastControl.current
-    const all = formControls(elementRef.current, element)
-    const back =
-      (last?.element.isConnected ? last.element : null) ??
-      (last && last.index >= 0 ? all[last.index] : undefined) ??
-      all[0]
-    back?.focus({ preventScroll: true })
-  }, [open, elementRef])
-
-  // Fixed to the screen, it lines up with the form across.
-  useLayoutEffect(() => {
-    const box = frame.current
-    const form = elementRef.current
-    if (!form || !box || !barElement) return undefined
-    const place = () => {
-      const { left, width } = form.getBoundingClientRect()
-      box.style.setProperty('--save-bar-left', `${left}px`)
-      box.style.setProperty('--save-bar-width', `${width}px`)
-    }
-    place()
-    const observer = new ResizeObserver(place)
-    observer.observe(form)
-    window.addEventListener('resize', place)
-    return () => {
-      observer.disconnect()
-      window.removeEventListener('resize', place)
-    }
-    // Again as it opens, in case the form moved across without changing size.
-  }, [frame, open, elementRef, barElement])
-
   const block = () => {
     setBlockedAt(moment)
     announce(SAVE_BAR_TEXT.blocked)
-    if (!bar.current) return
+    if (!surfaceRef.current) return
     // The swell the Alert dialog answers a press outside with.
-    refuse(bar.current)
+    refuse(surfaceRef.current)
   }
   useLeaveGuard(changed, block)
 
@@ -542,7 +370,7 @@ export function useSaveBar({
         const focused = document.activeElement
         return ownsSaveShortcut({
           inForm: focused !== null && form.contains(focused),
-          inBar: focused !== null && !!bar.current?.contains(focused),
+          inBar: focused !== null && !!surfaceRef.current?.contains(focused),
           inOtherForm: !!focused?.closest('form'),
           inOtherBar: !!focused?.closest('[data-slot=save-bar]'),
         })
@@ -552,80 +380,17 @@ export function useSaveBar({
 
   // Named after its form, so two bars on a page tell themselves apart.
   useLayoutEffect(() => {
-    const element = barElement
     const form = elementRef.current
-    if (!form || !element) return
+    if (!form || !surface) return
     const name =
       form.getAttribute('aria-label') ??
       document.getElementById(form.getAttribute('aria-labelledby') ?? '')?.textContent ??
       null
-    element.setAttribute(
+    surface.setAttribute(
       'aria-label',
       name ? `${name}: ${SAVE_BAR_TEXT.changed.toLowerCase()}` : SAVE_BAR_TEXT.changed,
     )
-  }, [barElement, elementRef])
-
-  // Two bars open at once stack, the first on the bottom.
-  useLayoutEffect(() => {
-    const box = frame.current
-    const element = bar.current
-    if (!open || !box || !element) return undefined
-    const entry = { box, element }
-    stacked.push(entry)
-    restack()
-    return () => {
-      stacked.splice(stacked.indexOf(entry), 1)
-      restack()
-    }
-  }, [open, frame, barElement])
-
-  // Where it renders, known once the page has loaded (it starts hidden, so
-  // nothing shows late): in place inside a popup, such as a Dialog, which
-  // ui-sdk opens in the top layer and which keeps focus in; otherwise away from
-  // the form, at the end of the page or in `container`.
-  const anchor = useRef<HTMLSpanElement | null>(null)
-  const guard = useRef<HTMLSpanElement | null>(null)
-  const [target, setTarget] = useState<HTMLElement | 'here' | null>(null)
-  useLayoutEffect(() => {
-    const here = anchor.current
-    if (!here) return
-    setTarget(here.closest('[popover]') ? 'here' : (container ?? here.ownerDocument.body))
-  }, [container])
-  const into = target !== null && target !== 'here' ? target : null
-  const away = into !== null
-
-  // Away from its form, the guard in the form's place sends focus into it:
-  // to Discard from the form or before it, to Save with Shift+Tab from after.
-  const onGuardFocus = (event: ReactFocusEvent<HTMLSpanElement>) => {
-    const buttons = frame.current?.querySelectorAll<HTMLElement>('button')
-    if (!buttons?.length) return
-    const related = event.relatedTarget instanceof Node ? event.relatedTarget : null
-    const fromBefore = Boolean(
-      related &&
-      (elementRef.current?.contains(related) ||
-        event.currentTarget.compareDocumentPosition(related) &
-          Node.DOCUMENT_POSITION_PRECEDING),
-    )
-    ;(fromBefore ? buttons[0] : buttons[buttons.length - 1]).focus()
-  }
-  // Its buttons are then out of the page's own Tab order, which would reach
-  // them again at the end of the page: it moves focus itself, from Discard
-  // to Save, and from either end back to the form's side.
-  const onButtonKeyDown =
-    (edge: 'first' | 'last') => (event: ReactKeyboardEvent<HTMLButtonElement>) => {
-      if (event.key !== 'Tab' || !away) return
-      const buttons = frame.current?.querySelectorAll<HTMLElement>('button')
-      const from = anchor.current
-      if (!buttons?.length || !from || !frame.current) return
-      const inward = event.shiftKey ? edge === 'last' : edge === 'first'
-      // Past the bar's own guard, which would send focus straight back in.
-      const next = inward
-        ? buttons[edge === 'first' ? 1 : 0]
-        : tabNeighbour(from, !event.shiftKey, [frame.current, guard.current])
-      if (!next) return
-      event.preventDefault()
-      next.focus()
-    }
+  }, [surface, elementRef])
 
   const discard = () => {
     submission?.reset()
@@ -634,8 +399,8 @@ export function useSaveBar({
   }
 
   return {
-    /** For the bar's element. */
-    barRef,
+    /** Where it renders and how focus goes round it, for `ActionBar`. */
+    bar,
     open,
     view,
     text: SAVE_BAR_TEXT[view],
@@ -647,22 +412,8 @@ export function useSaveBar({
     /** Whether Discard and Save are off: while it saves, and as it leaves once saved. */
     locked: saving || view === 'saved',
     discard,
-    /** Where the bar renders, and how focus goes round it when that is away from its form. */
-    placement: {
-      /** Whether it renders in place, inside a top-layer popup; `false` until the page has loaded. */
-      here: target === 'here',
-      /** The element it renders into away from its form, or `null` in place or until the page has loaded. */
-      into,
-      away,
-      /** For a hidden element in the form's place. */
-      anchorRef: anchor,
-      /** For the focus guard in the form's place, while the bar shows away from it. */
-      guardRef: guard,
-      onGuardFocus,
-      onButtonKeyDown,
-      /** The form's id, for Save's `form`. */
-      formId: submission?.formId,
-    },
+    /** The form's id, for Save's `form`, which submits it from away. */
+    formId: submission?.formId,
   }
 }
 
