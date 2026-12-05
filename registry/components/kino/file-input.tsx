@@ -11,9 +11,10 @@ import {
   inputBoxVariants,
   type InputBoxSize,
 } from '@/registry/components/kino/input'
-import { Progress } from '@/registry/components/kino/progress'
+import { Progress, ProgressRing } from '@/registry/components/kino/progress'
 import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
 import { announce } from '@/registry/lib/announce'
+import { CutTooltip } from '@/registry/lib/cut'
 import { useLocale } from '@/registry/lib/dates'
 import { FieldValues } from '@/registry/lib/field-control'
 import { useFlow } from '@/registry/lib/flow'
@@ -49,13 +50,14 @@ import {
   type FileRejectionReason,
   type FileRules,
 } from '@ui-sdk/react/file-input'
-import type { VariantProps } from 'class-variance-authority'
+import { cva, type VariantProps } from 'class-variance-authority'
 import {
   type ComponentProps,
   createContext,
   type MouseEvent,
   type ReactNode,
   type Ref,
+  type RefObject,
   use,
   useEffect,
   useId,
@@ -272,6 +274,8 @@ interface FileInputContextValue {
   disabled: boolean
   locale: string
   controller: FileInputController
+  /** The FileInput's own element, which holds its rows. */
+  root: RefObject<HTMLDivElement | null>
   /** Opens the picker from a press on a drop target, unless it landed on a control of its own. */
   openPicker: (event: MouseEvent<HTMLElement>) => void
 }
@@ -481,6 +485,7 @@ function FileInput({
         disabled,
         locale,
         controller,
+        root: rootRef,
         openPicker,
       }}
     >
@@ -714,7 +719,8 @@ function FileInputList({
       <FileInputListPrimitive
         {...props}
         className={cn(
-          'group/file-input-list relative isolate flex flex-col gap-2 has-[>li:not([data-leaving])]:pt-3',
+          // Compact rows touch: their own padding spaces them.
+          'group/file-input-list relative isolate flex flex-col gap-2 has-[>li:not([data-leaving])]:pt-3 has-[>li[data-size=sm]]:gap-0',
           className,
         )}
         // ui-sdk types a part's ref by its default tag; this one is the list element.
@@ -736,11 +742,19 @@ function FileInputList({
 
 const FileItemContext = createContext<File | null>(null)
 
-type FileItemState = 'idle' | 'uploading' | 'complete' | 'failed'
+type FileItemState = 'idle' | 'queued' | 'uploading' | 'complete' | 'failed'
 
-/** Where a row's upload is, from its progress and error. */
-function itemState(progress: number | null | undefined, failed: boolean): FileItemState {
+/**
+ * Where a row's upload is, from its own upload, its progress and its error.
+ * `queued` is a file waiting for a free slot (`Upload.status === 'queued'`).
+ */
+function itemState(
+  upload: Upload | undefined,
+  progress: number | null | undefined,
+  failed: boolean,
+): FileItemState {
   if (failed) return 'failed'
+  if (upload?.status === 'queued') return 'queued'
   if (progress === undefined) return 'idle'
   if (progress !== null && progress >= 100) return 'complete'
   return 'uploading'
@@ -758,16 +772,100 @@ function uploadAnnouncement(name: string, state: FileItemState) {
   return ''
 }
 
-/**
+/*
  * A file's row, on ui-sdk's item: its picture or icon, its name and size,
  * and a button that removes it. Given `progress`, it shows the upload
  * drawing on its track, then a tick once it reaches 100; given `error`, it
  * says why it failed. While it uploads, its end button cancels the upload,
  * and says so. `children` are more actions, such as a Retry button, before
- * the remove one.
+ * the remove one. `size='sm'` is a row of a list that stands alone, such as
+ * an uploads tray: one line for the name and one for the status, no card,
+ * and the upload's progress as a ring at its end.
  */
+
+const fileItemVariants = cva(
+  cn(
+    'group/file-item flex min-w-0 items-center',
+    // The list's one tab stop: the row that has it shows the controls' ring.
+    'focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-hidden',
+    // Once the list has painted, it fades in on `enter` and rises on
+    // `layout`, the role its glides to a new place take too (`useFlow`);
+    // its copy fades where it was on `exit`.
+    '[transition:opacity_var(--motion-enter-duration)_var(--motion-enter-easing),translate_var(--motion-layout-duration)_var(--motion-layout-easing)] group-data-mounted/file-input-list:starting:opacity-0 motion-safe:group-data-mounted/file-input-list:starting:translate-y-(--file-input-rise,0.5rem)',
+    'data-[flow=start]:[transition:opacity_var(--motion-enter-duration)_var(--motion-enter-easing)] motion-reduce:[transition:opacity_var(--motion-enter-duration)_var(--motion-enter-easing)]',
+    // A copy that leaves mid-glide finishes its glide as it fades.
+    'data-leaving:opacity-0 data-leaving:[transition:opacity_var(--motion-exit-duration)_var(--motion-exit-easing),translate_var(--motion-layout-duration)_var(--motion-layout-easing)] motion-reduce:data-leaving:[transition:opacity_var(--motion-exit-duration)_var(--motion-exit-easing)]',
+    // A file that takes another's place waits for it to fade, so the two never overlap.
+    'group-data-swapping/file-input:not-data-leaving:not-data-flowing:[transition-delay:var(--motion-exit-duration)]',
+  ),
+  {
+    variants: {
+      size: {
+        default: cn(
+          // A container, so a row too narrow for its picture gives that room to its words.
+          '@container/file-item bg-card gap-3 rounded-(--surface-radius) border p-(--control-padding) shadow-xs focus-visible:border-ring',
+          'data-[state=failed]:border-destructive/40 forced-colors:data-[state=failed]:border-dashed',
+          // A failed row whose reason wraps grows at once: it sits above the row
+          // below while that one glides out of its way, so its reason never hides.
+          'data-[state=failed]:relative data-[state=failed]:z-1',
+        ),
+        // A control's height and a status line's (`text-xs`, 1rem), so a list
+        // of them can be sized in rows at every density.
+        sm: 'h-[calc(var(--control-height)+1rem)] gap-3 rounded-(--control-radius) px-(--control-padding)',
+      },
+    },
+    defaultVariants: { size: 'default' },
+  },
+)
+
+const RETRY_ICON = (
+  <IconPlaceholder
+    lucide='RotateCwIcon'
+    tabler='IconRotateClockwise'
+    hugeicons='RotateClockwiseIcon'
+    phosphor='ArrowClockwiseIcon'
+    remixicon='RiRestartLine'
+    aria-hidden
+  />
+)
+
+const REMOVE_ICON = (
+  <IconPlaceholder
+    lucide='XIcon'
+    tabler='IconX'
+    hugeicons='Cancel01Icon'
+    phosphor='XIcon'
+    remixicon='RiCloseLine'
+    aria-hidden
+  />
+)
+
+const FAILED_ICON = (
+  <IconPlaceholder
+    lucide='CircleAlertIcon'
+    tabler='IconAlertCircle'
+    hugeicons='AlertCircleIcon'
+    phosphor='WarningCircleIcon'
+    remixicon='RiErrorWarningLine'
+    aria-hidden
+    className='shrink-0'
+  />
+)
+
+const UPLOADED_ICON = (
+  <IconPlaceholder
+    lucide='CheckIcon'
+    tabler='IconCheck'
+    hugeicons='Tick02Icon'
+    phosphor='CheckIcon'
+    remixicon='RiCheckLine'
+    aria-hidden
+  />
+)
+
 function FileInputItem({
   className,
+  size: rowSize = 'default',
   progress: progressProp,
   error: errorProp,
   children,
@@ -776,19 +874,21 @@ function FileInputItem({
 }: Omit<
   ComponentProps<typeof FileInputItemPrimitive>,
   'className' | 'children' | 'file'
-> & {
-  className?: string
-  /** How far its upload has got, from 0 to 100; `null` while that isn't known. Left out, it shows its own upload's, if the FileInput has `upload`, or no track. */
-  progress?: number | null
-  /** Why its upload failed. Left out, it shows why its own upload did. */
-  error?: ReactNode
-  children?: ReactNode
-}) {
+> &
+  VariantProps<typeof fileItemVariants> & {
+    className?: string
+    /** How far its upload has got, from 0 to 100; `null` while that isn't known. Left out, it shows its own upload's, if the FileInput has `upload`, or no track. */
+    progress?: number | null
+    /** Why its upload failed. Left out, it shows why its own upload did. */
+    error?: ReactNode
+    children?: ReactNode
+  }) {
   const file = use(FileItemContext)
   if (!file) throw new Error('A FileInputItem goes inside a FileInputList.')
   const { disabled, locale, uploads, retry } = useFileInput()
   // Its own upload, when the FileInput runs them and nothing is given in its place.
   const upload = uploads.get(file)
+  const own = progressProp === undefined && upload !== undefined
   const progress =
     progressProp !== undefined ? progressProp : rowProgress(upload, file.size)
   const ownError = errorProp === undefined && upload?.status === 'failed'
@@ -797,21 +897,22 @@ function FileInputItem({
   // A picture the browser can't draw, such as a HEIC on most of them, keeps the icon.
   const [broken, setBroken] = useState<string>()
   const failed = error != null && error !== false && error !== ''
-  const state = itemState(progress, failed)
+  const state = itemState(own ? upload : undefined, progress, failed)
   const size = formatFileSize(file.size, locale)
+  const small = rowSize === 'sm'
   const id = useId()
 
-  // A finished upload's line comes once its track has drawn to the end; any
-  // other state shows at once.
-  const lineRef = useRef<HTMLSpanElement>(null)
+  // A finished upload's line comes once its track or ring has drawn to the
+  // end; any other state shows at once.
+  const meterRef = useRef<HTMLSpanElement>(null)
   const [shown, setShown] = useState(state)
   const drawing = state === 'complete' && shown === 'uploading'
   if (shown !== state && !drawing) setShown(state)
   useEffect(() => {
-    const line = lineRef.current
-    if (!drawing || !line) return
+    const meter = meterRef.current
+    if (!drawing || !meter) return
     let cancelled = false
-    void transitionsSettled(line, { subtree: true }).then(() => {
+    void transitionsSettled(meter, { subtree: true }).then(() => {
       if (!cancelled) setShown('complete')
     })
     return () => {
@@ -821,7 +922,6 @@ function FileInputItem({
 
   // An upload the FileInput runs is told once for the whole batch; one the
   // caller drives is told here, row by row.
-  const own = progressProp === undefined && upload !== undefined
   const lastState = useRef(state)
   useEffect(() => {
     if (lastState.current === state) return
@@ -846,46 +946,54 @@ function FileInputItem({
   useLayoutEffect(() => {
     const row = rowRef.current
     const last = focused.current
-    if (!row || !last || last.isConnected) return
+    // A control a `Swap` keeps while it leaves is still connected, but inert: gone too.
+    if (!row || !last || (last.isConnected && !last.closest('[inert]'))) return
     focused.current = null
     const active = document.activeElement
-    if (active === null || active === document.body) row.focus()
-  }, [state])
+    if (active === null || active === document.body || active.closest('[inert]'))
+      row.focus()
+  }, [shown])
 
-  return (
+  // Its own failed upload's Retry: the file's name is in its label, so the reason keeps the room.
+  const retryButton = ownError ? (
+    <Button
+      variant='ghost'
+      size='icon-sm'
+      data-file-input-item-retry=''
+      aria-label={`Retry ${file.name}`}
+      disabled={disabled}
+      onClick={() => retry(file)}
+    >
+      {RETRY_ICON}
+    </Button>
+  ) : null
+  // Out of the tab order, as Delete on the row does the same.
+  const removeButton = (
+    <FileInputItemRemovePrimitive
+      data-file-input-item-remove=''
+      aria-label={removeLabel(file.name, state)}
+      className={buttonVariants({ variant: 'ghost', size: 'icon-sm' })}
+    >
+      {REMOVE_ICON}
+    </FileInputItemRemovePrimitive>
+  )
+
+  const row = (
     <FileInputItemPrimitive
       {...props}
       ref={refs}
       file={file}
       data-state={state}
+      data-size={rowSize}
       // Named by its file and its line, read apart: "receipt.pdf, 1.2 MB, uploaded".
       aria-labelledby={`${id}-name ${id}-status`}
       render={<li />}
-      className={cn(
-        // A container, so a row too narrow for its picture gives that room to its words.
-        'group/file-item @container/file-item bg-card flex min-w-0 items-center gap-3 rounded-(--surface-radius) border p-(--control-padding) shadow-xs',
-        // The list's one tab stop: the row that has it shows the controls' ring.
-        'focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-hidden',
-        // Once the list has painted, it fades in on `enter` and rises on
-        // `layout`, the role its glides to a new place take too (`useFlow`);
-        // its copy fades where it was on `exit`.
-        '[transition:opacity_var(--motion-enter-duration)_var(--motion-enter-easing),translate_var(--motion-layout-duration)_var(--motion-layout-easing)] group-data-mounted/file-input-list:starting:opacity-0 motion-safe:group-data-mounted/file-input-list:starting:translate-y-(--file-input-rise,0.5rem)',
-        'data-[flow=start]:[transition:opacity_var(--motion-enter-duration)_var(--motion-enter-easing)] motion-reduce:[transition:opacity_var(--motion-enter-duration)_var(--motion-enter-easing)]',
-        // A copy that leaves mid-glide finishes its glide as it fades.
-        'data-leaving:opacity-0 data-leaving:[transition:opacity_var(--motion-exit-duration)_var(--motion-exit-easing),translate_var(--motion-layout-duration)_var(--motion-layout-easing)] motion-reduce:data-leaving:[transition:opacity_var(--motion-exit-duration)_var(--motion-exit-easing)]',
-        // A file that takes another's place waits for it to fade, so the two never overlap.
-        'group-data-swapping/file-input:not-data-leaving:not-data-flowing:[transition-delay:var(--motion-exit-duration)]',
-        'data-[state=failed]:border-destructive/40 forced-colors:data-[state=failed]:border-dashed',
-        // A failed row whose reason wraps grows at once: it sits above the row
-        // below while that one glides out of its way, so its reason never hides.
-        'data-[state=failed]:relative data-[state=failed]:z-1',
-        className,
-      )}
+      className={cn(fileItemVariants({ size: rowSize }), className)}
     >
       <IconTile
-        size='md'
+        size={small ? 'sm' : 'md'}
         // Under 15rem a row keeps its name and status, and leaves its picture out.
-        className='@max-[15rem]/file-item:hidden'
+        className={small ? undefined : '@max-[15rem]/file-item:hidden'}
       >
         {preview && broken !== preview ? (
           // oxlint-disable-next-line next/no-img-element -- a picture from the user's own disk, as an object URL: next/image can't load it.
@@ -906,15 +1014,20 @@ function FileInputItem({
           />
         )}
       </IconTile>
-      <span className='flex min-w-0 flex-1 flex-col gap-0.5'>
+      <span className={cn('flex min-w-0 flex-1 flex-col', !small && 'gap-0.5')}>
         <span
           id={`${id}-name`}
           data-slot='file-input-item-name'
+          data-cut={small ? '' : undefined}
           // A name keeps its own direction, and sits at the row's start
           // (`self-start` follows the row's direction). A long one wraps, at
-          // any character, so the whole of it shows.
+          // any character, so the whole of it shows; in a small row it is
+          // cut, and the row's tooltip shows it whole.
           dir='auto'
-          className='max-w-full self-start text-sm leading-5 font-medium wrap-anywhere'
+          className={cn(
+            'max-w-full self-start text-sm leading-5 font-medium',
+            small ? 'truncate' : 'wrap-anywhere',
+          )}
         >
           {file.name}
         </span>
@@ -924,96 +1037,162 @@ function FileInputItem({
             file's name alone, as ui-sdk lists the files, so a step that names
             a file still finds it while its status changes. */}
         <span
-          ref={lineRef}
+          ref={small ? undefined : meterRef}
           id={`${id}-status`}
           data-slot='file-input-item-status'
           data-agent-hidden=''
-          className='text-muted-foreground flex min-h-5 items-center text-xs'
+          className={cn(
+            'text-muted-foreground flex items-center text-xs',
+            small ? 'h-4' : 'min-h-5',
+          )}
         >
           <Swap roll fill align='start' id={shown}>
-            {shown === 'uploading' ? (
-              <span className='flex min-w-0 flex-1 items-center gap-2'>
-                <Progress
-                  value={progress ?? null}
-                  aria-label={`Uploading ${file.name}`}
-                  className='min-w-0 flex-1'
-                />
-                <span className='shrink-0 tabular-nums'>
-                  <bdi>{progress == null ? size : `${Math.round(progress)}%`}</bdi>
-                </span>
-              </span>
-            ) : shown === 'failed' ? (
-              // The reason takes the line, and wraps under itself in a narrow row, so all of it shows.
-              <span className='text-destructive flex min-w-0 items-start gap-1 [&_svg:not([class*="size-"])]:size-3.5 [&>svg]:mt-0.5'>
-                <IconPlaceholder
-                  lucide='CircleAlertIcon'
-                  tabler='IconAlertCircle'
-                  hugeicons='AlertCircleIcon'
-                  phosphor='WarningCircleIcon'
-                  remixicon='RiErrorWarningLine'
-                  aria-hidden
-                  className='shrink-0'
-                />
-                <span className='min-w-0 wrap-break-word'>{error}</span>
-              </span>
+            {small ? (
+              <SmallItemLine
+                shown={shown}
+                progress={progress}
+                size={size}
+                error={error}
+              />
             ) : (
-              <span className='flex min-w-0 items-center gap-2'>
-                <bdi className='shrink-0 tabular-nums'>{size}</bdi>
-                {shown === 'complete' ? (
-                  <span className='text-foreground inline-flex shrink-0 items-center gap-1 [&_svg:not([class*="size-"])]:size-3.5'>
-                    <IconPlaceholder
-                      lucide='CheckIcon'
-                      tabler='IconCheck'
-                      hugeicons='Tick02Icon'
-                      phosphor='CheckIcon'
-                      remixicon='RiCheckLine'
-                      aria-hidden
-                    />
-                    Uploaded
-                  </span>
-                ) : null}
-              </span>
+              <ItemLine
+                shown={shown}
+                progress={progress}
+                size={size}
+                error={error}
+                name={file.name}
+              />
             )}
           </Swap>
         </span>
       </span>
-      {/* Its own failed upload's Retry: the file's name is in its label, so the reason keeps the room. */}
-      {ownError ? (
-        <Button
-          variant='ghost'
-          size='icon-sm'
-          data-file-input-item-retry=''
-          aria-label={`Retry ${file.name}`}
-          disabled={disabled}
-          onClick={() => retry(file)}
-        >
-          <IconPlaceholder
-            lucide='RotateCwIcon'
-            tabler='IconRotateClockwise'
-            hugeicons='RotateClockwiseIcon'
-            phosphor='ArrowClockwiseIcon'
-            remixicon='RiRestartLine'
-            aria-hidden
-          />
-        </Button>
-      ) : null}
-      {children}
-      {/* Out of the tab order, as Delete on the row does the same. */}
-      <FileInputItemRemovePrimitive
-        data-file-input-item-remove=''
-        aria-label={removeLabel(file.name, state)}
-        className={buttonVariants({ variant: 'ghost', size: 'icon-sm' })}
-      >
-        <IconPlaceholder
-          lucide='XIcon'
-          tabler='IconX'
-          hugeicons='Cancel01Icon'
-          phosphor='XIcon'
-          remixicon='RiCloseLine'
-          aria-hidden
-        />
-      </FileInputItemRemovePrimitive>
+      {small ? (
+        <>
+          {/* What the upload is doing: the ring while it goes up, or Retry
+              once it failed. Each fills the same square as the X. */}
+          <span ref={meterRef} className='flex shrink-0 items-center'>
+            <Swap align='end' id={shown}>
+              {shown === 'uploading' ? (
+                <span className='flex size-(--control-height-sm) items-center justify-center'>
+                  <ProgressRing
+                    value={progress ?? null}
+                    aria-label={`Uploading ${file.name}`}
+                  />
+                </span>
+              ) : shown === 'failed' ? (
+                retryButton
+              ) : null}
+            </Swap>
+          </span>
+          {children}
+          {/* The row's last square: the X, or the tick once the file is up,
+              so the ends line up down the list. Delete on the row still
+              removes an uploaded file. */}
+          <Swap align='end' id={shown === 'complete' ? 'done' : 'remove'}>
+            {shown === 'complete' ? (
+              <span className='text-success flex size-(--control-height-sm) items-center justify-center [&_svg:not([class*="size-"])]:size-4'>
+                {UPLOADED_ICON}
+              </span>
+            ) : (
+              removeButton
+            )}
+          </Swap>
+        </>
+      ) : (
+        <>
+          {retryButton}
+          {children}
+          {removeButton}
+        </>
+      )}
     </FileInputItemPrimitive>
+  )
+  return small ? <CutTooltip render={row} /> : row
+}
+
+/** A default row's status line: the track and its value, the reason, or the size and what happened. */
+function ItemLine({
+  shown,
+  progress,
+  size,
+  error,
+  name,
+}: {
+  shown: FileItemState
+  progress: number | null | undefined
+  size: string
+  error: ReactNode
+  name: string
+}) {
+  if (shown === 'uploading')
+    return (
+      <span className='flex min-w-0 flex-1 items-center gap-2'>
+        <Progress
+          value={progress ?? null}
+          aria-label={`Uploading ${name}`}
+          className='min-w-0 flex-1'
+        />
+        <span className='shrink-0 tabular-nums'>
+          <bdi>{progress == null ? size : `${Math.round(progress)}%`}</bdi>
+        </span>
+      </span>
+    )
+  if (shown === 'failed')
+    return (
+      // The reason takes the line, and wraps under itself in a narrow row, so all of it shows.
+      <span className='text-destructive flex min-w-0 items-start gap-1 [&_svg:not([class*="size-"])]:size-3.5 [&>svg]:mt-0.5'>
+        {FAILED_ICON}
+        <span dir='auto' className='min-w-0 wrap-break-word'>
+          {error}
+        </span>
+      </span>
+    )
+  return (
+    <span className='flex min-w-0 items-center gap-2'>
+      {/* One phrase, laid out in its own words' direction. */}
+      <span dir='auto' className='shrink-0 tabular-nums'>
+        <bdi>{size}</bdi>
+        {shown === 'queued' ? ', queued' : null}
+      </span>
+      {shown === 'complete' ? (
+        <span className='text-foreground inline-flex shrink-0 items-center gap-1 [&_svg:not([class*="size-"])]:size-3.5'>
+          {UPLOADED_ICON}
+          Uploaded
+        </span>
+      ) : null}
+    </span>
+  )
+}
+
+/** A small row's status line: one line, cut where it doesn't fit, with the progress as words. */
+function SmallItemLine({
+  shown,
+  progress,
+  size,
+  error,
+}: {
+  shown: FileItemState
+  progress: number | null | undefined
+  size: string
+  error: ReactNode
+}) {
+  if (shown === 'failed')
+    return (
+      <span className='text-destructive flex min-w-0 items-center gap-1 text-xs [&_svg:not([class*="size-"])]:size-3'>
+        {FAILED_ICON}
+        <span data-cut='' dir='auto' className='min-w-0 truncate'>
+          {error}
+        </span>
+      </span>
+    )
+  return (
+    // One phrase, laid out in its own words' direction.
+    <span data-cut='' dir='auto' className='min-w-0 truncate tabular-nums'>
+      {shown === 'uploading' && progress != null ? `${Math.round(progress)}% of ` : null}
+      <bdi>{size}</bdi>
+      {shown === 'queued' ? ', queued' : null}
+      {shown === 'complete' ? <span className='sr-only'>, uploaded</span> : null}
+    </span>
   )
 }
 
@@ -1142,29 +1321,167 @@ const STATUS_FILES_ICON = (
 )
 
 /*
+ * What the whole batch's buttons do, wherever they sit: Cancel cancels every
+ * upload still waiting or going up, and Retry tries every failed one again.
+ * Each takes the focus somewhere that stays: Retry to the first row it
+ * retries, Cancel to the first row left, or the File input's way in when none
+ * is. A button that goes on its own, as uploads end, does the same.
+ */
+
+/** The batch's state and summary, for a part drawn outside `FileInputStatus`, such as a tray's header. */
+function useFileInputBatch() {
+  const { summary, uploading, waiting } = useFileInput()
+  return { state: statusState(summary, uploading, waiting), summary }
+}
+
+function useBatchActions() {
+  const { summary, uploading, files, root, controller, cancelActive, retryFailed } =
+    useFileInput()
+  const rowOf = (states: string) =>
+    root.current?.querySelector<HTMLElement>(`[data-slot=file-input-item]:is(${states})`)
+  /** Where the focus goes when a button goes: the first row left, or the way in. */
+  const focusAfter = () => {
+    const row = rowOf('[data-state=complete],[data-state=failed],[data-state=idle]')
+    if (row) row.focus()
+    else controller.focus()
+  }
+  return {
+    canCancel: uploading && summary.active > 0,
+    canRetry: uploading && summary.failed > 0,
+    focusAfter,
+    cancel: () => {
+      const left = files.length - summary.active
+      cancelActive()
+      if (left === 0) controller.focus()
+      else focusAfter()
+    },
+    // Retry goes with the failures: the focus goes to the first file it retries.
+    retry: () => {
+      rowOf('[data-state=failed]')?.focus()
+      retryFailed()
+    },
+  }
+}
+
+/** Takes the focus on to `focusAfter` when the button holding it goes, whether it unmounts or is hidden. */
+function useFocusAfterGoing(
+  ref: RefObject<HTMLElement | null>,
+  shown: boolean,
+  focusAfter: () => void,
+) {
+  const held = useRef(false)
+  useEffect(() => {
+    const button = ref.current
+    if (!button) return
+    const enter = () => {
+      held.current = true
+    }
+    // Focus that leaves for somewhere else lets go; focus lost as the button
+    // is hidden or taken out is still the button's to move on.
+    const leave = (event: FocusEvent) => {
+      if (
+        event.relatedTarget !== null ||
+        (button.isConnected && !button.closest('[inert]'))
+      )
+        held.current = false
+    }
+    button.addEventListener('focusin', enter)
+    button.addEventListener('focusout', leave)
+    return () => {
+      button.removeEventListener('focusin', enter)
+      button.removeEventListener('focusout', leave)
+    }
+  })
+  useEffect(() => {
+    if (shown || !held.current) return
+    held.current = false
+    const active = document.activeElement
+    if (ref.current?.contains(active) || active === null || active === document.body)
+      focusAfter()
+  })
+}
+
+type BatchButtonProps = ComponentProps<typeof Button>
+
+/** A Button for the whole batch, there only while it has something to do: it fades in and out where it stands. */
+function BatchButton({
+  shown,
+  act,
+  focusAfter,
+  disabled,
+  onClick,
+  ref,
+  ...props
+}: BatchButtonProps & { shown: boolean; act: () => void; focusAfter: () => void }) {
+  const { disabled: off } = useFileInput()
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  const refs = useMemo(() => mergeRefs(buttonRef, ref), [ref])
+  useFocusAfterGoing(buttonRef, shown, focusAfter)
+  return (
+    <Swap align='end'>
+      {shown ? (
+        <Button
+          {...props}
+          ref={refs}
+          disabled={off || disabled}
+          onClick={(event, details) => {
+            onClick?.(event, details)
+            if (!event.defaultPrevented) act()
+          }}
+        />
+      ) : null}
+    </Swap>
+  )
+}
+
+/** Cancels every upload still waiting or going up, and takes those files out. There only while a file uploads. */
+function FileInputCancelUploads({ children = 'Cancel all', ...props }: BatchButtonProps) {
+  const { canCancel, cancel, focusAfter } = useBatchActions()
+  return (
+    <BatchButton
+      {...props}
+      data-file-input-cancel-uploads=''
+      shown={canCancel}
+      act={cancel}
+      focusAfter={focusAfter}
+    >
+      {children}
+    </BatchButton>
+  )
+}
+
+/** Tries every failed upload again. There only while a file has failed. */
+function FileInputRetryFailed({ children = 'Retry failed', ...props }: BatchButtonProps) {
+  const { canRetry, retry, focusAfter } = useBatchActions()
+  return (
+    <BatchButton
+      {...props}
+      data-file-input-retry-failed=''
+      shown={canRetry}
+      act={retry}
+      focusAfter={focusAfter}
+    >
+      {children}
+    </BatchButton>
+  )
+}
+
+/*
  * The status: the whole batch in one bar under the rows. While files go up
  * it shows one bar for all of them and Cancel uploads; once they are, how
  * it went, with Retry failed if one failed; for files that go with the
  * form, how many and how big. It opens with the first file and closes with
  * the last, keeping its line as it goes. The bar stays while only its words
- * change; its button fades out on `exit` rather than vanishing.
+ * change; its one button rolls its label between the two and fades out on
+ * `exit` rather than vanishing.
  */
 
 function FileInputStatus({
   className,
   ...props
 }: Omit<ComponentProps<'div'>, 'children'>) {
-  const {
-    summary,
-    uploading,
-    waiting,
-    locale,
-    disabled,
-    cancelActive,
-    retryFailed,
-    files,
-    controller,
-  } = useFileInput()
+  const { summary, uploading, waiting, locale, disabled } = useFileInput()
+  const { cancel, retry, focusAfter } = useBatchActions()
   const state = statusState(summary, uploading, waiting)
   // The last line, kept while it closes, so it leaves as it was.
   const [kept, setKept] = useState({ state, summary })
@@ -1180,38 +1497,11 @@ function FileInputStatus({
   const kind = state === 'failed' ? 'retry' : 'cancel'
   const [buttonKind, setButtonKind] = useState(kind)
   if (action && buttonKind !== kind) setButtonKind(kind)
-  const rootRef = useRef<HTMLDivElement>(null)
   const actionRef = useRef<HTMLButtonElement>(null)
-
-  const rowOf = (states: string) =>
-    rootRef.current
-      ?.closest('[data-slot=file-input]')
-      ?.querySelector<HTMLElement>(`[data-slot=file-input-item]:is(${states})`)
-  /** Where the focus goes when the button goes: the first row left, or the way in. */
-  const focusAfterAction = () => {
-    const row = rowOf('[data-state=complete],[data-state=failed],[data-state=idle]')
-    if (row) row.focus()
-    else controller.focus()
-  }
-  // The button goes once nothing is left to cancel or retry: the focus goes with it.
-  useEffect(() => {
-    if (!action && actionRef.current?.contains(document.activeElement)) focusAfterAction()
-  })
-  const cancel = () => {
-    const left = files.length - summary.active
-    cancelActive()
-    if (left === 0) controller.focus()
-    else focusAfterAction()
-  }
-  // Retry goes with the failures: the focus goes to the first file it retries.
-  const retry = () => {
-    rowOf('[data-state=failed]')?.focus()
-    retryFailed()
-  }
+  useFocusAfterGoing(actionRef, action, focusAfter)
 
   return (
     <div
-      ref={rootRef}
       data-slot='file-input-status'
       // Closed, it gives back the gap above it; open, the gap is inside what it measures.
       className={cn('@container -mt-3', className)}
@@ -1272,6 +1562,9 @@ function FileInputStatus({
                 ref={actionRef}
                 variant={buttonKind === 'retry' ? 'outline' : 'ghost'}
                 size='xs'
+                // Found as the batch buttons are.
+                data-file-input-retry-failed={buttonKind === 'retry' ? '' : undefined}
+                data-file-input-cancel-uploads={buttonKind === 'cancel' ? '' : undefined}
                 data-hidden={action ? undefined : ''}
                 inert={!action}
                 aria-hidden={action ? undefined : true}
@@ -1313,36 +1606,69 @@ function useDropzone(className: string, own: string | undefined) {
 }
 
 /*
- * The dropzone: ui-sdk's drop target, above the list, in the Empty state's
- * outlined look. While a file is dragged anywhere on the page its edge
- * darkens, so it says where to go; over it, the edge and a tint come in on
- * `press` and its picture lifts on `enter`. A press anywhere on it opens
- * the picker, as its button does.
+ * The dropzone: ui-sdk's drop target. As `outline`, an area above the list
+ * in the Empty state's outlined look: while a file is dragged anywhere on
+ * the page its edge darkens, so it says where to go; over it, the edge and a
+ * tint come in on `press` and its picture lifts on `enter`. A press anywhere
+ * on it opens the picker, as its button does. As `overlay`, it covers the
+ * box it is placed in, such as an uploads tray, and is there only while a
+ * file is dragged over the page: it fades in on `enter` and out on `exit`,
+ * and otherwise lets the pointer through to what is under it.
  */
 
-const dropzoneClassName = cn(
-  emptyVariants({ variant: 'outline' }),
-  'group/dropzone relative transition-[background-color,border-color,box-shadow] duration-(--motion-press-duration) ease-(--motion-press-fade-easing)',
-  'has-aria-invalid:border-destructive/60 forced-colors:has-aria-invalid:outline-2 forced-colors:has-aria-invalid:outline-offset-1 forced-colors:has-aria-invalid:outline-dashed',
-  'data-page-drag:border-foreground/30',
-  'data-dragging:border-primary data-dragging:bg-primary/[0.02] data-dragging:ring-3 data-dragging:ring-ring/30 dark:data-dragging:bg-primary/[0.07] forced-colors:data-dragging:border-[Highlight] forced-colors:data-dragging:border-solid',
-  'data-drag-reject:border-destructive data-drag-reject:bg-destructive/[0.02] data-drag-reject:ring-destructive/20 dark:data-drag-reject:bg-destructive/[0.08] forced-colors:data-drag-reject:border-[Mark]',
-  // The picture lifts towards the file over it, and settles when it leaves.
-  '[&_[data-slot=empty-media]]:transition-[scale,translate] [&_[data-slot=empty-media]]:duration-(--motion-enter-duration) [&_[data-slot=empty-media]]:ease-(--motion-enter-easing) motion-safe:data-dragging:[&_[data-slot=empty-media]]:-translate-y-1 motion-safe:data-dragging:[&_[data-slot=empty-media]]:scale-110',
+const dropzoneVariants = cva(
+  'group/dropzone transition-[background-color,border-color,box-shadow] duration-(--motion-press-duration) ease-(--motion-press-fade-easing)',
+  {
+    variants: {
+      variant: {
+        outline: cn(
+          emptyVariants({ variant: 'outline' }),
+          'relative',
+          'has-aria-invalid:border-destructive/60 forced-colors:has-aria-invalid:outline-2 forced-colors:has-aria-invalid:outline-offset-1 forced-colors:has-aria-invalid:outline-dashed',
+          'data-page-drag:border-foreground/30',
+          'data-dragging:border-primary data-dragging:bg-primary/[0.02] data-dragging:ring-3 data-dragging:ring-ring/30 dark:data-dragging:bg-primary/[0.07] forced-colors:data-dragging:border-[Highlight] forced-colors:data-dragging:border-solid',
+          'data-drag-reject:border-destructive data-drag-reject:bg-destructive/[0.02] data-drag-reject:ring-destructive/20 dark:data-drag-reject:bg-destructive/[0.08] forced-colors:data-drag-reject:border-[Mark]',
+          // The picture lifts towards the file over it, and settles when it leaves.
+          '[&_[data-slot=empty-media]]:transition-[scale,translate] [&_[data-slot=empty-media]]:duration-(--motion-enter-duration) [&_[data-slot=empty-media]]:ease-(--motion-enter-easing) motion-safe:data-dragging:[&_[data-slot=empty-media]]:-translate-y-1 motion-safe:data-dragging:[&_[data-slot=empty-media]]:scale-110',
+        ),
+        // The drag look all the time it shows, over a fill that keeps what is
+        // under it faint. It lies on the edge of the surface it covers, with that surface's corners.
+        overlay: cn(
+          'absolute -inset-px z-10 flex flex-col items-center justify-center gap-2 rounded-(--surface-radius) border border-primary bg-background/86 p-(--surface-padding) text-center ring-3 ring-ring/30 forced-colors:border-[Highlight]',
+          'invisible opacity-0 [transition:opacity_var(--motion-exit-duration)_var(--motion-exit-easing),visibility_0s_var(--motion-exit-duration)]',
+          'data-page-drag:visible data-page-drag:opacity-100 data-page-drag:[transition:opacity_var(--motion-enter-duration)_var(--motion-enter-easing),visibility_0s]',
+          'data-drag-reject:border-destructive data-drag-reject:ring-destructive/20 forced-colors:data-drag-reject:border-[Mark]',
+        ),
+      },
+    },
+    defaultVariants: { variant: 'outline' },
+  },
 )
 
 function FileInputDropzone({
   className,
+  variant,
   children,
   ...props
-}: Omit<ComponentProps<typeof FileInputDropzonePrimitive>, 'className' | 'children'> & {
-  className?: string
-  /** Its content, or a function of the drag's state, to say something else while a file is over it. */
-  children?: ReactNode | ((state: FileInputDropzoneState) => ReactNode)
-}) {
-  const { page, props: own } = useDropzone(dropzoneClassName, className)
+}: Omit<ComponentProps<typeof FileInputDropzonePrimitive>, 'className' | 'children'> &
+  VariantProps<typeof dropzoneVariants> & {
+    className?: string
+    /** Its content, or a function of the drag's state, to say something else while a file is over it. */
+    children?: ReactNode | ((state: FileInputDropzoneState) => ReactNode)
+  }) {
+  const { page, props: own } = useDropzone(dropzoneVariants({ variant }), className)
+  const overlay = variant === 'overlay'
+  // An overlay that isn't showing holds nothing to reach. Not
+  // `data-agent-hidden`: on a part, it takes the whole File input off an agent's page.
+  const away = overlay && !page.dragging
   return (
-    <FileInputDropzonePrimitive {...props} {...own}>
+    <FileInputDropzonePrimitive
+      {...props}
+      {...own}
+      data-variant={variant ?? 'outline'}
+      inert={away || undefined}
+      aria-hidden={away || undefined}
+    >
       {(state) =>
         typeof children === 'function'
           ? children({ ...state, count: page.count })
@@ -1441,23 +1767,28 @@ export {
   createFileInputController,
   FileInput,
   FileInputBox,
+  FileInputCancelUploads,
   FileInputDropzone,
   FileInputItem,
   FileInputList,
   FileInputRejected,
+  FileInputRetryFailed,
   FileInputStatus,
   FileInputTrigger,
   FileRejections,
+  useFileInputBatch,
 }
 
 export type {
   FileInputController,
   FileInputDropzoneState,
   FileInputValueChangeDetails,
+  FileItemState,
   FileRejection,
   FileRejectionReason,
   FileRules,
   SavedFile,
+  StatusState,
   UploadFile,
   UploadOptions,
 }
