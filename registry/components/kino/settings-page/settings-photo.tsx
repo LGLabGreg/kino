@@ -22,15 +22,9 @@ import {
   ImageCropperZoom,
 } from '@/registry/components/kino/image-cropper'
 import { FieldCheck } from '@/registry/lib/field-control'
+import { useObjectUrl } from '@/registry/lib/object-url'
 import { cropImage, type ImageCrop } from '@ui-sdk/core/image'
-import {
-  type ReactNode,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react'
+import { type ReactNode, useLayoutEffect, useRef, useState } from 'react'
 
 import { cn } from '@/lib/utils'
 
@@ -46,14 +40,15 @@ import { cn } from '@/lib/utils'
 /** What the photo setting holds: the saved photo's address, a new image, or none. */
 type SettingsPhotoValue = string | File | null
 
-/** A new image's address while it shows, released once another takes its place. */
-function usePreview(value: SettingsPhotoValue) {
-  const url = useMemo(
-    () => (value instanceof Blob ? URL.createObjectURL(value) : null),
-    [value],
+/**
+ * `row` sits in a Settings section's card, padded as its other rows are;
+ * `field` stands in a plain form column, its edges on the Fields around it.
+ */
+function settingsPhotoVariants({ variant = 'row' }: { variant?: 'row' | 'field' } = {}) {
+  return cn(
+    "grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 [grid-template-areas:'picture_label'_'picture_message'_'control_control'] @md:grid-cols-[auto_minmax(0,1fr)_auto] @md:[grid-template-areas:'picture_label_control'_'picture_message_control']",
+    variant === 'row' && 'p-(--surface-padding)',
   )
-  useEffect(() => () => (url ? URL.revokeObjectURL(url) : undefined), [url])
-  return typeof value === 'string' ? value : url
 }
 
 function SettingsPhoto({
@@ -63,6 +58,7 @@ function SettingsPhoto({
   defaultValue = null,
   fallback,
   alt = '',
+  variant,
   className,
 }: {
   name?: string
@@ -74,16 +70,14 @@ function SettingsPhoto({
   fallback: ReactNode
   /** The person's name, for the cropper's picture. */
   alt?: string
+  variant?: 'row' | 'field'
   className?: string
 }) {
   return (
     <Field
       name={name}
       data-settings-photo=''
-      className={cn(
-        "grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 p-(--surface-padding) [grid-template-areas:'picture_label'_'picture_message'_'control_control'] @md:grid-cols-[auto_minmax(0,1fr)_auto] @md:[grid-template-areas:'picture_label_control'_'picture_message_control']",
-        className,
-      )}
+      className={cn(settingsPhotoVariants({ variant }), className)}
     >
       <PhotoControl
         name={name}
@@ -114,13 +108,13 @@ function PhotoControl({
 }) {
   // Remounted by Discard, as every Field is, so it starts again from what was saved.
   const [value, setValue] = useState<SettingsPhotoValue>(defaultValue)
-  const shown = usePreview(value)
+  const shown = useObjectUrl(value)
   // The upload: the Field's control, which its label names, and where a failed check sends focus.
   const [upload, setUpload] = useState<HTMLButtonElement | null>(null)
 
-  // The image picked and waiting to be cropped, with its address.
-  const [picked, setPicked] = useState<{ file: File; url: string } | null>(null)
-  useEffect(() => (picked ? () => URL.revokeObjectURL(picked.url) : undefined), [picked])
+  // The image picked and waiting to be cropped, and the address the cropper shows it at.
+  const [picked, setPicked] = useState<File | null>(null)
+  const pickedUrl = useObjectUrl(picked)
   const [open, setOpen] = useState(false)
   const [crop, setCrop] = useState<ImageCrop | null>(null)
   const [cropping, setCropping] = useState(false)
@@ -143,7 +137,7 @@ function PhotoControl({
     setFailed(false)
     try {
       // Never larger than the crop itself.
-      const file = await cropImage(picked.url, crop, {
+      const file = await cropImage(picked, crop, {
         shape: 'circle',
         width: Math.min(512, crop.width),
         name: 'photo.png',
@@ -189,7 +183,7 @@ function PhotoControl({
           onValueChange={(files) => {
             const file = files[0]
             if (!file) return
-            setPicked({ file, url: URL.createObjectURL(file) })
+            setPicked(file)
             setCrop(null)
             setFailed(false)
             setOpen(true)
@@ -219,11 +213,11 @@ function PhotoControl({
             </DialogDescription>
           </DialogHeader>
           <DialogBody>
-            {picked ? (
+            {pickedUrl ? (
               <ImageCropper
-                key={picked.url}
+                key={pickedUrl}
                 aria-label='Photo'
-                src={picked.url}
+                src={pickedUrl}
                 mode='frame'
                 shape='circle'
                 onCropCommit={setCrop}
@@ -262,6 +256,6 @@ function PhotoControl({
   )
 }
 
-export { SettingsPhoto }
+export { SettingsPhoto, settingsPhotoVariants }
 
 export type { SettingsPhotoValue }

@@ -18,6 +18,7 @@ import { useLocale } from '@/registry/lib/dates'
 import { FieldValues } from '@/registry/lib/field-control'
 import { useFlow } from '@/registry/lib/flow'
 import { formatFileSize } from '@/registry/lib/number-format'
+import { useObjectUrl } from '@/registry/lib/object-url'
 import { markMounted, mergeRefs } from '@/registry/lib/refs'
 import { transitionsSettled } from '@/registry/lib/resize'
 import { Swap, SwapText } from '@/registry/lib/swap'
@@ -735,63 +736,6 @@ function FileInputList({
 
 const FileItemContext = createContext<File | null>(null)
 
-interface Preview {
-  url: string
-  users: number
-}
-
-const previews = new WeakMap<File, Preview>()
-
-/** The object URL a picture's rows share, made the first time one asks. */
-function previewOf(file: File) {
-  let preview = previews.get(file)
-  if (!preview) {
-    preview = { url: URL.createObjectURL(file), users: 0 }
-    previews.set(file, preview)
-  }
-  return preview
-}
-
-/**
- * Lets go of a picture's URL once nothing shows it: a row's leaving copy
- * shows the same picture while it fades, so it waits for that to go.
- */
-function releasePreview(file: File, preview: Preview) {
-  preview.users -= 1
-  const check = () => {
-    if (preview.users > 0) return
-    if (document.querySelector(`img[src="${preview.url}"]`)) {
-      setTimeout(check, 1000)
-      return
-    }
-    URL.revokeObjectURL(preview.url)
-    if (previews.get(file) === preview) previews.delete(file)
-  }
-  setTimeout(check, 0)
-}
-
-function noChanges() {
-  return () => {}
-}
-
-/** An object URL for a picture's preview, revoked once nothing shows it. */
-function usePreview(file: File) {
-  const picture = file.type.startsWith('image/')
-  // None on the server, so a page that opens with pictures hydrates the same.
-  const url = useSyncExternalStore(
-    noChanges,
-    () => (picture ? previewOf(file).url : undefined),
-    () => undefined,
-  )
-  useEffect(() => {
-    if (!picture) return
-    const preview = previewOf(file)
-    preview.users += 1
-    return () => releasePreview(file, preview)
-  }, [file, picture])
-  return url
-}
-
 type FileItemState = 'idle' | 'uploading' | 'complete' | 'failed'
 
 /** Where a row's upload is, from its progress and error. */
@@ -849,7 +793,7 @@ function FileInputItem({
     progressProp !== undefined ? progressProp : rowProgress(upload, file.size)
   const ownError = errorProp === undefined && upload?.status === 'failed'
   const error = ownError ? upload.error : errorProp
-  const preview = usePreview(file)
+  const preview = useObjectUrl(file.type.startsWith('image/') ? file : null)
   // A picture the browser can't draw, such as a HEIC on most of them, keeps the icon.
   const [broken, setBroken] = useState<string>()
   const failed = error != null && error !== false && error !== ''
