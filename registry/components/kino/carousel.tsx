@@ -200,7 +200,11 @@ function CarouselViewport({ className, ...props }: CarouselPartProps<'div'>) {
   return (
     <CarouselViewportPrimitive
       // A reel's slides measure their widest against it.
-      className={cn(viewportClassName, variant === 'reel' && '@container', className)}
+      className={cn(
+        viewportClassName,
+        variant === 'reel' && '@container focus-visible:outline-0',
+        className,
+      )}
       {...props}
     />
   )
@@ -506,7 +510,7 @@ function ReelContent({ className, children, ...props }: CarouselPartProps<'div'>
   )
 }
 
-/** A reel's slide: as wide as what it holds, never wider than the viewport. The one in view is lit, the rest wait dimmed and brighten under a pointer, since a press takes the reel to them. */
+/** A reel's slide: as wide as what it holds, never wider than the viewport. The one in view is lit, and carries the viewport's focus ring, since the row runs past the screen; the rest wait dimmed. */
 function ReelItem({ className, ...props }: CarouselPartProps<'div'>) {
   const { page } = useCarousel()
   const { index } = use(ItemIndexContext)
@@ -514,7 +518,7 @@ function ReelItem({ className, ...props }: CarouselPartProps<'div'>) {
     <CarouselItemPrimitive
       data-current={index === page - 1 ? '' : undefined}
       className={cn(
-        'h-full w-fit max-w-[100cqw] min-w-0 basis-auto opacity-40 transition-opacity duration-(--motion-layout-duration) ease-(--motion-layout-fade-easing) pointer-fine:hover:opacity-60 data-current:opacity-100',
+        'h-full w-fit max-w-[100cqw] min-w-0 basis-auto rounded-(--surface-radius) opacity-40 transition-opacity duration-(--motion-layout-duration) ease-(--motion-layout-fade-easing) data-current:opacity-100 data-current:group-focus-visible/carousel-viewport:outline-3 data-current:group-focus-visible/carousel-viewport:outline-offset-0 data-current:group-focus-visible/carousel-viewport:outline-ring/50',
         className,
       )}
       {...props}

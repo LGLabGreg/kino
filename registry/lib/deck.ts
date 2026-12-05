@@ -77,11 +77,11 @@ function wrapPage(page: number, count: number) {
   return ((((page - 1) % n) + n) % n) + 1
 }
 
-/** Whether a card let go `dx` pixels along, at `velocity` px/ms, is thrown off: dragged far enough, or flicked the way it went. */
-function throws(dx: number, velocity: number, width: number) {
+/** Whether a card let go `dx` pixels along, at `velocity` px/ms, is thrown off: dragged `share` of its `width`, or flicked the way it went. */
+function throws(dx: number, velocity: number, width: number, share = THROW_SHARE) {
   const flicked =
     Math.abs(velocity) >= FLICK_VELOCITY && Math.sign(velocity) === Math.sign(dx)
-  return flicked || Math.abs(dx) >= width * THROW_SHARE
+  return flicked || Math.abs(dx) >= width * share
 }
 
 /**
