@@ -2,6 +2,7 @@
 
 import {
   type FormStatus,
+  type FormValues,
   formValues,
   useFormSubmission,
 } from '@/registry/components/kino/field'
@@ -27,7 +28,8 @@ import {
  * its FormData, with every named control it holds, so a box that is off
  * still counts. The values the form starts with, and those of each save
  * that works, are the baseline; a control that appears later joins it as it
- * is. The Save bar's.
+ * is. The Save bar's. With them, what the form sends, for a part that shows
+ * the form live.
  */
 
 type Values = Map<string, unknown>
@@ -36,17 +38,20 @@ type Values = Map<string, unknown>
  * What a form sends, by name, in the order it holds its controls: a named
  * control that sends nothing, such as a box that is off, is blank.
  */
-export function formState(form: HTMLFormElement): Values {
+export function formState(form: HTMLFormElement, sent: FormValues): Values {
   const values: Values = new Map()
   for (const control of form.elements) {
     const name = control.getAttribute('name')
     if (name && !values.has(name)) values.set(name, '')
   }
-  for (const [name, value] of Object.entries(formValues(form))) {
+  for (const [name, value] of Object.entries(sent)) {
     values.set(name, value)
   }
   return values
 }
+
+/** What a form sends before its first read, and with no form around. */
+const noValues: FormValues = {}
 
 /** Where a hook outside a Kino Form reads its form from: nowhere. */
 const noForm: RefObject<HTMLFormElement | null> = { current: null }
@@ -99,14 +104,19 @@ export function leavesPage(
 /**
  * The names of the fields whose value differs from the last save, or from
  * where the form started, and whether they have been read since the last save
- * that worked: until then, they are the old ones. Inside a Kino Form, which
- * moves the baseline on each save that works, and reads again after a reset.
+ * that worked: until then, they are the old ones. With them, what the form
+ * sends, read in the same frame, a new object only when a value changed.
+ * Inside a Kino Form, which moves the baseline on each save that works, and
+ * reads again after a reset. A part that reads `values` holds none of the
+ * form's fields: a field that re-renders from state its own input set is put
+ * back to its old value without the React Compiler.
  */
 export function useFormChanges() {
   const submission = useFormSubmission()
   const elementRef = submission?.formRef ?? noForm
   const baseline = useRef<Values>(new Map())
   const [changed, setChanged] = useState<string[]>([])
+  const [values, setValues] = useState<FormValues>(noValues)
   const read = useRef(() => {})
   // How many saves the baseline holds, and how many the last read had.
   const savesTaken = useRef(0)
@@ -118,8 +128,10 @@ export function useFormChanges() {
     let frame = 0
     const readNow = () => {
       frame = 0
-      const next = changedNames(baseline.current, formState(form))
+      const sent = formValues(form)
+      const next = changedNames(baseline.current, formState(form, sent))
       setChanged((last) => (sameNames(last, next) ? last : next))
+      setValues((last) => (sameValue(last, sent) ? last : sent))
       setSavesRead(savesTaken.current)
     }
     // A frame later, so a change that renders has rendered, and many changes are read once.
@@ -161,7 +173,7 @@ export function useFormChanges() {
     read.current()
   }, [saved])
 
-  return { changed, current: savesRead === (saved?.count ?? 0) }
+  return { changed, values, current: savesRead === (saved?.count ?? 0) }
 }
 
 /** Presses on a link a guard has stopped, which the other guards answer too. */
