@@ -3,10 +3,44 @@
  * one page line up at their edges. A block fills its container and never caps
  * its own width: the room it needs is the buyer's layout to give.
  *
+ * A buyer sets it with `--page-gutter` on the page or around a block: `0` when
+ * their own wrapper pads the page, or a width that lines Kino's content up
+ * with their own centred sections. Unset, it is the density's
+ * `--surface-padding-lg`, doubled once the block is wider than 48rem. It is
+ * read as a fallback, never declared, so a nested `data-density` still
+ * re-sizes it and the buyer's value takes the place of both steps.
+ *
  * It goes on an element inside the block's `@container` root, never on the
  * root itself, whose query would read the box around the block. Its query has
  * no name, so chrome beside a block, such as a store's header above it, sits
  * in a container as wide as the block to step with it.
  */
 export const pageGutterClassName =
-  'px-(--surface-padding-lg) @3xl:px-[calc(var(--surface-padding-lg)*2)]'
+  'px-(--page-gutter,var(--surface-padding-lg)) @3xl:px-(--page-gutter,calc(var(--surface-padding-lg)*2))'
+
+/**
+ * Columns side by side take the gutter on their outer sides only, and keep
+ * the gutter's own steps where they meet, the seam, which a buyer's value
+ * doesn't reach: their `0` would leave the columns touching.
+ */
+export const pageGutterEndClassName =
+  'pe-(--page-gutter,var(--surface-padding-lg)) @3xl:pe-(--page-gutter,calc(var(--surface-padding-lg)*2))'
+
+/** The seam on the start side, for a column whose start meets the column before it. */
+export const pageSeamStartClassName =
+  'ps-(--surface-padding-lg) @3xl:ps-[calc(var(--surface-padding-lg)*2)]'
+
+/**
+ * The first of two columns that sit side by side once the block passes the
+ * gutter's step, and stand alone below it: the gutter on both sides, and the
+ * seam on its end side once the second column sits beside it.
+ */
+export const pageGutterSplitClassName =
+  'ps-(--page-gutter,var(--surface-padding-lg)) pe-(--page-gutter,var(--surface-padding-lg)) @3xl:ps-(--page-gutter,calc(var(--surface-padding-lg)*2)) @3xl:pe-[calc(var(--surface-padding-lg)*2)]'
+
+/** For a surface inside a block that isn't the page, such as a drawer: the gutter's own steps, whatever the buyer set. */
+export const pageGutterResetClassName = '[--page-gutter:initial]'
+
+/** The gutter as scroll padding, so a scroller that sits on the gutter snaps and scrolls to it. */
+export const pageGutterScrollClassName =
+  'scroll-px-(--page-gutter,var(--surface-padding-lg)) @3xl:scroll-px-(--page-gutter,calc(var(--surface-padding-lg)*2))'
