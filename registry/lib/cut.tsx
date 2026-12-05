@@ -44,10 +44,15 @@ function isCut(label: {
 /**
  * Whether a part inside a label is cut short across. An inline part, such as
  * a `<bdi>` around a name, has no box of its own: Firefox gives it its text's
- * width to scroll and none to show, which would read as cut.
+ * width to scroll and none to show, which would read as cut. A part only a
+ * screen reader hears (`sr-only`) is clipped to nothing on purpose.
  */
-function cutsAcross(part: { scrollWidth: number; clientWidth: number }, display: string) {
-  if (display === 'inline' || display === 'contents') return false
+function cutsAcross(
+  part: { scrollWidth: number; clientWidth: number },
+  style: { display: string; clipPath: string },
+) {
+  if (style.display === 'inline' || style.display === 'contents') return false
+  if (style.clipPath === 'inset(50%)') return false
   return part.scrollWidth - part.clientWidth > 1
 }
 
@@ -68,7 +73,7 @@ function cutLines(owner: HTMLElement, selector = cutLabels): readonly string[] {
     isCut(label) ||
     (!label.matches(said) &&
       [...label.querySelectorAll<HTMLElement>('*')].some(
-        (part) => !part.closest(said) && cutsAcross(part, getComputedStyle(part).display),
+        (part) => !part.closest(said) && cutsAcross(part, getComputedStyle(part)),
       ))
   if (!labels.some(cut)) return []
   return labels.map((label) => label.textContent?.trim() ?? '').filter(Boolean)
