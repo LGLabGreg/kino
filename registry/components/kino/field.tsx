@@ -42,6 +42,14 @@ interface FormSubmission {
   saved: { values: FormValues; count: number } | null
   /** Rises with each `reset`, and every Field remounts on it. */
   revision: number
+  /**
+   * Why the last submit was turned down, for a part that says so, such as
+   * the Save bar: the message of the first field it turned down that still
+   * shows one, in the form's order. `null` once each is edited, and when
+   * nothing was turned down, as after a throw. A turned-down submit leaves
+   * `status` at `idle`: nothing broke, the fields say why.
+   */
+  problem: string | null
   /** The form element's `id`, for a part outside it that submits it, such as the Save bar's Save. */
   formId: string
   /** The form element, for a part that reads what it holds, such as the Save bar. */
@@ -84,6 +92,31 @@ const FormErrorsContext = createContext<{
   errors: FormErrors | undefined
   clear: (name: string) => void
 } | null>(null)
+
+/** What a field shows for its entry in a Form's errors: its lines as one, or `null` for none. */
+function messageOf(message: FormErrors[string] | undefined): string | null {
+  const text = Array.isArray(message) ? message.join(' ') : message
+  return text ? text : null
+}
+
+/**
+ * The message of the first field in `errors` that still shows one, by the
+ * order of `names`, the form's controls' names. A name no control has and an
+ * empty message mark no field, so they never lead. `null` once each field is
+ * cleared.
+ */
+function firstProblem(
+  errors: FormErrors,
+  names: readonly string[],
+  cleared: ReadonlySet<string>,
+): string | null {
+  for (const name of names)
+    if (!cleared.has(name) && Object.hasOwn(errors, name)) {
+      const message = messageOf(errors[name])
+      if (message) return message
+    }
+  return null
+}
 
 /**
  * Whether `name` takes a list in `form`, whatever it holds now: several
@@ -133,12 +166,14 @@ function Form({
   children,
   ...props
 }: ComponentProps<'form'> & {
-  /** Runs with the form's values once every field is valid. A promise keeps the form saving until it settles; a rejection or a throw means it failed. Errors by field, such as `{ email: '…' }`, turn the submit down and show on those fields. */
+  /** Runs with the form's values once every field is valid. A promise keeps the form saving until it settles; a rejection or a throw means it failed. Errors by field, such as `{ email: '…' }`, turn the submit down: they show on those fields, and the first still shown is `problem` until each is edited. */
   onFormSubmit?: (values: FormValues, event: SubmitEvent<HTMLFormElement>) => unknown
   /** Errors by field, such as a server's, shown on those fields until each is edited. */
   errors?: FormErrors
 }) {
   const [refused, setRefused] = useState<FormErrors | null>(null)
+  // The form's controls' names as the submit was turned down, for the order its fields' messages lead in.
+  const [order, setOrder] = useState<readonly string[]>([])
   const [cleared, setCleared] = useState<ReadonlySet<string>>(() => new Set())
   const [status, setStatus] = useState<FormStatus>('idle')
   const [saved, setSaved] = useState<FormSubmission['saved']>(null)
@@ -147,9 +182,11 @@ function Form({
   const formRef = useRef<HTMLFormElement>(null)
   const ownId = useId()
   const formId = idProp ?? ownId
+  const problem = refused ? firstProblem(refused, order, cleared) : null
   const submission = useMemo<FormSubmission>(
     () => ({
       status,
+      problem,
       saved,
       revision,
       formId,
@@ -160,7 +197,7 @@ function Form({
         setStatus('idle')
       },
     }),
-    [status, saved, revision, formId],
+    [status, problem, saved, revision, formId],
   )
 
   // Errors given from outside show until a field is edited, and again when new ones come.
@@ -204,6 +241,11 @@ function Form({
         if (ok && isFormErrors(result)) {
           // Turned down: nothing was saved, and each field says why.
           setRefused({ ...result })
+          setOrder(
+            [...(formRef.current?.elements ?? [])].flatMap(
+              (control) => control.getAttribute('name') ?? [],
+            ),
+          )
           setStatus('idle')
           return
         }
@@ -322,7 +364,7 @@ function Field({
   const revision = useContext(FormSubmissionContext)?.revision ?? 0
   const formErrors = useContext(FormErrorsContext)
   const given = name ? formErrors?.errors?.[name] : undefined
-  const refused = Array.isArray(given) ? given.join(' ') : (given ?? null)
+  const refused = messageOf(given)
 
   // The check runs before the browser reads the control's validity: on each
   // edit, ahead of the Field's own listener, and after each render, so a
@@ -673,5 +715,5 @@ export {
   Form,
   useFormSubmission,
 }
-export { formValues, isFormErrors }
+export { firstProblem, formValues, isFormErrors }
 export type { FormErrors, FormStatus, FormSubmission, FormValues }

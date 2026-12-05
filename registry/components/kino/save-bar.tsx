@@ -63,7 +63,7 @@ function SaveBar({
 }) {
   const frame = useRef<HTMLDivElement>(null)
   const contextContainer = use(SaveBarContainerContext)
-  const { barRef, open, view, text, texts, saving, locked, discard, placement } =
+  const { barRef, open, view, text, problem, texts, saving, locked, discard, placement } =
     useSaveBar({
       frame,
       onDiscard,
@@ -97,7 +97,7 @@ function SaveBar({
         aria-busy={saving || undefined}
         className={cn(
           // The message starts as far in as Save's label ends: the gap, the buttons' padding and their 1px border.
-          'group/save-bar pointer-events-auto mb-(--save-bar-inset,1rem) flex @max-sm:flex-wrap max-w-full min-w-0 items-center gap-(--save-bar-gap) [--save-bar-gap:calc(var(--surface-padding)/2)] p-(--save-bar-gap) ps-[calc(var(--save-bar-gap)+var(--control-padding)+1px)]',
+          'group/save-bar pointer-events-auto mb-(--save-bar-inset,1rem) flex flex-wrap max-w-full min-w-0 items-center gap-x-(--save-bar-gap) [--save-bar-gap:calc(var(--surface-padding)/2)] p-(--save-bar-gap) ps-[calc(var(--save-bar-gap)+var(--control-padding)+1px)]',
           // The bar's corner is its buttons' corner and the padding round them, so the curves run alike.
           'bg-popover text-popover-foreground ring-foreground/10 rounded-[calc(var(--control-radius-sm)+var(--save-bar-gap))] shadow-lg ring-1 forced-colors:outline',
           // Rises from under the screen's edge as it arrives, and drops back as it goes; hidden once gone.
@@ -139,7 +139,7 @@ function SaveBar({
             <SwapText text={text} className='min-w-0' />
           </span>
         </span>
-        <div className='ms-auto flex shrink-0 items-center gap-(--save-bar-gap)'>
+        <div className='ms-auto flex shrink-0 items-center gap-(--save-bar-gap) @max-sm:order-last @max-sm:pt-(--save-bar-gap)'>
           <Button
             type='button'
             variant='ghost'
@@ -166,6 +166,16 @@ function SaveBar({
             Save
           </Button>
         </div>
+        {/* Why it failed, on a row of its own under the message and the buttons, wrapping across the bar without widening it. */}
+        <span className='flex min-w-0 basis-full [contain:inline-size]'>
+          <Swap block fill id={problem ?? 'none'}>
+            {problem ? (
+              <span className='text-muted-foreground line-clamp-2 text-xs font-normal break-words'>
+                {problem}
+              </span>
+            ) : null}
+          </Swap>
+        </span>
       </div>
     </div>
   )

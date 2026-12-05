@@ -387,11 +387,14 @@ export function useSaveBar({
     ? 'saving'
     : blocked
       ? 'blocked'
-      : status === 'failed'
+      : status === 'failed' || submission?.problem
         ? 'failed'
         : status === 'saved' && !changed
           ? 'saved'
           : 'changed'
+
+  // Why it failed, under what it says: a field turned down, while one still is.
+  const problem = view === 'failed' ? (submission?.problem ?? null) : null
 
   useEffect(() => {
     const element = bar.current
@@ -416,11 +419,12 @@ export function useSaveBar({
     const last = said.current
     said.current = { open, status, view }
     if (status !== last.status && status === 'saving') announce(SAVE_BAR_TEXT.saving)
-    else if (status !== last.status && status === 'failed') announce(SAVE_BAR_TEXT.failed)
+    else if (view === 'failed' && last.view !== 'failed')
+      announce(problem ? `${SAVE_BAR_TEXT.failed}. ${problem}` : SAVE_BAR_TEXT.failed)
     else if (view === 'saved' && last.view !== 'saved' && open)
       announce(SAVE_BAR_TEXT.saved)
     else if (open && !last.open) announce(SAVE_BAR_TEXT.changed)
-  }, [open, status, view])
+  }, [open, status, view, problem])
 
   // The control the person last used in the form, to hand focus back to, and
   // its place among the form's controls, which a discard's remount keeps.
@@ -623,6 +627,8 @@ export function useSaveBar({
     open,
     view,
     text: SAVE_BAR_TEXT[view],
+    /** Why the save failed, such as the first field the server turned down, while the view is `failed`. */
+    problem,
     /** Every text it can say, so the bar can keep room for the longest and never change width. */
     texts: SAVE_BAR_TEXT,
     saving,
