@@ -3,6 +3,7 @@
 import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
 import { CutTooltip } from '@/registry/lib/cut'
 import { pageGutterClassName } from '@/registry/lib/gutter'
+import { cva, type VariantProps } from 'class-variance-authority'
 import type { ComponentProps, ReactNode } from 'react'
 
 import { cn } from '@/lib/utils'
@@ -73,12 +74,31 @@ function heroEnter(part: HeroPart) {
   )
 }
 
+const nudgeArrowVariants = cva(
+  'shrink-0 transition-transform duration-(--motion-press-duration) ease-(--motion-press-easing) group-active/nudge:duration-[calc(var(--motion-press-duration)*0.4)] motion-reduce:transition-none rtl:-scale-x-100',
+  {
+    variants: {
+      size: {
+        // Beside text, 16px, as every icon there is.
+        icon: 'size-4 motion-safe:group-hover/nudge:translate-x-0.5 motion-safe:group-focus-visible/nudge:translate-x-0.5 motion-safe:group-active/nudge:translate-x-1 motion-safe:rtl:group-hover/nudge:-translate-x-0.5 motion-safe:rtl:group-focus-visible/nudge:-translate-x-0.5 motion-safe:rtl:group-active/nudge:-translate-x-1',
+        // A letter of a display title, sized and set on its line with it.
+        text: 'ms-[0.25em] inline-block size-[0.7em] align-[-0.05em] motion-safe:group-hover/nudge:translate-x-1 motion-safe:group-focus-visible/nudge:translate-x-1 motion-safe:group-active/nudge:translate-x-2 motion-safe:rtl:group-hover/nudge:-translate-x-1 motion-safe:rtl:group-focus-visible/nudge:-translate-x-1 motion-safe:rtl:group-active/nudge:-translate-x-2',
+      },
+    },
+    defaultVariants: { size: 'icon' },
+  },
+)
+
 /**
  * An arrow that points on along the line, and nudges that way while the link
- * around it, marked `group/nudge`, is hovered: the Hero's announcement and a
- * feature's link. It sits beside text, so it is 16px, as every icon there is.
+ * around it, marked `group/nudge`, is hovered, focused or pressed: the Hero's
+ * announcement, a feature's link and the Case study's next project, where it
+ * is a letter of the title (`size='text'`).
  */
-function NudgeArrow({ className }: { className?: string }) {
+function NudgeArrow({
+  size,
+  className,
+}: VariantProps<typeof nudgeArrowVariants> & { className?: string }) {
   return (
     <IconPlaceholder
       lucide='ArrowRightIcon'
@@ -87,10 +107,7 @@ function NudgeArrow({ className }: { className?: string }) {
       phosphor='ArrowRightIcon'
       remixicon='RiArrowRightLine'
       aria-hidden
-      className={cn(
-        'size-4 shrink-0 transition-transform duration-(--motion-press-duration) ease-(--motion-press-easing) group-hover/nudge:translate-x-0.5 motion-reduce:transition-none rtl:-scale-x-100 rtl:group-hover/nudge:-translate-x-0.5',
-        className,
-      )}
+      className={cn(nudgeArrowVariants({ size }), className)}
     />
   )
 }

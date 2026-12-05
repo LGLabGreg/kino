@@ -5,7 +5,7 @@ import {
   localeDirection,
 } from '@/registry/components/kino/animated-number'
 import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
-import { sectionColumnClassName } from '@/registry/lib/hero-parts'
+import { displayTitleClassName, sectionColumnClassName } from '@/registry/lib/hero-parts'
 import { numberFormatter } from '@/registry/lib/number-format'
 import { reducesMotion } from '@/registry/lib/reduce-motion'
 import { FOLLOWS_TRANSITION } from '@/registry/lib/resize'
@@ -313,6 +313,40 @@ function StatsSource({
   )
 }
 
+/**
+ * One stat in a list of them: a rule over it, the figure large, what it
+ * counts, a line on why it matters and where it comes from. It is an `li`,
+ * in an element marked `@container/stats`, whose width sets the figure's size.
+ */
+function StatsItem({
+  stat,
+  className,
+  ...props
+}: Omit<ComponentProps<'li'>, 'children'> & { stat: Stat }) {
+  return (
+    <li className={cn('flex min-w-0 flex-col gap-2 border-t pt-6', className)} {...props}>
+      <StatsNumber
+        {...figureOf(stat)}
+        className={cn(
+          displayTitleClassName,
+          'text-4xl break-words @3xl/stats:text-5xl @6xl/stats:text-6xl',
+        )}
+      />
+      <p className='text-foreground font-medium text-pretty'>
+        <bdi>{stat.label}</bdi>
+      </p>
+      {stat.description ? (
+        <p className='text-muted-foreground text-sm text-pretty'>
+          <bdi>{stat.description}</bdi>
+        </p>
+      ) : null}
+      {stat.source ? (
+        <StatsSource source={stat.source} className='mt-1 self-start' />
+      ) : null}
+    </li>
+  )
+}
+
 export {
   type ArrivalBatch,
   figureOf,
@@ -323,6 +357,7 @@ export {
   type StatSource,
   StatsArrival,
   statsColumnClassName,
+  StatsItem,
   StatsNumber,
   statsSectionClassName,
   StatsSource,

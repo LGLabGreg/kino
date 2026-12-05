@@ -57,7 +57,7 @@ function SectionHeading({
         )}
       >
         {eyebrow ? (
-          <p className='text-muted-foreground text-xs font-medium tracking-wider uppercase'>
+          <p className={eyebrowClassName}>
             <bdi>{eyebrow}</bdi>
           </p>
         ) : null}
@@ -82,4 +82,8 @@ function SectionHeading({
   )
 }
 
-export { HEADING_BELOW, SectionHeading, type SectionHeadingLevel }
+/** The few words above a title that name its topic, small and spaced in capitals. */
+const eyebrowClassName =
+  'text-muted-foreground text-xs font-medium tracking-wider uppercase'
+
+export { eyebrowClassName, HEADING_BELOW, SectionHeading, type SectionHeadingLevel }

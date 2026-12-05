@@ -1,15 +1,12 @@
 'use client'
 
-import { displayTitleClassName } from '@/registry/lib/hero-parts'
 import { SectionHeading } from '@/registry/lib/section-heading'
 import {
-  figureOf,
   type Stat,
   StatsArrival,
   statsColumnClassName,
-  StatsNumber,
+  StatsItem,
   statsSectionClassName,
-  StatsSource,
   type StatsWordsProps,
 } from '@/registry/lib/stats-parts'
 import { type ComponentProps, type CSSProperties, type ReactNode, useId } from 'react'
@@ -68,26 +65,7 @@ function Stats({
           />
           <ul className='grid gap-x-8 gap-y-10 @sm/stats:grid-cols-2 @3xl/stats:grid-cols-[repeat(var(--stats-columns),minmax(0,1fr))]'>
             {stats.map((stat, index) => (
-              <li key={index} className='flex min-w-0 flex-col gap-2 border-t pt-6'>
-                <StatsNumber
-                  {...figureOf(stat)}
-                  className={cn(
-                    displayTitleClassName,
-                    'text-4xl @3xl/stats:text-5xl @6xl/stats:text-6xl',
-                  )}
-                />
-                <p className='text-foreground font-medium text-pretty'>
-                  <bdi>{stat.label}</bdi>
-                </p>
-                {stat.description ? (
-                  <p className='text-muted-foreground text-sm text-pretty'>
-                    <bdi>{stat.description}</bdi>
-                  </p>
-                ) : null}
-                {stat.source ? (
-                  <StatsSource source={stat.source} className='mt-1 self-start' />
-                ) : null}
-              </li>
+              <StatsItem key={index} stat={stat} />
             ))}
           </ul>
         </div>
