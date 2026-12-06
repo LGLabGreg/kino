@@ -19,10 +19,14 @@ import {
 import { CutTooltip } from '@/registry/lib/cut'
 import { useFieldProps } from '@/registry/lib/field-control'
 import {
+  createRowReveal,
   FilterListBody,
   FilterListChevron,
   FilterListClearIcon,
+  FilterListData,
   FilterListInputGroup,
+  type FilterListParts,
+  FilterListRowContext,
   FilterListRows,
   FilterListValue,
   filterListButtonClassName,
@@ -32,9 +36,13 @@ import {
   filterListItemClassName,
   filterListMatchClassName,
   filterListNoticeClassName,
+  filterListPlacedRowClassName,
+  placedRowStyle,
   filterListScrollerClassName,
   filterListSeparatorClassName,
   filterListValueTriggerClassName,
+  listItemCount,
+  type RowReveal,
 } from '@/registry/lib/filter-list'
 import { useFlow } from '@/registry/lib/flow'
 import {
@@ -49,6 +57,7 @@ import {
 import { POPUP_COLLISION_PADDING, usePopupPresentation } from '@/registry/lib/popup'
 import { markMounted, mergeRefs } from '@/registry/lib/refs'
 import { useEdgeFades } from '@/registry/lib/scroll'
+import type { ListItem } from '@ui-sdk/core'
 import {
   Combobox as ComboboxPrimitive,
   ComboboxChip as ComboboxChipPrimitive,
@@ -111,6 +120,15 @@ type ComboboxContextValue = {
   setReturnTo: (element: HTMLElement | null) => void
   /** Whether the input sits in the popup, as the list's search. */
   setSearchInPopup: (inPopup: boolean) => void
+  /** The highlight, for a long list that draws only the rows in view. */
+  reveal: RowReveal
+  /**
+   * How many `items` the combobox takes, before any filter, or 0 while an
+   * agent has it open: an agent picks from the rows on the page, so it gets them all.
+   */
+  count: number
+  /** The root's `itemToValue`, which keys the rows. */
+  itemToValue?: (value: unknown) => string
 }
 
 const ComboboxContext = createContext<ComboboxContextValue | null>(null)
@@ -140,6 +158,14 @@ function Combobox<Value = string, Multiple extends boolean | undefined = false>(
   })
   // Untouched until the text first changes, so ui-sdk starts it at the picked item's label.
   const [ownQuery, setOwnQuery] = useState(props.defaultQuery)
+  const [reveal] = useState(createRowReveal)
+  const [openedByAgent, setOpenedByAgent] = useState(false)
+  const itemCount = useMemo(
+    () => (props.items ? listItemCount(props.items as ListItem<unknown>[]) : 0),
+    [props.items],
+  )
+  const count = openedByAgent ? 0 : itemCount
+  const itemToValue = props.itemToValue as ((value: unknown) => string) | undefined
   const context = useMemo(
     () => ({
       setControl,
@@ -149,8 +175,11 @@ function Combobox<Value = string, Multiple extends boolean | undefined = false>(
       setGroup,
       setReturnTo,
       setSearchInPopup,
+      reveal,
+      count,
+      itemToValue,
     }),
-    [setControl, button, group, setReturnTo],
+    [setControl, button, group, setReturnTo, reveal, count, itemToValue],
   )
   return (
     <ComboboxContext value={context}>
@@ -166,10 +195,15 @@ function Combobox<Value = string, Multiple extends boolean | undefined = false>(
           setOwnQuery(next)
           props.onQueryChange?.(next, details)
         }}
+        onHighlight={(value, details) => {
+          props.onHighlight?.(value, details)
+          reveal.highlight(details.index)
+        }}
         onOpenChange={(open, details) => {
           props.onOpenChange?.(open, details)
           if (details.canceled) return
           if (open) {
+            setOpenedByAgent(details.source === 'agent')
             if (searchInPopup) setOwnQuery('')
             // ui-sdk hands focus back, as it closes, to what had it as it
             // opened: the button it opens from, even when a press opened it.
@@ -357,17 +391,25 @@ function ComboboxValueTrigger({
   size?: InputBoxSize
 }) {
   const valueId = useId()
+  const nameId = useId()
   const { props: own } = useFieldProps(props)
-  const labelledBy = own['aria-labelledby']
+  const { 'aria-label': name, 'aria-labelledby': labelledBy, ...rest } = own
+  // An `aria-label` with no label to point at names it through a node of its own.
+  const label = labelledBy ?? (name ? nameId : undefined)
   return (
     <CutTooltip
       render={
         <ComboboxTriggerPrimitive
           className={cn(filterListValueTriggerClassName(size), className)}
-          {...own}
-          // Named by its label and the value it shows, as a select is.
-          aria-labelledby={labelledBy ? `${labelledBy} ${valueId}` : undefined}
+          {...rest}
+          // Named by its label and the value it shows, as a select is, so the words on it are in its name.
+          aria-labelledby={label ? `${label} ${valueId}` : undefined}
         >
+          {name && !labelledBy ? (
+            <span id={nameId} hidden>
+              {name}
+            </span>
+          ) : null}
           <FilterListValue id={valueId}>{children}</FilterListValue>
         </ComboboxTriggerPrimitive>
       }
@@ -508,27 +550,58 @@ function ComboboxChip<Value = string>({
 
 /**
  * The rows, with the highlight that glides between them: rows and groups of
- * your own, or a function of `{ items }`, the items that still match, when
- * the combobox takes `items`. It scrolls once it is taller than the box allows.
+ * your own, a function of `{ items }`, the items that still match, or,
+ * without children, the combobox's `items`, each drawn by `renderItem`. Drawn
+ * from `items`, a list of a hundred or more draws only the rows in view. It
+ * scrolls once it is taller than the box allows.
  */
 function ComboboxList({
   className,
   children,
+  renderItem = renderComboboxItem,
   ref,
   ...props
 }: Omit<ComponentProps<typeof ComboboxListPrimitive>, 'className'> & {
   className?: string
+  /** How an item of the combobox's `items` is drawn, when the list has no children: a `ComboboxItem`. */
+  renderItem?: (item: ListItem<unknown>) => ReactNode
 }) {
   const fades = useEdgeFades<HTMLDivElement>()
   const refs = useMemo(() => mergeRefs(ref, fades), [ref, fades])
+  const root = use(ComboboxContext)
   return (
     <ComboboxListPrimitive ref={refs} className={filterListScrollerClassName} {...props}>
       {(state) => (
         <FilterListRows className={className}>
-          {typeof children === 'function' ? children(state) : children}
+          {typeof children === 'function'
+            ? children(state)
+            : (children ?? (
+                <FilterListData
+                  items={state.items}
+                  open={state.open}
+                  virtual={root ?? undefined}
+                  toKey={root?.itemToValue}
+                  parts={comboboxParts}
+                  renderItem={renderItem}
+                />
+              ))}
         </FilterListRows>
       )}
     </ComboboxListPrimitive>
+  )
+}
+
+/** An item of the combobox's `items`, as a row with its label. */
+function renderComboboxItem(item: ListItem<unknown>) {
+  return (
+    <ComboboxItem
+      value={item.value}
+      label={item.label}
+      keywords={item.keywords}
+      disabled={item.disabled}
+    >
+      <ComboboxItemText>{item.label}</ComboboxItemText>
+    </ComboboxItem>
   )
 }
 
@@ -541,6 +614,9 @@ function ComboboxItem<Value = string>({
   className,
   children,
   indicator = true,
+  index,
+  style,
+  ref,
   ...props
 }: Omit<ComponentProps<typeof ComboboxItemPrimitive<Value>>, 'className' | 'children'> & {
   className?: string
@@ -548,14 +624,22 @@ function ComboboxItem<Value = string>({
   /** Whether the row keeps room for the tick of a picked value. Off for a list that never shows one. */
   indicator?: boolean
 }) {
+  // Drawn by a long list that draws only the rows in view: placed and measured there.
+  const row = use(FilterListRowContext)
+  const measure = row?.measure
+  const refs = useMemo(() => mergeRefs(ref, measure), [ref, measure])
   return (
     <ComboboxItemPrimitive<Value>
       data-menu-row=''
+      ref={refs}
+      index={row?.index ?? index}
+      style={row ? placedRowStyle(style, row.start) : style}
       className={cn(
         filterListItemClassName,
         // A row whose aside can wrap holds its items to the top, on its first
         // line, with the padding that keeps a one-line row as tall as the others.
         'has-[[data-row-aside]]:items-start has-[[data-row-aside]]:py-[max(0px,calc((var(--control-height-sm)-1lh)/2))] has-[[data-row-aside]]:[contain-intrinsic-size:auto_1lh]',
+        row && filterListPlacedRowClassName,
         className,
       )}
       {...props}
@@ -799,6 +883,12 @@ function ComboboxSeparator({
       {...props}
     />
   )
+}
+
+const comboboxParts: FilterListParts = {
+  Group: ComboboxGroup,
+  GroupLabel: ComboboxGroupLabel,
+  Separator: ComboboxSeparator,
 }
 
 /** What shows when nothing matches, announced as it appears: say what was looked for. */

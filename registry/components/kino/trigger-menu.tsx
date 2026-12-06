@@ -3,6 +3,8 @@
 import { Textarea } from '@/registry/components/kino/textarea'
 import {
   FilterListBody,
+  FilterListData,
+  type FilterListParts,
   FilterListRows,
   filterListGroupLabelClassName,
   filterListItemClassName,
@@ -15,10 +17,10 @@ import {
 import { POPUP_COLLISION_PADDING, popupPlacedClassName } from '@/registry/lib/popup'
 import { mergeRefs } from '@/registry/lib/refs'
 import { useEdgeFades } from '@/registry/lib/scroll'
+import type { ListData, ListItem } from '@ui-sdk/core'
 import {
   TriggerMenu as TriggerMenuPrimitive,
   TriggerMenuContent as TriggerMenuContentPrimitive,
-  type TriggerMenuDataItem,
   TriggerMenuEmpty as TriggerMenuEmptyPrimitive,
   TriggerMenuGroup as TriggerMenuGroupPrimitive,
   TriggerMenuGroupLabel as TriggerMenuGroupLabelPrimitive,
@@ -30,14 +32,7 @@ import {
   TriggerMenuSeparator as TriggerMenuSeparatorPrimitive,
   TriggerMenuStatus as TriggerMenuStatusPrimitive,
 } from '@ui-sdk/react/trigger-menu'
-import {
-  type ComponentProps,
-  createContext,
-  Fragment,
-  type ReactNode,
-  use,
-  useMemo,
-} from 'react'
+import { type ComponentProps, createContext, type ReactNode, use, useMemo } from 'react'
 
 import { cn } from '@/lib/utils'
 
@@ -171,7 +166,14 @@ function TriggerMenuList({
           <FilterListRows className={className}>
             {typeof children === 'function'
               ? children(state)
-              : (children ?? <DataItems items={state.items} />)}
+              : (children ?? (
+                  <FilterListData
+                    items={state.items as ListData<unknown>}
+                    open={state.open}
+                    parts={triggerMenuParts}
+                    renderItem={renderTriggerMenuItem}
+                  />
+                ))}
           </FilterListRows>
         </QueryContext>
       )}
@@ -179,45 +181,18 @@ function TriggerMenuList({
   )
 }
 
-/** A trigger's `items`, as Kino's rows. */
-function DataItems({ items }: { items: readonly unknown[] }) {
-  return items.map((entry, index) => {
-    if (typeof entry === 'string') {
-      return (
-        <TriggerMenuItem key={entry} value={entry} label={entry}>
-          <TriggerMenuItemText>{entry}</TriggerMenuItemText>
-        </TriggerMenuItem>
-      )
-    }
-    const node = entry as
-      | { type: 'separator' }
-      | { type: 'group'; label: string; items: readonly unknown[] }
-      | TriggerMenuDataItem<unknown>
-    if ('type' in node && node.type === 'separator') {
-      return <TriggerMenuSeparator key={`separator-${index}`} />
-    }
-    if ('type' in node && node.type === 'group' && 'items' in node) {
-      return (
-        <TriggerMenuGroup key={`group-${node.label}`}>
-          <TriggerMenuGroupLabel>{node.label}</TriggerMenuGroupLabel>
-          <DataItems items={node.items} />
-        </TriggerMenuGroup>
-      )
-    }
-    const item = node as TriggerMenuDataItem<unknown>
-    return (
-      <Fragment key={String(item.value)}>
-        <TriggerMenuItem
-          value={item.value}
-          label={item.label}
-          keywords={item.keywords}
-          disabled={item.disabled}
-        >
-          <TriggerMenuItemText>{item.label}</TriggerMenuItemText>
-        </TriggerMenuItem>
-      </Fragment>
-    )
-  })
+/** A trigger's item, as a row with its label. */
+function renderTriggerMenuItem(item: ListItem<unknown>) {
+  return (
+    <TriggerMenuItem
+      value={item.value}
+      label={item.label}
+      keywords={item.keywords}
+      disabled={item.disabled}
+    >
+      <TriggerMenuItemText>{item.label}</TriggerMenuItemText>
+    </TriggerMenuItem>
+  )
 }
 
 /** A suggestion: the menus' row. Its `label` is what it is matched by and inserts. */
@@ -296,6 +271,12 @@ function TriggerMenuSeparator({
       {...props}
     />
   )
+}
+
+const triggerMenuParts: FilterListParts = {
+  Group: TriggerMenuGroup,
+  GroupLabel: TriggerMenuGroupLabel,
+  Separator: TriggerMenuSeparator,
 }
 
 /** What shows when nothing matches, or while a loader looks: say what was looked for. */

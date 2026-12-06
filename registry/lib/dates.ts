@@ -161,7 +161,10 @@ export function monthGrid(
   first: Weekday,
   { fixedWeeks = false }: { fixedWeeks?: boolean } = {},
 ): string[][] {
-  return plain.monthGrid(firstOfMonth(month), { weekStartsOn: first, fixedWeeks })
+  return plain.monthGrid(firstOfMonth(month), {
+    weekStartsOn: first,
+    fixedWeeks,
+  })
 }
 
 /** The date moved inside `min` and `max`, either of which may be missing. */
@@ -1018,9 +1021,11 @@ export function shortAge(
   const seconds = Math.max(0, (now - instantTime(instant)) / 1000)
   if (seconds < 60) return relativeFormatter(locale, 'narrow').format(0, 'second')
   const unit = (value: number, of: 'minute' | 'hour') =>
-    numberFormatter(locale, { style: 'unit', unit: of, unitDisplay: 'narrow' }).format(
-      value,
-    )
+    numberFormatter(locale, {
+      style: 'unit',
+      unit: of,
+      unitDisplay: 'narrow',
+    }).format(value)
   if (seconds < 3600) return unit(Math.floor(seconds / 60), 'minute')
   if (seconds < 86_400) return unit(Math.floor(seconds / 3600), 'hour')
   const day = dayOf(instant, timeZone)
@@ -1173,7 +1178,7 @@ function wallTime({ year, month, day, hour, minute, second }: WallFields): numbe
 }
 
 /** How far `timeZone`'s wall clock is ahead of UTC at `time`, in ms. */
-function zoneOffset(time: number, timeZone: string): number {
+function offsetMs(time: number, timeZone: string): number {
   if (timeZone === 'UTC') return 0
   const whole = Math.floor(time / SECOND_MS) * SECOND_MS
   return wallTime(wallFields(whole, timeZone)) - whole
@@ -1187,8 +1192,8 @@ function zoneOffset(time: number, timeZone: string): number {
 function zonedTime(fields: WallFields, timeZone: string): number {
   const wall = wallTime(fields)
   if (timeZone === 'UTC') return wall
-  const first = wall - zoneOffset(wall, timeZone)
-  const second = wall - zoneOffset(first, timeZone)
+  const first = wall - offsetMs(wall, timeZone)
+  const second = wall - offsetMs(first, timeZone)
   if (first === second) return first
   // Across a change, the earlier reading that shows this wall time, else the later one.
   const earlier = Math.min(first, second)
@@ -1200,6 +1205,65 @@ function zonedTime(fields: WallFields, timeZone: string): number {
 /** The visitor's own time zone. */
 export function browserTimeZone(): string {
   return new Intl.DateTimeFormat().resolvedOptions().timeZone ?? 'UTC'
+}
+
+/** How far `zone`'s wall clock is ahead of UTC at `at`, in minutes; null for a name `Intl` doesn't know. */
+export function zoneOffset(zone: string, at: number = Date.now()): number | null {
+  try {
+    return Math.round(offsetMs(at, zone) / MINUTE_MS)
+  } catch {
+    return null
+  }
+}
+
+/** An offset in minutes as people write it: GMT+1, GMT+5:30, GMT−3 (with a true minus), GMT for none. */
+export function offsetLabel(minutes: number): string {
+  if (minutes === 0) return 'GMT'
+  const whole = Math.abs(minutes)
+  const hours = Math.floor(whole / 60)
+  const rest = whole % 60
+  return `GMT${minutes < 0 ? '−' : '+'}${hours}${rest ? `:${String(rest).padStart(2, '0')}` : ''}`
+}
+
+const nameFormats = new Map<string, Intl.DateTimeFormat>()
+
+/**
+ * What `locale` calls `zone` at `at`: its `long` name, "British Summer
+ * Time", or its `generic` one, "United Kingdom Time". Null where `Intl` has
+ * no name for it, only an offset, and for a name it doesn't know.
+ */
+export function zoneName(
+  zone: string,
+  at: number = Date.now(),
+  locale?: string,
+  style: 'long' | 'generic' = 'long',
+): string | null {
+  const read = (timeZoneName: 'long' | 'longGeneric' | 'longOffset') => {
+    const key = `${locale ?? ''}|${zone}|${timeZoneName}`
+    let format = nameFormats.get(key)
+    if (!format) {
+      format = new Intl.DateTimeFormat(locale, {
+        timeZone: zone,
+        timeZoneName,
+      })
+      nameFormats.set(key, format)
+    }
+    return format.formatToParts(at).find((part) => part.type === 'timeZoneName')?.value
+  }
+  try {
+    const name = read(style === 'long' ? 'long' : 'longGeneric')
+    // With no name of its own, `Intl` writes the offset, as "GMT+03:00".
+    if (!name || name === read('longOffset') || /^(GMT|UTC)[+−-]\d/.test(name))
+      return null
+    return name
+  } catch {
+    return null
+  }
+}
+
+/** A zone's place, the last part of its IANA name: Port of Spain for America/Port_of_Spain. */
+export function zoneCity(zone: string): string {
+  return (zone.split('/').at(-1) ?? zone).replaceAll('_', ' ')
 }
 
 /**
@@ -1376,7 +1440,7 @@ export function timeTicks(
   if (unit === 'second' || unit === 'minute') {
     // A zone's offset is a whole number of minutes, so these steps fall on the wall clock's own.
     const length = UNIT_MS[unit] * interval.step
-    const offset = zoneOffset(low, timeZone)
+    const offset = offsetMs(low, timeZone)
     for (
       let time = Math.ceil((low + offset) / length) * length - offset;
       time <= high && ticks.length < limit;

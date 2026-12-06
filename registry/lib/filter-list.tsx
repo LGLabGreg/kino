@@ -32,9 +32,29 @@ import {
 } from '@/registry/lib/popup'
 import { followHeight } from '@/registry/lib/resize'
 import { edgeFadeClassName } from '@/registry/lib/scroll'
+import {
+  createVirtualizer,
+  type ListData,
+  type ListItem,
+  type VirtualItem,
+} from '@ui-sdk/core'
 import { matchRanges, matchSegments } from '@ui-sdk/core/text-match'
 import { type PartProps, renderElement } from '@ui-sdk/react/primitive'
-import { type ComponentProps, type ReactNode, useEffect, useRef } from 'react'
+import {
+  type ComponentType,
+  type ComponentProps,
+  createContext,
+  type CSSProperties,
+  Fragment,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 
 import { cn } from '@/lib/utils'
 
@@ -440,8 +460,386 @@ function keepHighlightInView(rows: HTMLElement) {
   return stop
 }
 
+/** How many items a list holds before it draws only the rows in view. */
+const VIRTUAL_FROM = 100
+
+/** One line of a list: a group's heading, a separator or an item, with the group it sits in (-1 for none). */
+type ListRow =
+  | { type: 'label'; key: string; group: number; label: string }
+  | { type: 'separator'; key: string; group: -1 }
+  | {
+      type: 'item'
+      key: string
+      group: number
+      item: ListItem<unknown>
+      index: number
+    }
+
+const toListItem = (entry: unknown): ListItem<unknown> =>
+  typeof entry === 'string'
+    ? { value: entry, label: entry }
+    : (entry as ListItem<unknown>)
+
+const isEntryOf =
+  <Type extends string>(type: Type) =>
+  (entry: unknown): entry is { type: Type } =>
+    typeof entry === 'object' && entry !== null && 'type' in entry && entry.type === type
+
+const isGroup = isEntryOf('group') as (
+  entry: unknown,
+) => entry is { type: 'group'; label?: string; items: unknown[] }
+const isSeparator = isEntryOf('separator')
+
+/** A value's key, as ui-sdk reads it without `itemToValue`: a string as it is, an object by its `value` or `id`. */
+function valueKey(value: unknown): string {
+  if (typeof value !== 'object' || value === null) return String(value)
+  if ('value' in value) return String(value.value)
+  if ('id' in value) return String(value.id)
+  return JSON.stringify(value)
+}
+
+/** How many items `data` holds, its groups' included. */
+function listItemCount(data: ListData<unknown>) {
+  let count = 0
+  for (const entry of data)
+    count += isGroup(entry) ? entry.items.length : isSeparator(entry) ? 0 : 1
+  return count
+}
+
+/**
+ * `data` as the lines it draws, in order: each group's heading, its items
+ * and the separators, an item's `index` its place among the items, as
+ * ui-sdk's `onHighlight` counts it.
+ */
+function listRows(data: ListData<unknown>, toKey: (value: unknown) => string = valueKey) {
+  const rows: ListRow[] = []
+  let index = 0
+  const pushItem = (entry: unknown, group: number) => {
+    const item = toListItem(entry)
+    rows.push({
+      type: 'item',
+      key: `item:${toKey(item.value)}`,
+      group,
+      item,
+      index,
+    })
+    index += 1
+  }
+  data.forEach((entry, at) => {
+    if (isSeparator(entry))
+      rows.push({ type: 'separator', key: `separator:${at}`, group: -1 })
+    else if (isGroup(entry)) {
+      if (entry.label)
+        rows.push({
+          type: 'label',
+          key: `label:${at}`,
+          group: at,
+          label: entry.label,
+        })
+      for (const item of entry.items) pushItem(item, at)
+    } else pushItem(entry, -1)
+  })
+  return rows
+}
+
+/** Each item's row, by the item's index. */
+function rowsOfItems(rows: readonly ListRow[]) {
+  const found: number[] = []
+  rows.forEach((row, at) => {
+    if (row.type === 'item') found[row.index] = at
+  })
+  return found
+}
+
+/**
+ * The rows drawn wherever the list is scrolled: every group's heading, so
+ * each group drawn is named, and the highlighted item's row, which
+ * `aria-activedescendant` points at.
+ */
+function keptRows(
+  rows: readonly ListRow[],
+  rowOfItem: readonly number[],
+  highlighted: number,
+) {
+  const kept: number[] = []
+  rows.forEach((row, at) => {
+    if (row.type === 'label') kept.push(at)
+  })
+  const row = rowOfItem[highlighted]
+  if (row !== undefined && !kept.includes(row)) kept.push(row)
+  return kept.sort((a, b) => a - b)
+}
+
+/** A row's height before it is drawn and measured: a heading's and a separator's are the menus', an item's the density's small control. */
+function rowEstimate(row: ListRow | undefined, itemSize: number) {
+  if (row?.type === 'label') return 28
+  if (row?.type === 'separator') return 9
+  return itemSize
+}
+
+/** A length in `rem` or `px` as pixels, or `fallback` for any other. */
+function lengthInPx(value: string, rootPx: number, fallback: number) {
+  const number = Number.parseFloat(value)
+  if (Number.isNaN(number)) return fallback
+  if (value.trim().endsWith('rem')) return number * rootPx
+  if (value.trim().endsWith('px')) return number
+  return fallback
+}
+
+/**
+ * Where the root tells its list which item is highlighted, from its
+ * `onHighlight`, so a list that draws only the rows in view scrolls to it.
+ */
+function createRowReveal() {
+  let last = -1
+  let show: ((index: number) => void) | null = null
+  return {
+    highlight(index: number) {
+      last = index
+      show?.(index)
+    },
+    connect(next: (index: number) => void) {
+      show = next
+      return () => {
+        if (show === next) show = null
+      }
+    },
+    last: () => last,
+  }
+}
+
+type RowReveal = ReturnType<typeof createRowReveal>
+
+/** Where a drawn row sits, for the item that draws itself there. */
+const FilterListRowContext = createContext<{
+  index: number
+  start: number
+  measure: (element: HTMLElement | null) => (() => void) | undefined
+} | null>(null)
+
+/** An item's `style`, with where `FilterListData` places it. */
+function placedRowStyle<State>(
+  style: CSSProperties | ((state: State) => CSSProperties | undefined) | undefined,
+  start: number,
+) {
+  const at = { '--filter-list-row-start': `${start}px` } as CSSProperties
+  if (typeof style === 'function') return (state: State) => ({ ...style(state), ...at })
+  return { ...style, ...at }
+}
+
+/** A row placed by `FilterListData`: out of the flow, at its own start. */
+const filterListPlacedRowClassName =
+  'absolute inset-x-0 top-0 translate-y-(--filter-list-row-start) [content-visibility:visible]'
+
+/** The parts a list draws its groups and separators with. */
+type FilterListParts = {
+  Group: ComponentType<{ children?: ReactNode }>
+  GroupLabel: ComponentType<{ children?: ReactNode }>
+  Separator: ComponentType
+}
+
+/**
+ * A list's `items` as Kino's rows: each item through `renderItem`, in its
+ * group under its heading, with the separators. With `virtual`, from a root
+ * that reports its highlight's index, a list of `VIRTUAL_FROM` items or
+ * more (`count`, the whole list's, so it never changes as you type) draws
+ * only the rows in view, and a few past each edge. While it closes, it
+ * keeps the rows it showed open.
+ */
+function FilterListData({
+  items,
+  open,
+  virtual,
+  toKey,
+  parts,
+  renderItem,
+}: {
+  items: ListData<unknown>
+  open: boolean
+  /** The root's highlight and how many items it takes. Without it, every row is drawn. */
+  virtual?: { reveal: RowReveal; count: number }
+  toKey?: (value: unknown) => string
+  parts: FilterListParts
+  renderItem: (item: ListItem<unknown>) => ReactNode
+}) {
+  const [shown, setShown] = useState(items)
+  if (open && shown !== items) setShown(items)
+  const data = open ? items : shown
+  const rows = useMemo(() => listRows(data, toKey), [data, toKey])
+  if (virtual && virtual.count >= VIRTUAL_FROM) {
+    return (
+      <FilterListWindow
+        rows={rows}
+        reveal={virtual.reveal}
+        parts={parts}
+        renderItem={renderItem}
+      />
+    )
+  }
+  return (
+    <FilterListBlocks
+      rows={rows}
+      parts={parts}
+      renderRow={(row) =>
+        row.type === 'item' ? (
+          renderItem(row.item)
+        ) : row.type === 'label' ? (
+          <parts.GroupLabel>{row.label}</parts.GroupLabel>
+        ) : (
+          <parts.Separator />
+        )
+      }
+    />
+  )
+}
+
+/** `rows` in order, each run of a group's rows in its group. */
+function FilterListBlocks<Row extends { key: string; group: number }>({
+  rows,
+  parts,
+  renderRow,
+}: {
+  rows: readonly Row[]
+  parts: FilterListParts
+  renderRow: (row: Row) => ReactNode
+}) {
+  const blocks: ReactNode[] = []
+  let at = 0
+  while (at < rows.length) {
+    const first = rows[at]!
+    if (first.group < 0) {
+      blocks.push(<Fragment key={first.key}>{renderRow(first)}</Fragment>)
+      at += 1
+      continue
+    }
+    const run: ReactNode[] = []
+    while (at < rows.length && rows[at]!.group === first.group) {
+      const row = rows[at]!
+      run.push(<Fragment key={row.key}>{renderRow(row)}</Fragment>)
+      at += 1
+    }
+    blocks.push(<parts.Group key={`group:${first.group}`}>{run}</parts.Group>)
+  }
+  return blocks
+}
+
+/*
+ * Only the rows in view, placed in a box as tall as every row together, so
+ * the scrollbar is the whole list's. ui-sdk keeps the highlight and the
+ * keys on every item, drawn or not.
+ */
+function FilterListWindow({
+  rows,
+  reveal,
+  parts,
+  renderItem,
+}: {
+  rows: readonly ListRow[]
+  reveal: RowReveal
+  parts: FilterListParts
+  renderItem: (item: ListItem<unknown>) => ReactNode
+}) {
+  const boxRef = useRef<HTMLDivElement>(null)
+  const rowOfItem = useMemo(() => rowsOfItems(rows), [rows])
+  const latest = useRef({ rows, rowOfItem, itemSize: 32 })
+  const [virtual, setVirtual] = useState<ReturnType<typeof createVirtualizer> | null>(
+    null,
+  )
+  useLayoutEffect(() => {
+    latest.current.rows = rows
+    latest.current.rowOfItem = rowOfItem
+    virtual?.refresh()
+  }, [rows, rowOfItem, virtual])
+  useLayoutEffect(() => {
+    const box = boxRef.current
+    const scroller = box?.closest<HTMLElement>('[role=listbox]')
+    if (!box || !scroller) return
+    const root =
+      Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+    latest.current.itemSize = lengthInPx(
+      getComputedStyle(box).getPropertyValue('--control-height-sm'),
+      root,
+      32,
+    )
+    const next = createVirtualizer({
+      count: () => latest.current.rows.length,
+      key: (at) => latest.current.rows[at]?.key ?? String(at),
+      estimate: (at) => rowEstimate(latest.current.rows[at], latest.current.itemSize),
+      keep: () => keptRows(latest.current.rows, latest.current.rowOfItem, reveal.last()),
+      scrollMargin:
+        box.getBoundingClientRect().top -
+        scroller.getBoundingClientRect().top +
+        scroller.scrollTop,
+    })
+    const reach = (index: number) => {
+      const row = latest.current.rowOfItem[index]
+      if (row !== undefined) next.scrollToIndex(row)
+    }
+    const stops = [next.connect(scroller), reveal.connect(reach)]
+    reach(reveal.last())
+    setVirtual(next)
+    return () => {
+      for (const stop of stops) stop()
+      setVirtual(null)
+    }
+  }, [reveal])
+  const subscribe = useCallback(
+    (listener: () => void) => virtual?.subscribe(listener) ?? (() => {}),
+    [virtual],
+  )
+  const snapshot = useCallback(() => virtual?.items() ?? noRows, [virtual])
+  const drawn = useSyncExternalStore(subscribe, snapshot, snapshot).filter(
+    (item) => item.index < rows.length,
+  )
+  const placed = drawn.map((item) => ({
+    ...rows[item.index]!,
+    at: item.index,
+    start: item.start,
+  }))
+  return (
+    <div ref={boxRef} className='relative' style={{ height: virtual?.size() ?? 0 }}>
+      <FilterListBlocks
+        rows={placed}
+        parts={parts}
+        renderRow={(row) => {
+          const measure = (element: HTMLElement | null) =>
+            element ? virtual?.measure(row.at, element) : undefined
+          if (row.type === 'item') {
+            return (
+              <FilterListRowContext
+                value={{ index: row.index, start: row.start, measure }}
+              >
+                {renderItem(row.item)}
+              </FilterListRowContext>
+            )
+          }
+          return (
+            // A wrapper of its own, so a separator's margins count in its height.
+            <div
+              ref={measure}
+              className={cn(filterListPlacedRowClassName, 'flow-root')}
+              style={{ '--filter-list-row-start': `${row.start}px` } as CSSProperties}
+            >
+              {row.type === 'label' ? (
+                <parts.GroupLabel>{row.label}</parts.GroupLabel>
+              ) : (
+                <parts.Separator />
+              )}
+            </div>
+          )
+        }}
+      />
+    </div>
+  )
+}
+
+const noRows: VirtualItem[] = []
+
 export {
+  createRowReveal,
   FilterListBody,
+  FilterListData,
+  FilterListRowContext,
   FilterListChevron,
   FilterListClearIcon,
   FilterListInputGroup,
@@ -455,8 +853,17 @@ export {
   filterListItemClassName,
   filterListMatchClassName,
   filterListNoticeClassName,
+  filterListPlacedRowClassName,
+  placedRowStyle,
   filterListScrollerClassName,
   filterListSeparatorClassName,
   filterListValueTriggerClassName,
+  keptRows,
+  lengthInPx,
+  listItemCount,
+  listRows,
+  rowEstimate,
+  rowsOfItems,
+  VIRTUAL_FROM,
 }
-export type { MatchMode }
+export type { FilterListParts, ListRow, MatchMode, RowReveal }

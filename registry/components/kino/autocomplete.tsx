@@ -5,10 +5,14 @@ import { fieldClearClassName } from '@/registry/components/kino/input'
 import { labelClassName } from '@/registry/components/kino/label'
 import { FieldShortcut, useFieldShortcut } from '@/registry/lib/field-shortcut'
 import {
+  createRowReveal,
   FilterListBody,
   FilterListChevron,
   FilterListClearIcon,
+  FilterListData,
   FilterListInputGroup,
+  type FilterListParts,
+  FilterListRowContext,
   FilterListRows,
   filterListButtonClassName,
   filterListContentClassName,
@@ -17,13 +21,18 @@ import {
   filterListItemClassName,
   filterListMatchClassName,
   filterListNoticeClassName,
+  filterListPlacedRowClassName,
+  placedRowStyle,
   filterListScrollerClassName,
   filterListSeparatorClassName,
+  listItemCount,
+  type RowReveal,
 } from '@/registry/lib/filter-list'
 import { RowLines, RowPicture } from '@/registry/lib/list-rows'
 import { POPUP_COLLISION_PADDING, usePopupPresentation } from '@/registry/lib/popup'
 import { mergeRefs } from '@/registry/lib/refs'
 import { useEdgeFades } from '@/registry/lib/scroll'
+import type { ListItem } from '@ui-sdk/core'
 import {
   Autocomplete as AutocompletePrimitive,
   AutocompleteClear as AutocompleteClearPrimitive,
@@ -71,6 +80,10 @@ type AutocompleteContextValue = {
   filled: boolean
   /** The root's own `disabled`; a `<fieldset>` is read from the input. */
   disabled: boolean
+  /** The highlight, for a long list that draws only the rows in view. */
+  reveal: RowReveal
+  /** How many `items` the autocomplete takes, before any filter. */
+  count: number
 }
 
 const AutocompleteContext = createContext<AutocompleteContextValue | null>(null)
@@ -85,15 +98,24 @@ function Autocomplete({ onValueChange, ...props }: AutocompleteProps) {
   const [typed, setTyped] = useState(() => (props.defaultValue ?? '') !== '')
   const filled = props.value === undefined ? typed : props.value !== ''
   const disabled = props.disabled ?? false
+  const [reveal] = useState(createRowReveal)
+  const count = useMemo(
+    () => (props.items ? listItemCount(props.items as ListItem<unknown>[]) : 0),
+    [props.items],
+  )
   const context = useMemo(
-    () => ({ setControl, group, setGroup, filled, disabled }),
-    [setControl, group, filled, disabled],
+    () => ({ setControl, group, setGroup, filled, disabled, reveal, count }),
+    [setControl, group, filled, disabled, reveal, count],
   )
   return (
     <AutocompleteContext value={context}>
       <AutocompletePrimitive
         {...props}
         presentation={shown}
+        onHighlight={(value, details) => {
+          props.onHighlight?.(value, details)
+          reveal.highlight(details.index)
+        }}
         onValueChange={(next, details) => {
           setTyped(next !== '')
           onValueChange?.(next, details)
@@ -122,7 +144,12 @@ const ShortcutContext = createContext<{
   setFocused: (focused: boolean) => void
   /** An `AutocompleteClear` in the field shows the keys in its own place, so they trade places where they stand. */
   setCleared: (cleared: boolean) => void
-}>({ keys: undefined, shown: false, setFocused: () => {}, setCleared: () => {} })
+}>({
+  keys: undefined,
+  shown: false,
+  setFocused: () => {},
+  setCleared: () => {},
+})
 
 /**
  * The field: the input and the buttons beside it, in the box every text
@@ -299,19 +326,25 @@ function AutocompleteContent({
 
 /**
  * The suggestions, with the highlight that glides between them: rows and
- * groups of your own, or a function of `{ items }`, the ones that still
- * match, when the autocomplete takes `items`.
+ * groups of your own, a function of `{ items }`, the ones that still match,
+ * or, without children, the autocomplete's `items`, each drawn by
+ * `renderItem`. Drawn from `items`, a list of a hundred or more draws only
+ * the rows in view.
  */
 function AutocompleteList({
   className,
   children,
+  renderItem = renderAutocompleteItem,
   ref,
   ...props
 }: Omit<ComponentProps<typeof AutocompleteListPrimitive>, 'className'> & {
   className?: string
+  /** How an item of the autocomplete's `items` is drawn, when the list has no children: an `AutocompleteItem`. */
+  renderItem?: (item: ListItem<unknown>) => ReactNode
 }) {
   const fades = useEdgeFades<HTMLDivElement>()
   const refs = useMemo(() => mergeRefs(ref, fades), [ref, fades])
+  const root = use(AutocompleteContext)
   return (
     <AutocompleteListPrimitive
       ref={refs}
@@ -320,10 +353,34 @@ function AutocompleteList({
     >
       {(state) => (
         <FilterListRows className={className}>
-          {typeof children === 'function' ? children(state) : children}
+          {typeof children === 'function'
+            ? children(state)
+            : (children ?? (
+                <FilterListData
+                  items={state.items}
+                  open={state.open}
+                  virtual={root ?? undefined}
+                  parts={autocompleteParts}
+                  renderItem={renderItem}
+                />
+              ))}
         </FilterListRows>
       )}
     </AutocompleteListPrimitive>
+  )
+}
+
+/** An item of the autocomplete's `items`, as a row with its label. */
+function renderAutocompleteItem(item: ListItem<unknown>) {
+  return (
+    <AutocompleteItem
+      value={String(item.value)}
+      label={item.label}
+      keywords={item.keywords}
+      disabled={item.disabled}
+    >
+      <AutocompleteItemText>{item.label}</AutocompleteItemText>
+    </AutocompleteItem>
   )
 }
 
@@ -334,14 +391,28 @@ function AutocompleteList({
  */
 function AutocompleteItem({
   className,
+  index,
+  style,
+  ref,
   ...props
 }: Omit<ComponentProps<typeof AutocompleteItemPrimitive>, 'className'> & {
   className?: string
 }) {
+  // Drawn by a long list that draws only the rows in view: placed and measured there.
+  const row = use(FilterListRowContext)
+  const measure = row?.measure
+  const refs = useMemo(() => mergeRefs(ref, measure), [ref, measure])
   return (
     <AutocompleteItemPrimitive
       data-menu-row=''
-      className={cn(filterListItemClassName, className)}
+      ref={refs}
+      index={row?.index ?? index}
+      style={row ? placedRowStyle(style, row.start) : style}
+      className={cn(
+        filterListItemClassName,
+        row && filterListPlacedRowClassName,
+        className,
+      )}
       {...props}
     />
   )
@@ -423,6 +494,12 @@ function AutocompleteSeparator({
       {...props}
     />
   )
+}
+
+const autocompleteParts: FilterListParts = {
+  Group: AutocompleteGroup,
+  GroupLabel: AutocompleteGroupLabel,
+  Separator: AutocompleteSeparator,
 }
 
 /** What shows when nothing matches, announced as it appears: say what was looked for. */
