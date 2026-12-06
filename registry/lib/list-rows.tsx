@@ -139,9 +139,14 @@ const menuNoticeClassName =
 const menuSeparatorClassName = cn(separatorVariants(), '-mx-1 my-1 w-auto')
 
 /** A shortcut at a row's end, such as `Kbd` keys or an aside. */
-const menuShortcutClassName =
-  // Muted text on the highlight falls under 4.5:1, so it takes the row's colour there.
-  'text-muted-foreground in-data-highlighted:text-accent-foreground/80 ms-auto shrink-0 ps-4 text-xs whitespace-nowrap tabular-nums forced-colors:in-data-highlighted:text-[HighlightText]'
+// Muted text on the highlight falls under 4.5:1, so it takes the row's colour there.
+const rowAsideClassName =
+  'text-muted-foreground in-data-highlighted:text-accent-foreground/80 forced-colors:in-data-highlighted:text-[HighlightText]'
+
+const menuShortcutClassName = cn(
+  rowAsideClassName,
+  'ms-auto shrink-0 ps-4 text-xs whitespace-nowrap tabular-nums',
+)
 
 /** A shortcut or an aside at the end of a list's row that isn't a menu's, such as a Command's. */
 function RowShortcut({ className, children, ...props }: ComponentProps<'span'>) {
@@ -194,6 +199,12 @@ function RowPicture({ className, alt = '', ...props }: ComponentProps<'img'>) {
   )
 }
 
+/**
+ * The colour of a row's muted words beside its text, such as a description
+ * or a country: muted text on the highlight falls under 4.5:1, so it takes
+ * the row's colour there.
+ */
+
 /** A row's text with a line under it in muted, such as a product's category: `children` is the row's text part. */
 function RowLines({
   description,
@@ -204,12 +215,9 @@ function RowLines({
 }) {
   if (description === undefined) return children
   return (
-    <span className='flex min-w-0 flex-col'>
-      {children}
-      {/* Muted text on the highlight falls under 4.5:1, so it takes the row's colour there. */}
-      <span className='text-muted-foreground in-data-highlighted:text-accent-foreground/80 text-xs forced-colors:in-data-highlighted:text-[HighlightText]'>
-        {description}
-      </span>
+    <span data-row-lines='' className='flex min-w-0 flex-col'>
+      {/* Joins the description to the text in the row's name. */}
+      {children} <span className={cn(rowAsideClassName, 'text-xs')}>{description}</span>
     </span>
   )
 }
@@ -220,6 +228,7 @@ export {
   RowLines,
   RowPicture,
   RowShortcut,
+  rowAsideClassName,
   rowPictureFrameClassName,
   listIndicatorClassName,
   menuIndicatorClassName,

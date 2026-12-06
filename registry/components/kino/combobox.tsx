@@ -41,8 +41,10 @@ import {
   listIndicatorClassName,
   menuIndicatorSlot,
   MenuTick,
+  rowAsideClassName,
   RowLines,
   RowPicture,
+  RowShortcut,
 } from '@/registry/lib/list-rows'
 import { POPUP_COLLISION_PADDING, usePopupPresentation } from '@/registry/lib/popup'
 import { markMounted, mergeRefs } from '@/registry/lib/refs'
@@ -73,7 +75,9 @@ import {
   ComboboxValueIcon as ComboboxValueIconPrimitive,
 } from '@ui-sdk/react/combobox'
 import { Field as FieldPrimitive } from '@ui-sdk/react/field'
+import { mergeProps, type PartProps, renderElement } from '@ui-sdk/react/primitive'
 import {
+  Children,
   type ComponentProps,
   createContext,
   type ReactNode,
@@ -547,7 +551,13 @@ function ComboboxItem<Value = string>({
   return (
     <ComboboxItemPrimitive<Value>
       data-menu-row=''
-      className={cn(filterListItemClassName, className)}
+      className={cn(
+        filterListItemClassName,
+        // A row whose aside can wrap holds its items to the top, on its first
+        // line, with the padding that keeps a one-line row as tall as the others.
+        'has-[[data-row-aside]]:items-start has-[[data-row-aside]]:py-[max(0px,calc((var(--control-height-sm)-1lh)/2))] has-[[data-row-aside]]:[contain-intrinsic-size:auto_1lh]',
+        className,
+      )}
       {...props}
     >
       {indicator ? (
@@ -562,23 +572,125 @@ function ComboboxItem<Value = string>({
   )
 }
 
-/** A row's text, with the part that matched what was typed in bold. */
+/**
+ * A row's text, with the part that matched what was typed in bold. With an
+ * `aside` or a `ComboboxItemEnd`, give the item the `label` the input shows
+ * once it is picked.
+ */
 function ComboboxItemText({
   className,
   description,
+  aside,
   ...props
 }: Omit<ComponentProps<typeof ComboboxItemTextPrimitive>, 'className'> & {
   className?: string
   /** A line under the text in muted, such as a person's email. */
   description?: ReactNode
+  /**
+   * Muted words after the text on its line, such as a country, marked where
+   * they match what was typed. They count for the filter only in the item's `keywords`.
+   */
+  aside?: string
 }) {
+  const text = (
+    <ComboboxItemTextPrimitive
+      className={cn(filterListMatchClassName, className)}
+      {...props}
+    />
+  )
   return (
     <RowLines description={description}>
-      <ComboboxItemTextPrimitive
-        className={cn(filterListMatchClassName, className)}
-        {...props}
-      />
+      {aside === undefined ? (
+        text
+      ) : (
+        // Wrapped, the aside starts on the next line flush with the text.
+        <span className='flex min-w-0 flex-wrap gap-x-2'>
+          {text}{' '}
+          <ComboboxItemTextPrimitive
+            data-row-aside=''
+            className={cn(
+              filterListMatchClassName,
+              rowAsideClassName,
+              mutedMatchClassName,
+            )}
+          >
+            {aside}
+          </ComboboxItemTextPrimitive>
+        </span>
+      )}
     </RowLines>
+  )
+}
+
+// Letters that match in muted words take the text's colour, as in the row's text.
+const mutedMatchClassName =
+  'in-data-highlighted:[&_mark]:text-accent-foreground [&_mark]:text-foreground forced-colors:in-data-highlighted:[&_mark]:text-[HighlightText]'
+
+/** Marks what was typed in the words among `children`, with the list's own query and match mode. */
+function markedWords(children: ReactNode, className?: string) {
+  return Children.map(children, (child) =>
+    typeof child === 'string' && child.trim() !== '' ? (
+      <ComboboxItemTextPrimitive className={cn(filterListMatchClassName, className)}>
+        {child}
+      </ComboboxItemTextPrimitive>
+    ) : (
+      child
+    ),
+  )
+}
+
+/**
+ * Text at a row's end, such as an offset, a code or a count: muted, marked
+ * where it matches what was typed, and left to right in a right-to-left list
+ * too. It sits on the row's first line beside a description or an aside.
+ */
+function ComboboxItemEnd({
+  className,
+  children,
+  ...props
+}: ComponentProps<typeof RowShortcut>) {
+  return (
+    <>
+      {/* Joins the row's words in its name, as "London United Kingdom GMT+1 14:30". */}{' '}
+      <RowShortcut
+        data-row-end=''
+        className={cn(
+          // One line of the row's text tall, so it lines up with the first.
+          'leading-5 group-has-[[data-row-lines],[data-row-aside]]/menu-row:self-start',
+          className,
+        )}
+        {...props}
+      >
+        {markedWords(children, mutedMatchClassName)}
+      </RowShortcut>
+    </>
+  )
+}
+
+/** The part of a row's end that reads first, in the row's own colour and size, such as the time in a zone. */
+function ComboboxItemEndValue({
+  className,
+  children,
+  render,
+  ...props
+}: Omit<PartProps<'span'>, 'className' | 'children'> & {
+  className?: string
+  children?: ReactNode
+}) {
+  return renderElement(
+    'span',
+    mergeProps(
+      {
+        className: cn(
+          // A gap of its own, beside the space that joins the words in the row's name.
+          'text-foreground in-data-highlighted:text-accent-foreground ms-2 text-sm leading-none forced-colors:in-data-highlighted:text-[HighlightText]',
+          className,
+        ),
+        children: markedWords(children),
+      },
+      props,
+    ),
+    render,
   )
 }
 
@@ -776,6 +888,8 @@ export {
   ComboboxInput,
   ComboboxInputGroup,
   ComboboxItem,
+  ComboboxItemEnd,
+  ComboboxItemEndValue,
   ComboboxItemIcon,
   ComboboxItemImage,
   ComboboxItemText,
