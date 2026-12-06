@@ -989,7 +989,7 @@ function roleTiming(style: CSSStyleDeclaration, role: MoveRole) {
   }
 }
 
-/** A clock for the length of a run, which the playground's Speed retimes as it does CSS. */
+/** A clock for the length of a run, which a script that slows the page's animations slows as it does CSS. */
 function playClock(target: Element, timing: KeyframeEffectOptions) {
   const clock = new Animation(new KeyframeEffect(target, null, timing), document.timeline)
   clock.id = FOLLOWS_TRANSITION

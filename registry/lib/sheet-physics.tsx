@@ -1,14 +1,13 @@
 'use client'
 
-import { useMotionSpeed } from '@/registry/lib/motion-speed'
 import {
-  atSpeed,
   DEFAULT_FEEL,
   FEEL_NAMES,
   type FeelName,
   feels,
   type MotionRole,
   type MotionSpring,
+  springOf,
 } from '@/registry/lib/motion-tokens'
 import { reducesMotion, watchReducedMotion } from '@/registry/lib/reduce-motion'
 import type { SheetPhysics } from '@ui-sdk/react/drawer'
@@ -22,21 +21,18 @@ import { useMemo, useSyncExternalStore } from 'react'
  */
 
 /**
- * ui-sdk's spring for one of the feel's: the same spring `motion` plays for a
- * `visualDuration` and `bounce`, whose period is 1.2 times the visual
- * duration and whose damping ratio is `1 - bounce`, so a drawer settles in
- * step with CSS on the same role. `speed` plays it slower or faster, as the
- * playground's Speed does. With `reduced`, it lands at once.
+ * ui-sdk's spring for one of the feel's: the same spring the feel's CSS easing
+ * is drawn from (`springOf` in `registry/lib/motion-tokens.ts`), so a drawer
+ * settles in step with CSS on the same role. With `reduced`, it lands at once.
  */
 function sheetPhysicsOf(
-  { visualDuration, bounce }: MotionSpring,
-  speed = 1,
+  spring: MotionSpring,
   reduced = false,
 ): Pick<SheetPhysics, 'response' | 'dampingRatio' | 'momentumDampingRatio'> {
-  const dampingRatio = Math.min(1, Math.max(0.05, 1 - bounce))
+  const { period, dampingRatio } = springOf(spring)
   return {
     // ui-sdk settles a spring within a millisecond at this period.
-    response: reduced ? 0.0001 : atSpeed(visualDuration * 1.2, speed),
+    response: reduced ? 0.0001 : period,
     dampingRatio,
     // A flick keeps ui-sdk's small overshoot only where the feel bounces.
     momentumDampingRatio: dampingRatio,
@@ -61,9 +57,8 @@ function watchMotionSettings(onChange: () => void) {
 }
 
 /**
- * The `physics` for a drawer in this role, at the playground's Speed, in the
- * feel and the motion preference where `at()` is (its content once it shows,
- * else its trigger). ui-sdk reads it as the drawer opens, once its content
+ * The `physics` for a drawer in this role, in the feel and the motion
+ * preference where `at()` is (its content once it shows, else its trigger). ui-sdk reads it as the drawer opens, once its content
  * is in the page, so a drawer opened with no trigger reads where it is too.
  */
 function useSheetPhysics(role: MotionRole, at: () => Element | null) {
@@ -72,11 +67,10 @@ function useSheetPhysics(role: MotionRole, at: () => Element | null) {
     () => settingsChanged,
     () => 0,
   )
-  const speed = useMotionSpeed()
   return useMemo(() => {
     const spring = () => {
       const element = at()
-      return sheetPhysicsOf(feels[feelAt(element)][role], speed, reducesMotion(element))
+      return sheetPhysicsOf(feels[feelAt(element)][role], reducesMotion(element))
     }
     return {
       get response() {
@@ -91,7 +85,7 @@ function useSheetPhysics(role: MotionRole, at: () => Element | null) {
       // A new spring when a setting changes, which ui-sdk reads again.
       changed,
     }
-  }, [role, speed, at, changed])
+  }, [role, at, changed])
 }
 
 export { sheetPhysicsOf, useSheetPhysics }

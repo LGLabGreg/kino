@@ -58,7 +58,6 @@ const shapePreference = createPreference({
  * Whether to reduce motion as the device asks, or always. The item's CSS
  * makes Tailwind's `motion-reduce:` and `motion-safe:` answer
  * `data-motion='reduce'` too, on the page or on any part of it.
- * `useMotionTransition` reads it from <html> only, as it does the feel.
  */
 const motionPreference = createPreference({
   values: ['system', 'reduce'],

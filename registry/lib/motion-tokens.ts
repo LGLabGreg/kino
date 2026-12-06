@@ -23,16 +23,21 @@ export type MotionRole = (typeof MOTION_ROLES)[number]
 export interface MotionSpring {
   /** Seconds until it looks settled; any bounce happens after. */
   visualDuration: number
-  /** 0 settles without overshoot; 0.25 overshoots a little. */
+  /** 0 settles without overshoot; 0.25 overshoots a little. Below 1. */
   bounce: number
 }
 
-export type Feel = Record<MotionRole, MotionSpring>
-
-/** A time played at `speed`, such as 0.25 for slow motion, in the same unit: the same curve over it, longer. */
-export function atSpeed(time: number, speed: number): number {
-  return time / speed
+/**
+ * The physical spring a feel's spring stands for, which CSS and ui-sdk both
+ * move on: its period, in seconds, is 1.2 times the visual duration, so it
+ * looks settled by then, and its damping ratio is `1 - bounce`, kept at 0.05
+ * or more so it always settles.
+ */
+export function springOf({ visualDuration, bounce }: MotionSpring) {
+  return { period: visualDuration * 1.2, dampingRatio: Math.max(1 - bounce, 0.05) }
 }
+
+export type Feel = Record<MotionRole, MotionSpring>
 
 export const feels = {
   /** Slower and soft, for calm products and long reads. */

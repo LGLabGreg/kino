@@ -1,6 +1,5 @@
 'use client'
 
-import { PAGE_TIME } from '@/registry/lib/resize'
 import type { ComponentProps } from 'react'
 
 import { cn } from '@/lib/utils'
@@ -9,8 +8,8 @@ import { cn } from '@/lib/utils'
  * What shows that something is live, and the time it keeps. The pulse is a
  * loop that runs while a value is live, timed by `layout` at an even pace
  * (motion rule 8). The clock is the page's own time as a Web Animation
- * plays it (`PAGE_TIME`), so a live chart's scroll and the rows stamped by it
- * keep step when the playground's Speed slows the page.
+ * plays it, so a live chart's scroll and the rows stamped by it keep step
+ * when a script slows the page's animations.
  */
 
 /**
@@ -27,7 +26,6 @@ function pageClock() {
   if (clock && clock.animation.playState !== 'idle') return clock
   const animation = document.documentElement.animate([], {
     duration: Number.MAX_SAFE_INTEGER,
-    id: PAGE_TIME,
   })
   // Started on the page's time now, not on the next frame as a pending animation starts, which
   // can come long after on a busy page and leave the clock behind what was timed from it before.
@@ -40,8 +38,8 @@ function pageClock() {
 
 /**
  * The time now, in ms since 1970, as the page's clock keeps it: the same
- * as `Date.now()`, but slowed where the page is slowed, such as in the
- * playground. Rows a live chart shows are stamped
+ * as `Date.now()`, but slowed where a script slows the page's animations.
+ * Rows a live chart shows are stamped
  * with `Date.now()` or with this. On the server, `Date.now()`.
  */
 function liveNow(): number {
@@ -78,7 +76,6 @@ function liveRate(): number {
 function afterPageTime(ms: number, then: () => void): () => void {
   const wait = document.documentElement.animate([], {
     duration: Math.max(0, ms),
-    id: PAGE_TIME,
   })
   wait.playbackRate = liveRate()
   let cancelled = false

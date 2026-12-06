@@ -113,8 +113,7 @@ function sceneStep(steps: readonly number[], elapsed: number): number {
 /**
  * Plays a scripted scene once it is seen (`useSeen`): each entry of `steps`
  * is how many ms after the start that step lands in the default feel, Crisp.
- * A slower feel stretches them with its `enter` role, and so does a tool
- * that slows the roles, such as the playground's Speed. Under reduced motion it is on its last step. `replay`
+ * A slower feel stretches them with its `enter` role. Under reduced motion it is on its last step. `replay`
  * starts it over.
  */
 function useScene<Element extends HTMLElement>(
@@ -273,8 +272,8 @@ function scriptLand<State, Event>(
 }
 
 /**
- * Lands a script's steps on the page's clock while it plays, so the
- * playground's Speed slows it, even when changed part-way: a render when a
+ * Lands a script's steps on the page's clock while it plays, so a script that
+ * slows the page's animations slows it, even when changed part-way: a render when a
  * step lands, never one per frame. Under reduced motion each stretch up to a
  * wait lands at once. Unmounting cancels.
  */

@@ -382,7 +382,7 @@ function heldParts(children: ReactNode, wrap: boolean) {
 
 // An icon that changes rolls: the old one leaves upwards and the new one rises
 // from below, fading as it goes. The travel is a share of the button's own
-// height, the share Greg picked in the playground (about 20px for a default
+// height, the share Greg picked (about 20px for a default
 // button at Balanced), so a small button's icon never leaves it empty. Outside
 // a button it is a share of the control height.
 const swapIconClassName =

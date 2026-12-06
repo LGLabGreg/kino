@@ -21,7 +21,7 @@ import {
 import type { ChartDatum, ReadingDirection } from '@/registry/lib/chart-math'
 import { liveNow, liveRate } from '@/registry/lib/live'
 import { reducesMotion } from '@/registry/lib/reduce-motion'
-import { PAGE_TIME, roleDuration } from '@/registry/lib/resize'
+import { roleDuration } from '@/registry/lib/resize'
 import {
   type ReactNode,
   type RefObject,
@@ -140,7 +140,6 @@ function createClock(start: ClockSnapshot) {
     const animation = element.animate(motion.keyframes, {
       duration: motion.duration,
       fill: 'both',
-      id: PAGE_TIME,
     })
     if (motion.master) {
       animation.playbackRate = motion.master.playbackRate
@@ -180,7 +179,6 @@ function createClock(start: ClockSnapshot) {
       const master = figure.animate([], {
         duration,
         fill: 'both',
-        id: PAGE_TIME,
       })
       master.playbackRate = liveRate()
       // Every layer starts on the same frame as the clock, so they move as one.
