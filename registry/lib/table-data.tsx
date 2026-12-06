@@ -86,6 +86,12 @@ export interface TableOption {
   count?: number
 }
 
+/** A range a `range` filter offers, with the words its menu and its chip show. */
+export interface TableRangeOption {
+  label: string
+  range: TableRange
+}
+
 export interface TableColumn<Row> {
   id: string
   /** Its header, and its name in a columns menu, a filter and what is read out. */
@@ -101,6 +107,8 @@ export interface TableColumn<Row> {
   filter?: 'options' | 'range'
   /** The values an `options` filter offers: the distinct values in the rows by default, or the server's, with its counts. */
   options?: readonly TableOption[]
+  /** The ranges a `range` filter offers. */
+  ranges?: readonly TableRangeOption[]
   /** Lines it up at its end edge in figures of one width. */
   numeric?: boolean
   /** Its width and how its text wraps, given to its head and cells. */
@@ -192,6 +200,8 @@ export interface UseTableDataOptions<Row> {
   manual?: boolean
   /** With `manual`: how many rows match on the server. */
   rowCount?: number
+  /** With `manual`: the rows for the view are on their way, so `rows` and `rowCount` are still the last view's. */
+  pending?: boolean
 
   view?: Partial<TableView>
   defaultView?: Partial<TableView>
@@ -435,6 +445,7 @@ function useTableData<Row extends object>(options: UseTableDataOptions<Row>) {
     rowId,
     manual = false,
     rowCount: serverCount,
+    pending = false,
     searchWait = manual ? 300 : 0,
     subRows,
     expandable = false,
@@ -799,6 +810,10 @@ function useTableData<Row extends object>(options: UseTableDataOptions<Row>) {
         count: byValue.get(option.value) ?? 0,
       }))
     }
+    // A value picked whose rows are gone stays listed, so the pick can be undone.
+    const filter = filters[id]
+    if (Array.isArray(filter))
+      for (const value of filter) if (!byValue.has(value)) byValue.set(value, 0)
     return [...byValue.keys()]
       .sort((a, b) => collatorFor(locale).compare(a, b))
       .map((value) => ({ value, label: value, count: byValue.get(value) ?? 0 }))
@@ -840,9 +855,13 @@ function useTableData<Row extends object>(options: UseTableDataOptions<Row>) {
     rowId,
     /** How many rows match the search and filters. */
     rowCount,
+    /** The rows for the view are on their way: `rows` and `rowCount` are still the last view's. */
+    pending,
     /** The columns shown, in order. */
     columns: shownColumns,
     allColumns: columns,
+    /** The language its text sorts in, and its filters' words are written in. */
+    locale,
     hiddenColumns: view.hiddenColumns,
     setHiddenColumns,
     /** Whether a columns menu may hide this column: never the last one shown. */
@@ -864,6 +883,11 @@ function useTableData<Row extends object>(options: UseTableDataOptions<Row>) {
     facets,
     /** Whether the search or a filter leaves rows out. */
     filtered: view.search !== '' || Object.keys(filters).length > 0,
+    /** Clears every filter and keeps the search. */
+    clearFilters: () => {
+      changeView({ filters: {}, page: 1 })
+      setCounting({ from: data })
+    },
     /** Clears the search and every filter. */
     reset: () => {
       clearTimeout(pendingSearch.current)

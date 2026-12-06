@@ -1046,12 +1046,6 @@ export function useFlow<Frame extends HTMLElement, Row extends HTMLElement>(
 }
 
 /**
- * Once `item` has left its list, focus goes to the control `target` picks in
- * the item that took its place, else in the one before it, skipping copies
- * still leaving; when none stays, to what `otherwise` gives. Call it as the
- * item is taken out: it focuses on the next frame, once the item has gone.
- */
-/**
  * A list whose items glide when one comes or goes, keyed by `data-flow-key`:
  * give the ref to the list, which is `group/flow relative isolate`, and
  * `flowItemClassName` to each item. One that arrives after the first paint
@@ -1074,6 +1068,12 @@ export function useFlowList<List extends HTMLElement>(
   return list
 }
 
+/**
+ * Once `item` has left its list, focus goes to the control `target` picks in
+ * the item that took its place, else in the one before it, skipping copies
+ * still leaving; when none stays, to what `otherwise` gives. Call it as the
+ * item is taken out: it focuses on the next frame, once the item has gone.
+ */
 export function focusAfterLeaving(
   item: HTMLElement | null,
   target: string,
