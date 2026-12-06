@@ -1,5 +1,6 @@
 'use client'
 
+import { sectionPaddingClassName } from '@/registry/lib/gutter'
 import {
   HeroBackdrop,
   heroEnter,
@@ -58,7 +59,8 @@ function HeroSplit({
       <div
         className={cn(
           pageColumnClassName,
-          'grid flex-1 items-center gap-12 pt-16 pb-16 @3xl/hero:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] @3xl/hero:pt-24 @3xl/hero:pb-24',
+          'grid flex-1 items-center gap-12 @3xl/hero:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]',
+          sectionPaddingClassName,
         )}
       >
         <HeroWords

@@ -26,6 +26,7 @@ import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
 import { announce } from '@/registry/lib/announce'
 import { useControllable } from '@/registry/lib/controllable'
 import { flowItemClassName, useFlow } from '@/registry/lib/flow'
+import { sectionPaddingClassName } from '@/registry/lib/gutter'
 import { pageColumnClassName } from '@/registry/lib/hero-parts'
 import {
   type Integration,
@@ -151,7 +152,13 @@ function IntegrationsDirectory({
       className={cn(integrationsSectionClassName, className)}
       {...props}
     >
-      <div className={cn(pageColumnClassName, 'flex flex-col gap-10 py-16 @3xl:py-24')}>
+      <div
+        className={cn(
+          pageColumnClassName,
+          sectionPaddingClassName,
+          'flex flex-col gap-10',
+        )}
+      >
         <SectionHeading
           id={titleId}
           eyebrow={eyebrow}

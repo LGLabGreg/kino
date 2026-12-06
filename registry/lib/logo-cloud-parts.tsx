@@ -1,6 +1,7 @@
 'use client'
 
 import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
+import { sectionPaddingClassName } from '@/registry/lib/gutter'
 import { pageColumnClassName } from '@/registry/lib/hero-parts'
 import { type MarkPicture, MaskedMark } from '@/registry/lib/masked-mark'
 import type { SectionHeadingLevel } from '@/registry/lib/section-heading'
@@ -35,8 +36,8 @@ interface LogoCloudProps extends Omit<ComponentProps<'section'>, 'title' | 'chil
 const logoCloudSectionClassName =
   '@container/logo-cloud relative isolate flex w-full min-w-0 flex-col overflow-x-clip bg-background'
 
-/** The column the line and the logos sit in, with a strip's room above and below. */
-const logoCloudColumnClassName = cn(pageColumnClassName, 'py-12 @3xl:py-16')
+/** The column the line and the logos sit in, with a section's room above and below. */
+const logoCloudColumnClassName = cn(pageColumnClassName, sectionPaddingClassName)
 
 /**
  * How wide a logo is beside a square one of the same area, from its width

@@ -25,6 +25,7 @@ import {
 } from '@/registry/components/kino/social-sign-in'
 import { announce } from '@/registry/lib/announce'
 import { useFocusStep } from '@/registry/lib/focus-step'
+import { pagePaddingClassName } from '@/registry/lib/gutter'
 import { markMounted } from '@/registry/lib/refs'
 import { Swap } from '@/registry/lib/swap'
 import { type ComponentProps, type ReactNode, useEffect, useId, useState } from 'react'
@@ -113,7 +114,12 @@ function AuthScreen({
     >
       {/* Held at the top, so the card grows and shrinks downward and the logo never
           moves. A container query reads the page, so this column takes the padding. */}
-      <div className='flex w-full max-w-sm flex-col items-center gap-6 @md:py-16'>
+      <div
+        className={cn(
+          'flex w-full max-w-sm flex-col items-center gap-6',
+          pagePaddingClassName,
+        )}
+      >
         {/* Narrower than a small tablet, the card drops its frame, as a phone's sign-in does. */}
         <Card
           ref={focusRef}

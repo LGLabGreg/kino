@@ -29,7 +29,7 @@ import {
 } from '@/registry/components/kino/pricing/pricing-parts'
 import { announce } from '@/registry/lib/announce'
 import { useControllable } from '@/registry/lib/controllable'
-import { pageGutterClassName } from '@/registry/lib/gutter'
+import { pageGutterClassName, sectionPaddingClassName } from '@/registry/lib/gutter'
 import { HEADING_BELOW, SectionHeading } from '@/registry/lib/section-heading'
 import { type ComponentProps, type MouseEvent, type ReactNode, useId } from 'react'
 
@@ -137,8 +137,9 @@ function Pricing({
       >
         <div
           className={cn(
-            'flex flex-1 flex-col gap-10 py-12 @3xl:py-16',
+            'flex flex-1 flex-col gap-10',
             pageGutterClassName,
+            sectionPaddingClassName,
           )}
         >
           <SectionHeading

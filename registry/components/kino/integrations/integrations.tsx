@@ -7,6 +7,7 @@ import {
   TooltipTrigger,
 } from '@/registry/components/kino/tooltip'
 import { BeamField, type BeamLayout, type BeamLink, BeamSpot } from '@/registry/lib/beams'
+import { sectionPaddingClassName } from '@/registry/lib/gutter'
 import { pageColumnClassName } from '@/registry/lib/hero-parts'
 import { useHold, useTurns } from '@/registry/lib/hold'
 import {
@@ -99,7 +100,8 @@ function Integrations({
       <div
         className={cn(
           pageColumnClassName,
-          'flex flex-col items-center gap-10 py-16 @3xl:py-24',
+          'flex flex-col items-center gap-10',
+          sectionPaddingClassName,
         )}
       >
         <SectionHeading

@@ -1,5 +1,5 @@
 import { IconTile } from '@/registry/components/kino/icon-tile'
-import { pageGutterClassName } from '@/registry/lib/gutter'
+import { pageGutterClassName, sectionPaddingClassName } from '@/registry/lib/gutter'
 import { NudgeLink } from '@/registry/lib/hero-parts'
 import type { HEADING_BELOW, SectionHeadingLevel } from '@/registry/lib/section-heading'
 import { Studio } from '@/registry/lib/studio'
@@ -40,8 +40,9 @@ const featuresSectionClassName =
 
 /** The content's column: the section's whole width, on the page gutter. */
 const featuresColumnClassName = cn(
-  'flex w-full min-w-0 flex-col gap-10 py-12 @3xl/features:py-16',
+  'flex w-full min-w-0 flex-col gap-10',
   pageGutterClassName,
+  sectionPaddingClassName,
 )
 
 /** A feature's icon, in an Icon tile of the primary tone, so a column of them lines up and follows the brand's colour. */

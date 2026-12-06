@@ -30,7 +30,7 @@ import {
 } from '@/registry/components/kino/settings-page/settings-photo'
 import { Tabs, TabsPanel, TabsList, TabsTab } from '@/registry/components/kino/tabs'
 import { useControllable } from '@/registry/lib/controllable'
-import { pageGutterClassName } from '@/registry/lib/gutter'
+import { pageGutterClassName, pagePaddingClassName } from '@/registry/lib/gutter'
 import { revealBehavior, scrollerOf } from '@/registry/lib/scroll'
 import {
   Children,
@@ -292,8 +292,9 @@ function SettingsPage({
           aria-label={typeof title === 'string' ? title : 'Settings'}
           onFormSubmit={onSave}
           className={cn(
-            'flex min-w-0 flex-col gap-(--surface-padding-lg) py-(--surface-padding-lg)',
+            'flex min-w-0 flex-col gap-(--surface-padding-lg)',
             pageGutterClassName,
+            pagePaddingClassName,
           )}
         >
           <div className='flex min-w-0 flex-col gap-1'>
@@ -526,7 +527,10 @@ const rowLayouts: Record<SettingsRowLayout, string> = {
  * control, and each option keeps its own name.
  */
 /** What names and describes a group of options, which a row with `group` hands its control. */
-type GroupNameProps = { 'aria-labelledby'?: string; 'aria-describedby'?: string }
+type GroupNameProps = {
+  'aria-labelledby'?: string
+  'aria-describedby'?: string
+}
 
 function SettingsRow({
   name,

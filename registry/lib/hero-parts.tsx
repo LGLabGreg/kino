@@ -2,7 +2,7 @@
 
 import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
 import { CutTooltip } from '@/registry/lib/cut'
-import { pageGutterClassName } from '@/registry/lib/gutter'
+import { pageGutterClassName, sectionPaddingClassName } from '@/registry/lib/gutter'
 import { cva, type VariantProps } from 'class-variance-authority'
 import type { ComponentProps, ReactNode } from 'react'
 
@@ -224,7 +224,7 @@ const pageColumnClassName = cn('w-full min-w-0', pageGutterClassName)
  * A landing page's section in that column, with a section's room above and
  * below: the Call to action's and the FAQ's.
  */
-const sectionColumnClassName = cn(pageColumnClassName, 'py-16 @3xl:py-24')
+const sectionColumnClassName = cn(pageColumnClassName, sectionPaddingClassName)
 
 /**
  * The words of a hero that reads top to bottom: the announcement, then the

@@ -1,12 +1,16 @@
 'use client'
 
-import { pageGutterClassName } from '@/registry/lib/gutter'
+import {
+  pageGutterClassName,
+  sectionPaddingBottomClassName,
+  sectionPaddingTopClassName,
+} from '@/registry/lib/gutter'
+import { pageColumnClassName } from '@/registry/lib/hero-parts'
 import { useHold } from '@/registry/lib/hold'
 import { dealRows, MarqueeRow } from '@/registry/lib/marquee'
 import { SectionHeading } from '@/registry/lib/section-heading'
 import {
   TestimonialCard,
-  testimonialsColumnClassName,
   type TestimonialsSectionProps,
   testimonialsSectionClassName,
 } from '@/registry/lib/testimonial-parts'
@@ -55,7 +59,13 @@ function TestimonialsMarquee({
       className={cn(testimonialsSectionClassName, className)}
       {...props}
     >
-      <div className={cn(testimonialsColumnClassName, 'flex flex-col pb-10 @3xl:pb-14')}>
+      <div
+        className={cn(
+          pageColumnClassName,
+          sectionPaddingTopClassName,
+          'flex flex-col pb-10 @3xl:pb-14',
+        )}
+      >
         <SectionHeading
           id={titleId}
           eyebrow={eyebrow}
@@ -65,7 +75,10 @@ function TestimonialsMarquee({
         />
       </div>
       {/* The rows run the page's whole width, past the column, and fade at its edges. */}
-      <div className='flex min-w-0 flex-col gap-4 pb-16 @3xl:pb-24' {...hold.handlers}>
+      <div
+        className={cn('flex min-w-0 flex-col gap-4', sectionPaddingBottomClassName)}
+        {...hold.handlers}
+      >
         {dealt.map((row, index) => (
           <MarqueeRow
             key={row.map((testimonial) => testimonial.value).join()}

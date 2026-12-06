@@ -1,6 +1,10 @@
 'use client'
 
 import {
+  sectionPaddingBottomClassName,
+  sectionPaddingTopClassName,
+} from '@/registry/lib/gutter'
+import {
   HeroBackdrop,
   heroEnter,
   type HeroProps,
@@ -62,8 +66,9 @@ function Hero({
       <div
         className={cn(
           pageColumnClassName,
-          'flex flex-1 flex-col items-center gap-12 pt-16 @3xl/hero:gap-16 @3xl/hero:pt-24',
-          !shot && 'pb-16 @3xl/hero:pb-24',
+          'flex flex-1 flex-col items-center gap-12 @3xl/hero:gap-16',
+          sectionPaddingTopClassName,
+          !shot && sectionPaddingBottomClassName,
         )}
       >
         <HeroWords
