@@ -1,6 +1,8 @@
 'use client'
 
 import {
+  type FieldFont,
+  fieldFontVariants,
   focusControl,
   InputInvalidIcon,
   fieldTextClassName,
@@ -30,16 +32,23 @@ const textareaControlClassName = cn(
 
 type TextareaProps = Omit<ComponentProps<typeof TextareaPrimitive>, 'className'> & {
   className?: string
+  font?: FieldFont
 }
 
 /** ui-sdk's textarea alone, growing with its text up to its height, for a box of your own. */
-function TextareaControl({ className, autoResize = true, ...props }: TextareaProps) {
+function TextareaControl({
+  className,
+  autoResize = true,
+  font,
+  ...props
+}: TextareaProps) {
   return (
     <TextareaPrimitive
       autoResize={autoResize}
       // CSS sizes it on first paint, before ui-sdk's autoResize runs, so nothing below it moves on load.
       className={cn(
         textareaControlClassName,
+        fieldFontVariants({ font }),
         autoResize && 'field-sizing-content',
         // One row is a one-line field that grows as its text wraps, such as a title.
         props.rows === 1 && 'min-h-0',

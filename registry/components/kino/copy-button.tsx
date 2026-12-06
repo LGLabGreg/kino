@@ -50,6 +50,7 @@ function CopyButton({
   size,
   children = 'Copy',
   onClick,
+  onStatusChange,
   'aria-label': ariaLabel,
   ...props
 }: Omit<ComponentProps<typeof Button>, 'value' | 'render'> & {
@@ -71,21 +72,45 @@ function CopyButton({
    * a `SplitButtonAction`. Its own props win over the Copy button's.
    */
   render?: ReactElement
+  /** Called each time the status changes: with a copy's result, and with `idle` when the timeout ends it. */
+  onStatusChange?: (status: CopyStatus) => void
 }) {
   const [status, setStatus] = useState<CopyStatus>('idle')
+  const shown = useRef<CopyStatus>('idle')
+  const report = useRef(onStatusChange)
+  useEffect(() => {
+    report.current = onStatusChange
+  })
+  const changeStatus = (next: CopyStatus) => {
+    setStatus(next)
+    if (shown.current === next) return
+    shown.current = next
+    report.current?.(next)
+  }
   const [waiting, setWaiting] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
-  useEffect(() => () => clearTimeout(timer.current), [])
+  // The button's lifetime: a copy that ends after it unmounts reports nothing.
+  const life = useRef<AbortController>(undefined)
+  useEffect(() => {
+    const controller = new AbortController()
+    life.current = controller
+    return () => {
+      controller.abort()
+      clearTimeout(timer.current)
+    }
+  }, [])
 
   const copy = async (...args: Parameters<NonNullable<typeof onClick>>) => {
     onClick?.(...args)
+    const signal = life.current?.signal
     const result = await copyText(value, () => setWaiting(true))
+    if (signal?.aborted) return
     clearTimeout(timer.current)
     setWaiting(false)
-    setStatus(result)
+    changeStatus(result)
     announce(result === 'copied' ? copiedLabel : failedLabel)
     if (Number.isFinite(timeout)) {
-      timer.current = setTimeout(() => setStatus('idle'), timeout)
+      timer.current = setTimeout(() => changeStatus('idle'), timeout)
     }
   }
 
@@ -248,3 +273,4 @@ function copyBySelection(text: string): boolean {
 export { CopyButton }
 
 export { copyText }
+export type { CopyStatus }

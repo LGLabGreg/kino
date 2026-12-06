@@ -62,6 +62,15 @@ const inputControlClassName = cn(
   fieldTextClassName,
 )
 
+/** The value's face: `mono` for keys, codes and IDs. Its size stays the field's. */
+const fieldFontVariants = cva('', {
+  variants: { font: { sans: '', mono: 'font-mono' } },
+  defaultVariants: { font: 'sans' },
+})
+
+/** A control's face, which `Input`, `Textarea` and the Input group's controls take. */
+type FieldFont = NonNullable<VariantProps<typeof fieldFontVariants>['font']>
+
 /**
  * A press on a box, outside its value and its buttons, puts the caret in the
  * value as the press starts, so a focused value never blurs and comes back.
@@ -123,11 +132,17 @@ function InputInvalidIcon({ className, ...props }: ComponentProps<'span'>) {
 
 type InputControlProps = Omit<ComponentProps<typeof InputPrimitive>, 'className'> & {
   className?: string
+  font?: FieldFont
 }
 
 /** ui-sdk's `<input>` alone, at the control's height, for a box of your own. */
-function InputControl({ className, ...props }: InputControlProps) {
-  return <InputPrimitive className={cn(inputControlClassName, className)} {...props} />
+function InputControl({ className, font, ...props }: InputControlProps) {
+  return (
+    <InputPrimitive
+      className={cn(inputControlClassName, fieldFontVariants({ font }), className)}
+      {...props}
+    />
+  )
 }
 
 /**
@@ -187,6 +202,7 @@ const searchLineIcon = (
 export {
   fieldAsideTextClassName,
   fieldClearClassName,
+  fieldFontVariants,
   fieldTextClassName,
   focusControl,
   Input,
@@ -198,4 +214,4 @@ export {
   searchLineIcon,
   searchLineInputClassName,
 }
-export type { InputBoxSize }
+export type { FieldFont, InputBoxSize }
