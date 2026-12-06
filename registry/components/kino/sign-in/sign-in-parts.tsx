@@ -170,9 +170,9 @@ function PasswordField({ flow, className }: { flow: SignInFlow; className?: stri
       {/* After the box in tab order, so Tab from the email reaches the password first; shown beside the label. */}
       <Button
         type='button'
-        variant='link'
+        variant='quiet'
         size='sm'
-        className='text-muted-foreground hover:text-foreground -mt-0.5 h-auto min-h-6 self-start justify-self-end px-0 font-normal [grid-area:label]'
+        className='-mt-0.5 self-start justify-self-end [grid-area:label]'
         loading={flow.busy === 'reset'}
         onClick={() => void flow.resetPassword()}
       >

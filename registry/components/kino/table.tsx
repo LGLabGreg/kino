@@ -243,10 +243,10 @@ const tableVariants = cva(
       },
       /**
        * `surface`: the first and last columns sit a surface's padding in, for
-       * a table in a Card. `none`: they sit on the table's edges, for a table
-       * on a page's gutter, lined up with the headings around it. Only the
-       * `lined` variant takes it: the default's rows fill to their cells'
-       * edges, which would touch the text.
+       * a table in a Card. `none`: their words sit on the table's edges, for a
+       * table on a page's gutter, lined up with the headings around it. The
+       * default variant's row fills then reach past the edges, by the cells'
+       * padding, as a tool row's tint does.
        */
       inset: {
         surface: '',
@@ -264,28 +264,32 @@ function Table({
   inset = 'surface',
   loading = false,
   scroll = true,
+  visibleRows,
   ref,
   id,
   ...props
-}: ComponentProps<'table'> &
-  (
-    | { variant?: 'default'; inset?: 'surface' }
-    | { variant: 'lined'; inset?: 'surface' | 'none' }
-  ) & {
-    /** Sizes the box the table scrolls in: a `max-h-` makes the header stick. */
-    containerClassName?: string
-    /**
-     * New rows are on their way: the rows there are stay, readable, and a
-     * line slides along the header's edge once it lasts 200ms, for at least
-     * 300ms. Before the first rows arrive, show a `TableSkeleton` in the body.
-     */
-    loading?: boolean
-    /**
-     * `false` for a table that never outgrows its width: it doesn't scroll in
-     * a box of its own, so its header sticks to the page as the page scrolls.
-     */
-    scroll?: boolean
-  }) {
+}: ComponentProps<'table'> & {
+  variant?: 'default' | 'lined'
+  inset?: 'surface' | 'none'
+  /** Sizes the box the table scrolls in: a `max-h-` makes the header stick. */
+  containerClassName?: string
+  /**
+   * New rows are on their way: the rows there are stay, readable, and a
+   * line slides along the header's edge once it lasts 200ms, for at least
+   * 300ms. Before the first rows arrive, show a `TableSkeleton` in the body.
+   */
+  loading?: boolean
+  /**
+   * `false` for a table that never outgrows its width: it doesn't scroll in
+   * a box of its own, so its header sticks to the page as the page scrolls.
+   */
+  scroll?: boolean
+  /**
+   * Shows that many body rows and half the next, then scrolls under the
+   * header, which stays. For rows of one line.
+   */
+  visibleRows?: number
+}) {
   const busy = useSpinner(loading)
   // The line mounts the first time the table loads, and stays to fade out.
   const [hasLoaded, setHasLoaded] = useState(loading)
@@ -336,10 +340,21 @@ function Table({
       className={cn(
         scrollRegionRingClassName,
         'relative flex w-full min-w-0 flex-col overflow-clip bg-inherit',
-        // On the edges, it reaches past them by the room its rows' rings keep.
-        inset === 'none' && '-mx-1 w-[calc(100%+--spacing(2))]',
+        // On the edges: a lined table reaches past them by the room its rows' rings keep,
+        // a default one by its cells' padding too, so its row fills reach past the words.
+        inset === 'none' &&
+          (variant === 'lined'
+            ? '-mx-1 w-[calc(100%+--spacing(2))]'
+            : '-mx-(--surface-padding) w-[calc(100%+2*var(--surface-padding))]'),
+        visibleRows !== undefined &&
+          'max-h-[calc(var(--control-height)+var(--control-height-lg)*var(--table-visible-rows)+--spacing(2))]',
         containerClassName,
       )}
+      style={
+        visibleRows === undefined
+          ? undefined
+          : ({ '--table-visible-rows': visibleRowsOf(visibleRows) } as CSSProperties)
+      }
     >
       <div
         ref={scrollerRef}
@@ -423,10 +438,10 @@ const InBodyContext = createContext(false)
 // The first and last columns take the box's 4px inset off their padding, so
 // they line up with what is above the table.
 const headClassName =
-  'group/head relative group-has-[th[data-resizable]]/table:px-[calc(var(--control-padding)*0.8+12px)] group-has-[th[data-resizable]]/table:first:ps-[calc(var(--surface-padding)-4px)] group-data-resizable/table:w-(--column-width) group-data-resizing/table:[transition:none] in-data-columns-moving:overflow-clip text-muted-foreground h-(--control-height) border-b border-transparent px-(--control-padding) text-start align-middle text-xs font-medium whitespace-nowrap [transition:width_var(--motion-layout-duration)_var(--motion-layout-easing),border-color_var(--motion-enter-duration)_var(--motion-enter-fade-easing),background-color_var(--motion-press-duration)_var(--motion-press-fade-easing)] group-data-scrolled/table-scroller:border-border group-data-[variant=lined]/table:border-border motion-reduce:[transition:border-color_var(--motion-enter-duration)_var(--motion-enter-fade-easing),background-color_var(--motion-press-duration)_var(--motion-press-fade-easing)] first:ps-[calc(var(--surface-padding)-4px)] last:pe-[calc(var(--surface-padding)-4px)] group-data-[inset=none]/table:first:ps-0 group-data-[inset=none]/table:last:pe-0'
+  'group/head relative group-has-[th[data-resizable]]/table:px-[calc(var(--control-padding)*0.8+12px)] group-has-[th[data-resizable]]/table:first:ps-[calc(var(--surface-padding)-4px)] group-data-resizable/table:w-(--column-width) group-data-resizing/table:[transition:none] in-data-columns-moving:overflow-clip text-muted-foreground h-(--control-height) border-b border-transparent px-(--control-padding) text-start align-middle text-xs font-medium whitespace-nowrap [transition:width_var(--motion-layout-duration)_var(--motion-layout-easing),border-color_var(--motion-enter-duration)_var(--motion-enter-fade-easing),background-color_var(--motion-press-duration)_var(--motion-press-fade-easing)] group-data-scrolled/table-scroller:border-border group-data-[variant=lined]/table:border-border motion-reduce:[transition:border-color_var(--motion-enter-duration)_var(--motion-enter-fade-easing),background-color_var(--motion-press-duration)_var(--motion-press-fade-easing)] first:ps-[calc(var(--surface-padding)-4px)] last:pe-[calc(var(--surface-padding)-4px)] group-[[data-variant=lined][data-inset=none]]/table:first:ps-0 group-[[data-variant=lined][data-inset=none]]/table:last:pe-0'
 
 const cellClassName =
-  'group-has-[th[data-resizable]]/table:px-[calc(var(--control-padding)*0.8+12px)] group-has-[th[data-resizable]]/table:first:ps-[calc(var(--surface-padding)-4px)] group-data-resizable/table:overflow-hidden group-data-resizable/table:text-ellipsis in-data-columns-moving:overflow-clip h-(--control-height-lg) px-(--control-padding) align-middle whitespace-nowrap [transition:background-color_var(--motion-press-duration)_var(--motion-press-fade-easing),border-radius_var(--motion-morph-duration)_var(--motion-morph-easing)] motion-reduce:[transition:background-color_var(--motion-press-duration)_var(--motion-press-fade-easing)] first:ps-[calc(var(--surface-padding)-4px)] last:pe-[calc(var(--surface-padding)-4px)] group-data-[inset=none]/table:first:ps-0 group-data-[inset=none]/table:last:pe-0 group-data-[variant=default]/table:in-data-[slot=table-body]:first:rounded-s-(--item-radius) group-data-[variant=default]/table:in-data-[slot=table-body]:last:rounded-e-(--item-radius)'
+  'group-has-[th[data-resizable]]/table:px-[calc(var(--control-padding)*0.8+12px)] group-has-[th[data-resizable]]/table:first:ps-[calc(var(--surface-padding)-4px)] group-data-resizable/table:overflow-hidden group-data-resizable/table:text-ellipsis in-data-columns-moving:overflow-clip h-(--control-height-lg) px-(--control-padding) align-middle whitespace-nowrap [transition:background-color_var(--motion-press-duration)_var(--motion-press-fade-easing),border-radius_var(--motion-morph-duration)_var(--motion-morph-easing)] motion-reduce:[transition:background-color_var(--motion-press-duration)_var(--motion-press-fade-easing)] first:ps-[calc(var(--surface-padding)-4px)] last:pe-[calc(var(--surface-padding)-4px)] group-[[data-variant=lined][data-inset=none]]/table:first:ps-0 group-[[data-variant=lined][data-inset=none]]/table:last:pe-0 group-data-[variant=default]/table:in-data-[slot=table-body]:first:rounded-s-(--item-radius) group-data-[variant=default]/table:in-data-[slot=table-body]:last:rounded-e-(--item-radius)'
 
 /** Sticks to the top of a table that scrolls, over what passes under it. */
 function TableHeader({ className, ...props }: ComponentProps<'thead'>) {
@@ -970,6 +985,11 @@ function TableSkeleton({
   ))
 }
 
+/** How many body rows tall a table with `visibleRows` stands: half the next shows, so it reads as one that scrolls. */
+function visibleRowsOf(rows: number) {
+  return Math.max(0, rows) + 0.5
+}
+
 export {
   Table,
   TableBody,
@@ -984,4 +1004,5 @@ export {
   TableRow,
   TableSkeleton,
   clearOfPinned,
+  visibleRowsOf,
 }

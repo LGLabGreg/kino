@@ -116,9 +116,9 @@ function NewsletterFields({
             <Button
               data-autofocus=''
               type='button'
-              variant='link'
+              variant='quiet'
               size='sm'
-              className='text-muted-foreground hover:text-foreground h-auto min-h-6 px-0 ps-6 font-normal'
+              className='ps-7'
               onClick={() => {
                 triedRef.current = false
                 setEmail('')

@@ -86,20 +86,29 @@ const collapsibleTriggerVariants = cva(
         default: 'hover:bg-muted font-medium',
         // A bar across a tinted band, such as an order folded on a phone: square, a lighter
         // hover, and its chevron after its label.
-        bar: 'hover:bg-muted/60 rounded-none font-medium [&>[data-slot=collapsible-indicator]]:order-1',
+        bar: 'hover:bg-muted/60 rounded-none font-medium focus-visible:ring-inset [&>[data-slot=collapsible-indicator]]:order-1',
         // A list row's title that opens the row in place: as wide as its words, with no fill,
         // its chevron before them, so it stays by the first line when the title wraps, and the
         // weight of the row it heads.
         title: '-mx-1 w-fit max-w-full gap-1 px-1 py-0',
       },
+      tone: {
+        default: '',
+        // A row that steps back from the words around it, such as a run's work: muted words
+        // at regular weight that take the text colour on hover. Its ring sits inside it, since
+        // the panel it lists in clips down the page and would cut a ring's top and bottom.
+        quiet:
+          'text-muted-foreground hover:text-foreground font-normal focus-visible:ring-inset',
+      },
     },
-    defaultVariants: { variant: 'default' },
+    defaultVariants: { variant: 'default', tone: 'default' },
   },
 )
 
 function CollapsibleTrigger({
   className,
   variant,
+  tone,
   children,
   ...props
 }: Omit<ComponentProps<typeof CollapsibleTriggerPrimitive>, 'className' | 'children'> & {
@@ -108,7 +117,7 @@ function CollapsibleTrigger({
 } & VariantProps<typeof collapsibleTriggerVariants>) {
   return (
     <CollapsibleTriggerPrimitive
-      className={cn(collapsibleTriggerVariants({ variant }), className)}
+      className={cn(collapsibleTriggerVariants({ variant, tone }), className)}
       {...props}
     >
       <CollapsibleIndicator />

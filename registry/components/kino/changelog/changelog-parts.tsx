@@ -433,10 +433,7 @@ function ChangelogSubscribe({
       {feedHref ? (
         <a
           href={feedHref}
-          className={cn(
-            buttonVariants({ variant: 'link', size: 'sm' }),
-            'text-muted-foreground hover:text-foreground h-auto min-h-6 gap-1.5 px-0 font-normal',
-          )}
+          className={cn(buttonVariants({ variant: 'quiet', size: 'sm' }), 'gap-1.5')}
         >
           <IconPlaceholder
             lucide='RssIcon'

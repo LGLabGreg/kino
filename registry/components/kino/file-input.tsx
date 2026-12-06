@@ -572,6 +572,8 @@ const keptBorder = {
   destructive:
     'in-data-[slot=file-input-dropzone]:aria-invalid:not-focus-visible:border-transparent',
   link: 'in-data-[slot=file-input-dropzone]:aria-invalid:not-focus-visible:border-transparent',
+  quiet:
+    'in-data-[slot=file-input-dropzone]:aria-invalid:not-focus-visible:border-transparent',
 } satisfies Record<NonNullable<FileInputTriggerProps['variant']>, string>
 
 function FileInputTrigger({

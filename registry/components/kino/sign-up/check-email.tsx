@@ -88,13 +88,7 @@ function CheckEmail({
           Resend email
         </AuthResend>
         <AuthMessage>{failed ? signUpMessages['resend-failed'] : null}</AuthMessage>
-        <Button
-          type='button'
-          variant='link'
-          size='sm'
-          className='text-muted-foreground hover:text-foreground h-auto min-h-6 px-0 font-normal'
-          onClick={onBack}
-        >
+        <Button type='button' variant='quiet' size='sm' onClick={onBack}>
           Use a different email
         </Button>
       </div>

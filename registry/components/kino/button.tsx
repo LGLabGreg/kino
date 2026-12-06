@@ -32,6 +32,10 @@ const buttonVariants = cva(
         destructive:
           'border-transparent bg-destructive/10 text-[color-mix(in_oklch,var(--destructive),var(--foreground)_20%)] not-data-disabled:hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:not-data-disabled:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40',
         link: 'border-transparent text-primary underline-offset-4 not-data-disabled:hover:underline',
+        // A link in a form's small print, such as Forgot password: muted words at regular weight
+        // that take the text colour on hover, with no box, as tall as its line and a 24px target.
+        quiet:
+          'border-transparent font-normal text-muted-foreground underline-offset-4 not-data-disabled:hover:text-foreground not-data-disabled:hover:underline',
       },
       // The padding stays the same with or without an icon, so an icon that
       // arrives moves the label by its own width and nothing snaps. A small
@@ -52,6 +56,8 @@ const buttonVariants = cva(
           'size-(--button-height) [--button-height:var(--control-height-lg)] [--button-press-depth:2.5]',
       },
     },
+    // No box: its words sit on the line's edge, whatever the size, with room either side for the focus ring.
+    compoundVariants: [{ variant: 'quiet', className: '-mx-1 h-auto min-h-6 px-1' }],
     defaultVariants: {
       variant: 'default',
       size: 'default',
