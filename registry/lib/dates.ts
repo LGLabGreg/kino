@@ -970,6 +970,11 @@ export function dayHeading(date: string, now: string, locale?: string): string {
     return capitalise(words.format(-Math.max(0, ago), 'day'), locale)
   }
   if (ago < 7) return capitalise(formatDate(date, locale, { weekday: 'long' }), locale)
+  return dayAndMonth(date, now, locale)
+}
+
+/** A day as its day and month, with its year once it isn't `now`'s (24 Nov, 3 Mar 2025). */
+function dayAndMonth(date: string, now: string, locale?: string): string {
   return formatDate(date, locale, {
     day: 'numeric',
     month: 'short',
@@ -1031,11 +1036,26 @@ export function shortAge(
   const day = dayOf(instant, timeZone)
   const on = today(timeZone, now)
   if (daysBetween(day, on) < 7) return formatDate(day, locale, { weekday: 'short' })
-  return formatDate(day, locale, {
-    day: 'numeric',
-    month: 'short',
-    ...(day.slice(0, 4) === on.slice(0, 4) ? {} : { year: 'numeric' }),
-  })
+  return dayAndMonth(day, on, locale)
+}
+
+/**
+ * When `instant` was, as a comment's header says it: now, 5m ago, 2h ago
+ * under a day, then Yesterday, then the day and month, with the year once it
+ * isn't this year's. Days are read on `timeZone`'s calendar.
+ */
+export function agoOrDate(
+  instant: string | number,
+  now: number,
+  locale?: string,
+  timeZone?: string,
+): string {
+  const ago = timeAgo(instant, now, locale)
+  if (ago) return ago
+  const day = dayOf(instant, timeZone)
+  const on = today(timeZone, now)
+  if (daysBetween(day, on) <= 1) return dayHeading(day, on, locale)
+  return dayAndMonth(day, on, locale)
 }
 
 /** The time of day `instant` falls on in `timeZone`, as `locale` tells it: 2:05 PM, 14:05. */
