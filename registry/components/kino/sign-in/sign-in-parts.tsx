@@ -26,8 +26,8 @@ import {
   AuthEnd,
   AuthResend,
   type AuthHeading,
-  useFocusStep,
 } from '@/registry/lib/auth-screen'
+import { useFocusStep } from '@/registry/lib/focus-step'
 import { Swap } from '@/registry/lib/swap'
 import {
   createContext,

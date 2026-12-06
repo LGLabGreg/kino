@@ -52,7 +52,7 @@ export const trackFillClassName =
  * the compositor and its end stays round. Its track clips it.
  */
 export const slidingFillClassName =
-  'bg-primary absolute inset-y-0 w-full! rounded-full transition-[background-color,translate] duration-(--motion-draw-duration) ease-[var(--motion-draw-fade-easing),var(--motion-draw-easing)] motion-reduce:transition-[background-color] motion-reduce:ease-(--motion-draw-fade-easing) forced-colors:bg-[Highlight]!'
+  'bg-primary absolute inset-y-0 w-full! rounded-full transition-[background-color,translate,visibility] duration-(--motion-draw-duration) ease-[var(--motion-draw-fade-easing),var(--motion-draw-easing),var(--motion-draw-easing)] motion-reduce:transition-[background-color] motion-reduce:ease-(--motion-draw-fade-easing) forced-colors:bg-[Highlight]!'
 
 /**
  * Places a sliding fill at `percent`. ui-sdk sizes its indicator with an
@@ -63,6 +63,8 @@ export function slidingFillStyle(percent: number): CSSProperties {
   return {
     insetInlineStart: 0,
     translate: `calc(var(--track-dir) * ${percent - 100}%) 0`,
+    // Hidden once it has slid out: its rounded edge, clipped by the track's own, leaves a sliver at the start.
+    visibility: percent <= 0 ? 'hidden' : 'visible',
   }
 }
 

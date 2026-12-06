@@ -24,17 +24,10 @@ import {
   type SocialSignInLayout,
 } from '@/registry/components/kino/social-sign-in'
 import { announce } from '@/registry/lib/announce'
+import { useFocusStep } from '@/registry/lib/focus-step'
 import { markMounted } from '@/registry/lib/refs'
 import { Swap } from '@/registry/lib/swap'
-import {
-  type ComponentProps,
-  type ReactNode,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react'
+import { type ComponentProps, type ReactNode, useEffect, useId, useState } from 'react'
 
 import { cn } from '@/lib/utils'
 
@@ -193,39 +186,6 @@ function AuthEnd({
       {children}
     </div>
   )
-}
-
-/**
- * Moves focus to a new step's first field once it has arrived, but never on
- * load, where focus belongs to the page. A step's field marks itself
- * `data-autofocus`; content still leaving is inert and passed over. Given
- * `field`, the input of that name takes focus whenever it changes, such as
- * a field the person has to fill.
- */
-function useFocusStep<Element extends HTMLElement>(
-  step: string,
-  field: string | null = null,
-) {
-  const ref = useRef<Element>(null)
-  // The step focus last followed: an effect that runs again for the same
-  // step, as React's Strict Mode runs it, moves nothing.
-  const followed = useRef(step)
-  useLayoutEffect(() => {
-    if (followed.current === step) return
-    followed.current = step
-    const target = [
-      ...(ref.current?.querySelectorAll<HTMLElement>('[data-autofocus]') ?? []),
-    ].find((element) => !element.closest('[inert]'))
-    const focusable = target?.matches('input, button, [tabindex]')
-      ? target
-      : target?.querySelector<HTMLElement>('input, button')
-    focusable?.focus({ preventScroll: true })
-  }, [step])
-  useLayoutEffect(() => {
-    if (!field) return
-    ref.current?.querySelector<HTMLInputElement>(`input[name=${field}]`)?.focus()
-  }, [field])
-  return ref
 }
 
 /**
@@ -421,7 +381,6 @@ export {
   AuthScreen,
   AuthSocial,
   useCountdown,
-  useFocusStep,
 }
 export { countdownLabel, looksLikeEmail }
 export type { AuthHeading }
