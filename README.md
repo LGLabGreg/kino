@@ -7,18 +7,13 @@
 
 ## Install a component
 
-Kino installs with the shadcn CLI into a React project that uses Tailwind CSS v4. Each component's page has its command:
+Kino installs with the shadcn CLI into a React project that uses Tailwind CSS v4. Add components by name:
 
 ```bash
-npx shadcn@latest add https://kinoui.com/r/button.json
-```
-
-To add components by name, add the namespace once:
-
-```bash
-npx shadcn@latest registry add @kino=https://kinoui.com/r/{name}.json
 npx shadcn@latest add @kino/button @kino/dialog
 ```
+
+Kino is in the shadcn CLI's registry index, so `@kino` needs no setup.
 
 The code lands in your project, so you can change any line. The [installation guide](https://kinoui.com/docs/installation) says what each command adds, and how to install by hand.
 
