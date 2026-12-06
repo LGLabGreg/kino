@@ -56,8 +56,17 @@ function cutsAcross(
   return part.scrollWidth - part.clientWidth > 1
 }
 
-/** The text of each label marked `data-cut` in or on `owner`, while any of them is cut; otherwise none. */
-function cutLines(owner: HTMLElement, selector = cutLabels): readonly string[] {
+/**
+ * The text of each label marked `data-cut` in or on `owner`, while any of them
+ * is cut; otherwise none. `hidden` counts a label drawn for the eye only, for
+ * a tooltip whose words are its own, such as a mask that a screen reader hears
+ * by name.
+ */
+function cutLines(
+  owner: HTMLElement,
+  selector = cutLabels,
+  { hidden: keepHidden = false }: { hidden?: boolean } = {},
+): readonly string[] {
   // A count beside a label, such as a Badge's, isn't part of what it names, and a copy
   // drawn for the eye only, such as a Text shimmer's light, would say it twice.
   const labels = [
@@ -65,7 +74,10 @@ function cutLines(owner: HTMLElement, selector = cutLabels): readonly string[] {
     ...owner.querySelectorAll<HTMLElement>(selector),
   ].filter((label) => {
     const hidden = label.closest('[aria-hidden=true]')
-    return !label.closest('[data-slot=badge]') && !(hidden && owner.contains(hidden))
+    return (
+      !label.closest('[data-slot=badge]') &&
+      (keepHidden || !(hidden && owner.contains(hidden)))
+    )
   })
   // A label may hold what cuts across, such as a name that truncates beside
   // an icon; one that says whether it is cut is taken at its word.
@@ -84,7 +96,11 @@ function cutLines(owner: HTMLElement, selector = cutLabels): readonly string[] {
  * a name over an email; none while they all fit. It follows each label's size
  * and its text, so a value changed in place is checked again.
  */
-function useCut(owner: HTMLElement | null, selector = cutLabels): readonly string[] {
+function useCut(
+  owner: HTMLElement | null,
+  selector = cutLabels,
+  { hidden = false }: { hidden?: boolean } = {},
+): readonly string[] {
   const [lines, setLines] = useState<readonly string[]>([])
   useEffect(() => {
     if (!owner) return
@@ -95,7 +111,7 @@ function useCut(owner: HTMLElement | null, selector = cutLabels): readonly strin
       for (const label of owner.querySelectorAll(selector)) sizes.observe(label)
     }
     const measure = () => {
-      const next = cutLines(owner, selector)
+      const next = cutLines(owner, selector, { hidden })
       setLines((current) => (sameLines(current, next) ? current : next))
     }
     const changes = new MutationObserver(() => {
@@ -115,7 +131,7 @@ function useCut(owner: HTMLElement | null, selector = cutLabels): readonly strin
       sizes.disconnect()
       changes.disconnect()
     }
-  }, [owner, selector])
+  }, [owner, selector, hidden])
   return lines
 }
 
@@ -157,7 +173,9 @@ function CutTooltip({
   disabled?: boolean
 } & Pick<TooltipContentProps, 'side' | 'align'>) {
   const [owner, setOwner] = useState<HTMLElement | null>(null)
-  const cut = useCut(owner, labels)
+  // Words of its own stand in for the labels, so a label drawn for the eye only counts too.
+  const hidden = text !== undefined
+  const cut = useCut(owner, labels, { hidden })
   const lines = cut.length > 0 && text !== undefined ? [text] : cut
   // What it said last, which it keeps showing as it closes once the text fits.
   const [said, setSaid] = useState(lines)
@@ -168,7 +186,8 @@ function CutTooltip({
         disabled={disabled || lines.length === 0}
         // Measured again as it opens, since a value just changed may not be measured yet.
         onOpenChange={(open, details) => {
-          if (open && owner && cutLines(owner, labels).length === 0) details.cancel()
+          if (open && owner && cutLines(owner, labels, { hidden }).length === 0)
+            details.cancel()
         }}
       >
         <TooltipTrigger ref={setOwner} render={undescribed(render)} />

@@ -793,8 +793,9 @@ function TableCaption({ className, children, ...props }: ComponentProps<'caption
       )}
       {...props}
     >
-      {/* Held to the box's visible width, so it wraps in view in a table that scrolls sideways. */}
-      <div className='sticky start-0 max-w-[calc(var(--scroller-width,100%)-8px)] px-[calc(var(--surface-padding)-4px)]'>
+      {/* Held to the box's visible width, so it wraps in view in a table that scrolls sideways;
+          until that is measured, the container around the table stands in for it. */}
+      <div className='sticky start-0 max-w-[calc(var(--scroller-width,min(100%,100cqw))-8px)] px-[calc(var(--surface-padding)-4px)]'>
         {children}
       </div>
     </caption>
@@ -828,8 +829,9 @@ function TableEmpty({
     >
       {/* What it holds waits for the rows it replaces to leave. */}
       <td colSpan={colSpan} className='p-0 [--empty-wait:1]'>
-        {/* Held to the box's visible width, so it shows in the middle of what is in view. */}
-        <div className='sticky start-0 flex w-[calc(var(--scroller-width,100%)-8px)] max-w-full'>
+        {/* Held to the box's visible width, so it shows in the middle of what is in view;
+            until that is measured, the container around the table stands in for it. */}
+        <div className='sticky start-0 flex w-[calc(var(--scroller-width,min(100%,100cqw))-8px)] max-w-full'>
           {children}
         </div>
       </td>
@@ -912,8 +914,10 @@ function TableDetail({
       {...props}
     >
       <td colSpan={colSpan} className='p-0'>
-        {/* Held to the box's visible width, so it stays in view in a table that scrolls sideways. */}
-        <div className='sticky start-0 w-[calc(var(--scroller-width,100%)-8px)] max-w-full px-[calc(var(--surface-padding)-4px)] pb-(--surface-gap)'>
+        {/* Held to the box's visible width, so it stays in view in a table that scrolls sideways;
+            until that is measured, the container around the table stands in for it, so the
+            first paint lays it out as wide as it will be. */}
+        <div className='sticky start-0 w-[calc(var(--scroller-width,min(100%,100cqw))-8px)] max-w-full px-[calc(var(--surface-padding)-4px)] py-(--surface-gap)'>
           {children}
         </div>
       </td>
