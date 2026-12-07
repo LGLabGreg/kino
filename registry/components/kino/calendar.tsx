@@ -77,7 +77,7 @@ import {
   itemMatching,
   pickClassName,
 } from '@/registry/lib/highlight'
-import { pillBackdropClassName, pillClassName } from '@/registry/lib/pill'
+import { pillBackdropClassName, pillFilledClassName } from '@/registry/lib/pill'
 import { markMounted, mergeRefs } from '@/registry/lib/refs'
 import { Swap } from '@/registry/lib/swap'
 import type { ChangeDetails } from '@ui-sdk/core'
@@ -344,7 +344,7 @@ function MonthWeeks({ month, weeks }: { month: string; weeks: GridWeeks }) {
         inert
         className={cn(
           pickClassName,
-          pillClassName,
+          pillFilledClassName,
           'z-10 hidden group-data-[mode=single]/calendar:block group-data-disabled/calendar:data-[highlight=shown]:opacity-50',
         )}
       >

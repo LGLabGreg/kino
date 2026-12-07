@@ -4,8 +4,11 @@ import { followPointer, highlightClassName, itemMatching } from '@/registry/lib/
 import {
   pillBackdropClassName,
   pillClassName,
+  pillEdgeClassName,
+  pillEdgeWindowClassName,
   pillItemClassName,
   pillItemLayout,
+  pillKeyWindowClassName,
   pillRowClassName,
   pillTrackClassName,
 } from '@/registry/lib/pill'
@@ -138,15 +141,15 @@ function SegmentedControl<Value extends string>({
               <SegmentedControlIndicator
                 // Whatever the row holds is copied here, so nothing in the copy may take focus.
                 inert
-                className={cn(
-                  pillClassName,
-                  'pointer-events-none absolute inset-0 z-10 [clip-path:inset(var(--segmented-control-indicator-top,0px)_calc(100%_-_var(--segmented-control-indicator-left,0px)_-_var(--segmented-control-indicator-width,0px))_calc(100%_-_var(--segmented-control-indicator-top,0px)_-_var(--segmented-control-indicator-height,100%))_var(--segmented-control-indicator-left,0px)_round_max(0px,calc(var(--list-radius)-2px)))] transition-[clip-path] duration-(--motion-morph-duration) ease-(--motion-morph-easing) data-[activation-direction=none]:transition-none motion-reduce:transition-none group-data-disabled/segmented-control:opacity-50',
-                )}
+                className='group/pill-key pointer-events-none absolute inset-0 z-10 [--pill-window-height:var(--segmented-control-indicator-height,100%)] [--pill-window-left:var(--segmented-control-indicator-left,0px)] [--pill-window-top:var(--segmented-control-indicator-top,0px)] [--pill-window-width:var(--segmented-control-indicator-width,0px)] group-data-disabled/segmented-control:opacity-50'
               >
-                <span className={cn(segmentedControlRow, 'h-full')}>
-                  <SegmentedControlCopyContext value={true}>
-                    {children}
-                  </SegmentedControlCopyContext>
+                <span className={cn(pillEdgeWindowClassName, pillEdgeClassName)} />
+                <span className={cn(pillKeyWindowClassName, pillClassName)}>
+                  <span className={cn(segmentedControlRow, 'h-full')}>
+                    <SegmentedControlCopyContext value={true}>
+                      {children}
+                    </SegmentedControlCopyContext>
+                  </span>
                 </span>
               </SegmentedControlIndicator>
             </SegmentedControlValueContext>
@@ -190,7 +193,7 @@ function SegmentedControlItem({
         segmentLayout,
         pillItemClassName,
         // Until the page runs and the pill is placed, the pick draws itself.
-        '[[data-slot=segmented-control]:not([data-mounted])>&]:data-checked:bg-primary [[data-slot=segmented-control]:not([data-mounted])>&]:data-checked:text-primary-foreground',
+        '[[data-slot=segmented-control]:not([data-mounted])>&]:data-checked:bg-(--pill-key) [[data-slot=segmented-control]:not([data-mounted])>&]:data-checked:text-foreground [[data-slot=segmented-control]:not([data-mounted])>&]:data-checked:outline-1 [[data-slot=segmented-control]:not([data-mounted])>&]:data-checked:-outline-offset-1 [[data-slot=segmented-control]:not([data-mounted])>&]:data-checked:outline-(--pill-edge)',
         className,
       )}
       {...props}

@@ -35,7 +35,6 @@ import {
 } from '@/registry/lib/dates'
 import { useField } from '@/registry/lib/field-control'
 import {
-  followPick,
   followPointer,
   highlightClassName,
   itemMatching,
@@ -43,7 +42,9 @@ import {
 } from '@/registry/lib/highlight'
 import {
   pillBackdropClassName,
+  followKey,
   pillClassName,
+  pillEdgeClassName,
   pillItemClassName,
   pillItemLayout,
   pillRowClassName,
@@ -566,14 +567,17 @@ function DatePickerPresets({
   const areaRef = useRef<HTMLDivElement>(null)
   const areaRefs = useMemo(() => mergeRefs(areaRef, markMounted), [])
   const pillRef = useRef<HTMLSpanElement>(null)
+  const edgeRef = useRef<HTMLSpanElement>(null)
   const backdropRef = useRef<HTMLSpanElement>(null)
   useEffect(() => {
     const area = areaRef.current
-    if (!area || !pillRef.current || !backdropRef.current) return
-    const stopPick = followPick(area, pillRef.current, {
-      picked: () => area.querySelector<HTMLElement>(`${PRESET}[data-selected]`),
-      attributes: ['data-selected'],
-    })
+    if (!area || !pillRef.current || !edgeRef.current || !backdropRef.current) return
+    const picked = () => area.querySelector<HTMLElement>(`${PRESET}[data-selected]`)
+    const stopPick = followKey(
+      area,
+      { key: pillRef.current, edge: edgeRef.current },
+      { picked, attributes: ['data-selected'] },
+    )
     const stopHover = followPointer(area, backdropRef.current, {
       itemOf: itemMatching(area, PRESET),
       focus: true,
@@ -600,6 +604,11 @@ function DatePickerPresets({
           ref={backdropRef}
           aria-hidden
           className={cn(highlightClassName, pillBackdropClassName)}
+        />
+        <span
+          ref={edgeRef}
+          aria-hidden
+          className={cn(pickClassName, pillEdgeClassName, 'z-10')}
         />
         <span
           ref={pillRef}
@@ -635,7 +644,7 @@ function DatePickerPreset({
         presetLayout,
         pillItemClassName,
         // Until the page runs and the pill is placed, the pick draws itself.
-        '[[data-date-picker-presets]_div:not([data-mounted])>&]:data-[selected]:bg-primary [[data-date-picker-presets]_div:not([data-mounted])>&]:data-[selected]:text-primary-foreground',
+        '[[data-date-picker-presets]_div:not([data-mounted])>&]:data-[selected]:bg-(--pill-key) [[data-date-picker-presets]_div:not([data-mounted])>&]:data-[selected]:text-foreground [[data-date-picker-presets]_div:not([data-mounted])>&]:data-[selected]:outline-1 [[data-date-picker-presets]_div:not([data-mounted])>&]:data-[selected]:-outline-offset-1 [[data-date-picker-presets]_div:not([data-mounted])>&]:data-[selected]:outline-(--pill-edge)',
         className,
       )}
       {...props}

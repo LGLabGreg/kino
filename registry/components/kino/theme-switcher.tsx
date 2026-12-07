@@ -19,7 +19,6 @@ import {
 } from '@/registry/components/kino/tooltip'
 import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
 import {
-  followPick,
   followPointer,
   highlightClassName,
   itemMatching,
@@ -27,7 +26,9 @@ import {
 } from '@/registry/lib/highlight'
 import {
   pillBackdropClassName,
+  followKey,
   pillClassName,
+  pillEdgeClassName,
   pillItemClassName,
   pillItemLayout,
   pillRowClassName,
@@ -630,14 +631,18 @@ const segmentLayout = cn(
 function ThemeMenuSegments() {
   const trackRef = useRef<HTMLSpanElement>(null)
   const pillRef = useRef<HTMLSpanElement>(null)
+  const edgeRef = useRef<HTMLSpanElement>(null)
   const backdropRef = useRef<HTMLSpanElement>(null)
   useEffect(() => {
     const track = trackRef.current
-    if (!track || !pillRef.current || !backdropRef.current) return
-    const stopPick = followPick(track, pillRef.current, {
-      picked: () => track.querySelector<HTMLElement>(`:scope > ${SEGMENT}[data-checked]`),
-      attributes: ['data-checked'],
-    })
+    if (!track || !pillRef.current || !edgeRef.current || !backdropRef.current) return
+    const picked = () =>
+      track.querySelector<HTMLElement>(`:scope > ${SEGMENT}[data-checked]`)
+    const stopPick = followKey(
+      track,
+      { key: pillRef.current, edge: edgeRef.current },
+      { picked, attributes: ['data-checked'] },
+    )
     // The menu moves focus to the item it highlights, from the keyboard and
     // the pointer alike, so the backdrop follows that.
     const stopHover = followPointer(track, backdropRef.current, {
@@ -671,6 +676,11 @@ function ThemeMenuSegments() {
         ref={backdropRef}
         aria-hidden
         className={cn(highlightClassName, pillBackdropClassName)}
+      />
+      <span
+        ref={edgeRef}
+        aria-hidden
+        className={cn(pickClassName, pillEdgeClassName, 'z-10')}
       />
       <span
         ref={pillRef}

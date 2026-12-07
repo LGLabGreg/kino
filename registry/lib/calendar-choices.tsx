@@ -8,7 +8,7 @@ import {
   itemMatching,
   pickClassName,
 } from '@/registry/lib/highlight'
-import { pillBackdropClassName, pillClassName } from '@/registry/lib/pill'
+import { pillBackdropClassName, pillFilledClassName } from '@/registry/lib/pill'
 import { markMounted } from '@/registry/lib/refs'
 import {
   type ChangeDetails,
@@ -308,7 +308,7 @@ function CalendarChoices({
             inert
             className={cn(
               pickClassName,
-              pillClassName,
+              pillFilledClassName,
               'z-10 group-data-disabled/calendar:data-[highlight=shown]:opacity-50',
             )}
           >

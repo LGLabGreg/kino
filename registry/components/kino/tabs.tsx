@@ -5,12 +5,17 @@ import {
   highlightClassName,
   itemMatching,
   rowTintClassName,
+  sunkClassName,
+  sunkColorClassName,
 } from '@/registry/lib/highlight'
 import {
   pillBackdropClassName,
   pillClassName,
+  pillEdgeClassName,
+  pillEdgeWindowClassName,
   pillItemClassName,
   pillItemLayout,
+  pillKeyWindowClassName,
   pillRowClassName,
   pillTrackClassName,
 } from '@/registry/lib/pill'
@@ -192,7 +197,12 @@ function TabsList({
            * two land together. A row's height can't overshoot, so nor does the tint: it eases
            * on the role's fade curve. ui-sdk places it until the list has aimed it.
            */}
-          <TabsIndicator className='bg-muted dark:bg-muted/60 pointer-events-none absolute inset-0 -z-10 transition-[clip-path] duration-(--motion-layout-duration) ease-(--motion-layout-fade-easing) [clip-path:inset(var(--tabs-row-top,var(--active-tab-top,0px))_0_var(--tabs-row-bottom,calc(100%_-_var(--active-tab-top,0px)_-_var(--active-tab-height,0px)))_0_round_var(--surface-radius))] data-[activation-direction=none]:transition-none group-data-resizing/tabs-list:transition-none motion-reduce:transition-none forced-colors:hidden' />
+          <TabsIndicator
+            className={cn(
+              sunkClassName,
+              'pointer-events-none absolute inset-0 -z-10 transition-[clip-path] duration-(--motion-layout-duration) ease-(--motion-layout-fade-easing) [clip-path:inset(var(--tabs-row-top,var(--active-tab-top,0px))_0_var(--tabs-row-bottom,calc(100%_-_var(--active-tab-top,0px)_-_var(--active-tab-height,0px)))_0_round_var(--surface-radius))] data-[activation-direction=none]:transition-none group-data-resizing/tabs-list:transition-none motion-reduce:transition-none forced-colors:hidden',
+            )}
+          />
         </TabsListPrimitive>
       </TabsRowsContext>
     )
@@ -235,14 +245,25 @@ function TabsList({
               aria-hidden
               // Whatever the list holds is copied here, so nothing in the copy may take focus.
               inert
-              className={cn(
-                tabsIndicatorBase,
-                pillClassName,
-                'inset-0 [clip-path:inset(var(--active-tab-top,0px)_calc(100%_-_var(--active-tab-left,0px)_-_var(--active-tab-width,0px))_calc(100%_-_var(--active-tab-top,0px)_-_var(--active-tab-height,100%))_var(--active-tab-left,0px)_round_max(0px,calc(var(--list-radius)-2px)))]',
-              )}
+              className='group/pill-key pointer-events-none absolute inset-0 z-10 [--pill-window-height:var(--active-tab-height,100%)] [--pill-window-left:var(--active-tab-left,0px)] [--pill-window-top:var(--active-tab-top,0px)] [--pill-window-width:var(--active-tab-width,0px)]'
             >
-              <span className={cn(tabsListLayout, 'h-full')}>
-                <TabsCopyContext value={true}>{children}</TabsCopyContext>
+              <span
+                className={cn(
+                  pillEdgeWindowClassName,
+                  pillEdgeClassName,
+                  'group-data-resizing/tabs-list:transition-none',
+                )}
+              />
+              <span
+                className={cn(
+                  pillKeyWindowClassName,
+                  pillClassName,
+                  'group-data-resizing/tabs-list:transition-none',
+                )}
+              >
+                <span className={cn(tabsListLayout, 'h-full')}>
+                  <TabsCopyContext value={true}>{children}</TabsCopyContext>
+                </span>
               </span>
             </TabsIndicator>
           )}
@@ -259,7 +280,7 @@ const tabsTabLayout = cn(
 
 // Until the page runs and ui-sdk places the indicator, the picked tab draws it itself.
 const tabsTabUnplaced =
-  'relative [[data-slot=tabs-list]:not([data-mounted])>&]:data-[selected]:bg-primary [[data-slot=tabs-list]:not([data-mounted])>&]:data-[selected]:text-primary-foreground group-data-[variant=line]/tabs-track:[[data-slot=tabs-list]:not([data-mounted])>&]:data-[selected]:bg-transparent group-data-[variant=line]/tabs-track:[[data-slot=tabs-list]:not([data-mounted])>&]:data-[selected]:text-foreground group-data-[variant=line]/tabs-track:[[data-slot=tabs-list]:not([data-mounted])>&]:data-[selected]:after:bg-foreground after:absolute after:inset-x-0 after:-bottom-1.5 after:h-0.5 group-data-[orientation=vertical]/tabs:after:inset-x-auto group-data-[orientation=vertical]/tabs:after:inset-y-0 group-data-[orientation=vertical]/tabs:after:-end-1.5 group-data-[orientation=vertical]/tabs:after:h-auto group-data-[orientation=vertical]/tabs:after:w-0.5'
+  'relative [[data-slot=tabs-list]:not([data-mounted])>&]:data-[selected]:bg-(--pill-key) [[data-slot=tabs-list]:not([data-mounted])>&]:data-[selected]:text-foreground [[data-slot=tabs-list]:not([data-mounted])>&]:data-[selected]:outline-1 [[data-slot=tabs-list]:not([data-mounted])>&]:data-[selected]:-outline-offset-1 [[data-slot=tabs-list]:not([data-mounted])>&]:data-[selected]:outline-(--pill-edge) group-data-[variant=line]/tabs-track:[[data-slot=tabs-list]:not([data-mounted])>&]:data-[selected]:bg-transparent group-data-[variant=line]/tabs-track:[[data-slot=tabs-list]:not([data-mounted])>&]:data-[selected]:outline-0 group-data-[variant=line]/tabs-track:[[data-slot=tabs-list]:not([data-mounted])>&]:data-[selected]:text-foreground group-data-[variant=line]/tabs-track:[[data-slot=tabs-list]:not([data-mounted])>&]:data-[selected]:after:bg-foreground after:absolute after:inset-x-0 after:-bottom-1.5 after:h-0.5 group-data-[orientation=vertical]/tabs:after:inset-x-auto group-data-[orientation=vertical]/tabs:after:inset-y-0 group-data-[orientation=vertical]/tabs:after:-end-1.5 group-data-[orientation=vertical]/tabs:after:h-auto group-data-[orientation=vertical]/tabs:after:w-0.5'
 
 function TabsTab({
   className,
@@ -280,7 +301,8 @@ function TabsTab({
     return (
       <TabsTabPrimitive
         className={cn(
-          '[[data-slot=tabs-list]:not([data-mounted])>&]:data-[selected]:bg-muted [[data-slot=tabs-list]:not([data-mounted])>&]:data-[selected]:rounded-(--surface-radius)',
+          sunkColorClassName,
+          '[[data-slot=tabs-list]:not([data-mounted])>&]:data-[selected]:bg-(--sunk) [[data-slot=tabs-list]:not([data-mounted])>&]:data-[selected]:rounded-(--surface-radius)',
           className,
         )}
         style={style}

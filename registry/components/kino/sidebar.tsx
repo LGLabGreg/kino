@@ -37,7 +37,7 @@ import {
   itemMatching,
   pickClassName,
   rowHighlightClassName,
-  rowTintClassName,
+  sunkClassName,
 } from '@/registry/lib/highlight'
 import { HOVER_DELAY } from '@/registry/lib/popup'
 import { mergeRefs } from '@/registry/lib/refs'
@@ -313,12 +313,12 @@ function currentRow(area: HTMLElement): HTMLElement | null {
 }
 
 /**
- * The current page's tint, under the rows, as strong as the highlight's, since
- * the sidebar's own colour washes out the muted one: it moves on `morph`, as
- * the Tabs' pill does, so it travels to the page you go to. Forced colours
- * mark the row itself instead.
+ * The current page's tint, under the rows: sunk, a step deeper than the
+ * highlight's, so the two never read as one. It moves on `morph`, as the
+ * Tabs' key does, so it travels to the page you go to. Forced colours mark
+ * the row itself instead.
  */
-const currentClassName = `${pickClassName} ${rowTintClassName} forced-colors:hidden`
+const currentClassName = `${pickClassName} ${sunkClassName} forced-colors:hidden`
 
 /**
  * Rows that share one highlight, which glides between them under the

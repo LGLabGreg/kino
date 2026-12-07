@@ -2,7 +2,11 @@
 
 import { separatorVariants } from '@/registry/components/kino/separator'
 import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
-import { highlightClassName, tintedRowTextClassName } from '@/registry/lib/highlight'
+import {
+  highlightClassName,
+  sunkColorClassName,
+  tintedRowTextClassName,
+} from '@/registry/lib/highlight'
 import { cva } from 'class-variance-authority'
 import type { ComponentProps, ReactNode } from 'react'
 
@@ -104,14 +108,15 @@ function MenuTick() {
 }
 
 /**
- * The picked row of a radio group: a tint a step deeper than the highlight's,
+ * The picked row of a radio group: sunk, a tint a step deeper than the highlight's,
  * so the two never read as one, and a medium label, so it shows by more than
  * colour (its muted asides, such as a shortcut, stay regular). No mark beside it keeps a gap on every other row. Under forced
  * colours, where the highlight takes the system's colour, it is outlined.
  */
 const menuPickedRowClassName = cn(
   tintedRowTextClassName,
-  'aria-checked:bg-foreground/7 aria-[current=true]:bg-foreground/7 dark:aria-checked:bg-foreground/10 dark:aria-[current=true]:bg-foreground/10',
+  sunkColorClassName,
+  'aria-checked:bg-(--sunk) aria-[current=true]:bg-(--sunk)',
   'aria-checked:font-medium aria-[current=true]:font-medium aria-checked:[&_.text-muted-foreground]:font-normal aria-[current=true]:[&_.text-muted-foreground]:font-normal',
   'forced-colors:aria-checked:outline-1 forced-colors:aria-checked:-outline-offset-1 forced-colors:aria-checked:outline-[CanvasText] forced-colors:aria-[current=true]:outline-1 forced-colors:aria-[current=true]:-outline-offset-1 forced-colors:aria-[current=true]:outline-[CanvasText]',
   'transition-[background-color] duration-(--motion-press-duration) ease-(--motion-press-fade-easing)',

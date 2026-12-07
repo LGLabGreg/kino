@@ -75,22 +75,30 @@ export function highlightBox(
   item: Box,
   corners: readonly string[],
   scale = 1,
+  outset: Outset = NO_OUTSET,
 ) {
   const cap = Math.min(item.width, item.height) / scale / 2
-  const [tl, tr, br, bl] = corners.map((corner) =>
-    Math.min(Number.parseFloat(corner) || 0, cap),
+  // A corner drawn past its item is the item's corner grown by the same distance.
+  const grown = Math.min(...outset)
+  const [tl, tr, br, bl] = corners.map(
+    (corner) => Math.min(Number.parseFloat(corner) || 0, cap) + grown,
   )
   return {
-    top: (item.top - layer.top) / scale,
-    right: (layer.right - item.right) / scale,
-    bottom: (layer.bottom - item.bottom) / scale,
-    left: (item.left - layer.left) / scale,
+    top: (item.top - layer.top) / scale - outset[0],
+    right: (layer.right - item.right) / scale - outset[1],
+    bottom: (layer.bottom - item.bottom) / scale - outset[2],
+    left: (item.left - layer.left) / scale - outset[3],
     tl,
     tr,
     br,
     bl,
   }
 }
+
+/** How far past its item a highlight is drawn, in px: top, right, bottom and left. */
+export type Outset = readonly [number, number, number, number]
+
+const NO_OUTSET: Outset = [0, 0, 0, 0]
 
 /** A computed `translate` (`Xpx Ypx`, `Xpx`, or `none`) as x and y in px. */
 export function translateOf(translate: string): readonly [number, number] {
@@ -216,8 +224,21 @@ export const highlightClassName = highlightClasses.layout
  */
 export const pickClassName = highlightClasses.morph
 
-/** The tint of a row under the highlight, which a row that marks where you are shares. */
+/** The tint of a row under the highlight. */
 export const rowTintClassName = 'bg-foreground/5 dark:bg-foreground/7'
+
+/**
+ * A pick outside a track sinks: a grey a step deeper than the highlight's
+ * tint, so the two never read as one, as a pressed Toggle, a menu's picked
+ * radio row, the Sidebar's current page and the picked row of rows Tabs. It
+ * needs a second cue beside it, such as a medium label or full ink against a
+ * muted one. `sunkColorClassName` sets the grey as `--sunk`, for a class
+ * under a state (`aria-checked:bg-(--sunk)`); `sunkClassName` fills with it.
+ */
+export const sunkColorClassName =
+  '[--sunk:color-mix(in_oklab,var(--foreground)_10%,transparent)] dark:[--sunk:color-mix(in_oklab,var(--foreground)_16%,transparent)]'
+
+export const sunkClassName = `${sunkColorClassName} bg-(--sunk)`
 
 /**
  * The layer over a group of rows, as the Table's and the Tree's: a faint
@@ -303,7 +324,10 @@ function registerHighlightProperties() {
  * the group changes size, and fades when the item goes. Kept outside any
  * component: the React Compiler can drop the forced style read it makes.
  */
-export function createHighlight(layer: HTMLElement): Highlight {
+export function createHighlight(
+  layer: HTMLElement,
+  { outset = NO_OUTSET }: { outset?: Outset } = {},
+): Highlight {
   registerHighlightProperties()
   let state: HighlightState = 'hidden'
   let item: HTMLElement | null = null
@@ -329,6 +353,7 @@ export function createHighlight(layer: HTMLElement): Highlight {
         style.borderBottomLeftRadius,
       ],
       laid > 0 ? area.width / laid : 1,
+      outset,
     )
   }
 
@@ -1150,13 +1175,18 @@ export function followFocus(
  * as a segmented control's thumb: there when the page paints, sliding as
  * the pick changes and following its item at once when sizes change. It fades when
  * nothing is picked. `attributes` are the ones that change when the pick does, such as `data-checked`.
+ * `outset` draws it past the item, as the edge under a pill's key.
  */
 export function followPick(
   area: HTMLElement,
   layer: HTMLElement,
-  { picked, attributes }: { picked: () => HTMLElement | null; attributes: string[] },
+  {
+    picked,
+    attributes,
+    outset,
+  }: { picked: () => HTMLElement | null; attributes: string[]; outset?: Outset },
 ) {
-  const highlight = createHighlight(layer)
+  const highlight = createHighlight(layer, { outset })
   // A pick made before the first frame, such as a saved value restored as the
   // page hydrates, is where the item starts: nothing moves on first paint.
   let settled = false

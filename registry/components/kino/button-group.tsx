@@ -33,7 +33,7 @@ const buttonGroupVariants = cva(
       // tooltips lost their end corners). Every segment but the
       // first keeps its start border as the divider, and every one but the last
       // drops its end border, so a segment is the same size in any variant: a
-      // toggle that fills when pressed doesn't move its neighbours.
+      // segment filled in its variant doesn't move its neighbours.
       orientation: {
         horizontal: [
           'flex-row [&>*:not(:nth-child(1_of_:not([aria-owns],[hidden],[role=status],[popover],[data-slot=button-group-highlight])))]:rounded-s-none [&>*:not(:nth-last-child(1_of_:not([aria-owns],[hidden],[role=status],[popover],[data-slot=button-group-highlight])))]:rounded-e-none [&>*:not(:nth-last-child(1_of_:not([aria-owns],[hidden],[role=status],[popover],[data-slot=button-group-highlight])))]:border-e-0',

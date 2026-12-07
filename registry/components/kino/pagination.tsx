@@ -16,7 +16,6 @@ import {
 import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
 import { useControllable } from '@/registry/lib/controllable'
 import {
-  followPick,
   followPointer,
   highlightClassName,
   itemMatching,
@@ -26,8 +25,11 @@ import { numberFormatter } from '@/registry/lib/number-format'
 import { clampPage, pageCountOf, pageForSize, pageRange } from '@/registry/lib/pages'
 import {
   pillBackdropClassName,
+  followKey,
   pillClassName,
+  pillEdgeClassName,
   pillItemClassName,
+  pillUntrackedKeyColors,
 } from '@/registry/lib/pill'
 import { markMounted, mergeRefs } from '@/registry/lib/refs'
 import { Roll } from '@/registry/lib/roll'
@@ -72,8 +74,8 @@ import { cn } from '@/lib/utils'
  * and beside it what a table's footer needs, where the page sits in the
  * whole ("21–40 of 4,800"), how many rows a page holds, and a field to type
  * a page in. The row looks and moves like the Tabs: labels that darken on
- * hover, a backdrop that glides under the pointer, and a pill in the primary
- * colour that slides to the current page, with a copy of the row inside it
+ * hover, a backdrop that glides under the pointer, and a raised key, drawn as
+ * an outline Button's surface since the row has no track, that slides to the current page, with a copy of the row inside it
  * so each number changes colour exactly at its edge. The row keeps the same
  * number of places on every page, so nothing beside it moves: in the middle
  * of a long range the pill stays put and the numbers roll past it. A row too
@@ -87,7 +89,8 @@ const CURRENT = '[data-slot=pagination-link][aria-current=page]'
 const ITEM =
   '[data-slot=pagination-link], [data-slot=pagination-first], [data-slot=pagination-previous], [data-slot=pagination-next], [data-slot=pagination-last]'
 
-const LAYERS = '[data-slot=pagination-backdrop], [data-slot=pagination-pill]'
+const LAYERS =
+  '[data-slot=pagination-backdrop], [data-slot=pagination-edge], [data-slot=pagination-pill]'
 
 // The row and the pill's copy of it share this, so every number sits exactly on its twin.
 const paginationRow = 'flex items-center gap-1'
@@ -305,6 +308,7 @@ function PaginationList({
   const areaRef = useRef<HTMLDivElement>(null)
   const rowRef = useRef<HTMLUListElement>(null)
   const pillRef = useRef<HTMLLIElement>(null)
+  const edgeRef = useRef<HTMLLIElement>(null)
   const backdropRef = useRef<HTMLLIElement>(null)
   const fitRef = useRef(fit)
   useLayoutEffect(() => {
@@ -342,11 +346,13 @@ function PaginationList({
 
   useEffect(() => {
     const row = rowRef.current
-    if (!row || !pillRef.current || !backdropRef.current) return
-    const stopPick = followPick(row, pillRef.current, {
-      picked: () => row.querySelector<HTMLElement>(CURRENT),
-      attributes: ['aria-current'],
-    })
+    if (!row || !pillRef.current || !edgeRef.current || !backdropRef.current) return
+    const picked = () => row.querySelector<HTMLElement>(CURRENT)
+    const stopPick = followKey(
+      row,
+      { key: pillRef.current, edge: edgeRef.current },
+      { picked, attributes: ['aria-current'] },
+    )
     // Behind the part under the pointer, or the one with visible focus.
     const stopHover = followPointer(row, backdropRef.current, {
       itemOf: itemMatching(row, ITEM),
@@ -388,7 +394,12 @@ function PaginationList({
           ref={rowRef}
           data-words={fit.words ? '' : undefined}
           data-edges={fit.edges ? '' : undefined}
-          className={cn(paginationRow, 'relative isolate')}
+          className={cn(
+            paginationRow,
+            // No track, so the key reads as an outline Button's surface.
+            pillUntrackedKeyColors,
+            'relative isolate',
+          )}
         >
           {children}
           <li
@@ -396,6 +407,12 @@ function PaginationList({
             aria-hidden
             data-slot='pagination-backdrop'
             className={cn(highlightClassName, pillBackdropClassName)}
+          />
+          <li
+            ref={edgeRef}
+            aria-hidden
+            data-slot='pagination-edge'
+            className={cn(pickClassName, pillEdgeClassName, 'z-10')}
           />
           <li
             ref={pillRef}
@@ -419,7 +436,7 @@ const controlClassName = cn(
   itemLayout,
   pillItemClassName,
   // Until the page hydrates and the pill is placed, the current page draws itself.
-  '[[data-slot=pagination]:not([data-mounted])_&]:aria-[current=page]:bg-primary [[data-slot=pagination]:not([data-mounted])_&]:aria-[current=page]:text-primary-foreground',
+  '[[data-slot=pagination]:not([data-mounted])_&]:aria-[current=page]:bg-(--pill-key) [[data-slot=pagination]:not([data-mounted])_&]:aria-[current=page]:text-foreground [[data-slot=pagination]:not([data-mounted])_&]:aria-[current=page]:outline-1 [[data-slot=pagination]:not([data-mounted])_&]:aria-[current=page]:-outline-offset-1 [[data-slot=pagination]:not([data-mounted])_&]:aria-[current=page]:outline-(--pill-edge)',
 )
 
 type StepPart = typeof PaginationPreviousPrimitive
