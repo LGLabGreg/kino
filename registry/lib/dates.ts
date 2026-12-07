@@ -931,13 +931,18 @@ export function byDay<Item extends { at: string | number }>(
  */
 export function zonedInstant(dateTime: string, timeZone?: string): number {
   const wanted = instant(dateTime)
-  // The zone's offset at a guess, then again at the answer, which differs
-  // from the guess only across a change of the clocks.
-  let at = wanted
-  for (let pass = 0; pass < 2; pass++)
-    at = wanted - (instant(wallClock(at, timeZone)) - at)
-  return at
+  const offset = (at: number) => instant(wallClock(at, timeZone)) - at
+  // The zone's offsets half a day either side: one, or the two a change of
+  // the clocks lies between. Each that reads `dateTime` back is a reading of
+  // it, and the later is the second; with none, the clock skipped it, and
+  // the offset before the change lands it an hour on.
+  const before = wanted - offset(wanted - HALF_DAY_MS)
+  const after = wanted - offset(wanted + HALF_DAY_MS)
+  const read = [before, after].filter((at) => at + offset(at) === wanted)
+  return read.length > 0 ? Math.max(...read) : before
 }
+
+const HALF_DAY_MS = 43_200_000
 
 const relativeFormats = new Map<string, Intl.RelativeTimeFormat>()
 

@@ -20,6 +20,7 @@ import { Sparkline, type SparklineProps } from '@/registry/components/kino/spark
 import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
 import type { ChartDatum } from '@/registry/lib/chart-math'
 import { swatchClassName } from '@/registry/lib/chart-root'
+import { kpi as kpiPrimitive } from '@/registry/lib/kpi-agent'
 import { LivePulse } from '@/registry/lib/live'
 import { numberFormatter } from '@/registry/lib/number-format'
 import { placeholderFillClassName } from '@/registry/lib/placeholder'
@@ -36,14 +37,19 @@ import {
   Meter as MeterPrimitive,
   MeterTrack as MeterTrackPrimitive,
 } from '@ui-sdk/react/meter'
+import { usePart, usePrimitive } from '@ui-sdk/react/primitive'
 import { cva, type VariantProps } from 'class-variance-authority'
 import {
   type ComponentProps,
   createContext,
+  type Dispatch,
   type ReactNode,
+  type SetStateAction,
   use,
+  useEffect,
   useId,
   useMemo,
+  useState,
 } from 'react'
 
 import { cn } from '@/lib/utils'
@@ -135,6 +141,13 @@ interface KpiContextValue {
   loading: boolean
   labelId: string
   messages: KpiMessages
+  /** What the label and the change tell the KPI's agent entry: that a label names it, and how its change is measured. */
+  setParts: Dispatch<SetStateAction<KpiParts>>
+}
+
+interface KpiParts {
+  labelled: boolean
+  change: KpiChangeKind | null
 }
 
 const KpiContext = createContext<KpiContextValue | null>(null)
@@ -261,16 +274,31 @@ function kpiFromWords(
   return messages.from(change, numberFormatter(locale, format).format(previous))
 }
 
-/** The KPI's value and change in words, for a name that says them, such as a tile's. */
-function useKpiWords(kind: KpiChangeKind | null) {
-  const kpi = useKpi()
+/**
+ * The KPI's value and change in words, as a screen reader hears them: its
+ * value written in its format, or "No data" with none, and its change as
+ * the badge says it, measured as `kind` says, or null with no change shown.
+ * Its agent entry reads them, and a name that says them, such as a tile's.
+ */
+function kpiWords(
+  kpi: Pick<
+    KpiContextValue,
+    'value' | 'previous' | 'locale' | 'format' | 'better' | 'messages'
+  >,
+  kind: KpiChangeKind | null,
+): { value: string; change: string | null } {
   return {
     value:
       kpi.value === null
-        ? null
+        ? kpi.messages.noData
         : numberFormatter(kpi.locale, kpi.format).format(kpi.value),
     change: kind === null ? null : kpiChangeWords(kpi, kind),
   }
+}
+
+/** The KPI's words, for a name that says them, such as a tile's. */
+function useKpiWords(kind: KpiChangeKind | null) {
+  return kpiWords(useKpi(), kind)
 }
 
 /** How a share is written: with its decimal below 10%, whole from 10% up, as 18% and 250% read. */
@@ -311,6 +339,7 @@ function Kpi({
   better = 'higher',
   loading = false,
   messages,
+  variant,
   className,
   children,
   ...props
@@ -332,29 +361,39 @@ function Kpi({
   children?: ReactNode
 }) {
   const labelId = useId()
-  return (
-    <KpiContext
-      value={{
-        value,
-        previous,
-        locale,
-        format,
-        better,
-        loading,
-        labelId,
-        messages: { ...kpiMessages, ...messages },
-      }}
-    >
-      <Card
-        data-slot='kpi'
-        aria-busy={loading || undefined}
-        className={className}
-        {...props}
-      >
-        {children}
-      </Card>
-    </KpiContext>
+  const [parts, setParts] = useState<KpiParts>({ labelled: false, change: null })
+  const kpi = {
+    value,
+    previous,
+    locale,
+    format,
+    better,
+    loading,
+    labelId,
+    messages: { ...kpiMessages, ...messages },
+    setParts,
+  }
+  const handle = usePrimitive(kpiPrimitive, {
+    ...kpiWords(kpi, parts.change),
+    loading,
+    labelled: parts.labelled,
+  })
+  const card = usePart(
+    handle,
+    'root',
+    {},
+    {
+      render: <Card variant={variant} />,
+      // A group named by its label, as `snapshot()` names it. With no label, such as a Metric tile's, nothing groups it.
+      role: parts.labelled ? 'group' : undefined,
+      'aria-labelledby': parts.labelled ? labelId : undefined,
+      'aria-busy': loading || undefined,
+      className,
+      ...props,
+      children,
+    },
   )
+  return <KpiContext value={kpi}>{card}</KpiContext>
 }
 
 /** The label and an action at its end, such as a period picker. */
@@ -370,7 +409,11 @@ function KpiHeader({ className, ...props }: ComponentProps<typeof CardHeader>) {
 
 /** What the number is: the card's title, which names the meters and charts below it. */
 function KpiLabel({ className, ...props }: ComponentProps<typeof CardTitle>) {
-  const { labelId } = useKpi()
+  const { labelId, setParts } = useKpi()
+  useEffect(() => {
+    setParts((parts) => ({ ...parts, labelled: true }))
+    return () => setParts((parts) => ({ ...parts, labelled: false }))
+  }, [setParts])
   return (
     <CardTitle
       data-slot='kpi-label'
@@ -497,7 +540,12 @@ function KpiChange({
   /** How the change is measured: a share, the difference, or percentage points for a rate. */
   kind?: KpiChangeKind
 }) {
-  const { value, previous, locale, format, better, loading, messages } = useKpi()
+  const { value, previous, locale, format, better, loading, messages, setParts } =
+    useKpi()
+  useEffect(() => {
+    setParts((parts) => ({ ...parts, change: kind }))
+    return () => setParts((parts) => ({ ...parts, change: null }))
+  }, [kind, setParts])
   const { size, direction, tone } = kpiChange(
     value,
     previous,
