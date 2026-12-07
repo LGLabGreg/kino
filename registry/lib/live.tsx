@@ -113,7 +113,10 @@ function LivePulse({
       className={cn('relative flex', className)}
       {...props}
     >
-      <span className='absolute inset-0 rounded-full bg-current opacity-0 transition-opacity duration-(--motion-exit-duration) ease-(--motion-exit-fade-easing) in-data-live:animate-[ping_calc(var(--motion-layout-duration)*6)_ease-in-out_infinite] in-data-live:opacity-60 motion-reduce:animate-none' />
+      {/* Off live, the ring holds where it is and fades there, rather than snapping back under the dot. */}
+      <span className='absolute inset-0 opacity-0 transition-opacity duration-(--motion-exit-duration) ease-(--motion-exit-fade-easing) in-data-live:opacity-60'>
+        <span className='absolute inset-0 animate-[ping_calc(var(--motion-layout-duration)*6)_ease-in-out_infinite] rounded-full bg-current [animation-play-state:paused] in-data-live:[animation-play-state:running] motion-reduce:animate-none' />
+      </span>
       <span className='relative size-full rounded-full bg-current forced-colors:bg-[CanvasText]' />
     </span>
   )

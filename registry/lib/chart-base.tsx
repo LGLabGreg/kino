@@ -1005,8 +1005,56 @@ function ChartTooltipContent({
 }) {
   const words = use(SeriesWordsContext)
   const told = use(ChartTooltipTotal)
+  const { id } = useChartRootValue()
+  if (!words) {
+    throw new Error(
+      '`ChartTooltipContent` goes inside a chart with series, such as a `BarChart`.',
+    )
+  }
+  const at = words.stops.findIndex((stop) => stop.index === index)
+  const item = words.stops[at]
+  if (!item) return null
+  const before = words.ordered && at > 0 ? words.stops[at - 1] : undefined
+  const sum = tooltipTotal(words, item, own, told)
+  return (
+    // The tooltip sits outside the chart, so it carries the chart's id for its colours.
+    <div data-chart={id} className={cn('grid min-w-36 gap-1', className)} {...props}>
+      {!hideLabel && <div className='font-medium'>{words.stopText(item)}</div>}
+      <TooltipStopContext value={{ words, item, before, sum }}>
+        {children === undefined ? <ChartTooltipSeries /> : children}
+      </TooltipStopContext>
+      {note ? (
+        // In line with the series' names, past their swatches.
+        <div className='text-background/75 ps-4 forced-colors:text-[CanvasText]'>
+          {note}
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+/** The stop a tooltip shows, which its series' rows read. */
+interface TooltipStop {
+  words: SeriesWordsInput
+  item: ChartItem
+  before: ChartItem | undefined
+  sum: number | null
+}
+
+const TooltipStopContext = createContext<TooltipStop | null>(null)
+
+// A series' row and a row of a value that isn't one look alike, so they can't drift.
+const tooltipRowClassName = 'group/row flex items-center gap-2'
+const tooltipRowLabelClassName = cn(tooltipQuietClassName, 'min-w-0 flex-1 truncate')
+const tooltipRowValueClassName = 'font-medium tabular-nums'
+
+/**
+ * The stop's series rows and their total: what `ChartTooltipContent` shows
+ * when it is given no rows, and what it shows beside rows of its own.
+ */
+function ChartTooltipSeries() {
+  const stop = use(TooltipStopContext)
   const {
-    id,
     series,
     hidden,
     config,
@@ -1017,21 +1065,11 @@ function ChartTooltipContent({
     emphasis,
     markerOf,
   } = useChartRootValue()
-  if (!words) {
-    throw new Error(
-      '`ChartTooltipContent` goes inside a chart with series, such as a `BarChart`.',
-    )
-  }
-  const at = words.stops.findIndex((stop) => stop.index === index)
-  const item = words.stops[at]
-  if (!item) return null
-  const before = words.ordered && at > 0 ? words.stops[at - 1] : undefined
+  if (!stop) throw new Error('`ChartTooltipSeries` goes inside a `ChartTooltipContent`.')
+  const { words, item, before, sum } = stop
   const shown = series.filter((key) => !hidden.includes(key))
-  const sum = tooltipTotal(words, item, own, told)
   return (
-    // The tooltip sits outside the chart, so it carries the chart's id for its colours.
-    <div data-chart={id} className={cn('grid min-w-36 gap-1', className)} {...props}>
-      {!hideLabel && <div className='font-medium'>{words.stopText(item)}</div>}
+    <>
       {shown.map((key) => {
         const near = words.seriesNear(item, key)
         if (!near) return null
@@ -1041,7 +1079,7 @@ function ChartTooltipContent({
           <div
             key={key}
             data-lit={emphasis === key ? '' : undefined}
-            className='group/row flex items-center gap-2'
+            className={tooltipRowClassName}
           >
             {/* A series drawn in a shape of its own, such as a line or points, keys it by that shape, as the legend does. */}
             {marker ? (
@@ -1058,7 +1096,7 @@ function ChartTooltipContent({
                 style={swatchStyle(key, patternOf(key))}
               />
             )}
-            <span className={cn(tooltipQuietClassName, 'min-w-0 flex-1 truncate')}>
+            <span className={tooltipRowLabelClassName}>
               {config[key]?.label ?? key}
               {near.at !== null && ` (${near.at})`}
               {words.forecast(key, item) && ` (${messages.forecast})`}
@@ -1071,7 +1109,7 @@ function ChartTooltipContent({
               />
             )}
             {/* A value with a unit reads in its own order whatever the page's direction. */}
-            <span dir='auto' className='font-medium tabular-nums'>
+            <span dir='auto' className={tooltipRowValueClassName}>
               {near.text}
             </span>
           </div>
@@ -1085,13 +1123,39 @@ function ChartTooltipContent({
           <span className='font-medium tabular-nums'>{valueText(sum)}</span>
         </div>
       )}
-      {children}
-      {note ? (
-        // In line with the series' names, past their swatches.
-        <div className='text-background/75 ps-4 forced-colors:text-[CanvasText]'>
-          {note}
-        </div>
-      ) : null}
+    </>
+  )
+}
+
+/** A row of a value that isn't a series, in the series' rows' look. */
+function ChartTooltipRow({
+  label,
+  value,
+  color,
+  className,
+  ...props
+}: Omit<ComponentProps<'div'>, 'children' | 'color'> & {
+  label: ReactNode
+  /** Written by the caller, through `numberFormatter`. */
+  value: ReactNode
+  /** The swatch's CSS colour. With none, the row keeps the swatch's room, so its label lines up. */
+  color?: string
+}) {
+  return (
+    <div className={cn(tooltipRowClassName, className)} {...props}>
+      <span
+        aria-hidden
+        className={
+          color === undefined
+            ? 'size-2 shrink-0'
+            : cn(swatchClassName, 'forced-colors:bg-[CanvasText]')
+        }
+        style={color === undefined ? undefined : ({ '--swatch': color } as CSSProperties)}
+      />
+      <span className={tooltipRowLabelClassName}>{label}</span>
+      <span dir='auto' className={tooltipRowValueClassName}>
+        {value}
+      </span>
     </div>
   )
 }
@@ -1267,7 +1331,12 @@ export {
   ChartPartsContext,
   chartParts,
   ChartTooltipContent,
+  ChartTooltipRow,
+  ChartTooltipSeries,
   ChartTooltipTotal,
+  tooltipRowClassName,
+  tooltipRowLabelClassName,
+  tooltipRowValueClassName,
   type ChartWords,
   checkSeries,
   writeDatum,

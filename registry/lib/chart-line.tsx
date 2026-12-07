@@ -391,8 +391,13 @@ interface LineSeriesProps extends Omit<ComponentProps<'div'>, 'children' | 'colo
   dataKey: string
   /** How the line runs between its points: a smooth curve that never overshoots them, straight, or in steps. */
   curve?: LineCurve
-  /** Marks every point with a dot, not only the one lit; `'last'` marks only the last value, as a sparkline's end dot does. */
-  dots?: boolean | 'last'
+  /**
+   * Marks every point with a dot, not only the one lit; `'last'` marks only
+   * the last value, as a sparkline's end dot does, and `'live'` rings that
+   * dot too while the value is still coming in. A chart with a `window` says
+   * it is live at the plot's end already, so its dot never rings.
+   */
+  dots?: boolean | 'last' | 'live'
   /** Draws the whole line dashed, such as a target or last year's line. */
   dashed?: boolean
   /** The key of the first category that is a forecast: the line is dashed from the one before it on. */
@@ -627,7 +632,8 @@ function LineSeries({
               dataKey={dataKey}
               points={to}
               dots={dotElements}
-              last={dots === 'last'}
+              last={dots === 'last' || dots === 'live'}
+              live={dots === 'live' && !live}
               slot={slot}
               dimmed={stepsBack}
             />
@@ -768,13 +774,14 @@ function EntranceWipe({ draws, children }: { draws: boolean; children: ReactNode
 
 /**
  * A dot on each of a series' points, moved with it on each frame, or with
- * `last` a solid one on its last value only.
+ * `last` a solid one on its last value only, which rings while `live`.
  */
 const LineDots = memo(function LineDots({
   dataKey,
   points,
   dots,
   last,
+  live,
   slot,
   dimmed,
 }: {
@@ -782,6 +789,8 @@ const LineDots = memo(function LineDots({
   points: readonly LinePoint[]
   dots: RefObject<Map<string, HTMLElement>>
   last: boolean
+  /** The last dot rings, and fades its ring where it is once off. */
+  live: boolean
   slot: number
   /** Every dot steps back, while another series is brought forward. */
   dimmed: boolean
@@ -811,6 +820,8 @@ const LineDots = memo(function LineDots({
             )}
             style={{ translate: `${percentOf(point.x)}cqw ${percentOf(point.y)}cqh` }}
           >
+            {/* Behind the dot, the same size, so its ring breathes out past the dot's edge. */}
+            {last && <LivePulse live={live} className='absolute -top-1 -left-1 size-2' />}
             <span
               className={cn(
                 'absolute -top-1 -left-1 size-2 rounded-full',

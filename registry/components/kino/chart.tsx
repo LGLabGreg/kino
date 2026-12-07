@@ -8,6 +8,8 @@ import {
   type ChartAxis,
   type ChartFrame,
   ChartTooltipContent,
+  ChartTooltipRow,
+  ChartTooltipSeries,
   ChartTooltipTotal,
   numberAxis,
   plotOffset,
@@ -1117,7 +1119,20 @@ const lineLabelAcross =
 
 // A label at the end of a line across the categories sits above the plot, in the
 // room `LabelRoom` keeps there, where it never covers the first category's bar.
+// `'end-above'` sets it above a line across the values too, at its end.
 const labelAbove = 'bottom-full mb-1'
+
+/** Where a line across the values sets its label: on the line at its start or end, or above it at its end. */
+function labelOnLine(position: ChartReferenceLabelPosition) {
+  return position === 'end-above'
+    ? cn('end-0', labelAbove)
+    : cn('top-0 -translate-y-1/2', position === 'end' ? 'end-0' : 'start-0')
+}
+
+/** Where a line down the plot sets its label: above the plot, or at its foot. Its end is above the plot already. */
+function labelOnDownLine(position: ChartReferenceLabelPosition, across: string) {
+  return cn(across, position === 'start' ? 'bottom-0' : labelAbove)
+}
 
 function LabelRoom() {
   return <div aria-hidden className='h-5 [grid-area:top-axis]' />
@@ -1162,8 +1177,15 @@ type ChartReferenceLineProps = Omit<ComponentProps<'div'>, 'children'> & {
    */
   axis?: ChartAxis
   label?: ReactNode | ((value: number) => ReactNode)
-  labelPosition?: 'start' | 'end'
+  /**
+   * Where the label sits: on the line at its `'start'` or `'end'`, or
+   * `'end-above'`, above the line at its end, never on it. A line down the
+   * plot sets an end label above the plot either way.
+   */
+  labelPosition?: ChartReferenceLabelPosition
 }
+
+type ChartReferenceLabelPosition = 'start' | 'end' | 'end-above'
 
 function ChartReferenceLine(props: ChartReferenceLineProps) {
   const {
@@ -1197,9 +1219,13 @@ function ChartReferenceLine(props: ChartReferenceLineProps) {
       : onX || orientation === 'horizontal'
         ? 'x'
         : 'y'
-  // The room stays while the chart loads or fails, so the plot keeps its size.
+  // The room stays while the chart loads or fails, so the plot keeps its size. A label above
+  // a line across the values keeps it too, so a line at the top of the range has room for it.
   const room =
-    label !== undefined && labelPosition === 'end' && along === 'x' ? <LabelRoom /> : null
+    label !== undefined &&
+    (labelPosition === 'end-above' || (labelPosition === 'end' && along === 'x')) ? (
+      <LabelRoom />
+    ) : null
   if (status !== 'ready') return room
   const named = typeof label === 'function' ? marked !== null && label(marked) : label
   // A line down a live plot scrolls with its rows, so its label centres on it rather than being
@@ -1254,11 +1280,8 @@ function ChartReferenceLine(props: ChartReferenceLineProps) {
                 <ReferenceLabel
                   className={
                     line === 'x'
-                      ? cn(labelAcross, labelPosition === 'end' ? labelAbove : 'bottom-0')
-                      : cn(
-                          'top-0 -translate-y-1/2',
-                          labelPosition === 'end' ? 'end-0' : 'start-0',
-                        )
+                      ? labelOnDownLine(labelPosition, labelAcross)
+                      : labelOnLine(labelPosition)
                   }
                 >
                   {named}
@@ -1309,11 +1332,8 @@ function ChartReferenceLine(props: ChartReferenceLineProps) {
               <ReferenceLabel
                 className={
                   line === 'y'
-                    ? cn(
-                        'top-0 -translate-y-1/2',
-                        labelPosition === 'end' ? 'end-0' : 'start-0',
-                      )
-                    : cn(labelAcross, labelPosition === 'end' ? labelAbove : 'bottom-0')
+                    ? labelOnLine(labelPosition)
+                    : labelOnDownLine(labelPosition, labelAcross)
                 }
               >
                 {named}
@@ -1610,6 +1630,8 @@ export {
   ChartTooltip,
   ChartTooltipContent,
   type ChartTooltipItem,
+  ChartTooltipRow,
+  ChartTooltipSeries,
   ChartXAxis,
   ChartYAxis,
 }

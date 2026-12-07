@@ -19,6 +19,9 @@ import {
   type EntrancePhase,
   figureProps,
   pickedName,
+  tooltipRowClassName,
+  tooltipRowLabelClassName,
+  tooltipRowValueClassName,
   useChartActive,
   useDeclared,
 } from '@/registry/lib/chart-base'
@@ -307,16 +310,16 @@ function FunnelTooltipContent({
             data-lit={emphasis === key ? '' : undefined}
             className='group/row grid gap-0.5'
           >
-            <div className='flex items-center gap-2'>
+            <div className={tooltipRowClassName}>
               <span
                 aria-hidden
                 className={cn(swatchClassName, forcedSeriesColor(series.indexOf(key)))}
                 style={swatchStyle(key, patternOf(key))}
               />
-              <span className={cn(tooltipQuietClassName, 'min-w-0 flex-1 truncate')}>
+              <span className={tooltipRowLabelClassName}>
                 {config[key]?.label ?? key}
               </span>
-              <span dir='auto' className='font-medium tabular-nums'>
+              <span dir='auto' className={tooltipRowValueClassName}>
                 {value}
               </span>
             </div>

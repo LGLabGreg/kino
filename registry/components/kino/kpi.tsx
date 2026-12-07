@@ -38,7 +38,7 @@ import {
   MeterTrack as MeterTrackPrimitive,
 } from '@ui-sdk/react/meter'
 import { usePart, usePrimitive } from '@ui-sdk/react/primitive'
-import { cva, type VariantProps } from 'class-variance-authority'
+import { cva } from 'class-variance-authority'
 import {
   type ComponentProps,
   createContext,
@@ -464,17 +464,48 @@ function KpiFigure({ className, ...props }: ComponentProps<'div'>) {
   )
 }
 
+/** How big a value is: `text-xl`, `text-2xl`, `text-3xl` or `text-5xl`. */
+type KpiValueSize = 'sm' | 'md' | 'default' | 'lg'
+
+/** The container widths a value's size steps at: 20rem, 24rem and 48rem. */
+type KpiValueStep = '@xs' | '@sm' | '@3xl'
+
+/**
+ * One size, or a size for each width of the nearest `@container` around the
+ * value: `{ base: 'sm', '@sm': 'default' }` is `text-xl` until the container
+ * is 24rem wide, then `text-3xl`.
+ */
+type KpiValueSizes =
+  | KpiValueSize
+  | ({ base: KpiValueSize } & Partial<Record<KpiValueStep, KpiValueSize>>)
+
+// Each size's class, at every width, written out whole so Tailwind sees every class. `md` is a
+// tile's value in a row of five, such as Metric tiles'.
+const KPI_VALUE_SIZES: Record<'base' | KpiValueStep, Record<KpiValueSize, string>> = {
+  base: { sm: 'text-xl', md: 'text-2xl', default: 'text-3xl', lg: 'text-5xl' },
+  '@xs': {
+    sm: '@xs:text-xl',
+    md: '@xs:text-2xl',
+    default: '@xs:text-3xl',
+    lg: '@xs:text-5xl',
+  },
+  '@sm': {
+    sm: '@sm:text-xl',
+    md: '@sm:text-2xl',
+    default: '@sm:text-3xl',
+    lg: '@sm:text-5xl',
+  },
+  '@3xl': {
+    sm: '@3xl:text-xl',
+    md: '@3xl:text-2xl',
+    default: '@3xl:text-3xl',
+    lg: '@3xl:text-5xl',
+  },
+}
+
 // The colour comes from around it; the size stays the same across a row of KPIs.
 const kpiValueVariants = cva('leading-none font-medium tracking-tight tabular-nums', {
-  variants: {
-    size: {
-      sm: 'text-xl',
-      // A tile's value in a row of five, such as Metric tiles'.
-      md: 'text-2xl',
-      default: 'text-3xl',
-      lg: 'text-5xl',
-    },
-  },
+  variants: { size: KPI_VALUE_SIZES.base },
   defaultVariants: { size: 'default' },
 })
 
@@ -483,13 +514,14 @@ function KpiValue({
   className,
   size,
   ...props
-}: Omit<ComponentProps<'span'>, 'children'> & VariantProps<typeof kpiValueVariants>) {
+}: Omit<ComponentProps<'span'>, 'children'> & { size?: KpiValueSizes }) {
   const { value, locale, format, loading, messages } = useKpi()
+  const sized = kpiValueClassName(size)
   return (
     <SkeletonContent
       loading={loading}
-      placeholder={<SkeletonText className={cn(kpiValueVariants({ size }), 'w-32')} />}
-      className={cn(kpiValueVariants({ size }), className)}
+      placeholder={<SkeletonText className={cn(sized, 'w-32')} />}
+      className={cn(sized, className)}
     >
       {value === null ? (
         <span data-slot='kpi-value' className='text-muted-foreground' {...props}>
@@ -1387,6 +1419,16 @@ function KpiHistory({
   )
 }
 
+/** A value's classes for one size, or for a size at each container width it steps at, in the steps' order. */
+function kpiValueClassName(size: KpiValueSizes = 'default') {
+  if (typeof size === 'string') return kpiValueVariants({ size })
+  const steps = (['@xs', '@sm', '@3xl'] as const).flatMap((step) => {
+    const at = size[step]
+    return at ? [KPI_VALUE_SIZES[step][at]] : []
+  })
+  return cn(kpiValueVariants({ size: size.base }), steps)
+}
+
 export {
   bandsOf,
   changeFormat,
@@ -1415,6 +1457,10 @@ export {
   type KpiTone,
   KpiTrend,
   KpiValue,
+  kpiValueClassName,
+  type KpiValueSize,
+  type KpiValueSizes,
+  type KpiValueStep,
   partEnds,
   pointsFormat,
   sharesOf,
