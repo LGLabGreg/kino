@@ -690,9 +690,13 @@ function KpiFooter({ className, ...props }: ComponentProps<'p'>) {
   )
 }
 
-/** A live number's sign that it is live: a dot that breathes beside "Live". */
+/**
+ * A live number's sign that it is live: a dot that breathes beside "Live".
+ * Outside a KPI, such as in the header of a card of several, it says the
+ * KPI's own word.
+ */
 function KpiLive({ className, children, ...props }: ComponentProps<'span'>) {
-  const { messages } = useKpi()
+  const messages = use(KpiContext)?.messages ?? kpiMessages
   return (
     <span
       data-slot='kpi-live'

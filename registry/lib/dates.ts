@@ -685,6 +685,22 @@ export function timeValue(
   return granularity === 'second' ? `${time}:${pad(seconds, 2)}` : time
 }
 
+/** Minutes in a day: minute 1440 is the next midnight, where a day ends. */
+export const DAY_MINUTES = 1440
+
+/** An `HH:mm` or `HH:mm:ss` time's minutes since midnight, its seconds dropped, or null when it isn't a time. */
+export function minuteOfDay(value: string | null | undefined): number | null {
+  const time = timeParts(value)
+  return time ? time.hours * 60 + time.minutes : null
+}
+
+/** The `HH:mm` a minute of the day reads, from 0 to 1439, or null outside the day. */
+export function timeOfMinute(minute: number): string | null {
+  return Number.isInteger(minute)
+    ? timeValue(Math.floor(minute / 60), minute % 60, 0)
+    : null
+}
+
 /** A time in seconds since midnight, or null when it isn't one. */
 function secondsOf(value: string): number | null {
   const time = timeParts(value)
