@@ -744,7 +744,7 @@ function CalendarMonths({ className }: { className?: string }) {
       data-mode={look.mode}
       data-disabled={look.disabled ? '' : undefined}
       data-week-numbers={look.showWeekNumbers ? '' : undefined}
-      className={cn('group/calendar relative w-full', motion, className)}
+      className={cn('group/calendar relative', motion, className)}
     >
       <CalendarHeading className='sr-only' />
       <CalendarPrevious className={calendarPreviousPlace} />
