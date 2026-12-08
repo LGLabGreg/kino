@@ -1586,7 +1586,6 @@ function ChartFocus({
     // A part's effect may have set a new focus since, as the keys do once a zoom renders: that one stays.
     if (!gone || yours !== undefined || grouped || ownSet.current !== own) return
     ownSet.current = null
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- new data took the key away, and the change is told as it lands, so it is let go here, not in render
     setOwn(null)
     onFocusChange(null)
     // eslint-disable-next-line react-hooks/exhaustive-deps

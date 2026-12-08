@@ -654,7 +654,7 @@ function useCellLabels(on: boolean): CellLabels {
       }
     },
     // `valueText` is made from `locale` and `format` on every render of the root.
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [on, cells, shape, value, textWidth, locale, format],
   )
 }

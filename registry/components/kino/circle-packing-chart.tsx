@@ -483,7 +483,6 @@ function CirclePackingChart(props: CirclePackingChartProps) {
   useLayoutEffect(() => {
     if (!held.pending) return
     const drawn = drawnFrom(zoomRef.current)
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- the layer's drawn place is known only once the zoom has committed
     setHeld((now) => ({ ...now, pending: false, was: drawn ?? now.was }))
   }, [held.pending])
   // The labels that just arrived began their moves a commit after the layer: start them with it.
