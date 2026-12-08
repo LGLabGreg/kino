@@ -1016,7 +1016,7 @@ export function dayHeading(date: string, now: string, locale?: string): string {
 }
 
 /** A day as its day and month, with its year once it isn't `now`'s (24 Nov, 3 Mar 2025). */
-function dayAndMonth(date: string, now: string, locale?: string): string {
+export function dayAndMonth(date: string, now: string, locale?: string): string {
   return formatDate(date, locale, {
     day: 'numeric',
     month: 'short',

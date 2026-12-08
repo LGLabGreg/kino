@@ -383,5 +383,18 @@ function viewOf(status: ConfirmStatus) {
   return status === 'working' ? 'asking' : status
 }
 
-export { ConfirmButton, confirmStatus, viewOf }
+/** Marks what holds an `over` ConfirmButton and the things its question grows over. */
+const confirmAskingGroupClassName = 'group/confirm-asking'
+
+/** Hides what an `over` ConfirmButton grows over while it asks, inside `confirmAskingGroupClassName`. */
+const hiddenWhileAskingClassName =
+  'group-has-[[data-slot=confirm-button]:not([data-status=rest])]/confirm-asking:invisible'
+
+export {
+  ConfirmButton,
+  confirmAskingGroupClassName,
+  confirmStatus,
+  hiddenWhileAskingClassName,
+  viewOf,
+}
 export type { ConfirmEvent, ConfirmStatus }
