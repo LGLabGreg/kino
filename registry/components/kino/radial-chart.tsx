@@ -546,7 +546,7 @@ function RadialChart(props: RadialChartProps) {
         const ring = current[stop.index]
         const name = pickedName(
           stopText(stop.value),
-          chart.picked === stop.key,
+          chart.pick.picked === stop.key,
           state.messages,
         )
         return `${name}: ${ring ? `${amountText(ring)}, ${percent.format(ring.share)}` : ''}`

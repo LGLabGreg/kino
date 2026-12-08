@@ -15,6 +15,7 @@ import {
   cartesianTable,
   cartesianWords,
   type ChartPartDeclaration,
+  everyStop,
   useCartesian,
   useCartesianChart,
 } from '@/registry/lib/chart-cartesian'
@@ -335,6 +336,7 @@ function BumpChart(props: BumpChartProps) {
     },
     {
       kinds: [lineMarks],
+      picks: everyStop,
       orientation: 'vertical',
       stack: 'none',
       entrance: entrance !== 'none',

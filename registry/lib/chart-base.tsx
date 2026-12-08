@@ -20,6 +20,7 @@ import {
   type ChartMessages,
   type ChartMoves,
   type ChartRootState,
+  type ChartRootValue,
   forcedSeriesColor,
   percent,
   SeriesKey,
@@ -692,7 +693,22 @@ function useLeavingItems<Item extends object>(
 
 /* Picking. */
 
-/** What picking is for a chart: whether a press picks, what is picked by key, and the toggle. */
+/** A chart's picking, by key: what is picked, which keys a press picks, and the toggle. */
+interface ChartPick {
+  /** The key picked, or null. */
+  picked: string | null
+  /** Whether a press on `key` picks it. */
+  picks: (key: string) => boolean
+  /** Picks `key`, or lets it go if it was picked; nothing for a key that can't be picked. */
+  toggle: (key: string) => void
+}
+
+/**
+ * What picking is for a chart. It picks once `selected`, `defaultSelected` or
+ * `onSelectedChange` is given. `keys` are the keys that can be picked: one
+ * outside them, such as a bridge's total, is never picked, and a press on it
+ * does nothing.
+ */
 function useChartPick(
   props: {
     selected?: string | null
@@ -700,20 +716,50 @@ function useChartPick(
     onSelectedChange?: (key: string | null) => void
   },
   keys: readonly string[],
-) {
+): ChartPick {
   const { selected, defaultSelected = null, onSelectedChange } = props
   const selectable =
     selected !== undefined ||
     props.defaultSelected !== undefined ||
     onSelectedChange !== undefined
   const [own, setOwn] = useControllable(selected, defaultSelected, onSelectedChange)
-  // A key the data no longer has is picked by nothing.
+  const picks = (key: string) => selectable && keys.includes(key)
+  // A key the data no longer has, or one that can't be picked, is picked by nothing.
   const picked = own !== null && keys.includes(own) ? own : null
   return {
-    selectable,
     picked,
-    /** Picks `key`, or lets it go if it was picked. */
-    toggle: (key: string) => setOwn(picked === key ? null : key),
+    picks,
+    toggle: (key) => {
+      if (picks(key)) setOwn(picked === key ? null : key)
+    },
+  }
+}
+
+/**
+ * The root's picking, from a chart's: which targets a press picks, what is
+ * picked, and the toggle. `kind` is what the chart picks, its stops (`x`,
+ * which a datum's press picks too) or its nodes, and `holds` its reader's.
+ */
+function rootPick(
+  pick: ChartPick,
+  kind: 'x' | 'node',
+  holds: (target: ChartTarget) => boolean,
+): Pick<ChartRootValue, 'selectable' | 'picked' | 'togglePicked'> {
+  const selectable = (target: ChartTarget) =>
+    (target.kind === 'node') === (kind === 'node') &&
+    holds(target) &&
+    pick.picks(targetKey(target))
+  return {
+    selectable,
+    picked:
+      pick.picked === null
+        ? null
+        : kind === 'node'
+          ? { kind: 'node', id: pick.picked }
+          : { kind: 'x', key: pick.picked },
+    togglePicked: (target) => {
+      if (selectable(target)) pick.toggle(targetKey(target))
+    },
   }
 }
 
@@ -1328,6 +1374,7 @@ export {
   type ChartLifeOptions,
   type ChartLoad,
   type ChartParts,
+  type ChartPick,
   ChartPartsContext,
   chartParts,
   ChartTooltipContent,
@@ -1352,6 +1399,7 @@ export {
   plotFraction,
   plotOffset,
   plotPlace,
+  rootPick,
   rowsShown,
   seriesWords,
   type SeriesWordsInput,

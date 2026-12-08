@@ -3,11 +3,12 @@
 import { areaMarks } from '@/registry/lib/chart-area-marks'
 import { figureProps, seriesWords, useDeclared } from '@/registry/lib/chart-base'
 import {
-  type CartesianChartProps,
   cartesianChartKeys,
+  type CartesianChartProps,
   cartesianSignature,
   cartesianWords,
   type ChartPartDeclaration,
+  everyStop,
   type LiveChartProps,
   useCartesianChart,
 } from '@/registry/lib/chart-cartesian'
@@ -77,6 +78,7 @@ function AreaChart(props: AreaChartProps) {
   } = props
   const made = useCartesianChart(props, {
     kinds: [areaMarks, lineMarks],
+    picks: everyStop,
     orientation: 'vertical',
     stack,
     entrance: entrance !== 'none',

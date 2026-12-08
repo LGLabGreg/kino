@@ -8,14 +8,16 @@ import {
   type ChartForecast,
   type ChartFrame,
   type ChartParts,
-  ChartPartsContext,
   chartParts,
+  ChartPartsContext,
+  type ChartPick,
   type ChartWords,
   checkSeries,
   type EntrancePhase,
   IndexActive,
   isForecast,
   localeTag,
+  rootPick,
   rowsShown,
   SeriesWordsContext,
   type SeriesWordsInput,
@@ -283,6 +285,13 @@ interface CartesianChartOptions {
   axes?: Readonly<Record<string, NamedValueAxis>>
   /** Gaps between the bands of categories, when its bars stand in them. */
   gaps?: BandGaps
+  /** Whether a press on `stop` picks it, on a chart that picks: `everyStop`, or none of a bridge's totals. */
+  picks: (stop: CartesianStop) => boolean
+}
+
+/** Every stop can be picked, on a chart that picks. */
+function everyStop() {
+  return true
 }
 
 /* What the cartesian parts read. */
@@ -362,8 +371,8 @@ interface CartesianChart {
   model: CartesianModel
   /** What the axes, the grid and reference parts read. */
   axes: ChartAxesValue
-  /** Whether a press picks a stop, and the toggle, by key. */
-  pick: { selectable: boolean; toggle: (key: string) => void }
+  /** Its picking, by stop key. */
+  pick: ChartPick
   /** The stop under the pointer or the focus, for a chart you control. */
   active: ActiveIndexProps
 }
@@ -673,7 +682,7 @@ function useCartesianChart(
   )
   const pick = useChartPick(
     props,
-    current.map((stop) => stop.key),
+    current.filter(options.picks).map((stop) => stop.key),
   )
   const { messages, valueText } = state
   // A series reads in its value axis's own format, where it has one.
@@ -767,7 +776,7 @@ function useCartesianChart(
     phase,
     model,
     axes: cartesianAxes(chart, model, nameText),
-    pick: { selectable: pick.selectable, toggle: pick.toggle },
+    pick,
     active: { activeIndex, defaultActiveIndex, onActiveIndexChange },
   }
 }
@@ -955,16 +964,11 @@ function CartesianChartFrame({
     hidden: chart.hidden,
   })
   const reader = live ? liveReader(own, live, chart.direction) : own
-  const keys = chart.current.map((stop) => stop.key)
   const root: ChartRootValue = {
     ...chart,
     reader,
     markerOf,
-    selectable: pick.selectable,
-    picked: chart.selected === null ? null : { kind: 'x', key: chart.selected },
-    togglePicked: (target) => {
-      if (target.kind !== 'node' && keys.includes(target.key)) pick.toggle(target.key)
-    },
+    ...rootPick(pick, 'x', reader.holds),
   }
   const { focusProps, toldRef } = useIndexFocus(reader.items, active)
   return (
@@ -1024,6 +1028,7 @@ export {
   type ChartPartDeclaration,
   type ChartRoomState,
   datasetsOf,
+  everyStop,
   type LiveChartProps,
   type NamedValueAxis,
   stopUnits,

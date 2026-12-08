@@ -3,13 +3,15 @@
 import {
   type ActiveIndexProps,
   type CategoryChartProps,
-  writeDatum,
+  type ChartPick,
   IndexActive,
+  rootPick,
   useChartLife,
   useChartLoad,
   useChartPick,
   useIndexFocus,
   useLeavingItems,
+  writeDatum,
 } from '@/registry/lib/chart-base'
 import type { ListStop } from '@/registry/lib/chart-list-reader'
 import type { ChartDatum } from '@/registry/lib/chart-math'
@@ -20,7 +22,7 @@ import {
   type ChartRootValue,
   useChartRoot,
 } from '@/registry/lib/chart-root'
-import { type ChartStatus, indexOfKey } from '@/registry/lib/chart-state'
+import type { ChartStatus } from '@/registry/lib/chart-state'
 import type { ComponentProps, ReactNode, Ref } from 'react'
 
 /*
@@ -54,11 +56,8 @@ interface ListChart {
   entering: boolean
   /** The entrance has played, or wasn't asked for. */
   entered: boolean
-  /** The key of the stop picked, or null. */
-  picked: string | null
-  selectable: boolean
-  /** Picks the stop keyed `key`, or lets it go if it was picked. */
-  togglePicked: (key: string) => void
+  /** Its picking, by stop key. */
+  pick: ChartPick
   activeProps: ActiveIndexProps
   /** How a stop is named: the chart's `categoryFormat`, or `String`. */
   stopText: (value: unknown) => string
@@ -69,7 +68,7 @@ interface ListChart {
 /** What the frame of a chart whose stops are held by key reads of it: a list chart's, or the Waffle's, whose remaining room is a stop with no row. */
 type ListChartRoot = Pick<
   ListChart,
-  'state' | 'status' | 'drawn' | 'selectable' | 'picked' | 'togglePicked' | 'activeProps'
+  'state' | 'status' | 'drawn' | 'pick' | 'activeProps'
 >
 
 /** The rows of a chart that loads or failed: one array, so what compares rows sees no change. */
@@ -121,11 +120,7 @@ function useListChart(
     placeholder: load.placeholder,
     entering: phase === 'entering',
     entered,
-    picked: pick.picked,
-    selectable: pick.selectable,
-    togglePicked: (key) => {
-      if (indexOfKey(keys, key) !== null) pick.toggle(key)
-    },
+    pick,
     activeProps: {
       activeIndex: props.activeIndex,
       defaultActiveIndex: props.defaultActiveIndex ?? null,
@@ -174,11 +169,7 @@ function ListChartFrame({
     status: chart.status,
     reader,
     markerOf: () => null,
-    selectable: chart.selectable,
-    picked: chart.picked === null ? null : { kind: 'x', key: chart.picked },
-    togglePicked: (target) => {
-      if (target.kind !== 'node') chart.togglePicked(target.key)
-    },
+    ...rootPick(chart.pick, 'x', reader.holds),
   }
   const { focusProps, toldRef } = useIndexFocus(reader.items, chart.activeProps)
   return (

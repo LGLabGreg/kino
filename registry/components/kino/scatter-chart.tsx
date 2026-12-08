@@ -12,13 +12,14 @@ import {
 } from '@/registry/lib/chart-base'
 import {
   CartesianChartFrame,
-  type CartesianChartValue,
   cartesianChartKeys,
+  type CartesianChartValue,
   cartesianSignature,
   type CartesianStop,
   cartesianTable,
   cartesianWords,
   type ChartPartDeclaration,
+  everyStop,
   useCartesian,
   useCartesianChart,
 } from '@/registry/lib/chart-cartesian'
@@ -246,6 +247,7 @@ function ScatterChart(props: ScatterChartProps) {
     },
     {
       kinds: [pointMarks],
+      picks: everyStop,
       orientation: 'vertical',
       stack: 'none',
       entrance: false,

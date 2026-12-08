@@ -33,6 +33,7 @@ import {
   cartesianTable,
   type ChartPartDeclaration,
   type ChartRoomState,
+  everyStop,
   useCartesian,
   useCartesianChart,
 } from '@/registry/lib/chart-cartesian'
@@ -165,6 +166,7 @@ function FunnelChart(props: FunnelChartProps) {
     { ...props, ordered: false },
     {
       kinds: [funnelMarks(drop)],
+      picks: everyStop,
       orientation,
       stack: 'none',
       entrance: entrance !== 'none',

@@ -7,7 +7,9 @@ import {
   ChartAxesContext,
   type ChartAxesValue,
   type ChartAxisName,
+  type ChartPick,
   IndexActive,
+  rootPick,
   stickTo,
   useChartActive,
   useChartLife,
@@ -181,11 +183,8 @@ interface CellsChart {
   status: ChartStatus
   /** The placeholder shows while the data loads. */
   placeholder: boolean
-  /** The key of the cell picked, or null. */
-  picked: string | null
-  selectable: boolean
-  /** Picks the cell keyed `key`, or lets it go if it was picked. */
-  togglePicked: (key: string) => void
+  /** Its picking, by cell key. */
+  pick: ChartPick
   activeProps: ActiveIndexProps
   /** Anything under a series' key as the chart writes it: a number, a `[from, to]` range, or no value. */
   datumText: (value: unknown) => string
@@ -223,11 +222,7 @@ function useCellsChart(
     drawn,
     status,
     placeholder: load.placeholder,
-    picked: pick.picked,
-    selectable: pick.selectable,
-    togglePicked: (key) => {
-      if (indexOfKey(keys, key) !== null) pick.toggle(key)
-    },
+    pick,
     activeProps: {
       activeIndex: props.activeIndex,
       defaultActiveIndex: props.defaultActiveIndex ?? null,
@@ -384,11 +379,7 @@ function CellsChartFrame({
     status,
     reader,
     markerOf: () => null,
-    selectable: chart.selectable,
-    picked: chart.picked === null ? null : { kind: 'x', key: chart.picked },
-    togglePicked: (target) => {
-      if (target.kind !== 'node') chart.togglePicked(target.key)
-    },
+    ...rootPick(chart.pick, 'x', reader.holds),
   }
   const { focusProps, toldRef } = useIndexFocus(reader.items, chart.activeProps)
   // It scrolls only while it shows its cells, so a note in their place stays in view. It takes

@@ -2,11 +2,12 @@
 
 import { figureProps, seriesWords, useDeclared } from '@/registry/lib/chart-base'
 import {
-  type CartesianChartProps,
   cartesianChartKeys,
+  type CartesianChartProps,
   cartesianSignature,
   cartesianWords,
   type ChartPartDeclaration,
+  everyStop,
   type LiveChartProps,
   useCartesianChart,
 } from '@/registry/lib/chart-cartesian'
@@ -71,6 +72,7 @@ function LineChart(props: LineChartProps) {
   } = props
   const made = useCartesianChart(props, {
     kinds: [lineMarks],
+    picks: everyStop,
     orientation: 'vertical',
     stack: 'none',
     entrance: entrance !== 'none',

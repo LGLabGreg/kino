@@ -6,6 +6,7 @@ import {
   figureProps,
   IndexActive,
   pickedName,
+  rootPick,
   ShareTooltipContent,
   useChartActive,
   useChartLife,
@@ -380,11 +381,7 @@ function SunburstChart(props: SunburstChartProps) {
     status,
     reader,
     markerOf: () => null,
-    selectable: pick.selectable,
-    picked: pick.picked === null ? null : { kind: 'node', id: pick.picked },
-    togglePicked: (target) => {
-      if (target.kind === 'node' && reader.holds(target)) pick.toggle(target.id)
-    },
+    ...rootPick(pick, 'node', reader.holds),
   }
   const { focusProps, toldRef } = useIndexFocus(reader.items, props)
 

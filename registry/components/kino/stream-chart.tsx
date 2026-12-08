@@ -17,12 +17,13 @@ import {
 } from '@/registry/lib/chart-base'
 import {
   CartesianChartFrame,
-  type CartesianChartProps,
   cartesianChartKeys,
+  type CartesianChartProps,
   cartesianSignature,
   type CartesianStop,
   cartesianWords,
   type ChartPartDeclaration,
+  everyStop,
   useCartesian,
   useCartesianChart,
 } from '@/registry/lib/chart-cartesian'
@@ -221,6 +222,7 @@ function StreamChart(props: StreamChartProps) {
   const stacked = order ?? keys
   const made = useCartesianChart(props, {
     kinds: [streamMarks(offset, stacked)],
+    picks: everyStop,
     orientation: 'vertical',
     stack: 'stacked',
     entrance: entrance !== 'none',

@@ -327,7 +327,7 @@ function DonutChart(props: DonutChartProps) {
     },
     words: {
       describe: (stop) =>
-        `${pickedName(nameOf(stop), chart.picked === stop.key, state.messages)}: ${rings
+        `${pickedName(nameOf(stop), chart.pick.picked === stop.key, state.messages)}: ${rings
           .map(
             (ring) =>
               `${ring.label} ${valueText(ring, stop)}, ${percent.format(shareOf(ring, stop.index))}`,

@@ -51,15 +51,16 @@ import {
 } from '@/registry/lib/chart-base'
 import {
   CartesianChartFrame,
+  cartesianChartKeys,
   type CartesianChartProps,
   type CartesianChartValue,
-  cartesianChartKeys,
   cartesianSignature,
   type CartesianStop,
   cartesianTable,
   cartesianWords,
   type ChartPartDeclaration,
   type ChartRoomState,
+  everyStop,
   useCartesian,
   useCartesianChart,
 } from '@/registry/lib/chart-cartesian'
@@ -137,7 +138,8 @@ interface BarChartProps extends CartesianChartProps {
   /**
    * The categories of a bridge that stand on the axis as totals: at their
    * value, which the run carries on from, such as an opening balance, or with
-   * none, at the running total, worked out.
+   * none, at the running total, worked out. A total is a sum of the steps,
+   * so a chart that picks never picks one.
    */
   totals?: readonly string[]
   /** Upright bars over the categories, or bars lying along them. */
@@ -248,6 +250,8 @@ function BarChart(props: BarChartProps) {
     { ...props, ordered: props.ordered ?? ribbons },
     {
       kinds: [kind],
+      // A bridge's totals are sums of its steps, with nothing of their own to pick.
+      picks: isTotal ? (stop) => !isBridgeTotal(totals ?? [], stop) : everyStop,
       orientation,
       stack,
       entrance: entrance !== 'none',
@@ -809,12 +813,17 @@ function useBridge(
   if (!isTotal) return null
   return {
     key,
-    isTotal: (stop) => totals.includes(String(stop.value)),
+    isTotal: (stop) => isBridgeTotal(totals, stop),
     changes: values.map((value, at) => (isTotal[at] ? null : value)),
     runs: runningTotals(steps),
     // With no steps left, as while it loads, every step folds onto the axis, as bars do.
     left: (key) => (chart.current.length > 0 ? (kept(key) ?? null) : null),
   }
+}
+
+/** Whether `stop` is one of a bridge's `totals`, named by its category. */
+function isBridgeTotal(totals: readonly string[], stop: { value: unknown }) {
+  return totals.includes(String(stop.value))
 }
 
 /** The keys of the stops just taken out, while they leave. */

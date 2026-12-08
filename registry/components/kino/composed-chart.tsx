@@ -13,11 +13,12 @@ import {
   useDeclared,
 } from '@/registry/lib/chart-base'
 import {
-  type CartesianChartProps,
   cartesianChartKeys,
+  type CartesianChartProps,
   cartesianSignature,
   cartesianWords,
   type ChartPartDeclaration,
+  everyStop,
   type LiveChartProps,
   type NamedValueAxis,
   useCartesian,
@@ -142,6 +143,7 @@ function ComposedChart(props: ComposedChartProps) {
   const gaps: BandGaps = categoryGap === undefined ? {} : { gap: categoryGap }
   const cartesian = useCartesianChart(props, {
     kinds: [barMarks, lineMarks, areaMarks, pointMarks],
+    picks: everyStop,
     orientation: 'vertical',
     stack,
     entrance: entrance !== 'none',

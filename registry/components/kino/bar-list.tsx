@@ -6,6 +6,7 @@ import {
   type CategoryChartProps,
   figureProps,
   IndexActive,
+  rootPick,
   useChartActive,
   useChartLife,
   useChartLoad,
@@ -265,11 +266,7 @@ function BarList(props: BarListProps) {
     status,
     reader,
     markerOf: noMarker,
-    selectable: pick.selectable,
-    picked: pick.picked === null ? null : { kind: 'x', key: pick.picked },
-    togglePicked: (target) => {
-      if (reader.holds(target) && target.kind === 'x') pick.toggle(target.key)
-    },
+    ...rootPick(pick, 'x', reader.holds),
   }
   const active = { activeIndex, defaultActiveIndex, onActiveIndexChange }
   const { focusProps, toldRef } = useIndexFocus(reader.items, active)
@@ -524,7 +521,7 @@ function BarListRows({
               entering={entering}
               dim={spotlit !== null && spotlit !== row.item.index}
               picked={picked?.kind === 'x' && picked.key === row.item.key}
-              selectable={selectable}
+              selectable={selectable({ kind: 'x', key: row.item.key })}
               setActive={setActive}
               togglePicked={togglePicked}
               format={format}

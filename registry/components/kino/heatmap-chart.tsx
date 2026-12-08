@@ -322,7 +322,7 @@ function HeatmapChart(props: HeatmapChartProps) {
     anchor: (stop) => cellAnchor(stop, shape, columns, rows, state.direction),
     words: {
       describe: (stop) =>
-        `${pickedName(stop.value, chart.picked === stop.key, state.messages)}: ${valueName} ${valueText(stop)}`,
+        `${pickedName(stop.value, chart.pick.picked === stop.key, state.messages)}: ${valueName} ${valueText(stop)}`,
       tooltip: (stop) => <CellGridTooltipContent stop={stop} name={valueName} />,
       table: {
         header: state.messages.category,

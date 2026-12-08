@@ -1505,8 +1505,8 @@ interface ChartRootValue extends ChartRootState {
   reader: ChartReader
   /** The shape a series' marks take, such as a scatter's points, which its legend swatch takes; null for a plain swatch. */
   markerOf: (key: string) => string | null
-  /** Whether a press, Enter or Space picks what it is on. */
-  selectable: boolean
+  /** Whether a press, Enter or Space on `target` picks it. */
+  selectable: (target: ChartTarget) => boolean
   picked: ChartTarget | null
   /** Picks `target`, or lets it go if it was picked. */
   togglePicked: (target: ChartTarget) => void
@@ -1711,7 +1711,7 @@ function ChartBrowse({
       open: (key) => {
         const { target, name } = rowOf(key)
         if (openAt(target)) return
-        if (!selectable) throw new Error(`"${name}" doesn't open.`)
+        if (!selectable(target)) throw new Error(`"${name}" doesn't open.`)
         togglePicked(target)
       },
       // As Escape: the tooltip closes first, and only then does what was opened close.
@@ -1824,8 +1824,8 @@ function ChartBrowse({
           zoom()
           return
         }
-        if (!selectable) return
-        if (held(target)) togglePicked(target as ChartTarget)
+        const pressed = held(target)
+        if (pressed && selectable(pressed)) togglePicked(pressed)
       }}
       onFocus={(event) => {
         if (ready && event.currentTarget.matches(':focus-visible')) setFocus(resting)
@@ -1856,7 +1856,7 @@ function ChartBrowse({
           reach(next)
           return
         }
-        if (selectable && (event.key === 'Enter' || event.key === ' ')) {
+        if ((event.key === 'Enter' || event.key === ' ') && selectable(reached)) {
           event.preventDefault()
           togglePicked(reached)
           setFocus(reached)

@@ -33,7 +33,6 @@ import {
   useChartRoot,
   useChartRootValue,
 } from '@/registry/lib/chart-root'
-import { indexOfKey } from '@/registry/lib/chart-state'
 import { numberFormatter } from '@/registry/lib/number-format'
 import { createContext, type CSSProperties, memo, use, useState } from 'react'
 
@@ -315,11 +314,7 @@ function WaffleChart(props: WaffleChartProps) {
           state,
           status,
           drawn,
-          selectable: pick.selectable,
-          picked: pick.picked,
-          togglePicked: (key) => {
-            if (indexOfKey(keys, key) !== null) pick.toggle(key)
-          },
+          pick,
           activeProps: {
             activeIndex: props.activeIndex,
             defaultActiveIndex: props.defaultActiveIndex ?? null,
