@@ -773,6 +773,27 @@ export function formatTime(
 }
 
 /**
+ * A time of day as a list of hours writes it, such as a calendar's time
+ * column or a chart's categories: on a 12-hour
+ * clock an hour by its name alone, 11 AM, and any other time whole, 2:36 PM;
+ * on a 24-hour clock always whole, 11:00.
+ */
+export function formatClock(
+  value: string,
+  locale: string | undefined,
+  hourCycle: HourCycle = localeHourCycle(locale),
+): string {
+  const time = timeParts(value)
+  if (hourCycle === 24 || !time || time.minutes !== 0 || time.seconds !== 0) {
+    return formatTime(value, locale, hourCycle)
+  }
+  return formatDate(`2000-01-01T${value}`, locale, {
+    hour: 'numeric',
+    hourCycle: 'h12',
+  })
+}
+
+/**
  * A date and time's two halves: `2026-11-14T09:30` is the day and the time.
  * Either half can be missing while it is entered (`2026-11-14T` has no time
  * yet, `T09:30` no day); a plain date has no time. A half that isn't a day
