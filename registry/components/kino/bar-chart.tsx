@@ -781,8 +781,7 @@ const BRIDGE_TONES = {
 
 /** The colour of a bridge's step: a total's, or a change's as it rises or falls. */
 function bridgeTone(bridge: BridgeValue, stop: ChartItem, value: number | null) {
-  if (bridge.isTotal(stop)) return BRIDGE_TONES.total
-  return value !== null && value < 0 ? BRIDGE_TONES.fall : BRIDGE_TONES.rise
+  return bridgeStepTone(bridge.isTotal(stop) ? 'total' : (value ?? 0))
 }
 
 /**
@@ -918,6 +917,43 @@ function bridgeWords(chart: CartesianChartValue, bridge: BridgeValue): ChartWord
   }
 }
 
+/**
+ * A bridge step's colour as a key, as its tooltip draws it, so words beside
+ * the chart, such as a list of what is in a step, key to its bar.
+ */
+function BridgeKey({
+  change,
+  className,
+  ...props
+}: Omit<ComponentProps<'span'>, 'children'> & {
+  /** The step's change, whose sign picks its colour, or `'total'` for one of the totals. */
+  change: number | 'total'
+}) {
+  return <SwatchKey tone={bridgeStepTone(change)} className={className} {...props} />
+}
+
+/** A swatch in `tone`, as the bridge's keys draw it. */
+function SwatchKey({
+  tone,
+  className,
+  ...props
+}: Omit<ComponentProps<'span'>, 'children'> & { tone: string }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(swatchClassName, forcedSeriesColor(0), className)}
+      style={{ '--swatch': tone } as CSSProperties}
+      {...props}
+    />
+  )
+}
+
+/** The colour of a bridge's step that changes the total by `change`, or of a total. */
+function bridgeStepTone(change: number | 'total') {
+  if (change === 'total') return BRIDGE_TONES.total
+  return change < 0 ? BRIDGE_TONES.fall : BRIDGE_TONES.rise
+}
+
 /** A bridge step's tooltip: its name keyed by its colour, then its change and the running total after it, or a total's value. */
 function BridgeTooltipContent({
   chart,
@@ -935,11 +971,7 @@ function BridgeTooltipContent({
     // The tooltip sits outside the chart, so it carries the chart's id, as every chart's does.
     <div data-chart={chart.id} className='grid min-w-36 gap-1'>
       <div className='flex items-center gap-2'>
-        <span
-          aria-hidden
-          className={cn(swatchClassName, forcedSeriesColor(0))}
-          style={{ '--swatch': tone } as CSSProperties}
-        />
+        <SwatchKey tone={tone} />
         <span className='font-medium'>{name}</span>
       </div>
       {rows.map(([term, value]) => (
@@ -1462,6 +1494,7 @@ export {
   type BarLabelPosition,
   type BarProps,
   BarTotals,
+  BridgeKey,
   bridgeTotals,
   ribbonsAllowed,
 }

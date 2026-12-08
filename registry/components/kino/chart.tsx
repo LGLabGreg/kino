@@ -728,6 +728,8 @@ function TimeAxis({
             className={cn(
               highlightClassName,
               'bg-foreground text-background z-10 forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:forced-color-adjust-none',
+              // A pick in place before the chart has mounted, such as on an axis that changes side as the page loads, is there at once.
+              'not-group-data-mounted/chart:transition-none!',
             )}
             // On a live plot, over the stretch of its layer the axis shows now, as its name is, so
             // the name is never cut at the layer's own end.
@@ -959,6 +961,8 @@ function CategoryAxis({
           className={cn(
             highlightClassName,
             'bg-foreground text-background z-10 forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:forced-color-adjust-none',
+            // A pick in place before the chart has mounted, such as on an axis that changes side as the page loads, is there at once.
+            'not-group-data-mounted/chart:transition-none!',
           )}
         >
           {layer(true)}
