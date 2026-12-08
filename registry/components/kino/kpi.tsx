@@ -268,9 +268,10 @@ function kpiFromWords(
             signDisplay: 'exceptZero',
           }).format(difference * 100),
         )
-      : numberFormatter(locale, { ...format, signDisplay: 'exceptZero' }).format(
-          difference,
-        )
+      : numberFormatter(locale, {
+          ...format,
+          signDisplay: 'exceptZero',
+        }).format(difference)
   return messages.from(change, numberFormatter(locale, format).format(previous))
 }
 
@@ -361,7 +362,10 @@ function Kpi({
   children?: ReactNode
 }) {
   const labelId = useId()
-  const [parts, setParts] = useState<KpiParts>({ labelled: false, change: null })
+  const [parts, setParts] = useState<KpiParts>({
+    labelled: false,
+    change: null,
+  })
   const kpi = {
     value,
     previous,
@@ -1029,13 +1033,15 @@ function KpiTarget({
 }
 
 interface KpiBand {
-  /** Where the band ends; the last band runs to the scale's end and needs none. */
+  /** Where the band ends, a value there being the next band's; the last band runs to the scale's end and needs none. */
   to?: number
+  /** Where the band ends, a value there being its own, as a usual range holds its high; in place of `to`. */
+  through?: number
   label: string
   tone: KpiTone
 }
 
-/** Each band's start and end, from `min` to `max`, and the one `value` sits in. */
+/** Each band's start and end, from `min` to `max`, with its share of the bar in percent, and the one `value` sits in. */
 function bandsOf(
   bands: readonly KpiBand[],
   min: number,
@@ -1044,15 +1050,23 @@ function bandsOf(
 ) {
   let start = min
   const laid = bands.map((band, index) => {
-    const end = index === bands.length - 1 ? max : Math.min(max, band.to ?? max)
-    const span = { ...band, start, end }
+    const end =
+      index === bands.length - 1 ? max : Math.min(max, band.through ?? band.to ?? max)
+    // Its width as a percentage of the scale: a flex-grow below 1 in all fills only that share of the bar.
+    const share = max === min ? 0 : ((end - start) / (max - min)) * 100
+    const span = { ...band, start, end, share }
     start = end
     return span
   })
   const at =
     value === null
       ? -1
-      : laid.findIndex((band, index) => value < band.end || index === laid.length - 1)
+      : laid.findIndex(
+          (band, index) =>
+            value < band.end ||
+            (band.through !== undefined && value === band.end) ||
+            index === laid.length - 1,
+        )
   return { laid, at }
 }
 
@@ -1124,7 +1138,7 @@ function KpiScore({
             <span
               key={band.label}
               aria-hidden
-              style={{ flexGrow: band.end - band.start }}
+              style={{ flexGrow: band.share }}
               className={cn(
                 'h-full basis-0 transition-colors duration-(--motion-layout-duration) ease-(--motion-layout-fade-easing) first:rounded-s-full last:rounded-e-full forced-colors:bg-[GrayText]!',
                 loading

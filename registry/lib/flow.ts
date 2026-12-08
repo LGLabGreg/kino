@@ -218,6 +218,25 @@ export function resizeGlides({
 }
 
 /**
+ * The styles and marks the flow lib puts on its items as they glide, and
+ * `data-resizing`, the mark a part such as a chart puts on itself while its
+ * own box changes size: a mark about layout, which a narrowed row causes.
+ */
+const layoutAttributes = new Set([
+  'style',
+  'data-flow',
+  'data-flowing',
+  'data-flow-over',
+  'data-leaving',
+  'data-resizing',
+])
+
+/** Whether a change inside a row changes what an item holds, rather than only marking its layout (every item glided on each resize of the page). */
+export function changesContent(record: Pick<MutationRecord, 'type' | 'attributeName'>) {
+  return record.type !== 'attributes' || !layoutAttributes.has(record.attributeName ?? '')
+}
+
+/**
  * Whether what holds the row takes its new height at once rather than
  * animating to it: the row changed width from outside (the window or a canvas
  * resized), so its items rewrap in place and there is no change to show.
@@ -289,7 +308,9 @@ function atPath(root: Element, path: readonly number[]): Element | undefined {
 /** The CSS transitions `item` and everything in it are running, as they stand now. */
 function runningOn(
   item: HTMLElement,
-  transitions: readonly CSSTransition[] = runningTransitions(item, { subtree: true }),
+  transitions: readonly CSSTransition[] = runningTransitions(item, {
+    subtree: true,
+  }),
 ): Running[] {
   const read = performance.now()
   return transitions.flatMap((transition) => {
@@ -459,6 +480,15 @@ function leaving(
   // the widths the columns have now.
   const columns =
     table && item instanceof HTMLTableRowElement ? columnWidths(table) : null
+  // A group that is positioned, such as a grid that clips its cells' rules,
+  // places the copy from its own padding box, not the row's.
+  const group =
+    parent !== row && getComputedStyle(parent).position !== 'static'
+      ? {
+          left: parent.offsetLeft + parent.clientLeft,
+          top: parent.offsetTop + parent.clientTop,
+        }
+      : { left: 0, top: 0 }
   return {
     item,
     parent,
@@ -467,8 +497,8 @@ function leaving(
       // Its run's direction, which it no longer sits in once that has gone.
       direction: spot.direction,
       // Where it was seen, though the row may have moved since.
-      left: `${spot.left + spot.rowLeft - row.offsetLeft}px`,
-      top: `${spot.top + spot.rowTop - row.offsetTop}px`,
+      left: `${spot.left + spot.rowLeft - row.offsetLeft - group.left}px`,
+      top: `${spot.top + spot.rowTop - row.offsetTop - group.top}px`,
       // Measured while it was there: a removed node has no size.
       boxSizing: 'border-box',
       width: `${spot.width}px`,
@@ -637,7 +667,9 @@ export function followFlow(
       )
       const faded = fades.map(([item]) => item)
       for (const item of faded)
-        for (const transition of runningTransitions(item, { property: 'translate' }))
+        for (const transition of runningTransitions(item, {
+          property: 'translate',
+        }))
           transition.cancel()
       for (const [item, copy] of back) returnFromCopy(item, copy)
       const fresh = faded.filter((item) => !back.has(item))
@@ -745,24 +777,11 @@ export function followFlow(
     resized?.(resizeJumps(change))
   })
 
-  // What changes inside the row since the last look, but not the styles and
-  // marks this code puts on its items as they glide.
+  // What changes inside the row since the last look.
   let changedInside = false
   let changeCount = 0
-  const ownAttributes = new Set([
-    'style',
-    'data-flow',
-    'data-flowing',
-    'data-flow-over',
-    'data-leaving',
-  ])
   const changes = new MutationObserver((records) => {
-    if (
-      records.some(
-        (record) =>
-          record.type !== 'attributes' || !ownAttributes.has(record.attributeName ?? ''),
-      )
-    ) {
+    if (records.some(changesContent)) {
       // Only for the frame it lands in: a resize it causes reaches the
       // observer in that frame, and a later one comes from outside.
       changedInside = true
