@@ -130,6 +130,10 @@ function keepFocusInView(scroller: HTMLElement): () => void {
   return () => scroller.removeEventListener('focusin', clear)
 }
 
+// The heads whose width followResizable gave them, as laid out, rather than a resize.
+// Kept across mounts, since a remount finds the widths an earlier one set.
+const ours = new WeakSet<Element>()
+
 /**
  * A table with a resizable column lays out by its columns' widths: each head
  * without one of its own keeps the width it was laid out at, and the table
@@ -141,8 +145,6 @@ function followResizable(table: HTMLTableElement): () => void {
       ':scope > thead > tr:first-child > th',
     ),
   ]
-  // The heads whose width this code gave them, as laid out, rather than a resize.
-  const ours = new WeakSet<Element>()
   const set = (element: HTMLElement, name: string, value: string) => {
     if (element.style.getPropertyValue(name) !== value)
       element.style.setProperty(name, value)
@@ -160,7 +162,9 @@ function followResizable(table: HTMLTableElement): () => void {
     if (table.getBoundingClientRect().width === 0) return
     const unsized = all.filter((head) => !head.style.getPropertyValue('--column-width'))
     if (unsized.length > 0) {
-      // Measured as the table lays them out on its own, then kept.
+      // Measured as the table lays them out on its own, then kept. A width still
+      // gliding would be measured where it was, and the columns would glide to it.
+      table.dataset.measuring = ''
       delete table.dataset.resizable
       // Within the bounds of a column that resizes, so its handle never reads out of them.
       const widths = unsized.map((head) => {
@@ -186,8 +190,13 @@ function followResizable(table: HTMLTableElement): () => void {
     }
     set(table, '--table-width', `${all.reduce((sum, head) => sum + widthOf(head), 0)}px`)
     if (!table.hasAttribute('data-resizable')) table.dataset.resizable = ''
+    if (table.hasAttribute('data-measuring')) {
+      // The kept widths take hold before the transition comes back.
+      table.getBoundingClientRect()
+      delete table.dataset.measuring
+    }
   }
-  /** Lays out again the widths this code kept, once fonts have loaded or a hidden table shows. */
+  /** Lays out again the widths this code kept, once fonts have loaded, a hidden table shows or the density changes. */
   const remeasure = () => {
     for (const head of heads()) {
       if (ours.has(head)) head.style.removeProperty('--column-width')
@@ -214,10 +223,15 @@ function followResizable(table: HTMLTableElement): () => void {
   })
   sections.observe(table, { childList: true })
   let shown = table.getBoundingClientRect().width > 0
+  // The header's height changes only with the density, whose padding the kept widths were measured with.
+  const headHeight = () => table.tHead?.getBoundingClientRect().height ?? 0
+  let head = headHeight()
   const sizes = new ResizeObserver(() => {
     const now = table.getBoundingClientRect().width > 0
-    if (now && !shown) remeasure()
+    const height = headHeight()
+    if (now && (!shown || height !== head)) remeasure()
     shown = now
+    head = height
   })
   sizes.observe(table)
   let live = true
@@ -438,10 +452,10 @@ const InBodyContext = createContext(false)
 // The first and last columns take the box's 4px inset off their padding, so
 // they line up with what is above the table.
 const headClassName =
-  'group/head relative group-has-[th[data-resizable]]/table:px-[calc(var(--control-padding)*0.8+12px)] group-has-[th[data-resizable]]/table:first:ps-[calc(var(--surface-padding)-4px)] group-data-resizable/table:w-(--column-width) group-data-resizing/table:[transition:none] in-data-columns-moving:overflow-clip text-muted-foreground h-(--control-height) border-b border-transparent px-(--control-padding) text-start align-middle text-xs font-medium whitespace-nowrap [transition:width_var(--motion-layout-duration)_var(--motion-layout-easing),border-color_var(--motion-enter-duration)_var(--motion-enter-fade-easing),background-color_var(--motion-press-duration)_var(--motion-press-fade-easing)] group-data-scrolled/table-scroller:border-border group-data-[variant=lined]/table:border-border motion-reduce:[transition:border-color_var(--motion-enter-duration)_var(--motion-enter-fade-easing),background-color_var(--motion-press-duration)_var(--motion-press-fade-easing)] first:ps-[calc(var(--surface-padding)-4px)] last:pe-[calc(var(--surface-padding)-4px)] group-[[data-variant=lined][data-inset=none]]/table:first:ps-0 group-[[data-variant=lined][data-inset=none]]/table:last:pe-0'
+  'group/head relative group-has-[th[data-resizable]]/table:px-[calc(var(--control-padding)*0.8+12px)] group-has-[th[data-resizable]]/table:first:ps-[calc(var(--surface-padding)-4px)] group-data-resizable/table:w-(--column-width) group-data-resizing/table:[transition:none] group-data-measuring/table:[transition:none] in-data-columns-moving:overflow-clip text-muted-foreground h-(--control-height) border-b border-transparent px-(--control-padding) text-start align-middle has-[>span>[role=checkbox]]:leading-0 text-xs font-medium whitespace-nowrap [transition:width_var(--motion-layout-duration)_var(--motion-layout-easing),border-color_var(--motion-enter-duration)_var(--motion-enter-fade-easing),background-color_var(--motion-press-duration)_var(--motion-press-fade-easing)] group-data-scrolled/table-scroller:border-border group-data-[variant=lined]/table:border-border motion-reduce:[transition:border-color_var(--motion-enter-duration)_var(--motion-enter-fade-easing),background-color_var(--motion-press-duration)_var(--motion-press-fade-easing)] first:ps-[calc(var(--surface-padding)-4px)] last:pe-[calc(var(--surface-padding)-4px)] group-[[data-variant=lined][data-inset=none]]/table:first:ps-0 group-[[data-variant=lined][data-inset=none]]/table:last:pe-0'
 
 const cellClassName =
-  'group-has-[th[data-resizable]]/table:px-[calc(var(--control-padding)*0.8+12px)] group-has-[th[data-resizable]]/table:first:ps-[calc(var(--surface-padding)-4px)] group-data-resizable/table:overflow-hidden group-data-resizable/table:text-ellipsis in-data-columns-moving:overflow-clip h-(--control-height-lg) px-(--control-padding) align-middle whitespace-nowrap [transition:background-color_var(--motion-press-duration)_var(--motion-press-fade-easing),border-radius_var(--motion-morph-duration)_var(--motion-morph-easing)] motion-reduce:[transition:background-color_var(--motion-press-duration)_var(--motion-press-fade-easing)] first:ps-[calc(var(--surface-padding)-4px)] last:pe-[calc(var(--surface-padding)-4px)] group-[[data-variant=lined][data-inset=none]]/table:first:ps-0 group-[[data-variant=lined][data-inset=none]]/table:last:pe-0 group-data-[variant=default]/table:in-data-[slot=table-body]:first:rounded-s-(--item-radius) group-data-[variant=default]/table:in-data-[slot=table-body]:last:rounded-e-(--item-radius)'
+  'group-has-[th[data-resizable]]/table:px-[calc(var(--control-padding)*0.8+12px)] group-has-[th[data-resizable]]/table:first:ps-[calc(var(--surface-padding)-4px)] group-data-resizable/table:overflow-hidden group-data-resizable/table:text-ellipsis in-data-columns-moving:overflow-clip h-(--control-height-lg) px-(--control-padding) py-(--cell-padding) align-middle has-[>[role=checkbox]]:leading-0 whitespace-nowrap [transition:background-color_var(--motion-press-duration)_var(--motion-press-fade-easing),border-radius_var(--motion-morph-duration)_var(--motion-morph-easing)] motion-reduce:[transition:background-color_var(--motion-press-duration)_var(--motion-press-fade-easing)] first:ps-[calc(var(--surface-padding)-4px)] last:pe-[calc(var(--surface-padding)-4px)] group-[[data-variant=lined][data-inset=none]]/table:first:ps-0 group-[[data-variant=lined][data-inset=none]]/table:last:pe-0 group-data-[variant=default]/table:in-data-[slot=table-body]:first:rounded-s-(--item-radius) group-data-[variant=default]/table:in-data-[slot=table-body]:last:rounded-e-(--item-radius)'
 
 /** Sticks to the top of a table that scrolls, over what passes under it. */
 function TableHeader({ className, ...props }: ComponentProps<'thead'>) {
