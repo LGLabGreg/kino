@@ -1,7 +1,7 @@
 'use client'
 
 import { looksLikeEmail, useCountdown } from '@/registry/lib/auth-screen'
-import { settle } from '@/registry/lib/settle'
+import { useLatestRequest } from '@/registry/lib/settle'
 import { useLayoutEffect, useRef, useState } from 'react'
 
 /*
@@ -96,21 +96,14 @@ function useSignInFlow(
     start?.error === 'expired-code' ? 0 : resendAfter,
   )
 
-  // Each request takes a number; its answer is used only while it is the latest.
-  const run = useRef(0)
+  const latestRequest = useLatestRequest()
   /**
    * Runs a handler, marked `busy` while it does, and resolves with whether it
    * worked and what it gave back, or with null once the person has moved on.
    */
   const request = <Value>(busy: SignInBusy, action: () => Value | Promise<Value>) => {
-    run.current += 1
-    const mine = run.current
     setState((now) => ({ ...now, busy, error: null }))
-    return new Promise<{ ok: boolean; value?: Value } | null>((resolve) => {
-      settle(action, (ok, _waited, _reason, value) =>
-        resolve(run.current === mine ? { ok, value } : null),
-      )
-    })
+    return latestRequest.request(action)
   }
   const fail = (error: SignInError) => setState((now) => ({ ...now, busy: null, error }))
   const invalid = (email: string) => {
@@ -195,7 +188,7 @@ function useSignInFlow(
     refuseCode: () => fail('incomplete-code'),
     /** Goes to another step at once, dropping anything still running. */
     goTo: (step: SignInStep) => {
-      run.current += 1
+      latestRequest.drop()
       setState((now) => moveTo(now, step))
     },
     clearError: () => setState((now) => (now.error ? { ...now, error: null } : now)),

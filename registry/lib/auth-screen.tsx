@@ -8,7 +8,6 @@ import {
   CardHeader,
   CardTitle,
 } from '@/registry/components/kino/card'
-import { IconTile } from '@/registry/components/kino/icon-tile'
 import type { InputControl } from '@/registry/components/kino/input'
 import {
   InputGroup,
@@ -23,6 +22,8 @@ import {
   type SocialProvider,
   type SocialSignInLayout,
 } from '@/registry/components/kino/social-sign-in'
+import { Spinner } from '@/registry/components/kino/spinner'
+import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
 import { announce } from '@/registry/lib/announce'
 import { useFocusStep } from '@/registry/lib/focus-step'
 import { pagePaddingClassName } from '@/registry/lib/gutter'
@@ -36,7 +37,8 @@ import { cn } from '@/lib/utils'
  * What the Sign in and Sign up blocks share, so the two screens look, move
  * and read as one: the screen with your logo and the card, the email box,
  * the "or" line, the Google, GitHub and Apple buttons, the screen that ends
- * the card, and a resend that counts down.
+ * the card, the tick it draws once someone is in, and a resend that counts
+ * down.
  */
 
 /**
@@ -80,7 +82,8 @@ type AuthHeading = 'h1' | 'h2' | 'h3'
  * The screen: the logo, the card with its heading and the form, and what
  * sits under the card. Given `end`, the card gives way to it, taking its
  * height, and focus moves to it once it has arrived; without, the form
- * comes back and focus goes to its first field.
+ * comes back and focus goes to its first field. A form of several steps
+ * names each with `step`, so one gives way to the next the same way.
  */
 function AuthScreen({
   title,
@@ -88,6 +91,7 @@ function AuthScreen({
   heading: Heading = 'h1',
   footer,
   end,
+  step = 'form',
   slot,
   className,
   children,
@@ -100,11 +104,14 @@ function AuthScreen({
   footer?: ReactNode
   /** What ends the screen, such as who is signed in; the form goes while it shows. */
   end?: ReactNode
+  /** The form's step, for a form of several: a new one takes the old one's place, heading and all. */
+  step?: string
   className?: string
   children: ReactNode
 }) {
   const ended = end != null && end !== false
-  const focusRef = useFocusStep<HTMLDivElement>(ended ? 'end' : 'form')
+  const shown = ended ? 'end' : `form-${step}`
+  const focusRef = useFocusStep<HTMLDivElement>(shown)
 
   return (
     <div
@@ -128,14 +135,21 @@ function AuthScreen({
           <div className='px-(--surface-padding)'>
             <AuthLogo />
           </div>
-          <Swap fill block wait id={ended ? 'end' : 'form'}>
+          <Swap fill block wait id={shown}>
             {ended ? (
               <CardContent className='w-full'>{end}</CardContent>
             ) : (
               <div className='flex w-full min-w-0 flex-col gap-(--surface-gap)'>
                 <CardHeader>
                   {/* oxlint-disable-next-line jsx-a11y/heading-has-content -- the title's text goes in through the part's props. */}
-                  <CardTitle render={<Heading />}>{title}</CardTitle>
+                  <CardTitle
+                    render={<Heading />}
+                    data-focus-heading=''
+                    tabIndex={-1}
+                    className='focus:outline-hidden'
+                  >
+                    {title}
+                  </CardTitle>
                   {description ? <CardDescription>{description}</CardDescription> : null}
                 </CardHeader>
                 {/* Each part brings the space above it, so one that folds takes it away. */}
@@ -155,31 +169,39 @@ function AuthScreen({
 }
 
 /**
- * What ends the card: a mark, a heading that takes focus as it arrives, a
- * line under it, and what the person can do next.
+ * What ends the card: a mark, a heading, a line under it, and what the
+ * person can do next. As a step arrives in the card, focus goes to its
+ * control marked `data-autofocus`, else to its heading. Given `step`, it
+ * holds several steps: a new one's words and controls take the old one's
+ * place, and focus follows; given `markKey` too, the mark holds while the
+ * words change, and gives way to a new one only when `markKey` changes.
  */
 function AuthEnd({
-  icon,
+  mark,
   title,
   description,
   heading: Heading = 'h1',
+  step,
+  markKey,
   children,
 }: {
-  /** Drawn in a success Icon tile, such as a tick or an envelope. */
-  icon: ReactNode
+  /** The whole mark, such as an `IconTile size='lg'` or an `Avatar size='lg'`. */
+  mark: ReactNode
   title: ReactNode
   description?: ReactNode
   heading?: AuthHeading
+  /** Names the step it shows, for an end of several steps. */
+  step?: string
+  /** Names who or what the mark shows, so it changes only when they do. */
+  markKey?: string
   children?: ReactNode
 }) {
-  return (
-    <div className='flex flex-col items-center gap-3 py-2 text-center'>
-      <IconTile size='lg' tone='success'>
-        {icon}
-      </IconTile>
+  const focusRef = useFocusStep<HTMLDivElement>(step ?? '')
+  const words = (
+    <>
       <div className='flex flex-col gap-1'>
         <Heading
-          data-autofocus=''
+          data-focus-heading=''
           tabIndex={-1}
           className='text-base font-medium focus:outline-hidden'
         >
@@ -190,7 +212,50 @@ function AuthEnd({
         ) : null}
       </div>
       {children}
+    </>
+  )
+  return (
+    <div ref={focusRef} className='flex flex-col items-center gap-3 py-2 text-center'>
+      {markKey === undefined ? (
+        mark
+      ) : (
+        <Swap fill block id={markKey}>
+          <div className='flex w-full justify-center'>{mark}</div>
+        </Swap>
+      )}
+      {step === undefined ? (
+        words
+      ) : (
+        <Swap fill block wait id={step}>
+          <div className='flex w-full min-w-0 flex-col items-center gap-3'>{words}</div>
+        </Swap>
+      )}
     </div>
+  )
+}
+
+/** What shows once the person is in, while the app opens. */
+function AuthOpening({ children = 'Opening your workspace' }: { children?: ReactNode }) {
+  return (
+    <p className='text-muted-foreground flex items-center gap-2 text-sm'>
+      <Spinner aria-hidden /> {children}
+    </p>
+  )
+}
+
+/** A tick that draws along its stroke on `draw` once it arrives, never on load: the mark of someone signed in. */
+function AuthTick() {
+  return (
+    <span className='flex transition-[clip-path] delay-[calc(var(--motion-enter-duration)*0.5)] duration-(--motion-draw-duration) ease-(--motion-draw-easing) [clip-path:inset(0_0_0_0)] in-data-mounted:starting:[clip-path:inset(0_100%_0_0)] motion-reduce:transition-none rtl:in-data-mounted:starting:[clip-path:inset(0_0_0_100%)]'>
+      <IconPlaceholder
+        lucide='CheckIcon'
+        tabler='IconCheck'
+        hugeicons='Tick02Icon'
+        phosphor='CheckIcon'
+        remixicon='RiCheckLine'
+        aria-hidden
+      />
+    </span>
   )
 }
 
@@ -383,9 +448,11 @@ export {
   AuthEnd,
   AuthLogo,
   AuthMessage,
+  AuthOpening,
   AuthResend,
   AuthScreen,
   AuthSocial,
+  AuthTick,
   useCountdown,
 }
 export { countdownLabel, looksLikeEmail }

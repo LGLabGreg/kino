@@ -7,6 +7,7 @@ import {
   FieldError,
   FieldLabel,
 } from '@/registry/components/kino/field'
+import { IconTile } from '@/registry/components/kino/icon-tile'
 import {
   OTPInput,
   OTPInputGroup,
@@ -15,16 +16,17 @@ import {
 } from '@/registry/components/kino/otp-input'
 import { PasswordInput } from '@/registry/components/kino/password-input'
 import {
+  type CodeCheck,
   type SignInError,
   type SignInFlow,
   signInMessages,
 } from '@/registry/components/kino/sign-in/sign-in-flow'
-import { Spinner } from '@/registry/components/kino/spinner'
-import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
 import {
   AuthEmailInput,
   AuthEnd,
+  AuthOpening,
   AuthResend,
+  AuthTick,
   type AuthHeading,
 } from '@/registry/lib/auth-screen'
 import { useFocusStep } from '@/registry/lib/focus-step'
@@ -190,23 +192,13 @@ function SignedIn({ email, heading }: { email: string; heading?: AuthHeading }) 
       heading={heading}
       title='You’re signed in'
       description={email}
-      icon={
-        // The tick wipes in along its stroke on `draw` once it arrives, never on load.
-        <span className='flex transition-[clip-path] delay-[calc(var(--motion-enter-duration)*0.5)] duration-(--motion-draw-duration) ease-(--motion-draw-easing) [clip-path:inset(0_0_0_0)] in-data-mounted:starting:[clip-path:inset(0_100%_0_0)] motion-reduce:transition-none rtl:in-data-mounted:starting:[clip-path:inset(0_0_0_100%)]'>
-          <IconPlaceholder
-            lucide='CheckIcon'
-            tabler='IconCheck'
-            hugeicons='Tick02Icon'
-            phosphor='CheckIcon'
-            remixicon='RiCheckLine'
-            aria-hidden
-          />
-        </span>
+      mark={
+        <IconTile size='lg' tone='success'>
+          <AuthTick />
+        </IconTile>
       }
     >
-      <p className='text-muted-foreground flex items-center gap-2 text-sm'>
-        <Spinner aria-hidden /> Opening your workspace
-      </p>
+      <AuthOpening />
     </AuthEnd>
   )
 }
@@ -257,6 +249,23 @@ function ChangeEmail({ flow, shown }: { flow: SignInFlow; shown: boolean }) {
 
 const CODE_LENGTH = 6
 
+/** What the code's parts read of a sign-in's flow, so a block with a flow of its own can use them. */
+interface CodeFlow {
+  /** Any error the flow has; the code's own are shown under the boxes. */
+  error: string | null
+  /** What is running: `code` while a code is checked, `resend` while a new one is sent. */
+  busy: string | null
+  email: string
+  /** Seconds before another code can be sent. */
+  resendIn: number
+  /** Checks a code, resolving with what the server said, or undefined when it couldn't say or the person moved on. */
+  verifyCode: (code: string) => Promise<CodeCheck | undefined>
+  /** Sends another code, resolving with whether it went. */
+  sendNewCode: () => Promise<boolean>
+  refuseCode: () => void
+  clearError: () => void
+}
+
 // A new code that can't be sent says so here too, where the person is looking.
 const CODE_ERRORS = [
   'incomplete-code',
@@ -274,7 +283,7 @@ function CodeField({
   describedBy,
   className,
 }: {
-  flow: SignInFlow
+  flow: Pick<CodeFlow, 'error' | 'busy' | 'verifyCode' | 'clearError'>
   label?: string
   description?: ReactNode
   /** The id of text elsewhere that says where the code went, read with every box. */
@@ -343,7 +352,7 @@ function CodeSlots({ from, to }: { from: number; to: number }) {
  * rather than waits. It runs before the form's own check, so a code typed in
  * part is refused in the sign-in's words, not the browser's.
  */
-function useCodeSubmit(flow: SignInFlow) {
+function useCodeSubmit(flow: Pick<CodeFlow, 'verifyCode' | 'refuseCode'>) {
   return (event: FormEvent<HTMLFormElement>) => {
     const value = new FormData(event.currentTarget).get('code')
     event.preventDefault()
@@ -363,7 +372,13 @@ function useCodeSubmit(flow: SignInFlow) {
  * Didn't get it? A new code can go once the wait is over; until then the
  * button counts down. Sending one says so to a screen reader.
  */
-function ResendCode({ flow, className }: { flow: SignInFlow; className?: string }) {
+function ResendCode({
+  flow,
+  className,
+}: {
+  flow: Pick<CodeFlow, 'resendIn' | 'busy' | 'sendNewCode' | 'email'>
+  className?: string
+}) {
   return (
     <AuthResend
       className={className}
@@ -391,4 +406,4 @@ export {
   useSignInFocus,
   useSignInPart,
 }
-export type { SignInContextValue }
+export type { CodeFlow, SignInContextValue }

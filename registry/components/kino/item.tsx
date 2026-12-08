@@ -99,6 +99,9 @@ function Item({
     mergeProps(
       {
         'data-slot': 'item',
+        // ui-sdk's parts keep their own slot, so an item rendered as one, such as a
+        // ui-sdk Button, is found by this.
+        'data-item': '',
         'data-variant': variant ?? 'default',
         'data-size': size ?? 'default',
         className: cn(
@@ -155,7 +158,7 @@ function ItemGroup({
     const layer = layerRef.current
     if (!group || !layer) return
     return followPointer(group, layer, {
-      itemOf: itemMatching(group, 'a[href][data-slot=item], button[data-slot=item]', {
+      itemOf: itemMatching(group, 'a[href][data-item], button[data-item]', {
         rows: '[data-slot=item-listitem]',
       }),
       focus: true,

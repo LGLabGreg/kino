@@ -105,7 +105,7 @@ function AvatarImage({
   )
 }
 
-/** The initials, under the photo: they show while it loads, and when there is none or it fails. */
+/** The initials, under the photo: they show while it loads, and when there is none or it fails. An icon in place of initials is 16px. */
 function AvatarFallback({
   className,
   ...props
@@ -114,7 +114,10 @@ function AvatarFallback({
 }) {
   return (
     <AvatarFallbackPrimitive
-      className={cn('flex size-full items-center justify-center uppercase', className)}
+      className={cn(
+        'flex size-full items-center justify-center uppercase [&_svg]:size-4 [&_svg]:shrink-0',
+        className,
+      )}
       {...props}
     />
   )

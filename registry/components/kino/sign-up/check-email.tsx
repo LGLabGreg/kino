@@ -1,6 +1,7 @@
 'use client'
 
 import { Button } from '@/registry/components/kino/button'
+import { IconTile } from '@/registry/components/kino/icon-tile'
 import { signUpMessages } from '@/registry/components/kino/sign-up/sign-up-flow'
 import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
 import {
@@ -66,15 +67,17 @@ function CheckEmail({
           Open it to finish creating your account.
         </>
       }
-      icon={
-        <IconPlaceholder
-          lucide='MailIcon'
-          tabler='IconMail'
-          hugeicons='Mail01Icon'
-          phosphor='EnvelopeSimpleIcon'
-          remixicon='RiMailLine'
-          aria-hidden
-        />
+      mark={
+        <IconTile size='lg' tone='success'>
+          <IconPlaceholder
+            lucide='MailIcon'
+            tabler='IconMail'
+            hugeicons='Mail01Icon'
+            phosphor='EnvelopeSimpleIcon'
+            remixicon='RiMailLine'
+            aria-hidden
+          />
+        </IconTile>
       }
     >
       <div className='flex flex-col items-center'>
