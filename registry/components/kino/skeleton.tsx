@@ -132,8 +132,9 @@ function SkeletonContent({
   }, [leaving])
   const sides = leaving === null ? [shown] : [leaving, shown]
   return (
-    // Both sides share one cell while one leaves, so neither moves.
-    <div data-slot='skeleton-content-stack' className='grid *:[grid-area:1/1]'>
+    // Both sides share one cell while one leaves, so neither moves. A side shrinks with
+    // its column, so a line inside that truncates cuts at the column's edge.
+    <div data-slot='skeleton-content-stack' className='grid *:[grid-area:1/1] *:min-w-0'>
       {sides.map((isPlaceholder) => (
         <SkeletonContentSide
           // One element per side, so a swap cut short turns back from where it is.
