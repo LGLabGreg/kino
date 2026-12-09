@@ -215,6 +215,10 @@ function SegmentRow({
   } else if (seen.value !== value) setSeen({ ...seen, value })
   const trendOf = (segment: DateInputSegmentData) => trends[segment.key] ?? 1
   const shown = segmentsOnScreen(segments, localeDirection(locale) === 'rtl')
+  // The first segment's digits sit at its start, not centred in the room its placeholder takes, so rows that wrap share one edge.
+  const lead = shown.find((segment) => segment.editable)?.key
+  const segmentAt = (key: string) =>
+    cn(segmentClassName, key === lead && 'justify-items-start')
   const onKeyDownCapture = (event: { key: string }) =>
     setStep(STEP_KEYS[event.key] ?? null)
 
@@ -246,7 +250,7 @@ function SegmentRow({
             key={segment.key}
             data-segment={segment.type}
             className={cn(
-              segmentClassName,
+              segmentAt(segment.key),
               'rounded-(--control-radius-xs) has-[input:read-only]:text-muted-foreground',
             )}
           >
@@ -282,7 +286,7 @@ function SegmentRow({
       >
         {shown.map((segment) =>
           segment.editable ? (
-            <span key={segment.key} className={segmentClassName}>
+            <span key={segment.key} className={segmentAt(segment.key)}>
               <SegmentFace
                 segment={segment}
                 locale={locale}
@@ -344,8 +348,8 @@ const segmentRowPadding = 'ps-[calc(var(--control-padding)-0.375rem)]'
 function segmentedBoxClassName(size?: InputBoxSize) {
   return cn(
     inputBoxVariants({ size }),
-    // As tall as a control of its size: no control inside it stands it up.
-    'h-[calc(var(--field-height)+2px)] cursor-text',
+    // As tall as a control of its size, since no control inside it stands it up, and taller only when its rows wrap.
+    'min-h-[calc(var(--field-height)+2px)] cursor-text',
     fieldTextClassName,
     // The box is the control a Field marks invalid, so it reads its own state as well as its segments'.
     'aria-invalid:border-destructive aria-invalid:has-focus-visible:border-destructive aria-invalid:has-focus-visible:ring-destructive/20 forced-colors:aria-invalid:outline-2 forced-colors:aria-invalid:outline-offset-1 forced-colors:aria-invalid:outline-dashed dark:aria-invalid:border-destructive/70 dark:aria-invalid:has-focus-visible:ring-destructive/40',
@@ -366,6 +370,7 @@ function SegmentedBody(props: ComponentProps<typeof SegmentRow>) {
 export {
   segmentedBoxClassName,
   SegmentedBody,
+  SegmentRow,
   segmentsOnScreen,
   segmentPlaceholder,
   segmentTrends,

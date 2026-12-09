@@ -4,17 +4,11 @@ import { Button } from '@/registry/components/kino/button'
 import { CalendarMonths } from '@/registry/components/kino/calendar'
 import {
   focusControl,
-  InputInvalidIcon,
-  inputBoxVariants,
   type InputBoxSize,
   inputControlClassName,
 } from '@/registry/components/kino/input'
-import {
-  InputGroupButton,
-  inputGroupPresence,
-} from '@/registry/components/kino/input-group'
+import type { InputGroupButton } from '@/registry/components/kino/input-group'
 import { PopoverBox, usePopoverContent } from '@/registry/components/kino/popover'
-import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
 import {
   CALENDAR_LABELS,
   type CalendarLabels,
@@ -35,23 +29,20 @@ import {
 } from '@/registry/lib/dates'
 import { useField } from '@/registry/lib/field-control'
 import {
-  followPointer,
-  highlightClassName,
-  itemMatching,
-  pickClassName,
-} from '@/registry/lib/highlight'
-import {
-  pillBackdropClassName,
-  followKey,
-  pillClassName,
-  pillEdgeClassName,
-  pillItemClassName,
-  pillItemLayout,
-  pillRowClassName,
-  pillTrackClassName,
-} from '@/registry/lib/pill'
+  PickerBoxEnd,
+  pickerBoxClassName,
+  PickerClear,
+  PickerIcon,
+  PickerTrigger,
+} from '@/registry/lib/picker-box'
 import { usePopupPresentationAt } from '@/registry/lib/popup'
-import { markMounted, mergeRefs } from '@/registry/lib/refs'
+import {
+  PresetCopy,
+  PresetGroup,
+  presetProps,
+  useIsPresetCopy,
+} from '@/registry/lib/preset-group'
+import { mergeRefs } from '@/registry/lib/refs'
 import { useRoomy } from '@/registry/lib/roomy'
 import {
   DatePicker as DatePickerPrimitive,
@@ -69,10 +60,8 @@ import {
   createContext,
   type ReactNode,
   use,
-  useEffect,
   useId,
   useMemo,
-  useRef,
   useState,
 } from 'react'
 
@@ -263,16 +252,9 @@ function BoxTrigger() {
     <DatePickerTriggerPrimitive
       data-date-picker-box-trigger=''
       render={(own: ComponentProps<typeof InputGroupButton>) => (
-        <InputGroupButton
-          {...own}
-          aria-label={named || own['aria-label']}
-          size='icon-xs'
-          className='text-muted-foreground'
-        />
+        <PickerTrigger {...own} aria-label={named || own['aria-label']} />
       )}
-    >
-      <PickerIcon />
-    </DatePickerTriggerPrimitive>
+    />
   )
 }
 
@@ -337,7 +319,7 @@ function DatePickerInput({
       data-date-picker-box=''
       data-range={range ? '' : undefined}
       onPointerDown={focusControl}
-      className={cn(inputBoxVariants({ size }), 'cursor-text', className)}
+      className={cn(pickerBoxClassName(size), className)}
     >
       <DatePickerInputPrimitive
         placeholder={hint}
@@ -373,14 +355,9 @@ function DatePickerInput({
           />
         </>
       )}
-      <span
-        data-date-picker-end=''
-        className='ms-auto flex shrink-0 items-center gap-0.5 pe-1.5'
-      >
-        <InputInvalidIcon className='pe-1' />
+      <PickerBoxEnd data-date-picker-end='' trigger={<BoxTrigger />}>
         {children}
-        <BoxTrigger />
-      </span>
+      </PickerBoxEnd>
     </div>
   )
 }
@@ -459,28 +436,14 @@ function DatePickerClear({
       data-date-picker-clear=''
       aria-label={picker.labels.clear}
       render={(clearProps, state) => (
-        <span
-          data-shown={state.empty || state.disabled ? undefined : ''}
-          className={cn(inputGroupPresence, 'flex')}
-        >
-          <InputGroupButton
-            {...(clearProps as ComponentProps<typeof InputGroupButton>)}
-            size='icon-xs'
-            className={cn('text-muted-foreground', className)}
-          />
-        </span>
+        <PickerClear
+          {...(clearProps as ComponentProps<typeof InputGroupButton>)}
+          shown={!state.empty && !state.disabled}
+          className={className}
+        />
       )}
       {...props}
-    >
-      <IconPlaceholder
-        lucide='XIcon'
-        tabler='IconX'
-        hugeicons='Cancel01Icon'
-        phosphor='XIcon'
-        remixicon='RiCloseLine'
-        aria-hidden
-      />
-    </DatePickerClearPrimitive>
+    />
   )
 }
 
@@ -542,87 +505,14 @@ function DatePickerContent({
   )
 }
 
-/** The pill's copy of the presets: inside it, a preset is only its label. */
-const PresetCopyContext = createContext(false)
-
-const PRESET = '[data-date-picker-preset]'
-
-const presetLayout = cn(
-  pillItemLayout,
-  'h-auto min-h-[calc(var(--control-height)_-_6px)] justify-start py-1.5 text-start whitespace-normal',
-)
-
 /**
  * A column of presets beside the calendar, such as Today or Last 7 days,
  * drawn as a vertical Segmented control: the pill slides to the one the
  * value matches. On a phone, where they don't fit beside the calendar, they
  * sit above it as wide as it.
  */
-function DatePickerPresets({
-  className,
-  children,
-  'aria-label': ariaLabel = 'Presets',
-  ...props
-}: ComponentProps<'div'>) {
-  const areaRef = useRef<HTMLDivElement>(null)
-  const areaRefs = useMemo(() => mergeRefs(areaRef, markMounted), [])
-  const pillRef = useRef<HTMLSpanElement>(null)
-  const edgeRef = useRef<HTMLSpanElement>(null)
-  const backdropRef = useRef<HTMLSpanElement>(null)
-  useEffect(() => {
-    const area = areaRef.current
-    if (!area || !pillRef.current || !edgeRef.current || !backdropRef.current) return
-    const picked = () => area.querySelector<HTMLElement>(`${PRESET}[data-selected]`)
-    const stopPick = followKey(
-      area,
-      { key: pillRef.current, edge: edgeRef.current },
-      { picked, attributes: ['data-selected'] },
-    )
-    const stopHover = followPointer(area, backdropRef.current, {
-      itemOf: itemMatching(area, PRESET),
-      focus: true,
-    })
-    return () => {
-      stopPick()
-      stopHover()
-    }
-  }, [])
-  return (
-    <div
-      role='group'
-      aria-label={ariaLabel}
-      data-date-picker-presets=''
-      className={cn(pillTrackClassName, 'w-fit max-w-full max-sm:w-full', className)}
-      {...props}
-    >
-      <div
-        ref={areaRefs}
-        className={cn('relative isolate flex flex-col', pillRowClassName)}
-      >
-        {children}
-        <span
-          ref={backdropRef}
-          aria-hidden
-          className={cn(highlightClassName, pillBackdropClassName)}
-        />
-        <span
-          ref={edgeRef}
-          aria-hidden
-          className={cn(pickClassName, pillEdgeClassName, 'z-10')}
-        />
-        <span
-          ref={pillRef}
-          aria-hidden
-          inert
-          className={cn(pickClassName, pillClassName, 'z-10')}
-        >
-          <span className={cn('flex flex-col', pillRowClassName)}>
-            <PresetCopyContext value>{children}</PresetCopyContext>
-          </span>
-        </span>
-      </div>
-    </div>
-  )
+function DatePickerPresets(props: ComponentProps<'div'>) {
+  return <PresetGroup data-date-picker-presets='' {...props} />
 }
 
 /** One preset, ui-sdk's: a press sets its day, or its range as `[start, end]`, and closes the calendar. */
@@ -634,36 +524,16 @@ function DatePickerPreset({
   className?: string
   children?: ReactNode
 }) {
-  if (use(PresetCopyContext)) {
-    return <span className={cn(presetLayout, className)}>{children}</span>
-  }
+  const copy = useIsPresetCopy()
+  if (copy) return <PresetCopy className={className}>{children}</PresetCopy>
   return (
     <DatePickerPresetPrimitive
       data-date-picker-preset=''
-      className={cn(
-        presetLayout,
-        pillItemClassName,
-        // Until the page runs and the pill is placed, the pick draws itself.
-        '[[data-date-picker-presets]_div:not([data-mounted])>&]:data-[selected]:bg-(--pill-key) [[data-date-picker-presets]_div:not([data-mounted])>&]:data-[selected]:text-foreground [[data-date-picker-presets]_div:not([data-mounted])>&]:data-[selected]:outline-1 [[data-date-picker-presets]_div:not([data-mounted])>&]:data-[selected]:-outline-offset-1 [[data-date-picker-presets]_div:not([data-mounted])>&]:data-[selected]:outline-(--pill-edge)',
-        className,
-      )}
+      {...presetProps(className)}
       {...props}
     >
       {children}
     </DatePickerPresetPrimitive>
-  )
-}
-
-function PickerIcon() {
-  return (
-    <IconPlaceholder
-      lucide='CalendarIcon'
-      tabler='IconCalendar'
-      hugeicons='Calendar01Icon'
-      phosphor='CalendarIcon'
-      remixicon='RiCalendarLine'
-      aria-hidden
-    />
   )
 }
 

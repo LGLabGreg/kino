@@ -402,11 +402,12 @@ export function formatDateRange(
   locale: string | undefined,
   options: Omit<Intl.DateTimeFormatOptions, 'timeZone'>,
 ): string {
-  // Newer CLDR puts thin spaces around the dash, and a browser and Node seldom
-  // share a version: plain spaces, so a page's server and browser agree.
+  // Newer CLDR puts thin spaces around the dash and before AM and PM, and a
+  // browser and Node seldom share a version: plain spaces, so a page's server
+  // and browser agree.
   return formatter(locale, options)
     .formatRange(instant(start), instant(end))
-    .replace(/[\u2009\u202f]–[\u2009\u202f]/g, ' – ')
+    .replace(/[\u2009\u202f]/g, ' ')
 }
 
 /** The parts of a formatted date, as `Intl.DateTimeFormat.formatToParts` gives them. */
@@ -1020,8 +1021,12 @@ function matcherList(matchers: TimeMatchers | null | undefined): readonly TimeMa
     : [matchers as TimeMatcher]
 }
 
-/** A date and time `minutes` on, on the wall clock. */
-function addMinutes(dateTime: string, minutes: number): string {
+/**
+ * A date and time (`yyyy-mm-ddTHH:mm`) `minutes` on, or back when negative,
+ * on the wall clock with no time zone, as `addDays` counts days: a preset's
+ * "Last hour" is `[addMinutes(now, -60), now]`.
+ */
+export function addMinutes(dateTime: string, minutes: number): string {
   return toMinute(isoInstant(instant(dateTime) + minutes * MINUTE_MS))
 }
 
