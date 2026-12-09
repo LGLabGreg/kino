@@ -151,20 +151,30 @@ const PRESSABLE =
   'button, a[href], input, select, textarea, [contenteditable], [tabindex]'
 
 /**
- * A press on a box around the text, outside its controls and any popup
- * opened from one of them, puts the caret in the text as the press starts,
- * so focus never leaves the box and comes back: the field's own box, or one
+ * Whether a press on a box around the text lands outside its controls and
+ * any popup opened from one of them, so the box hands it to the text.
+ */
+function pressFallsBeside(event: PointerEvent<HTMLElement>): boolean {
+  if (event.defaultPrevented) return false
+  const box = event.currentTarget
+  const target = event.target
+  if (!(target instanceof Element)) return false
+  const inBox = (element: Element | null) => element !== null && box.contains(element)
+  return (
+    !inBox(target.closest(PRESSABLE)) && !inBox(target.closest('[data-presentation]'))
+  )
+}
+
+/**
+ * A press beside the text puts the caret in it as the press starts, so
+ * focus never leaves the box and comes back: the field's own box, or one
  * a part draws around the field and the controls under it.
  */
 function focusEditor(event: PointerEvent<HTMLElement>) {
-  if (event.defaultPrevented) return
-  const box = event.currentTarget
-  const target = event.target
-  if (!(target instanceof Element)) return
-  const inBox = (element: Element | null) => element !== null && box.contains(element)
-  if (inBox(target.closest(PRESSABLE)) || inBox(target.closest('[data-presentation]')))
-    return
-  const editor = box.querySelector<HTMLElement>('[data-slot=token-input-editor]')
+  if (!pressFallsBeside(event)) return
+  const editor = event.currentTarget.querySelector<HTMLElement>(
+    '[data-slot=token-input-editor]',
+  )
   if (!editor) return
   event.preventDefault()
   editor.focus()
@@ -477,6 +487,7 @@ export {
   defaultCodec,
   focusEditor,
   fromText,
+  pressFallsBeside,
   tokenInputSurfaceClassName,
   toLabel,
   toText,
