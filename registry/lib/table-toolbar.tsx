@@ -15,17 +15,24 @@ import {
 import { SearchField } from '@/registry/components/kino/search-field'
 import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
 import { AppliedFilters } from '@/registry/lib/applied-filters'
-import { formatDate, formatDateRange } from '@/registry/lib/dates'
+import {
+  type Condition,
+  conditionId,
+  describe,
+  type Filter,
+  type FilterRange,
+  firstCondition,
+  isGroup,
+  isRelative,
+  type Relative,
+  rangeText,
+  replaceItem,
+  sameRange,
+} from '@/registry/lib/filter'
 import { focusAfterLeaving } from '@/registry/lib/flow'
 import { numberFormatter } from '@/registry/lib/number-format'
 import { followHeight } from '@/registry/lib/resize'
-import type {
-  TableColumn,
-  TableData,
-  TableFilter,
-  TableRange,
-  TableRangeOption,
-} from '@/registry/lib/table-data'
+import type { TableColumn, TableData, TableRangeOption } from '@/registry/lib/table-data'
 import { type PartProps, renderElement } from '@ui-sdk/react/primitive'
 import { type ComponentProps, useEffect, useRef } from 'react'
 
@@ -96,7 +103,7 @@ function FilterIcon() {
   )
 }
 
-/** A pick of `column`'s values, each with how many rows it would leave. */
+/** A pick of `column`'s values, each with how many rows it would leave: the column's first `anyOf` condition. */
 function TableOptionsFilter<Row extends object>({
   table,
   column,
@@ -107,8 +114,8 @@ function TableOptionsFilter<Row extends object>({
   className?: string
 }) {
   const label = labelOf(table.allColumns, column)
-  const filter = table.filters[column]
-  const picked: readonly string[] = filter && !isRange(filter) ? filter : []
+  const condition = firstCondition(table.filter, column, ['anyOf'])
+  const picked: readonly string[] = condition?.value ?? []
   const format = numberFormatter(table.locale)
   return (
     <Menu>
@@ -146,10 +153,13 @@ function TableOptionsFilter<Row extends object>({
                 checked={picked.includes(option.value)}
                 onCheckedChange={(checked) =>
                   table.setFilter(
-                    column,
-                    checked
-                      ? [...picked, option.value]
-                      : picked.filter((value) => value !== option.value),
+                    withPicked(
+                      table.filter,
+                      column,
+                      checked
+                        ? [...picked, option.value]
+                        : picked.filter((value) => value !== option.value),
+                    ),
                   )
                 }
               >
@@ -170,7 +180,7 @@ function TableOptionsFilter<Row extends object>({
   )
 }
 
-/** A pick among `column`'s `ranges`, or any. */
+/** A pick among `column`'s `ranges`, or any: the column's first `between` or `within` condition. */
 function TableRangeFilter<Row extends object>({
   table,
   column,
@@ -182,8 +192,7 @@ function TableRangeFilter<Row extends object>({
 }) {
   const label = labelOf(table.allColumns, column)
   const ranges = table.allColumns.find(({ id }) => id === column)?.ranges ?? []
-  const filter = table.filters[column]
-  const range = filter && isRange(filter) ? filter : undefined
+  const range = firstCondition(table.filter, column, ['between', 'within'])?.value
   const at = range ? ranges.findIndex((each) => sameRange(each.range, range)) : -1
   // A range set from elsewhere that isn't listed checks no row: the trigger says what it is.
   const value = range === undefined ? 'any' : at === -1 ? 'unlisted' : String(at)
@@ -208,8 +217,11 @@ function TableRangeFilter<Row extends object>({
             value={value}
             onValueChange={(next) =>
               table.setFilter(
-                column,
-                next === 'any' ? undefined : ranges[Number(next)]?.range,
+                withRange(
+                  table.filter,
+                  column,
+                  next === 'any' ? undefined : ranges[Number(next)]?.range,
+                ),
               )
             }
           >
@@ -291,7 +303,7 @@ function TableFilterChips<Row extends object>({
     if (!frame.current || !inner.current) return
     return followHeight(frame.current, inner.current)
   }, [])
-  const chips = filterChips(table.allColumns, table.filters, table.locale)
+  const chips = filterChips(table)
   return (
     <div
       ref={frame}
@@ -307,12 +319,11 @@ function TableFilterChips<Row extends object>({
             const removed = chips.find((each) => each.key === key)
             if (!removed) return
             // Found now: by the next frame the chip has left the toolbar.
-            const trigger = inToolbar(
-              chip,
-              `[data-filter-trigger="${CSS.escape(removed.column)}"]`,
-            )
+            const trigger = removed.column
+              ? inToolbar(chip, `[data-filter-trigger="${CSS.escape(removed.column)}"]`)
+              : null
             focusAfterLeaving(chip, 'button', () => trigger)
-            table.setFilter(removed.column, removed.rest)
+            table.setFilter(removed.rest)
           }}
           onClear={() => {
             const from = frame.current
@@ -320,7 +331,7 @@ function TableFilterChips<Row extends object>({
               (
                 inToolbar(from, 'input') ?? inToolbar(from, '[data-filter-trigger]')
               )?.focus()
-            table.clearFilters()
+            table.clearFilter()
           }}
         />
       </div>
@@ -335,70 +346,109 @@ function inToolbar(from: HTMLElement, selector: string) {
   )
 }
 
-/** One value or range in use, and the filter left once it is removed. */
-interface FilterChip {
-  key: string
-  column: string
-  text: string
-  rest: readonly string[] | undefined
+/** The filter with `column`'s first `anyOf` picking `picked`: changed in place, added at the end, or taken out with nothing picked. */
+function withPicked(filter: Filter, column: string, picked: readonly string[]): Filter {
+  const condition = firstCondition(filter, column, ['anyOf'])
+  if (picked.length === 0) return condition ? replaceItem(filter, condition.id) : filter
+  if (condition) return replaceItem(filter, condition.id, { ...condition, value: picked })
+  const added: Condition = {
+    id: conditionId(),
+    field: column,
+    op: 'anyOf',
+    value: picked,
+  }
+  return { ...filter, items: [...filter.items, added] }
 }
 
-/** The chips for `filters`, in their order, each worded from its column. */
-function filterChips<Row>(
-  columns: readonly TableColumn<Row>[],
-  filters: TableData<object>['filters'],
-  locale: string,
-): FilterChip[] {
-  return Object.entries(filters).flatMap(([column, filter]): FilterChip[] => {
-    const label = labelOf(columns, column)
-    const found = columns.find(({ id }) => id === column)
-    if (isRange(filter)) {
-      const range = filter
+/** The filter with `column`'s first `between` or `within` set to `range`, the same way. */
+function withRange(
+  filter: Filter,
+  column: string,
+  range: FilterRange | Relative | undefined,
+): Filter {
+  const condition = firstCondition(filter, column, ['between', 'within'])
+  if (range === undefined) return condition ? replaceItem(filter, condition.id) : filter
+  const next: Condition = isRelative(range)
+    ? { id: condition?.id ?? conditionId(), field: column, op: 'within', value: range }
+    : { id: condition?.id ?? conditionId(), field: column, op: 'between', value: range }
+  return condition
+    ? replaceItem(filter, condition.id, next)
+    : { ...filter, items: [...filter.items, next] }
+}
+
+/** One chip, the column whose menu takes focus once it is removed, and the filter left without it. */
+interface FilterChip {
+  key: string
+  column: string | undefined
+  text: string
+  rest: Filter
+}
+
+/**
+ * The chips for the filter, in its order. What the menus make reads as they
+ * do: an `anyOf` a chip per value, “Status: Paid”, and a range its label.
+ * Anything else, such as a group, is one chip in the filter's words.
+ */
+function filterChips<Row extends object>(table: TableData<Row>): FilterChip[] {
+  const { filter, allColumns: columns, locale } = table
+  return filter.items.flatMap((item): FilterChip[] => {
+    const rest = replaceItem(filter, item.id)
+    if (isGroup(item)) {
       return [
         {
-          key: column,
-          column,
-          text: `${label}: ${rangeLabel(range, found?.ranges ?? [], locale)}`,
-          rest: undefined,
+          key: item.id,
+          column: undefined,
+          text: describe(item, table.fields, locale),
+          rest,
         },
       ]
     }
-    const picked: readonly string[] = filter
-    return picked.map((value) => ({
-      key: `${column}:${value}`,
-      column,
-      text: `${label}: ${found?.options?.find((option) => option.value === value)?.label ?? value}`,
-      rest: picked.filter((each) => each !== value),
-    }))
+    const label = labelOf(columns, item.field)
+    const found = columns.find(({ id }) => id === item.field)
+    if (item.op === 'anyOf') {
+      return item.value.map((value) => {
+        const left = item.value.filter((each) => each !== value)
+        return {
+          key: `${item.id}:${value}`,
+          column: item.field,
+          text: `${label}: ${found?.options?.find((option) => option.value === value)?.label ?? value}`,
+          rest:
+            left.length > 0
+              ? replaceItem(filter, item.id, { ...item, value: left })
+              : rest,
+        }
+      })
+    }
+    if (item.op === 'between' || item.op === 'within') {
+      return [
+        {
+          key: item.id,
+          column: item.field,
+          text: `${label}: ${rangeLabel(item.value, found?.ranges ?? [], locale)}`,
+          rest,
+        },
+      ]
+    }
+    return [
+      {
+        key: item.id,
+        column: item.field,
+        text: describe(item, table.fields, locale),
+        rest,
+      },
+    ]
   })
 }
 
-/** A range's words: its label among `ranges`, else its ends as `locale` writes them. */
+/** A range's words: its label among `ranges`, else its ends or its days as `locale` writes them. */
 function rangeLabel(
-  range: TableRange,
+  range: FilterRange | Relative,
   ranges: readonly TableRangeOption[],
   locale: string,
 ): string {
   const listed = ranges.find((each) => sameRange(each.range, range))
   if (listed) return listed.label
-  const write = (end: number | string) =>
-    typeof end === 'number'
-      ? numberFormatter(locale).format(end)
-      : formatDate(end, locale, { dateStyle: 'medium' })
-  const { from, to } = range
-  if (typeof from === 'string' && typeof to === 'string')
-    return formatDateRange(from, to, locale, { dateStyle: 'medium' })
-  if (from !== undefined && to !== undefined) return `${write(from)} to ${write(to)}`
-  if (from !== undefined) return `from ${write(from)}`
-  return to === undefined ? '' : `to ${write(to)}`
-}
-
-function isRange(filter: TableFilter): filter is TableRange {
-  return !Array.isArray(filter)
-}
-
-function sameRange(a: TableRange, b: TableRange) {
-  return a.from === b.from && a.to === b.to
+  return rangeText(range, locale)
 }
 
 function labelOf<Row>(columns: readonly TableColumn<Row>[], column: string) {

@@ -2,7 +2,26 @@
 
 import { announce } from '@/registry/lib/announce'
 import { useControllable } from '@/registry/lib/controllable'
-import { daysBetween, isISODate, useLocale } from '@/registry/lib/dates'
+import {
+  daysBetween,
+  isISODate,
+  tableWeekStart,
+  useLocale,
+  useToday,
+} from '@/registry/lib/dates'
+import {
+  EMPTY_FILTER,
+  type FieldKind,
+  type Filter,
+  type FilterField,
+  type FilterOption,
+  type FilterRange,
+  type FilterValue,
+  isGroup,
+  matches,
+  type Relative,
+  withoutField,
+} from '@/registry/lib/filter'
 import { clampPage, pageCountOf, pageForSize, pageRange } from '@/registry/lib/pages'
 import {
   columnFacetingFeature,
@@ -55,21 +74,12 @@ export interface TableSortBy {
   direction: TableSortDirection
 }
 
-/** Values from `from` to `to`, both included; numbers, or `yyyy-mm-dd` dates. Either end may be left open. */
-export interface TableRange {
-  from?: number | string
-  to?: number | string
-}
-
-/** The values picked in an `options` filter, or the range of a `range` filter. */
-export type TableFilter = readonly string[] | TableRange
-
 /** Everything that decides which rows show and how: one object, for the URL, a saved view or a server. */
 export interface TableView {
   sort: TableSortBy[]
   search: string
-  /** By column id; columns all have to match, a column's picked values any one. */
-  filters: Record<string, TableFilter>
+  /** Which rows show: conditions on the columns, by id, joined by and or or. */
+  filter: Filter
   /** Counted from 1. */
   page: number
   /** Rows on a page; none for one page of every row. */
@@ -79,17 +89,10 @@ export interface TableView {
   columnWidths: Record<string, number>
 }
 
-export interface TableOption {
-  value: string
-  label: string
-  /** How many rows have it, with the other filters and the search applied. */
-  count?: number
-}
-
-/** A range a `range` filter offers, with the words its menu and its chip show. */
+/** A range a `range` filter offers, with the words its menu and its chip show: values between two, or days counted from today. */
 export interface TableRangeOption {
   label: string
-  range: TableRange
+  range: FilterRange | Relative
 }
 
 export interface TableColumn<Row> {
@@ -103,10 +106,12 @@ export interface TableColumn<Row> {
   sortable?: boolean
   /** Whether the search reads it: by default, when its values are text. */
   searchable?: boolean
-  /** `options` picks among its values; `range` keeps the values between two. */
+  /** The menu the toolbar offers for it: `options` picks among its values; `range` keeps the values between two. */
   filter?: 'options' | 'range'
+  /** What kind of field a filter sees: `option` with `filter: 'options'`, else worked out from its values. `person` only when set. */
+  kind?: FieldKind
   /** The values an `options` filter offers: the distinct values in the rows by default, or the server's, with its counts. */
-  options?: readonly TableOption[]
+  options?: readonly FilterOption[]
   /** The ranges a `range` filter offers. */
   ranges?: readonly TableRangeOption[]
   /** Lines it up at its end edge in figures of one width. */
@@ -212,9 +217,9 @@ export interface UseTableDataOptions<Row> {
   search?: string
   defaultSearch?: string
   onSearchChange?: (search: string) => void
-  filters?: Record<string, TableFilter>
-  defaultFilters?: Record<string, TableFilter>
-  onFiltersChange?: (filters: Record<string, TableFilter>) => void
+  filter?: Filter
+  defaultFilter?: Filter
+  onFilterChange?: (filter: Filter) => void
   page?: number
   defaultPage?: number
   onPageChange?: (page: number) => void
@@ -252,10 +257,11 @@ export interface UseTableDataOptions<Row> {
 }
 
 const EMPTY: never[] = []
-const EMPTY_FILTERS: Record<string, TableFilter> = {}
 const EMPTY_WIDTHS: Record<string, number> = {}
 const MIN_WIDTH = 64
 const MAX_WIDTH = 800
+/** The one column TanStack filters by, which runs the whole filter on each row. */
+const FILTER_COLUMN = '\u0000filter'
 
 const collators = new Map<string, Intl.Collator>()
 
@@ -300,18 +306,19 @@ const features = tableFeatures({
   facetedUniqueValues: createFacetedUniqueValues(),
   filterFns: {
     includesString: filterFn_includesString,
-    options: constructFilterFn({
-      filter: (value: unknown, picked: unknown) =>
-        Array.isArray(picked) && matchesOptions(value as TableValue, picked as string[]),
-    }),
-    range: constructFilterFn({
-      filter: (value: unknown, range: unknown) =>
-        inRange(value as TableValue, range as TableRange),
+    // Its value carries the test, which knows today and the columns.
+    filter: constructFilterFn({
+      filter: (_value: unknown, test: unknown, row: { original: unknown }) =>
+        (test as RowTest).test(row.original),
     }),
   },
 })
 
-/** An empty value, which sorts last either way and matches no filter. */
+interface RowTest {
+  test: (row: unknown) => boolean
+}
+
+/** An empty value, which sorts last either way. */
 function isEmpty(value: TableValue): value is null | undefined | '' {
   return value === null || value === undefined || value === ''
 }
@@ -354,42 +361,30 @@ function csvOf(
   return [labels, ...rows].map((line) => line.map(field).join(',')).join('\r\n')
 }
 
-/** Whether a value is one of the picked ones; none picked matches every row. */
-function matchesOptions(value: TableValue, picked: readonly string[]): boolean {
-  if (picked.length === 0) return true
-  return !isEmpty(value) && picked.includes(String(value))
-}
-
-/** Whether a value lies in a range, both ends included; an open end lets everything past it in. */
-function inRange(value: TableValue, { from, to }: TableRange): boolean {
-  const open = (end: unknown) => end === undefined || end === null || end === ''
-  if (open(from) && open(to)) return true
-  if (isEmpty(value) || typeof value === 'boolean') return false
-  if (!open(from) && compareValues(value, from as TableValue) < 0) return false
-  return open(to) || compareValues(value, to as TableValue) <= 0
-}
-
-/** Whether a filter lets every row through, so it can be left out. */
-function isOpenFilter(filter: TableFilter | undefined): boolean {
-  if (filter === undefined) return true
-  if (isPicked(filter)) return filter.length === 0
-  const open = (end: unknown) => end === undefined || end === null || end === ''
-  return open(filter.from) && open(filter.to)
-}
-
-function isPicked(filter: TableFilter): filter is readonly string[] {
-  return Array.isArray(filter)
-}
-
-/** The filters with the open ones left out, so an empty filter never counts as one. */
-function activeFilters(
-  filters: Record<string, TableFilter>,
-): Record<string, TableFilter> {
-  const active: Record<string, TableFilter> = {}
-  for (const [column, filter] of Object.entries(filters)) {
-    if (!isOpenFilter(filter)) active[column] = filter
-  }
-  return active
+/**
+ * The columns as a filter sees them: each column with a value is a field,
+ * of its `kind`, else `option` with `filter: 'options'`, else the kind of
+ * its values; an option or person field offers its `facets`.
+ */
+function tableFields<Row>(
+  columns: readonly TableColumn<Row>[],
+  kinds: ReadonlyMap<string, TableValueKind>,
+  facets: (id: string) => FilterOption[],
+): FilterField[] {
+  return columns.flatMap((column) => {
+    if (!column.value) return []
+    const kind: FieldKind =
+      column.kind ??
+      (column.filter === 'options' ? 'option' : (kinds.get(column.id) ?? 'text'))
+    return [
+      {
+        id: column.id,
+        label: column.label,
+        kind,
+        ...(kind === 'option' || kind === 'person' ? { options: facets(column.id) } : {}),
+      },
+    ]
+  })
 }
 
 /** The items on `page`, counted from 1; all of them when nothing pages them. */
@@ -435,7 +430,7 @@ function cleanHidden(hidden: readonly string[], columns: readonly string[]): str
 
 /** The view's slices that change which rows show, in a form that only changes when they do. */
 function viewKey(view: TableView): string {
-  return JSON.stringify([view.sort, view.search, view.filters, view.pageSize])
+  return JSON.stringify([view.sort, view.search, view.filter, view.pageSize])
 }
 
 function useTableData<Row extends object>(options: UseTableDataOptions<Row>) {
@@ -461,7 +456,7 @@ function useTableData<Row extends object>(options: UseTableDataOptions<Row>) {
     return {
       sort: options.defaultSort ?? from.sort ?? EMPTY,
       search: options.defaultSearch ?? from.search ?? '',
-      filters: options.defaultFilters ?? from.filters ?? EMPTY_FILTERS,
+      filter: options.defaultFilter ?? from.filter ?? EMPTY_FILTER,
       page: options.defaultPage ?? from.page ?? 1,
       pageSize: options.defaultPageSize ?? from.pageSize,
       hiddenColumns: options.defaultHiddenColumns ?? from.hiddenColumns ?? EMPTY,
@@ -473,7 +468,7 @@ function useTableData<Row extends object>(options: UseTableDataOptions<Row>) {
   const view: TableView = {
     sort: cleanSort(options.sort ?? given?.sort ?? ownView.sort, known),
     search: options.search ?? given?.search ?? ownView.search,
-    filters: options.filters ?? given?.filters ?? ownView.filters,
+    filter: options.filter ?? given?.filter ?? ownView.filter,
     page: options.page ?? given?.page ?? ownView.page,
     pageSize:
       options.pageSize ??
@@ -526,7 +521,7 @@ function useTableData<Row extends object>(options: UseTableDataOptions<Row>) {
     const told: [keyof TableView, ((value: never) => void) | undefined][] = [
       ['sort', options.onSortChange],
       ['search', options.onSearchChange],
-      ['filters', options.onFiltersChange],
+      ['filter', options.onFilterChange],
       ['page', options.onPageChange],
       ['pageSize', options.onPageSizeChange],
       ['hiddenColumns', options.onHiddenColumnsChange],
@@ -550,7 +545,10 @@ function useTableData<Row extends object>(options: UseTableDataOptions<Row>) {
   })
   useEffect(() => () => clearTimeout(pendingSearch.current), [])
 
-  const filters = activeFilters(view.filters)
+  const filter = view.filter
+  const filterActive = filter.items.length > 0
+  const today = useToday()
+  const weekStart = tableWeekStart(locale)
 
   // What kind of values each column holds, from the first rows: one string,
   // so the columns are rebuilt only when a kind changes, not with every row.
@@ -567,35 +565,56 @@ function useTableData<Row extends object>(options: UseTableDataOptions<Row>) {
     )
     return {
       kinds,
-      defs: columns.map((column) => {
-        const kind = kinds.get(column.id) ?? 'text'
-        const value = column.value
-        return {
-          id: column.id,
-          header: column.label,
-          // Empty values are undefined to the table, so they sort last either way.
-          accessorFn: value
-            ? (row: Row) => {
-                const got = value(row)
-                return isEmpty(got) ? undefined : got
-              }
-            : () => undefined,
-          enableSorting: Boolean(column.sortable && value),
-          sortFn: sortFnFor(locale),
-          sortUndefined: 'last' as const,
-          // Numbers, dates and yes or no start from the top; text starts at A.
-          sortDescFirst: kind !== 'text',
-          enableGlobalFilter: column.searchable ?? kind === 'text',
-          enableColumnFilter: Boolean(column.filter),
-          filterFn: column.filter === 'range' ? ('range' as const) : ('options' as const),
-          enableHiding: column.hideable ?? true,
-          size: column.width,
-          minSize: column.minWidth ?? MIN_WIDTH,
-          maxSize: column.maxWidth ?? MAX_WIDTH,
-        }
-      }),
+      defs: [
+        ...columns.map((column) => {
+          const kind = kinds.get(column.id) ?? 'text'
+          const value = column.value
+          return {
+            id: column.id,
+            header: column.label,
+            // Empty values are undefined to the table, so they sort last either way.
+            accessorFn: value
+              ? (row: Row) => {
+                  const got = value(row)
+                  return isEmpty(got) ? undefined : got
+                }
+              : () => undefined,
+            enableSorting: Boolean(column.sortable && value),
+            sortFn: sortFnFor(locale),
+            sortUndefined: 'last' as const,
+            // Numbers, dates and yes or no start from the top; text starts at A.
+            sortDescFirst: kind !== 'text',
+            enableGlobalFilter: column.searchable ?? kind === 'text',
+            enableColumnFilter: false,
+            enableHiding: column.hideable ?? true,
+            size: column.width,
+            minSize: column.minWidth ?? MIN_WIDTH,
+            maxSize: column.maxWidth ?? MAX_WIDTH,
+          }
+        }),
+        {
+          id: FILTER_COLUMN,
+          accessorFn: () => undefined,
+          enableSorting: false,
+          enableGlobalFilter: false,
+          enableColumnFilter: true,
+          filterFn: 'filter' as const,
+          enableHiding: false,
+        },
+      ],
     }
   }, [columns, kindList, locale])
+  // A row's value in each column, as the filter reads it.
+  const readers = new Map(columns.map((column) => [column.id, column.value]))
+  const reader =
+    (row: Row) =>
+    (field: string): FilterValue => {
+      const got = readers.get(field)?.(row)
+      return isEmpty(got) ? undefined : got
+    }
+  const testFor = (on: Filter): RowTest => ({
+    test: (row) => matches(on, reader(row as Row), { today, weekStart, locale }),
+  })
 
   const pageSize = view.pageSize && view.pageSize > 0 ? view.pageSize : undefined
   const table = useTable({
@@ -633,7 +652,7 @@ function useTableData<Row extends object>(options: UseTableDataOptions<Row>) {
         desc: direction === 'descending',
       })),
       globalFilter: view.search,
-      columnFilters: Object.entries(filters).map(([id, value]) => ({ id, value })),
+      columnFilters: filterActive ? [{ id: FILTER_COLUMN, value: testFor(filter) }] : [],
       rowSelection: Object.fromEntries(selected.map((id) => [id, true as const])),
       columnVisibility: Object.fromEntries(view.hiddenColumns.map((id) => [id, false])),
       expanded: Object.fromEntries(expanded.map((id) => [id, true])) as ExpandedState,
@@ -685,9 +704,9 @@ function useTableData<Row extends object>(options: UseTableDataOptions<Row>) {
   const pageCount = pageCountOf(rowCount, pageSize)
   const page = clampPage(view.page, pageCount)
   // While the search or a filter narrows the rows, a row whose sub-rows match opens to show them.
-  const narrowed = view.search !== '' || Object.keys(filters).length > 0
+  const narrowed = view.search !== '' || filterActive
   // Rows a person closed while this search held them open stay closed until the search changes.
-  const narrowKey = narrowed ? JSON.stringify([view.search, filters]) : ''
+  const narrowKey = narrowed ? JSON.stringify([view.search, filter]) : ''
   const [closed, setClosed] = useState<{ key: string; ids: readonly string[] }>({
     key: '',
     ids: EMPTY,
@@ -773,11 +792,8 @@ function useTableData<Row extends object>(options: UseTableDataOptions<Row>) {
     )
   }
 
-  const setFilter = (column: string, filter: TableFilter | undefined) => {
-    const next = { ...view.filters }
-    if (filter === undefined || isOpenFilter(filter)) delete next[column]
-    else next[column] = filter
-    changeView({ filters: next, page: 1 })
+  const setFilter = (next: Filter) => {
+    changeView({ filter: next, page: 1 })
     setCounting({ from: data })
   }
 
@@ -792,17 +808,32 @@ function useTableData<Row extends object>(options: UseTableDataOptions<Row>) {
     announce(messages.page(to, count))
   }
 
-  const facets = (id: string): TableOption[] => {
+  // The rows the search leaves: TanStack keeps the same model until the rows or the search change.
+  const searchedModel = table.getColumn(FILTER_COLUMN)?.getFacetedRowModel()
+  // Each column's facets, worked out at most once a render, and only when a menu or `fields` asks.
+  const facetCache = new Map<string, FilterOption[]>()
+  const facets = (id: string): FilterOption[] => {
+    const cached = facetCache.get(id)
+    if (cached) return cached
+    const counted = countFacets(id)
+    facetCache.set(id, counted)
+    return counted
+  }
+  const countFacets = (id: string): FilterOption[] => {
     const column = columns.find((each) => each.id === id)
-    if (!column) return []
+    if (!column?.value) return []
     if (manual) return [...(column.options ?? [])]
-    const counts =
-      table.getColumn(id)?.getFacetedUniqueValues() ?? new Map<unknown, number>()
+    // The rows the search leaves, matching the filter with this column's own conditions left out.
+    const rest = withoutField(filter, id)
+    const searched = searchedModel?.flatRows ?? EMPTY
+    const test = testFor(rest)
     const byValue = new Map<string, number>()
-    for (const [value, count] of counts) {
-      if (isEmpty(value as TableValue)) continue
+    for (const row of searched) {
+      if (rest.items.length > 0 && !test.test(row.original)) continue
+      const value = column.value(row.original as Row)
+      if (isEmpty(value)) continue
       const key = String(value)
-      byValue.set(key, (byValue.get(key) ?? 0) + count)
+      byValue.set(key, (byValue.get(key) ?? 0) + 1)
     }
     if (column.options) {
       return column.options.map((option) => ({
@@ -811,9 +842,10 @@ function useTableData<Row extends object>(options: UseTableDataOptions<Row>) {
       }))
     }
     // A value picked whose rows are gone stays listed, so the pick can be undone.
-    const filter = filters[id]
-    if (Array.isArray(filter))
-      for (const value of filter) if (!byValue.has(value)) byValue.set(value, 0)
+    for (const item of filter.items) {
+      if (isGroup(item) || item.field !== id || item.op !== 'anyOf') continue
+      for (const value of item.value) if (!byValue.has(value)) byValue.set(value, 0)
+    }
     return [...byValue.keys()]
       .sort((a, b) => collatorFor(locale).compare(a, b))
       .map((value) => ({ value, label: value, count: byValue.get(value) ?? 0 }))
@@ -860,7 +892,7 @@ function useTableData<Row extends object>(options: UseTableDataOptions<Row>) {
     /** The columns shown, in order. */
     columns: shownColumns,
     allColumns: columns,
-    /** The language its text sorts in, and its filters' words are written in. */
+    /** The language its text sorts in, and its filter's words are written in. */
     locale,
     hiddenColumns: view.hiddenColumns,
     setHiddenColumns,
@@ -878,21 +910,26 @@ function useTableData<Row extends object>(options: UseTableDataOptions<Row>) {
     /** What the search field shows, which runs ahead of the rows while the search waits. */
     search: draft.text,
     setSearch,
-    filters,
+    filter,
     setFilter,
+    /** The values a column offers, each with how many rows it would leave. */
     facets,
-    /** Whether the search or a filter leaves rows out. */
-    filtered: view.search !== '' || Object.keys(filters).length > 0,
-    /** Clears every filter and keeps the search. */
-    clearFilters: () => {
-      changeView({ filters: {}, page: 1 })
+    /** The columns as a filter builder sees them, worked out when read. */
+    get fields() {
+      return tableFields(columns, columnDefs.kinds, facets)
+    },
+    /** Whether the search or the filter leaves rows out. */
+    filtered: view.search !== '' || filterActive,
+    /** Takes every condition out of the filter, keeping its join and the search. */
+    clearFilter: () => {
+      changeView({ filter: { join: filter.join, items: [] }, page: 1 })
       setCounting({ from: data })
     },
-    /** Clears the search and every filter. */
+    /** Clears the search and the filter. */
     reset: () => {
       clearTimeout(pendingSearch.current)
       setDraft({ text: '', from: view.search })
-      changeView({ search: '', filters: {}, page: 1 })
+      changeView({ search: '', filter: { join: filter.join, items: [] }, page: 1 })
       setCounting({ from: data })
     },
 
@@ -1081,12 +1118,11 @@ export {
   cleanHidden,
   cleanSort,
   compareValues,
-  inRange,
   kindOf,
-  matchesOptions,
   mergePageSelection,
   csvOf,
   pageSlice,
   swapsRows,
+  tableFields,
   useTableData,
 }
