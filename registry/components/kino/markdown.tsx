@@ -27,6 +27,7 @@ import {
   parseMarkdown,
   plain,
 } from '@/registry/lib/markdown-parse'
+import { safeHref } from '@/registry/lib/safe-href'
 import { languageName } from '@/registry/lib/syntax'
 import {
   type ComponentProps,
@@ -403,10 +404,10 @@ function inlineElement(inline: MarkdownInline, scope: Scope): ReactNode {
     case 'image':
       return (
         <Leaf key={key} inline={inline} scope={scope}>
-          {safeHref(inline.src) ? (
+          {safeHref(inline.src) !== null ? (
             // oxlint-disable-next-line nextjs/no-img-element -- a registry item can't use next/image
             <img
-              src={inline.src}
+              src={safeHref(inline.src)!}
               alt={inline.alt}
               loading='lazy'
               className='max-w-full rounded-(--surface-radius) border'
@@ -647,13 +648,6 @@ function Markdown({
 }
 
 export { Markdown }
-
-/** A link's address, when it is one a reply may open: never `javascript:` or `data:`. */
-export function safeHref(href: string): string | null {
-  const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(href)?.[1]?.toLowerCase()
-  if (!scheme) return href
-  return ['http', 'https', 'mailto', 'tel'].includes(scheme) ? href : null
-}
 
 /** Text longer than this wraps its column; shorter values, such as a name or an amount, stay on one line and the table scrolls. */
 const WRAP_AFTER = 24
