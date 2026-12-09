@@ -22,6 +22,7 @@ import {
 } from '@/registry/lib/popup'
 import { mergeRefs } from '@/registry/lib/refs'
 import { edgeFadeClassName } from '@/registry/lib/scroll'
+import { Field as FieldPrimitive } from '@ui-sdk/react/field'
 import {
   Popover as PopoverPrimitive,
   PopoverClose as PopoverClosePrimitive,
@@ -201,18 +202,28 @@ function PopoverContent({
             <PopupCardSurface />
             <GlideContent>
               <PopoverScroller shown='glide' className={className}>
-                {children}
+                <OwnFields>{children}</OwnFields>
               </PopoverScroller>
             </GlideContent>
           </>
         ) : (
           <PopoverBox presentation={presentation} className={className}>
-            {children}
+            <OwnFields>{children}</OwnFields>
           </PopoverBox>
         )
       }
     </PopoverContentPrimitive>
   )
+}
+
+/**
+ * Starts the popup's own field scope: ui-sdk (0.1.0-beta.24) hands a Field
+ * around the trigger to the controls inside the popup too, so its label
+ * named the Emoji picker's search "Message". A field of no name of its own
+ * lays out nothing, and its controls take their own names.
+ */
+function OwnFields({ children }: { children: ReactNode }) {
+  return <FieldPrimitive className='contents'>{children}</FieldPrimitive>
 }
 
 /**
