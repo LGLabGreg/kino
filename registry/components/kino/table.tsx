@@ -367,7 +367,9 @@ function Table({
       style={
         visibleRows === undefined
           ? undefined
-          : ({ '--table-visible-rows': visibleRowsOf(visibleRows) } as CSSProperties)
+          : ({
+              '--table-visible-rows': visibleRowsOf(visibleRows),
+            } as CSSProperties)
       }
     >
       <div
@@ -382,7 +384,8 @@ function Table({
           // Clipped, not scrolled, so the page is what the header sticks to.
           scroll
             ? 'scrollbar-thin overflow-auto overscroll-x-contain'
-            : 'overflow-x-clip',
+            : // The page scrolls it: its header sticks `--table-sticky-top` below the page's top, under an app's own header, and a row brought to the top stops below both.
+              'overflow-x-clip [&_thead]:top-(--table-sticky-top,0px) [&_tbody>tr]:scroll-mt-[calc(var(--table-sticky-top,0px)+var(--control-height)+5px)]',
         )}
       >
         {/* As wide as the table, so the highlight scrolls with its rows; its
@@ -512,7 +515,7 @@ function TableFooter({ className, ...props }: ComponentProps<'tfoot'>) {
   )
 }
 
-/** `selected` tints the row, for one picked by its checkbox; picked rows side by side join. */
+/** `selected` tints the row, for one picked; picked rows side by side join. */
 function TableRow({
   className,
   selected = false,

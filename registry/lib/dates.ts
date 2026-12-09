@@ -1858,9 +1858,9 @@ export function timeUnitOf(
 
 const instantFormats = new Map<string, Intl.DateTimeFormat>()
 
-/** `time` as `locale` writes it with `options` on `timeZone`'s wall clock. */
+/** An instant, in milliseconds or ISO, as `locale` writes it with `options` on `timeZone`'s wall clock. */
 export function formatInstant(
-  time: number,
+  time: string | number,
   locale: Intl.LocalesArgument,
   options: Omit<Intl.DateTimeFormatOptions, 'timeZone'>,
   timeZone: string,
@@ -1875,7 +1875,7 @@ export function formatInstant(
     })
     instantFormats.set(key, format)
   }
-  return format.format(time)
+  return format.format(instantTime(time))
 }
 
 const TICK_FORMATS: Record<Exclude<TimeUnit, 'week'>, Intl.DateTimeFormatOptions> = {

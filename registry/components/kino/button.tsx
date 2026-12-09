@@ -55,12 +55,19 @@ const buttonVariants = cva(
         'icon-lg':
           'size-(--button-height) [--button-height:var(--control-height-lg)] [--button-press-depth:2.5]',
       },
+      // A button that floats over content, such as a list's "Show 3 new events": a shadow lifts it off what it covers.
+      floating: { true: 'shadow-md', false: '' },
     },
     // No box: its words sit on the line's edge, whatever the size, with room either side for the focus ring.
-    compoundVariants: [{ variant: 'quiet', className: '-mx-1 h-auto min-h-6 px-1' }],
+    compoundVariants: [
+      { variant: 'quiet', className: '-mx-1 h-auto min-h-6 px-1' },
+      // Opaque in dark mode too, so what it floats over doesn't show through.
+      { variant: 'outline', floating: true, className: 'dark:bg-background' },
+    ],
     defaultVariants: {
       variant: 'default',
       size: 'default',
+      floating: false,
     },
   },
 )
@@ -136,6 +143,7 @@ function Button({
   className,
   variant = 'default',
   size = 'default',
+  floating = false,
   loading = false,
   disabled,
   focusableWhenDisabled,
@@ -157,7 +165,7 @@ function Button({
       disabled={disabled || loading}
       focusableWhenDisabled={focusableWhenDisabled || loading}
       // The slots carry the gap, so an empty one takes no room.
-      className={cn(buttonVariants({ variant, size }), 'gap-0', className)}
+      className={cn(buttonVariants({ variant, size, floating }), 'gap-0', className)}
       {...props}
     >
       {(state) => (
