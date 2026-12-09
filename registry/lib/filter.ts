@@ -354,40 +354,69 @@ export function rangeText(range: FilterRange | Relative, locale?: string): strin
     : `${dated ? 'on or before' : 'at most'} ${boundLabel(to, locale)}`
 }
 
-function conditionWords(
+/** A condition in words, split where its chip's segments split: “Status”, “is any of”, “Paid, Open”. `value` is null for an operator that takes none. */
+export interface ConditionParts {
+  field: string
+  op: string
+  value: string | null
+}
+
+/**
+ * A condition in words, in parts. `names` caps how many picked options are
+ * named before “and 2 more”: a chip's value, where the whole list wouldn't fit.
+ */
+export function conditionParts(
   condition: Condition,
   field: FilterField | undefined,
   locale?: string,
-): string {
+  { names: shown }: { names?: number } = {},
+): ConditionParts {
   const label = field?.label ?? condition.field
+  const parts = (op: string, value: string | null = null) => ({ field: label, op, value })
   switch (condition.op) {
     case 'contains':
     case 'notContains':
     case 'is':
     case 'isNot':
-      return `${label} ${operatorLabel(condition.op)} “${condition.value}”`
+      return parts(operatorLabel(condition.op), `“${condition.value}”`)
     case 'anyOf':
     case 'noneOf': {
       const names = condition.value.map(
         (value) =>
           field?.options?.find((option) => option.value === value)?.label ?? value,
       )
-      return `${label} ${operatorLabel(condition.op, names.length)} ${names.join(', ')}`
+      const cut = shown !== undefined && names.length > shown
+      return parts(
+        operatorLabel(condition.op, names.length),
+        cut
+          ? `${names.slice(0, shown).join(', ')} and ${names.length - shown} more`
+          : names.join(', '),
+      )
     }
     case 'between':
-      return `${label} is ${rangeText(condition.value, locale)}`
+      return parts('is', rangeText(condition.value, locale))
     case 'within':
-      return 'this' in condition.value
-        ? `${label} is ${relativeLabel(condition.value)}`
-        : `${label} is in ${relativeLabel(condition.value)}`
+      return parts(
+        'this' in condition.value ? 'is' : 'is in',
+        relativeLabel(condition.value),
+      )
     case 'isTrue':
     case 'isFalse':
     case 'empty':
     case 'notEmpty':
-      return `${label} ${operatorLabel(condition.op)}`
+      return parts(operatorLabel(condition.op))
     default:
-      return `${label} ${operatorLabel(condition.op)} ${boundLabel(condition.value, locale)}`
+      return parts(operatorLabel(condition.op), boundLabel(condition.value, locale))
   }
+}
+
+function conditionWords(
+  condition: Condition,
+  field: FilterField | undefined,
+  locale?: string,
+): string {
+  const { field: label, op, value } = conditionParts(condition, field, locale)
+  return value === null ? `${label} ${op}` : `${label} ${op} ${value}`
 }
 
 /** A condition or a group in words, for its chip: “Status is any of Paid, Open”; a group's conditions joined by “and” or “or”. */
@@ -432,8 +461,90 @@ export function replaceItem(
 }
 
 /** Whether a range's value is a `Relative`, for `within`, rather than a `FilterRange`, for `between`. */
-export function isRelative(value: FilterRange | Relative): value is Relative {
-  return 'last' in value || 'next' in value || 'this' in value
+export function isRelative(value: unknown): value is Relative {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    ('last' in value || 'next' in value || 'this' in value)
+  )
+}
+
+export type ValueShape = 'text' | 'list' | 'bound' | 'day' | 'range' | 'relative' | 'none'
+
+/** What kind of value an operator takes. */
+export function valueShape(op: Operator): ValueShape {
+  switch (op) {
+    case 'contains':
+    case 'notContains':
+    case 'is':
+    case 'isNot':
+      return 'text'
+    case 'anyOf':
+    case 'noneOf':
+      return 'list'
+    case 'eq':
+    case 'lt':
+    case 'lte':
+    case 'gt':
+    case 'gte':
+      return 'bound'
+    case 'on':
+    case 'before':
+    case 'after':
+      return 'day'
+    case 'between':
+      return 'range'
+    case 'within':
+      return 'relative'
+    default:
+      return 'none'
+  }
+}
+
+/** Whether a value is a `FilterRange`, for `between`, with at least one end. */
+export function isRange(value: unknown): value is FilterRange {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    !isRelative(value) &&
+    ('from' in value || 'to' in value)
+  )
+}
+
+function isBound(value: unknown): value is Bound {
+  return (typeof value === 'number' && Number.isFinite(value)) || isISODate(value)
+}
+
+/** The condition an operator and a value make, or null while the value isn't whole for it, as a condition being made is. */
+export function toCondition(entry: {
+  id: string
+  field: string
+  op: Operator
+  value?: unknown
+}): Condition | null {
+  const { id, field, op, value } = entry
+  const made = { id, field, op, value } as Condition
+  switch (valueShape(op)) {
+    case 'none':
+      return { id, field, op } as Condition
+    case 'text':
+      return typeof value === 'string' && value.trim() !== '' ? made : null
+    case 'list':
+      return Array.isArray(value) && value.length > 0 ? made : null
+    case 'bound':
+      return isBound(value) ? made : null
+    case 'day':
+      return isISODate(value) ? made : null
+    case 'range':
+      return isRange(value) &&
+        (value.from === undefined || isBound(value.from)) &&
+        (value.to === undefined || isBound(value.to))
+        ? made
+        : null
+    case 'relative':
+      return isRelative(value) ? made : null
+  }
 }
 
 /** Whether two ranges, either kind, are the same. */

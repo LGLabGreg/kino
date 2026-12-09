@@ -851,6 +851,18 @@ function useTableData<Row extends object>(options: UseTableDataOptions<Row>) {
       .map((value) => ({ value, label: value, count: byValue.get(value) ?? 0 }))
   }
 
+  // How many rows a filter would leave, the search applied: a row whose sub-rows match counts, as the table keeps it.
+  type Counted = { original: unknown; subRows: readonly Counted[] }
+  const countFor = (on: Filter): number | undefined => {
+    if (manual) return undefined
+    const rows: readonly Counted[] = searchedModel?.rows ?? EMPTY
+    if (on.items.length === 0) return rows.length
+    const test = testFor(on)
+    const passes = (row: Counted): boolean =>
+      test.test(row.original) || (Boolean(subRows) && row.subRows.some(passes))
+    return rows.filter(passes).length
+  }
+
   const selection: TableSelectionProps = {
     value: rowIds.filter(isSelected),
     allValues: rowIds,
@@ -914,6 +926,8 @@ function useTableData<Row extends object>(options: UseTableDataOptions<Row>) {
     setFilter,
     /** The values a column offers, each with how many rows it would leave. */
     facets,
+    /** How many rows `filter` would leave, the search applied, or undefined while the rows are filtered elsewhere (`manual`). Only reads. */
+    countFor,
     /** The columns as a filter builder sees them, worked out when read. */
     get fields() {
       return tableFields(columns, columnDefs.kinds, facets)

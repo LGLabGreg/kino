@@ -1092,11 +1092,16 @@ export function useFlowList<List extends HTMLElement>(
  * the item that took its place, else in the one before it, skipping copies
  * still leaving; when none stays, to what `otherwise` gives. Call it as the
  * item is taken out: it focuses on the next frame, once the item has gone.
+ * Items are the item's siblings, or with `among` the elements its selector
+ * finds in its `root` in order, such as chips that sit inside groups; one
+ * that React has put back elsewhere by then is found again by its
+ * `data-flow-key`.
  */
 export function focusAfterLeaving(
   item: HTMLElement | null,
   target: string,
   otherwise: () => HTMLElement | null,
+  { among }: { among?: { root: Element; items: string } } = {},
 ) {
   const staying = (from: Element | null | undefined, step: 'next' | 'previous') => {
     let at = from
@@ -1104,10 +1109,30 @@ export function focusAfterLeaving(
       at = step === 'next' ? at.nextElementSibling : at.previousElementSibling
     return at
   }
-  const next =
-    staying(item?.nextElementSibling, 'next') ??
-    staying(item?.previousElementSibling, 'previous')
+  let next: Element | null | undefined
+  if (among && item) {
+    const items = [...among.root.querySelectorAll(among.items)].filter(
+      (each) => !each.hasAttribute('data-leaving'),
+    )
+    const inside = (each: Element) => item.contains(each)
+    const at = items.findIndex(inside)
+    next =
+      at < 0
+        ? null
+        : (items.slice(at).find((each) => !inside(each)) ??
+          items.slice(0, at).findLast((each) => !inside(each)))
+  } else
+    next =
+      staying(item?.nextElementSibling, 'next') ??
+      staying(item?.previousElementSibling, 'previous')
+  const key = next?.getAttribute('data-flow-key')
   requestAnimationFrame(() => {
-    ;(next?.querySelector<HTMLElement>(target) ?? otherwise())?.focus()
+    const placed =
+      next?.isConnected || !key || !among
+        ? next
+        : among.root.querySelector(
+            `[data-flow-key="${CSS.escape(key)}"]:not([data-leaving])`,
+          )
+    ;(placed?.querySelector<HTMLElement>(target) ?? otherwise())?.focus()
   })
 }

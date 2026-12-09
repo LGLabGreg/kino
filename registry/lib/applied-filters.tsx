@@ -1,6 +1,7 @@
 'use client'
 
 import { Button } from '@/registry/components/kino/button'
+import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
 import {
   ChipRemoveIcon,
   chipClassName,
@@ -78,4 +79,18 @@ function AppliedFilters({
   )
 }
 
-export { type Applied, AppliedFilters }
+/** The icon for filtering, on a Filter button. */
+function FilterIcon() {
+  return (
+    <IconPlaceholder
+      lucide='ListFilterIcon'
+      tabler='IconFilter'
+      hugeicons='FilterHorizontalIcon'
+      phosphor='FunnelSimpleIcon'
+      remixicon='RiFilter3Line'
+      aria-hidden
+    />
+  )
+}
+
+export { type Applied, AppliedFilters, FilterIcon }

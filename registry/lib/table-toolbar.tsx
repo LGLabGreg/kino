@@ -14,7 +14,7 @@ import {
 } from '@/registry/components/kino/menu'
 import { SearchField } from '@/registry/components/kino/search-field'
 import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
-import { AppliedFilters } from '@/registry/lib/applied-filters'
+import { AppliedFilters, FilterIcon } from '@/registry/lib/applied-filters'
 import {
   type Condition,
   conditionId,
@@ -87,19 +87,6 @@ function TableSearch<Row extends object>({
         {...props}
       />
     </search>
-  )
-}
-
-function FilterIcon() {
-  return (
-    <IconPlaceholder
-      lucide='ListFilterIcon'
-      tabler='IconFilter'
-      hugeicons='FilterHorizontalIcon'
-      phosphor='FunnelSimpleIcon'
-      remixicon='RiFilter3Line'
-      aria-hidden
-    />
   )
 }
 
