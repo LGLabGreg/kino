@@ -128,3 +128,13 @@ export const pillEdgeWindowClassName = `${pillWindowMove} [clip-path:inset(calc(
  */
 export const pillFilledClassName =
   'bg-primary text-primary-foreground shadow-[0_0_0_0.5rem_var(--primary)] forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:forced-color-adjust-none'
+
+/**
+ * A band's look, shared by every band across a run of picks (a Calendar's
+ * week, a Time column's hours): the primary colour at 12%, 8% while the
+ * range is still being picked, faded out when it covers nothing (`data-empty`).
+ * It is as large as what it lies on and clipped to the run, so it grows and
+ * shrinks on `layout` as an end moves; give it the clip.
+ */
+export const bandSurfaceClassName =
+  'pointer-events-none absolute -z-10 rounded-(--control-radius) bg-primary/12 transition-none duration-(--motion-layout-duration) ease-(--motion-layout-easing) data-empty:opacity-0 data-empty:duration-(--motion-exit-duration) data-preview:bg-primary/8'

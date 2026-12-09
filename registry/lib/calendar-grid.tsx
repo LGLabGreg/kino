@@ -3,6 +3,7 @@
 import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
 import { travelTrend } from '@/registry/lib/calendar-model'
 import type { Weekday } from '@/registry/lib/dates'
+import { bandSurfaceClassName } from '@/registry/lib/pill'
 import { Swap } from '@/registry/lib/swap'
 import { isRTL } from '@ui-sdk/core'
 import { Component, createContext, type ReactNode, use, useEffect, useState } from 'react'
@@ -132,13 +133,14 @@ const dayClassName = cn(
 
 /**
  * The band behind a week's days in a range, from the first column the range
- * covers in that week to the last. It is as large as the week and clipped to
- * those columns, so it grows and shrinks on `layout` as the end moves; a
- * week the range leaves closes towards the side the range comes from. A
- * month that has just come in draws its bands in place, with no move.
+ * covers in that week to the last. A week the range leaves closes towards
+ * the side the range comes from. A month that has just come in draws its
+ * bands in place, with no move.
  */
-const bandClassName =
-  'pointer-events-none absolute inset-y-0 start-0 end-0 -z-10 group-data-week-numbers/calendar:start-(--calendar-week-width) rounded-(--control-radius) bg-primary/12 transition-none [--band-from:0] [--band-to:0] [clip-path:inset(1px_calc((7-var(--band-to))/7*100%+1px)_1px_calc(var(--band-from)/7*100%+1px)_round_var(--control-radius-capped))] rtl:[clip-path:inset(1px_calc(var(--band-from)/7*100%+1px)_1px_calc((7-var(--band-to))/7*100%+1px)_round_var(--control-radius-capped))] duration-(--motion-layout-duration) ease-(--motion-layout-easing) data-empty:opacity-0 data-empty:duration-(--motion-exit-duration) data-preview:bg-primary/8 [[data-calendar-month][data-mounted]_&]:transition-[opacity,clip-path] motion-reduce:[[data-calendar-month][data-mounted]_&]:transition-[opacity]'
+const bandClassName = cn(
+  bandSurfaceClassName,
+  'inset-y-0 start-0 end-0 group-data-week-numbers/calendar:start-(--calendar-week-width) [--band-from:0] [--band-to:0] [clip-path:inset(1px_calc((7-var(--band-to))/7*100%+1px)_1px_calc(var(--band-from)/7*100%+1px)_round_var(--control-radius-capped))] rtl:[clip-path:inset(1px_calc(var(--band-from)/7*100%+1px)_1px_calc((7-var(--band-to))/7*100%+1px)_round_var(--control-radius-capped))] [[data-calendar-month][data-mounted]_&]:transition-[opacity,clip-path] motion-reduce:[[data-calendar-month][data-mounted]_&]:transition-[opacity]',
+)
 
 /** A day as its week's band reads it. */
 interface BandCell {

@@ -29,6 +29,7 @@ import {
   type ListboxProps,
   ListboxSeparator as ListboxSeparatorPrimitive,
 } from '@ui-sdk/react/listbox'
+import { cva } from 'class-variance-authority'
 import {
   type ComponentProps,
   createContext,
@@ -60,6 +61,76 @@ const EmptyContext = createContext<{
 
 const optionSelector = '[role=option]'
 
+/** Which look the list's rows take, read by each `ListboxItem`. */
+const VariantContext = createContext<'default' | 'slots'>('default')
+
+/**
+ * The box around the list. `slots` is a column of times, as the Time
+ * column's: no box of its own, since it sits on a popup's surface, and rows
+ * edge to edge, one `--control-height` apart, so whatever marks a row (a
+ * pick, a band) is placed from its index alone.
+ */
+const listboxVariants = cva(
+  'relative flex min-w-0 flex-col overflow-hidden text-sm has-[[role=listbox][data-disabled]]:opacity-50',
+  {
+    variants: {
+      variant: {
+        // A box of rows, as a menu is, in the border every field has.
+        default:
+          'rounded-(--list-radius) border border-input bg-transparent shadow-xs transition-[border-color,box-shadow] duration-(--motion-press-duration) ease-(--motion-press-fade-easing) has-focus-visible:border-ring has-aria-invalid:border-destructive dark:bg-input/30 dark:has-aria-invalid:border-destructive/70 forced-colors:has-aria-invalid:outline-2 forced-colors:has-aria-invalid:outline-offset-1 forced-colors:has-aria-invalid:outline-dashed',
+        slots: '',
+      },
+    },
+    defaultVariants: { variant: 'default' },
+  },
+)
+
+/** The list inside the box: 4px around the rows in a menu's gutter, none in `slots`. */
+const listVariants = cva(
+  'group/menu flex min-w-0 flex-col focus-visible:outline-hidden',
+  {
+    variants: {
+      variant: {
+        // The 4px around the rows is the highlight's margin, as in a menu, so it
+        // stays the same at every density.
+        default: cn('p-1', menuGutterClassName),
+        // Positioned, so layers the part around it lays over the rows sit on them.
+        slots: 'relative',
+      },
+    },
+    defaultVariants: { variant: 'default' },
+  },
+)
+
+/**
+ * An option's look. `default` is the Select's row: a tick in its gutter, the
+ * Tree's tint when picked, picked rows next to each other joined into one
+ * block, and muted text a step darker on the tint so it keeps 4.5:1.
+ * `slots` is a time's row: one `--control-height` apart, each 1px in from its
+ * neighbours as a Calendar's days are, its time centred with no tick. The
+ * part around it draws the pick (`data-selected`) and a band's start
+ * (`data-band-start`) on a layer of its own, and focus raises the row over
+ * that layer with its text in the fill's colour. A taken time
+ * (`data-taken`) is struck, and one out of reach (`data-outside`) dims; both
+ * are disabled.
+ */
+const listItemVariants = cva('', {
+  variants: {
+    variant: {
+      default: cn(
+        'group/menu-row transition-[color,background-color,box-shadow] duration-(--motion-press-duration) ease-(--motion-press-fade-easing) forced-colors:[&[data-selected]]:focus-visible:outline-[CanvasText]',
+        pickedRowClassName,
+        '[&[data-selected]:has(+[data-selected])]:rounded-b-none [[data-selected]+&[data-selected]]:rounded-t-none',
+        tintedRowTextClassName,
+      ),
+      // The row's box is 2px under its pitch: 1px in from each neighbour.
+      slots:
+        'transition-[color,box-shadow] duration-(--motion-press-duration) ease-(--motion-press-fade-easing) my-px h-[calc(var(--control-height)-2px)] min-h-0 justify-center rounded-(--control-radius-capped) py-0 tabular-nums data-disabled:opacity-100 focus-visible:z-20 focus-visible:data-[selected]:text-primary-foreground focus-visible:data-band-start:text-primary-foreground data-taken:text-muted-foreground data-taken:line-through data-outside:text-foreground/30 forced-colors:data-outside:text-[GrayText]',
+    },
+  },
+  defaultVariants: { variant: 'default' },
+})
+
 /**
  * In a Field, the list takes its label, description, error, name and
  * state, as ui-sdk's controls do. Arrows move focus, and Space, Enter or a
@@ -71,10 +142,13 @@ function Listbox<Value = string, Multiple extends boolean | undefined = false>({
   className,
   children,
   activation = 'manual',
+  variant = 'default',
   ...props
 }: ListboxProps<Value, Multiple> & {
   className?: string
   children?: ReactNode
+  /** `slots` is a column of times, as the Time column's. */
+  variant?: 'default' | 'slots'
 }) {
   const [slot, setSlot] = useState<HTMLDivElement | null>(null)
   const [empty, setEmpty] = useState(false)
@@ -118,13 +192,9 @@ function Listbox<Value = string, Multiple extends boolean | undefined = false>({
   return (
     <div
       data-listbox-box=''
-      className={cn(
-        // A box of rows, as a menu is, in the border every field has. It
-        // moves to the height of its options as they come and go, as the
-        // Combobox's box does, and they swap in place.
-        'relative flex min-w-0 flex-col overflow-hidden rounded-(--list-radius) border border-input bg-transparent text-sm shadow-xs transition-[border-color,box-shadow] duration-(--motion-press-duration) ease-(--motion-press-fade-easing) has-focus-visible:border-ring has-aria-invalid:border-destructive has-[[role=listbox][data-disabled]]:opacity-50 dark:bg-input/30 dark:has-aria-invalid:border-destructive/70 forced-colors:has-aria-invalid:outline-2 forced-colors:has-aria-invalid:outline-offset-1 forced-colors:has-aria-invalid:outline-dashed',
-        className,
-      )}
+      // It moves to the height of its options as they come and go, as the
+      // Combobox's box does, and they swap in place.
+      className={cn(listboxVariants({ variant }), className)}
     >
       <div
         ref={fades}
@@ -141,15 +211,12 @@ function Listbox<Value = string, Multiple extends boolean | undefined = false>({
             <ListboxPrimitive<Value, Multiple>
               activation={activation}
               aria-describedby={empty ? emptyId : undefined}
-              // The 4px around the rows is the highlight's margin, as in a
-              // menu, so it stays the same at every density.
-              className={cn(
-                'group/menu flex min-w-0 flex-col p-1 focus-visible:outline-hidden',
-                menuGutterClassName,
-              )}
+              className={listVariants({ variant })}
               {...(props as ListboxProps<Value, Multiple>)}
             >
-              <EmptyContext value={{ slot, empty }}>{children}</EmptyContext>
+              <VariantContext value={variant}>
+                <EmptyContext value={{ slot, empty }}>{children}</EmptyContext>
+              </VariantContext>
             </ListboxPrimitive>
             {/* Mounted from the start, so what it says when the list empties is heard. */}
             <div
@@ -185,30 +252,27 @@ function ListboxItem<Value = string>({
   className?: string
   children?: ReactNode
 }) {
+  const variant = use(VariantContext)
   return (
     <ListboxItemPrimitive<Value>
       data-menu-row=''
       className={cn(
         menuRowVariants(),
-        'group/menu-row transition-[color,background-color,box-shadow] duration-(--motion-press-duration) ease-(--motion-press-fade-easing)',
         // The ring is inset, so the list's edge never clips it.
-        'focus-visible:ring-ring/50 focus-visible:ring-3 focus-visible:ring-inset focus-visible:outline-hidden forced-colors:[&[data-selected]]:focus-visible:outline-[CanvasText]',
-        // A picked row takes the Tree's tint, and picked rows next to each
-        // other join into one block.
-        pickedRowClassName,
-        '[&[data-selected]:has(+[data-selected])]:rounded-b-none [[data-selected]+&[data-selected]]:rounded-t-none',
-        // Muted text in a tinted row is darker, so it keeps 4.5:1 on the tint.
-        tintedRowTextClassName,
+        'focus-visible:ring-ring/50 focus-visible:ring-3 focus-visible:ring-inset focus-visible:outline-hidden',
+        listItemVariants({ variant }),
         className,
       )}
       {...props}
     >
       {/* Picked shows by more than its tint: the Select's tick, in a slot kept for it. */}
-      <span data-menu-indicator='' className={menuIndicatorSlot}>
-        <ListboxItemIndicatorPrimitive keepMounted className={listIndicatorClassName}>
-          <MenuTick />
-        </ListboxItemIndicatorPrimitive>
-      </span>
+      {variant === 'default' && (
+        <span data-menu-indicator='' className={menuIndicatorSlot}>
+          <ListboxItemIndicatorPrimitive keepMounted className={listIndicatorClassName}>
+            <MenuTick />
+          </ListboxItemIndicatorPrimitive>
+        </span>
+      )}
       {children}
     </ListboxItemPrimitive>
   )

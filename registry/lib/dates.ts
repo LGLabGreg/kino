@@ -981,6 +981,290 @@ export function zonedInstant(dateTime: string, timeZone?: string): number {
 
 const HALF_DAY_MS = 43_200_000
 
+/*
+ * Times of day to pick from, and ranges from one date and time to another.
+ * A time is `HH:mm` and a date and time `yyyy-mm-ddTHH:mm`, wall-clock
+ * values with the time zone beside them, as every date here is. A range
+ * holds every moment from its start up to its end, not the end itself, so
+ * 09:00 to 10:00 is an hour.
+ */
+
+/** From one date and time to another, start first. The end is when it ends, so 09:00 to 10:00 is an hour. */
+export type DateTimeRange = readonly [start: string, end: string]
+
+/**
+ * Times that can't be picked: a time every day (`'12:00'`) or one moment
+ * (`'2026-11-12T12:00'`), a span (`{ from, to }`: both times, which run over
+ * midnight when `from` is later, or both date-times; `from` included, `to`
+ * not), `{ before }` and `{ after }` (date-times, the moment itself not
+ * included), a function asked about one moment, or a list of these.
+ */
+export type TimeMatcher =
+  | string
+  | { from: string; to: string }
+  | { before: string }
+  | { after: string }
+  | ((dateTime: string) => boolean)
+
+export type TimeMatchers = TimeMatcher | readonly TimeMatcher[]
+
+/** A date and time to the minute, `yyyy-mm-ddTHH:mm`, so values with and without seconds compare as text. */
+function toMinute(dateTime: string): string {
+  return dateTime.slice(0, 16)
+}
+
+function matcherList(matchers: TimeMatchers | null | undefined): readonly TimeMatcher[] {
+  if (!matchers) return []
+  return typeof matchers === 'object' && Array.isArray(matchers)
+    ? (matchers as readonly TimeMatcher[])
+    : [matchers as TimeMatcher]
+}
+
+/** A date and time `minutes` on, on the wall clock. */
+function addMinutes(dateTime: string, minutes: number): string {
+  return toMinute(isoInstant(instant(dateTime) + minutes * MINUTE_MS))
+}
+
+/** Wall-clock minutes from `from` to `to`, both date-times. */
+function wallMinutes(from: string, to: string): number {
+  return Math.round((instant(to) - instant(from)) / MINUTE_MS)
+}
+
+/** Whether one matcher names the moment `dateTime`. */
+function matchesMoment(dateTime: string, matcher: TimeMatcher): boolean {
+  const at = toMinute(dateTime)
+  if (typeof matcher === 'function') return matcher(at)
+  if (typeof matcher === 'string') {
+    return isISOTime(matcher)
+      ? at.slice(11) === matcher.slice(0, 5)
+      : at === toMinute(matcher)
+  }
+  if ('before' in matcher) return at < toMinute(matcher.before)
+  if ('after' in matcher) return at > toMinute(matcher.after)
+  if (isISOTime(matcher.from)) {
+    const minute = minuteOfDay(at.slice(11)) ?? 0
+    const from = minuteOfDay(matcher.from) ?? 0
+    const to = minuteOfDay(matcher.to) ?? 0
+    return from <= to ? minute >= from && minute < to : minute >= from || minute < to
+  }
+  return at >= toMinute(matcher.from) && at < toMinute(matcher.to)
+}
+
+/**
+ * Whether a range from `start` to `end` holds a moment `matchers` name: a
+ * span that overlaps it, or a moment inside it. A function is asked about
+ * every minute the range holds.
+ */
+function holdsTaken(
+  start: string,
+  end: string,
+  matchers: readonly TimeMatcher[],
+): boolean {
+  const from = toMinute(start)
+  const to = toMinute(end)
+  if (from >= to) return false
+  const minutes = wallMinutes(from, to)
+  return matchers.some((matcher) => {
+    if (typeof matcher === 'function') {
+      for (let minute = 0; minute < minutes; minute += 1) {
+        if (matcher(addMinutes(from, minute))) return true
+      }
+      return false
+    }
+    if (typeof matcher === 'object' && 'before' in matcher) {
+      return from < toMinute(matcher.before)
+    }
+    if (typeof matcher === 'object' && 'after' in matcher) {
+      // Only minutes after it are taken, so a range may end a minute past it.
+      return to > addMinutes(toMinute(matcher.after), 1)
+    }
+    // A time every day, or a span every day: in the range when the range
+    // starts inside it, or it starts inside the range.
+    const daily =
+      typeof matcher === 'string' ? isISOTime(matcher) : isISOTime(matcher.from)
+    if (daily) {
+      if (minutes >= DAY_MINUTES) return true
+      const begins = typeof matcher === 'string' ? matcher : matcher.from
+      const first = `${from.slice(0, 10)}T${begins.slice(0, 5)}`
+      const next = addMinutes(first, DAY_MINUTES)
+      return (
+        matchesMoment(from, matcher) || [first, next].some((at) => at >= from && at < to)
+      )
+    }
+    if (typeof matcher === 'string') {
+      const at = toMinute(matcher)
+      return at >= from && at < to
+    }
+    return toMinute(matcher.from) < to && from < toMinute(matcher.to)
+  })
+}
+
+/**
+ * Whether `dateTime` is taken for a range's start (or end): a start can't sit
+ * on a taken moment, and an end can't close a range whose last minute is taken.
+ * So an end may touch a taken span's start: a meeting can end at 12:00 when
+ * 12:00 to 13:00 is taken.
+ */
+export function matchesTime(
+  dateTime: string,
+  matchers: TimeMatchers | null | undefined,
+  side: 'start' | 'end' = 'start',
+): boolean {
+  const list = matcherList(matchers)
+  if (side === 'start') return list.some((matcher) => matchesMoment(dateTime, matcher))
+  return holdsTaken(addMinutes(dateTime, -1), dateTime, list)
+}
+
+/** Whether a time slot can be picked: `taken` is struck, as a booked time; `outside` is past `min` or `max`, or out of a range's reach. */
+export type SlotState = 'open' | 'taken' | 'outside'
+
+/** A time of day to pick, `HH:mm`, and whether it can be. */
+export interface TimeSlot {
+  time: string
+  state: SlotState
+}
+
+/** Which times a day offers, and which of them can be picked. */
+export interface SlotRules {
+  /** Minutes between slots: a divisor of 60, or of 1440 above 60. */
+  step: number
+  /** The day's first and last slots, `HH:mm`. All day by default. */
+  from?: string
+  to?: string
+  /** Any granularity, as `outsideBounds` reads them: past them a slot is `outside`. */
+  min?: string | null
+  max?: string | null
+  /** A slot in one is `taken`. */
+  unavailable?: TimeMatchers | null
+  /** Which end of a range the slots are for: an end may touch a taken span's start. */
+  side?: 'start' | 'end'
+  /**
+   * While an end is picked: the start. Slots at or before it are
+   * `outside`, and so are slots past the first taken time after it, since a
+   * range never holds a taken time.
+   */
+  after?: string | null
+  /** Times off the step that still get a row, such as a preset's 14:12 or a typed 09:07. */
+  include?: readonly string[]
+  /** Times the clocks skip that day are left out; an hour that repeats shows once. */
+  timeZone?: string
+}
+
+/** Whether `step` cuts the day into equal slots: a divisor of 60, or of 1440 above 60. */
+function isSlotStep(step: number): boolean {
+  if (!Number.isInteger(step) || step < 1) return false
+  return step <= 60 ? 60 % step === 0 : DAY_MINUTES % step === 0
+}
+
+/**
+ * The slots `date` (`yyyy-mm-dd`) offers, in order: one every `step`
+ * minutes from `from` to `to`, and each time in `include`, each with its
+ * state.
+ */
+export function daySlots(date: string, rules: SlotRules): TimeSlot[] {
+  if (!isSlotStep(rules.step)) {
+    throw new RangeError(`A slot step divides the hour or the day: ${rules.step}`)
+  }
+  const first = minuteOfDay(rules.from) ?? 0
+  const last = minuteOfDay(rules.to) ?? DAY_MINUTES - 1
+  const minutes = new Set<number>()
+  for (let minute = first; minute <= last; minute += rules.step) minutes.add(minute)
+  for (const time of rules.include ?? []) {
+    const minute = minuteOfDay(time)
+    if (minute !== null) minutes.add(minute)
+  }
+  const unavailable = matcherList(rules.unavailable)
+  const after = rules.after ? toMinute(rules.after) : null
+  const side = rules.side ?? 'start'
+  // Once a range from `after` holds a taken time, every later end is out of reach.
+  let reach = after
+  let blocked = false
+  const slots: TimeSlot[] = []
+  for (const minute of [...minutes].toSorted((a, b) => a - b)) {
+    const time = timeOfMinute(minute) ?? '00:00'
+    const at = `${date}T${time}`
+    if (
+      rules.timeZone &&
+      toMinute(wallClock(zonedInstant(at, rules.timeZone), rules.timeZone)) !== at
+    ) {
+      continue
+    }
+    slots.push({ time, state: slotState(at) })
+  }
+  return slots
+
+  function slotState(at: string): SlotState {
+    if (outsideBounds(at, rules.min, rules.max)) return 'outside'
+    if (after === null || reach === null) {
+      return matchesTime(at, unavailable, side) ? 'taken' : 'open'
+    }
+    if (at <= after || blocked) return 'outside'
+    blocked = holdsTaken(reach, at, unavailable)
+    reach = at
+    if (!blocked) return 'open'
+    return matchesTime(at, unavailable, 'end') ? 'taken' : 'outside'
+  }
+}
+
+/**
+ * A time moved onto a `step` of minutes from midnight: down (`floor`), up
+ * (`ceil`) or to the nearer (`nearest`, up from half way). A time the step
+ * can't reach before midnight takes the day's last slot.
+ */
+export function snapTime(
+  time: string,
+  step: number,
+  to: 'floor' | 'ceil' | 'nearest' = 'nearest',
+): string {
+  const minute = minuteOfDay(time)
+  if (minute === null || !isSlotStep(step)) return time
+  const round = to === 'floor' ? Math.floor : to === 'ceil' ? Math.ceil : Math.round
+  const snapped = Math.min(round(minute / step) * step, DAY_MINUTES - step)
+  return timeOfMinute(snapped) ?? time
+}
+
+/** Real minutes between the ends, across a change of clocks in `timeZone`; on the wall clock without one. */
+export function rangeMinutes([start, end]: DateTimeRange, timeZone?: string): number {
+  if (!timeZone) return wallMinutes(start, end)
+  return Math.round(
+    (zonedInstant(end, timeZone) - zonedInstant(start, timeZone)) / MINUTE_MS,
+  )
+}
+
+/** The range between two date-times picked in either order. */
+export function orderDateTimeRange(a: string, b: string): DateTimeRange {
+  return toMinute(a) <= toMinute(b) ? [a, b] : [b, a]
+}
+
+/**
+ * Whether a range keeps to `rules`. False for an end at or before its
+ * start, an end outside `min` or `max`, a length outside `minMinutes` and
+ * `maxMinutes`, or a taken time inside the range, its last minute included.
+ */
+export function isAllowedDateTimeRange(
+  range: DateTimeRange,
+  rules: {
+    minMinutes?: number
+    maxMinutes?: number
+    min?: string | null
+    max?: string | null
+    unavailable?: TimeMatchers | null
+    timeZone?: string
+  },
+): boolean {
+  const [start, end] = range
+  if (toMinute(end) <= toMinute(start)) return false
+  if (
+    outsideBounds(start, rules.min, rules.max) ||
+    outsideBounds(end, rules.min, rules.max)
+  )
+    return false
+  const length = rangeMinutes(range, rules.timeZone)
+  if (rules.minMinutes !== undefined && length < rules.minMinutes) return false
+  if (rules.maxMinutes !== undefined && length > rules.maxMinutes) return false
+  return !holdsTaken(start, end, matcherList(rules.unavailable))
+}
+
 const relativeFormats = new Map<string, Intl.RelativeTimeFormat>()
 
 /** Words for a time before or after now, as `locale` writes them, made once each. */
