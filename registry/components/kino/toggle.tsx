@@ -8,6 +8,15 @@ import {
   sunkClassName,
 } from '@/registry/lib/highlight'
 import {
+  type MenuForm,
+  MenuFormContext,
+  type MenuRowChange,
+  MenuRowContent,
+  RowIcon,
+  rowAttributes,
+  useHeldState,
+} from '@/registry/lib/menu-form'
+import {
   pillBackdropClassName,
   pillItemClassName,
   pillItemLayout,
@@ -17,11 +26,13 @@ import {
 import { mergeRefs } from '@/registry/lib/refs'
 import { revealInRow } from '@/registry/lib/scroll'
 import { SwapIcon } from '@/registry/lib/swap'
+import type { ChangeDetails } from '@ui-sdk/core'
 import { mergeProps, type PartProps, renderElement } from '@ui-sdk/react/primitive'
 import {
   Toggle as TogglePrimitive,
   ToggleGroup as ToggleGroupPrimitive,
   ToggleIcon as ToggleIconPrimitive,
+  type TogglePressedChangeReason,
   type ToggleState,
 } from '@ui-sdk/react/toggle'
 import type { VariantProps } from 'class-variance-authority'
@@ -33,6 +44,7 @@ import {
   use,
   useEffect,
   useMemo,
+  useId,
   useRef,
 } from 'react'
 
@@ -96,6 +108,13 @@ const PressedContext = createContext(false)
 /** The size a group gives the toggles in it, or null outside one. */
 const ToggleGroupSizeContext = createContext<ToggleSize | null>(null)
 
+/** A Toggle group drawn as menu rows: how its toggles read and set its value there. */
+const GroupRowsContext = createContext<{
+  value: readonly string[]
+  disabled: boolean
+  set: (value: string, pressed: boolean, details: MenuRowChange) => void
+} | null>(null)
+
 /** The variant a lone toggle takes unless given one: outline in a Toolbar, beside its outline buttons. */
 const ToggleVariantContext = createContext<ToggleVariant>('default')
 
@@ -129,23 +148,71 @@ const groupSizeClassName: Record<ToggleSize, string> = {
 
 type TogglePrimitiveProps = ComponentProps<typeof TogglePrimitive>
 
+/** A press of the toggle, or of its row in a Toolbar's More menu. */
+type TogglePressedChange = ChangeDetails<TogglePressedChangeReason> | MenuRowChange
+
+type ToggleProps = Omit<TogglePrimitiveProps, 'children' | 'onPressedChange'> & {
+  onPressedChange?: (pressed: boolean, details: TogglePressedChange) => void
+}
+
+/**
+ * A lone toggle's pressed state. In a Toolbar item the Toolbar holds it, so it
+ * stays as it was when the toggle moves to the More menu and back.
+ */
+function useTogglePressed({
+  value,
+  pressed,
+  defaultPressed = false,
+  onPressedChange,
+  'aria-label': label,
+}: ToggleProps) {
+  const held = useHeldState(`toggle/${value ?? label ?? ''}`, defaultPressed)
+  return {
+    held: held.held,
+    pressed: pressed ?? held.value,
+    change: (next: boolean, details: TogglePressedChange) => {
+      // Passed on as it comes: its `cancel()` keeps the toggle as it was.
+      onPressedChange?.(next, details)
+      if (!details.canceled && pressed === undefined) held.set(next)
+    },
+  }
+}
+
 function Toggle({
   className,
   variant,
   size,
   children,
   ...props
-}: Omit<TogglePrimitiveProps, 'children'> & {
+}: ToggleProps & {
   /** Outline beside other outline controls, as in a Toolbar. A toggle in a group takes the group's look. */
   variant?: ToggleVariant
   /** Its height and shape. A toggle in a group takes the group's. */
   size?: ToggleSize
   children?: ReactNode
 }) {
+  const form = use(MenuFormContext)
   const groupSize = use(ToggleGroupSizeContext)
+  const ownVariant = variant ?? use(ToggleVariantContext)
+  const state = useTogglePressed(props)
+  if (form)
+    return (
+      <ToggleRow menu={form} {...props}>
+        {children}
+      </ToggleRow>
+    )
   const inGroup = groupSize !== null
   const ownSize = size ?? 'default'
-  const ownVariant = variant ?? use(ToggleVariantContext)
+  const { onPressedChange, ...rest } = props
+  // In a group the group holds the value; in a Toolbar item the Toolbar holds it.
+  const held =
+    !inGroup && state.held
+      ? {
+          pressed: state.pressed,
+          defaultPressed: undefined,
+          onPressedChange: state.change,
+        }
+      : { onPressedChange: onPressedChange as TogglePrimitiveProps['onPressedChange'] }
   return (
     <TogglePrimitive
       // ui-sdk takes `className` as a function of state too, so this one keeps that type.
@@ -166,7 +233,10 @@ function Toggle({
           typeof className === 'function' ? className(state) : className,
         )
       }
-      {...props}
+      // A lone toggle can be drawn as a row of a Toolbar's More menu; a group's are the group's rows.
+      data-menu-row={inGroup ? undefined : ''}
+      {...rest}
+      {...held}
     >
       {(state: ToggleState) => (
         <PressedContext value={state.pressed}>
@@ -175,6 +245,40 @@ function Toggle({
         </PressedContext>
       )}
     </TogglePrimitive>
+  )
+}
+
+/**
+ * A toggle in a Toolbar's More menu: a checkbox row, alone or in a group. Its
+ * icon stays still, beside the row's tick that shows the state.
+ */
+function ToggleRow({
+  menu: form,
+  children,
+  ...props
+}: ToggleProps & { menu: MenuForm; children?: ReactNode }) {
+  const group = use(GroupRowsContext)
+  const own = useTogglePressed(props)
+  const id = useId()
+  const { value, disabled, 'aria-label': label } = props
+  const inGroup = group && value !== undefined
+  const on = inGroup ? group.value.includes(value) : own.pressed
+  return (
+    <form.CheckboxItem
+      {...rowAttributes(props)}
+      value={value ?? id}
+      checked={on}
+      onCheckedChange={(next, details) =>
+        inGroup ? group.set(value, next, details) : own.change(next, details)
+      }
+      disabled={disabled || group?.disabled}
+    >
+      <PressedContext value={on}>
+        <MenuRowContent form={form} label={label}>
+          {children}
+        </MenuRowContent>
+      </PressedContext>
+    </form.CheckboxItem>
   )
 }
 
@@ -240,10 +344,14 @@ function ToggleIcon({
   pressedIcon: ReactNode
   children: ReactNode
 }) {
+  const pressed = use(PressedContext)
+  const form = use(MenuFormContext)
+  // A row's tick shows the state, so its icon is the pressed one, still.
+  if (form) return <RowIcon form={form}>{pressedIcon}</RowIcon>
   return (
     // ui-sdk's part hides the icon from screen readers; the roll draws it.
     <ToggleIconPrimitive className='contents' {...props}>
-      <SwapIcon on={use(PressedContext)} onIcon={pressedIcon}>
+      <SwapIcon on={pressed} onIcon={pressedIcon}>
         {children}
       </SwapIcon>
     </ToggleIconPrimitive>
@@ -269,6 +377,8 @@ function ToggleGroup<Value extends string>({
   className?: string
   children?: ReactNode
 }) {
+  const form = use(MenuFormContext)
+  const state = useGroupValue(props)
   const scrollerRef = useRef<HTMLDivElement>(null)
   const groupRef = useRef<HTMLDivElement>(null)
   const refs = useMemo(() => mergeRefs(groupRef, ref), [ref])
@@ -290,6 +400,13 @@ function ToggleGroup<Value extends string>({
     }
   }, [])
 
+  if (form) {
+    return (
+      <ToggleGroupRows<Value> menu={form} {...props}>
+        {children}
+      </ToggleGroupRows>
+    )
+  }
   return (
     <ToggleGroupSizeContext value={size}>
       <div
@@ -318,6 +435,13 @@ function ToggleGroup<Value extends string>({
               'relative isolate flex w-max min-w-full data-[orientation=vertical]:w-auto data-[orientation=vertical]:flex-col data-[orientation=vertical]:items-stretch',
             )}
             {...props}
+            // The group can be drawn as rows of a Toolbar's More menu.
+            data-menu-row=''
+            {...(state.held && {
+              value: state.value,
+              defaultValue: undefined,
+              onValueChange: state.change,
+            })}
           >
             {children}
             <span
@@ -333,6 +457,74 @@ function ToggleGroup<Value extends string>({
   )
 }
 
+type ToggleGroupProps<Value extends string> = Omit<
+  ComponentProps<typeof ToggleGroupPrimitive<Value>>,
+  'className' | 'children'
+>
+
+/**
+ * A group's value. In a Toolbar item the Toolbar holds it, so it stays as it
+ * was when the group moves to the More menu and back.
+ */
+function useGroupValue<Value extends string>({
+  value,
+  defaultValue,
+  onValueChange,
+  'aria-label': label,
+}: ToggleGroupProps<Value>) {
+  const held = useHeldState<readonly Value[]>(
+    `toggle-group/${label ?? ''}`,
+    defaultValue ?? [],
+  )
+  return {
+    held: held.held,
+    value: [...(value ?? held.value)],
+    change: (next: Value[], details: MenuRowChange) => {
+      // Passed on as it comes: its `cancel()` keeps the group as it was.
+      onValueChange?.(next, details)
+      if (!details.canceled && value === undefined) held.set(next)
+    },
+  }
+}
+
+/**
+ * A Toggle group in a Toolbar's More menu: a group of checkbox rows, on the
+ * group's own value and callback. A single pick checks one row at a time, and
+ * clears when its row is unchecked, unless the group isn't `deselectable`.
+ */
+function ToggleGroupRows<Value extends string>({
+  menu: form,
+  children,
+  ...props
+}: ToggleGroupProps<Value> & { menu: MenuForm; children?: ReactNode }) {
+  const { value, change } = useGroupValue(props)
+  const { multiple = false, deselectable = true } = props
+  return (
+    <form.Group aria-label={props['aria-label']}>
+      <GroupRowsContext
+        value={{
+          value,
+          disabled: props.disabled ?? false,
+          set: (item, pressed, details) => {
+            if (multiple) {
+              change(
+                pressed
+                  ? [...value, item as Value]
+                  : value.filter((each) => each !== item),
+                details,
+              )
+            } else if (pressed || deselectable) {
+              change(pressed ? [item as Value] : [], details)
+            }
+          },
+        }}
+      >
+        {children}
+      </GroupRowsContext>
+    </form.Group>
+  )
+}
+
 export {
   Toggle,
   ToggleGroup,
@@ -341,4 +533,4 @@ export {
   ToggleVariantContext,
   toggleVariants,
 }
-export type { ToggleSize, ToggleVariant }
+export type { TogglePressedChange, ToggleSize, ToggleVariant }

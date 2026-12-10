@@ -12,9 +12,11 @@ import {
   useGlideGroup,
   useGlideGroupItem,
 } from '@/registry/lib/glide'
+import { MenuFormContext } from '@/registry/lib/menu-form'
 import { HOVER_DELAY, POPUP_COLLISION_PADDING } from '@/registry/lib/popup'
 import { mergeRefs } from '@/registry/lib/refs'
 import { ariaKeyshortcuts } from '@ui-sdk/core'
+import { mergeProps } from '@ui-sdk/react/primitive'
 import {
   createTooltipController,
   Tooltip as TooltipPrimitive,
@@ -24,8 +26,10 @@ import {
   TooltipTrigger as TooltipTriggerPrimitive,
 } from '@ui-sdk/react/tooltip'
 import {
+  cloneElement,
   type ComponentProps,
   createContext,
+  isValidElement,
   type ReactNode,
   use,
   useId,
@@ -161,7 +165,16 @@ function TooltipGroup({ children }: { children: ReactNode }) {
  * ignored, except `disabled` and `shortcut`. One open as it turns disabled
  * closes.
  */
-function Tooltip({
+/*
+ * In a Toolbar's More menu, a control is a row that says its name in words,
+ * so the tooltip around it draws only its trigger.
+ */
+function Tooltip(props: ComponentProps<typeof TooltipPrimitive>) {
+  if (use(MenuFormContext)) return props.children
+  return <TooltipRoot {...props} />
+}
+
+function TooltipRoot({
   children,
   delay = HOVER_DELAY,
   type,
@@ -232,7 +245,27 @@ function watchRepeats(trigger: HTMLElement, report: (repeats: boolean) => void) 
   return () => observer.disconnect()
 }
 
-function TooltipTrigger({
+function TooltipTrigger(props: ComponentProps<typeof TooltipTriggerPrimitive>) {
+  if (use(MenuFormContext)) return <TriggerRow {...props} />
+  return <TooltipTriggerRoot {...props} />
+}
+
+/**
+ * The trigger in a row: the control it renders, with the trigger's own props
+ * and ref merged on, as ui-sdk's part would.
+ */
+function TriggerRow({
+  render,
+  children,
+  ...props
+}: ComponentProps<typeof TooltipTriggerPrimitive>) {
+  // Children drawn from the trigger's state have no trigger to read in a row.
+  const own = typeof children === 'function' ? null : children
+  if (!isValidElement<Record<string, unknown>>(render)) return own
+  return cloneElement(render, mergeProps(props, render.props), own)
+}
+
+function TooltipTriggerRoot({
   ref,
   ...props
 }: ComponentProps<typeof TooltipTriggerPrimitive>) {
@@ -272,6 +305,11 @@ function TooltipTrigger({
  * every other prop goes to ui-sdk's content.
  */
 function TooltipContent(props: TooltipContentProps) {
+  if (use(MenuFormContext)) return null
+  return <TooltipContentRoot {...props} />
+}
+
+function TooltipContentRoot(props: TooltipContentProps) {
   const group = use(GroupContext)
   const id = use(ItemContext)?.id ?? null
   // Inside a group, the group's one tooltip shows this content.
