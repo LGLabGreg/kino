@@ -204,9 +204,11 @@ function SignUpFields({
         <FieldLabel className='flex items-start gap-2.5 pb-0 text-sm leading-5 font-normal'>
           <Checkbox
             checked={values.agreed}
-            readOnly={busy}
             className='mt-0.5'
-            onCheckedChange={(agreed) => set({ agreed: agreed === true })}
+            // Held while the form sends, without the grey of a box no one can change.
+            onCheckedChange={(agreed, details) =>
+              busy ? details.cancel() : set({ agreed: agreed === true })
+            }
           />
           <span className='text-muted-foreground'>{terms}</span>
         </FieldLabel>

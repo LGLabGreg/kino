@@ -25,7 +25,7 @@ import {
 } from '@/registry/lib/scroll'
 import type { ChangeDetails } from '@ui-sdk/core'
 import { usePart, usePrimitive } from '@ui-sdk/react/primitive'
-import { cva } from 'class-variance-authority'
+import { cva, type VariantProps } from 'class-variance-authority'
 import {
   type ComponentProps,
   createContext,
@@ -520,28 +520,59 @@ function TableFooter({ className, ...props }: ComponentProps<'tfoot'>) {
   )
 }
 
+const tableHeadVariants = cva('', {
+  variants: {
+    variant: {
+      default: '',
+      // A row's name that reads as words rather than a key, such as a setting's: regular weight, and it wraps.
+      label: 'font-normal whitespace-normal',
+      // The same, quieter, for a row that sets the rows under it, such as All.
+      quiet: 'font-normal whitespace-normal text-muted-foreground',
+    },
+  },
+  defaultVariants: { variant: 'default' },
+})
+
+const tableRowVariants = cva(
+  [
+    flowItemClassName,
+    // Opaque, so rows that cross as they reorder, and the copies of rows that leave, don't show through.
+    'bg-inherit',
+    // Picked rows tint.
+    'forced-colors:[&[data-selected]]:text-[HighlightText] [&[data-selected]>*]:bg-muted forced-colors:[&[data-selected]>*]:bg-[Highlight] forced-colors:[&[data-selected]>*]:forced-color-adjust-none forced-colors:[&[data-selected]>*]:text-[HighlightText] forced-colors:[&[data-selected]_*]:text-[HighlightText]',
+    // A hairline above every row that follows another, not counting the
+    // copies of rows that leave, which fade where they were.
+    'in-data-[slot=table-body]:[[data-slot=table-row]:not([data-leaving])~&>*]:border-t',
+    tintedRowTextClassName,
+  ],
+  {
+    variants: {
+      variant: {
+        default: '',
+        // Tints its cells as the header does, over their own colour, for a row
+        // that heads the rows under it, such as a section's.
+        band: '[&>*]:[background-image:linear-gradient(var(--table-band),var(--table-band))]',
+      },
+    },
+    defaultVariants: { variant: 'default' },
+  },
+)
+
 /** `selected` tints the row, for one picked. */
 function TableRow({
   className,
   selected = false,
+  variant,
   ...props
-}: ComponentProps<'tr'> & { selected?: boolean }) {
+}: ComponentProps<'tr'> & { selected?: boolean } & VariantProps<
+    typeof tableRowVariants
+  >) {
   return (
     <tr
       data-slot='table-row'
       data-selected={selected ? '' : undefined}
-      className={cn(
-        flowItemClassName,
-        // Opaque, so rows that cross as they reorder, and the copies of rows that leave, don't show through.
-        'bg-inherit',
-        // Picked rows tint.
-        'forced-colors:[&[data-selected]]:text-[HighlightText] [&[data-selected]>*]:bg-muted forced-colors:[&[data-selected]>*]:bg-[Highlight] forced-colors:[&[data-selected]>*]:forced-color-adjust-none forced-colors:[&[data-selected]>*]:text-[HighlightText] forced-colors:[&[data-selected]_*]:text-[HighlightText]',
-        // A hairline above every row that follows another, not counting the
-        // copies of rows that leave, which fade where they were.
-        'in-data-[slot=table-body]:[[data-slot=table-row]:not([data-leaving])~&>*]:border-t',
-        tintedRowTextClassName,
-        className,
-      )}
+      data-variant={variant ?? undefined}
+      className={cn(tableRowVariants({ variant }), className)}
       {...props}
     />
   )
@@ -553,6 +584,7 @@ function TableRow({
  */
 function TableHead({
   className,
+  variant,
   numeric = false,
   sort,
   sortIndex,
@@ -566,30 +598,31 @@ function TableHead({
   style,
   children,
   ...props
-}: ComponentProps<'th'> & {
-  numeric?: boolean
-  /** How the column is sorted now: give it with `onSort`. */
-  sort?: 'ascending' | 'descending' | 'none'
-  /** Its place in a sort by several columns, from 1: shown beside the arrow. */
-  sortIndex?: number
-  /** Called when its label is pressed; Shift may add the column to the sort. */
-  onSort?: (event: { shiftKey: boolean }) => void
-  /** Keeps the column in view at the table's start or end edge as the rest scrolls; give its cells the same. */
-  sticky?: 'start' | 'end'
-  /** The column's width in px, once resized: its laid-out width until then. */
-  width?: number
-  /** The narrowest a resize takes it, in px. */
-  minWidth?: number
-  /** The widest a resize takes it, in px. */
-  maxWidth?: number
-  /** With it, the column's end edge drags, and its handle takes the arrow keys, to resize it; undefined puts it back. `details.reason` says how, and `details.cancel()` refuses it. */
-  onWidthChange?: (
-    width: number | undefined,
-    details: ChangeDetails<ColumnResizeReason>,
-  ) => void
-  /** The handle’s name: “Resize”, the label and “column” by default, so no column’s name sits inside another’s, as Customer’s would in Customer since. */
-  resizeLabel?: string
-}) {
+}: ComponentProps<'th'> &
+  VariantProps<typeof tableHeadVariants> & {
+    numeric?: boolean
+    /** How the column is sorted now: give it with `onSort`. */
+    sort?: 'ascending' | 'descending' | 'none'
+    /** Its place in a sort by several columns, from 1: shown beside the arrow. */
+    sortIndex?: number
+    /** Called when its label is pressed; Shift may add the column to the sort. */
+    onSort?: (event: { shiftKey: boolean }) => void
+    /** Keeps the column in view at the table's start or end edge as the rest scrolls; give its cells the same. */
+    sticky?: 'start' | 'end'
+    /** The column's width in px, once resized: its laid-out width until then. */
+    width?: number
+    /** The narrowest a resize takes it, in px. */
+    minWidth?: number
+    /** The widest a resize takes it, in px. */
+    maxWidth?: number
+    /** With it, the column's end edge drags, and its handle takes the arrow keys, to resize it; undefined puts it back. `details.reason` says how, and `details.cancel()` refuses it. */
+    onWidthChange?: (
+      width: number | undefined,
+      details: ChangeDetails<ColumnResizeReason>,
+    ) => void
+    /** The handle’s name: “Resize”, the label and “column” by default, so no column’s name sits inside another’s, as Customer’s would in Customer since. */
+    resizeLabel?: string
+  }) {
   // In the body, a row's header reads as a cell of its row.
   const inBody = use(InBodyContext)
   const sorted = sort === 'ascending' || sort === 'descending'
@@ -617,6 +650,7 @@ function TableHead({
         sticky && stickyClassName[sticky],
         // The header row's sticky cell sits over the body's.
         sticky && !inBody && 'z-20',
+        tableHeadVariants({ variant }),
         className,
       )}
       {...props}
@@ -635,7 +669,7 @@ function TableHead({
         >
           {children}
         </TableSortButton>
-      ) : (
+      ) : children == null || children === false ? null : (
         // In a column narrowed below it, the label truncates, and shows whole under the pointer.
         <CutTooltip
           render={

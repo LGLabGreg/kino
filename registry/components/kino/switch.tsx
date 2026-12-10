@@ -17,7 +17,7 @@ const switchVariants = cva(
     '[--switch-thumb:calc(var(--switch-height)-4px)] [--switch-travel:calc(var(--switch-width)-var(--switch-height))] [--switch-stretch:calc(var(--switch-thumb)*0.3)] [--switch-radius:min(var(--control-radius-xs),calc(var(--switch-height)/2))]',
     'h-(--switch-height) w-(--switch-width) rounded-(--switch-radius)',
     'bg-muted-foreground/80 dark:bg-muted-foreground/60 data-checked:bg-primary dark:data-checked:bg-primary',
-    'transition-[background-color,box-shadow] duration-(--motion-press-duration) ease-(--motion-press-fade-easing)',
+    'transition-[background-color,box-shadow,opacity] duration-(--motion-press-duration) ease-(--motion-press-fade-easing)',
     'not-data-checked:not-data-disabled:not-data-readonly:hover:bg-muted-foreground dark:not-data-checked:not-data-disabled:not-data-readonly:hover:bg-muted-foreground/75',
     'forced-colors:border forced-colors:border-[CanvasText] forced-colors:data-checked:bg-[Highlight]! forced-colors:[--switch-travel:calc(var(--switch-width)-var(--switch-height)-2px)]',
   ],

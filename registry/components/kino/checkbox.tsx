@@ -134,12 +134,13 @@ function cascadeOrder(
 const inGroup = (element: Element | null, group: Element) =>
   element?.closest('[data-slot=checkbox-group]') === group
 
-/** Numbers the boxes a change to `next` ticks or clears, so their marks wipe in one after another. */
-function cascade(group: HTMLElement, next: readonly string[]) {
-  if (reducesMotion(group)) return
-  const boxes = [
-    ...group.querySelectorAll<HTMLElement>('[data-slot=checkbox][data-value]'),
-  ].filter((box) => inGroup(box, group))
+/**
+ * Numbers the `boxes`, in reading order, that a change to `next` (the values
+ * that will be ticked) ticks or clears, so their marks wipe in one after
+ * another. End it with `endCascade` on `transitionend` around them.
+ */
+function cascade(boxes: readonly HTMLElement[], next: readonly string[]) {
+  if (boxes.length === 0 || reducesMotion(boxes[0])) return
   const order = cascadeOrder(
     boxes.map((box) => ({
       value: box.dataset.value ?? '',
@@ -152,6 +153,15 @@ function cascade(group: HTMLElement, next: readonly string[]) {
     if (place === null) box.style.removeProperty('--checkbox-order')
     else box.style.setProperty('--checkbox-order', String(place))
   })
+}
+
+/** Takes a box out of its cascade once its mark has wiped in, for a `transitionend` around it. */
+function endCascade(event: { propertyName: string; target: EventTarget }) {
+  if (event.propertyName === 'clip-path' && event.target instanceof Element) {
+    event.target
+      .closest<HTMLElement>('[data-slot=checkbox]')
+      ?.style.removeProperty('--checkbox-order')
+  }
 }
 
 function CheckboxGroup<T extends string = string>({
@@ -170,15 +180,17 @@ function CheckboxGroup<T extends string = string>({
       ref={refs}
       className={cn('flex flex-col gap-3', className)}
       onValueChange={(next, details) => {
-        if (group.current) cascade(group.current, next)
+        const at = group.current
+        if (at) {
+          const boxes = [
+            ...at.querySelectorAll<HTMLElement>('[data-slot=checkbox][data-value]'),
+          ].filter((box) => inGroup(box, at))
+          cascade(boxes, next)
+        }
         onValueChange?.(next, details)
       }}
       onTransitionEnd={(event) => {
-        if (event.propertyName === 'clip-path' && event.target instanceof Element) {
-          event.target
-            .closest<HTMLElement>('[data-slot=checkbox]')
-            ?.style.removeProperty('--checkbox-order')
-        }
+        endCascade(event)
         onTransitionEnd?.(event)
       }}
       {...props}
@@ -186,4 +198,12 @@ function CheckboxGroup<T extends string = string>({
   )
 }
 
-export { Checkbox, CheckboxGroup, CheckboxIndicator, CheckboxMark, cascadeOrder }
+export {
+  Checkbox,
+  CheckboxGroup,
+  CheckboxIndicator,
+  CheckboxMark,
+  cascade,
+  cascadeOrder,
+  endCascade,
+}
