@@ -1,5 +1,8 @@
 import { numberFormatter as madeOnce } from '@ui-sdk/core/number'
 
+/** Where a press along a scale lands, and on which step, as ui-sdk's own Slider works it out. */
+export { scrubTo, valueAt } from '@ui-sdk/core/number'
+
 /*
  * One `Intl.NumberFormat` for each locale and set of options, however often
  * they are passed anew, so every part that writes numbers (a rolling number,
@@ -144,4 +147,41 @@ export function formatFileSize(bytes: number, locale?: string) {
     unitDisplay: 'short',
     maximumFractionDigits: digits(size),
   }).format(size)
+}
+
+/**
+ * A time in seconds as a player's clock writes it, rounded down to the
+ * second: `0:09`, `4:51`, `1:02:05`, and `-23:45` for a time left. The
+ * minutes take two digits once there are hours, and the seconds always do.
+ */
+export function formatClock(seconds: number, locale?: string) {
+  const whole = Math.floor(Math.abs(seconds))
+  const two = numberFormatter(locale, {
+    minimumIntegerDigits: 2,
+    useGrouping: false,
+  })
+  const one = numberFormatter(locale, { useGrouping: false })
+  const hours = Math.floor(whole / 3600)
+  const minutes = Math.floor((whole % 3600) / 60)
+  const clock = [
+    ...(hours > 0 ? [one.format(hours), two.format(minutes)] : [one.format(minutes)]),
+    two.format(whole % 60),
+  ].join(':')
+  return seconds <= -1 ? `-${clock}` : clock
+}
+
+/**
+ * A time in seconds as a screen reader should say it, in whole hours,
+ * minutes and seconds with their names written out: `4 minutes, 3 seconds`.
+ * A clock's `4:03` is read out as a ratio or a time of day.
+ */
+export function spokenTime(seconds: number, locale?: string) {
+  const spans = durationSpans(Math.floor(Math.abs(seconds))).map(([unit, count]) =>
+    numberFormatter(locale, {
+      style: 'unit',
+      unit,
+      unitDisplay: 'long',
+    }).format(count),
+  )
+  return new Intl.ListFormat(locale, { type: 'unit', style: 'long' }).format(spans)
 }

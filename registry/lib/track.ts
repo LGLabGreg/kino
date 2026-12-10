@@ -27,12 +27,15 @@ export const trackHeaderClassName = 'flex min-w-0 items-baseline gap-3 text-sm'
 /** The label: a long one wraps, so the whole of it shows. */
 export const trackLabelClassName = 'min-w-0 flex-1 font-medium wrap-break-word'
 
+/** The track's box without its colour, for a track that draws its colour on a layer inside, as the Slider does to cut gaps in it. */
+export const trackBoxClassName =
+  'relative h-1.5 w-full rounded-full forced-colors:outline'
+
 /**
  * In forced colours the muted background goes, so an outline keeps the
  * track's length visible. An outline takes no room, so the fill keeps its place.
  */
-export const trackClassName =
-  'bg-muted relative h-1.5 w-full rounded-full forced-colors:outline'
+export const trackClassName = `bg-muted ${trackBoxClassName}`
 
 /**
  * A thumb's dot, inside a thumb marked `group/thumb`: the Slider's, and the

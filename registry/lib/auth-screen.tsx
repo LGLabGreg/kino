@@ -27,6 +27,7 @@ import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
 import { announce } from '@/registry/lib/announce'
 import { useFocusStep } from '@/registry/lib/focus-step'
 import { pagePaddingClassName } from '@/registry/lib/gutter'
+import { formatClock } from '@/registry/lib/number-format'
 import { markMounted } from '@/registry/lib/refs'
 import { Swap } from '@/registry/lib/swap'
 import { type ComponentProps, type ReactNode, useEffect, useId, useState } from 'react'
@@ -433,8 +434,7 @@ function useCountdown(key: number, seconds: number, initial = seconds) {
 
 /** Seconds as minutes and seconds, as a countdown reads: 0:09. */
 function countdownLabel(seconds: number) {
-  const whole = Math.max(0, Math.ceil(seconds))
-  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`
+  return formatClock(Math.max(0, Math.ceil(seconds)))
 }
 
 /** Whether `email` reads as an address: something, an @, and a domain with a dot. */
