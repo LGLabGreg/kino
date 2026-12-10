@@ -7,8 +7,8 @@ import {
 } from '@/registry/components/kino/input'
 import { Spinner, useSpinner } from '@/registry/components/kino/spinner'
 import {
+  fieldLinesClassName,
   textareaRadiusClassName,
-  textareaSizeClassName,
 } from '@/registry/components/kino/textarea'
 import {
   ChipRemoveIcon,
@@ -242,17 +242,14 @@ function TokenInputEditor({
     >
       <TokenInputEditorPrimitive
         className={cn(
-          // A Textarea's lines, with tokens as tall as a 14px line; one line
-          // stands as tall as an Input, at every density.
-          textareaSizeClassName,
-          'scrollbar-thin relative min-w-0 overflow-y-auto py-[calc((var(--field-height)-1lh)/2)] wrap-break-word whitespace-pre-wrap [--chip-height:1.25rem]',
+          // A Textarea's lines, with tokens as tall as a 14px line.
+          fieldLinesClassName,
+          'relative min-w-0 wrap-break-word whitespace-pre-wrap [--chip-height:1.25rem]',
           'data-readonly:text-muted-foreground',
           // A token sits in the line as a word does, centred on it. From the
           // line's top, never `align-middle`, which sets it below the line's
           // middle and makes the line taller.
           '[&_[data-slot=token-input-host]]:mx-px [&_[data-slot=token-input-host]]:inline-block [&_[data-slot=token-input-host]]:max-w-full [&_[data-slot=token-input-host]]:translate-y-[calc(0.5lh-50%)] [&_[data-slot=token-input-host]]:align-top',
-          // The placeholder, which ui-sdk gives as `aria-placeholder`.
-          'data-empty:before:text-muted-foreground data-empty:before:pointer-events-none data-empty:before:absolute data-empty:before:inset-x-(--control-padding) data-empty:before:truncate data-empty:before:content-[attr(aria-placeholder)]',
         )}
         {...props}
       />

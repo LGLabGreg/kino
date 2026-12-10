@@ -89,7 +89,10 @@ function CheckboxMark({ className }: { className?: string }) {
       strokeLinecap='round'
       strokeLinejoin='round'
       aria-hidden
-      className={cn('pointer-events-none size-3.5 overflow-visible', className)}
+      className={cn(
+        'pointer-events-none size-3.5 overflow-visible text-current',
+        className,
+      )}
     >
       <path
         d='M3 7.4 5.8 10.2 11 4.2'

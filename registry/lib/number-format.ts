@@ -119,6 +119,14 @@ function durationFormatter(
   return formatter
 }
 
+/** How much text a field holds, against its limit when it has one: `73 of 5,000 characters`, `1 character`. */
+export function formatCharacterCount(length: number, limit?: number, locale?: string) {
+  const numbers = numberFormatter(locale)
+  if (limit !== undefined)
+    return `${numbers.format(length)} of ${numbers.format(limit)} characters`
+  return `${numbers.format(length)} ${length === 1 ? 'character' : 'characters'}`
+}
+
 const UNITS = ['kilobyte', 'megabyte', 'gigabyte', 'terabyte'] as const
 
 /** A file's size the way a file manager writes it, in steps of 1,000: `820 B`, `2.4 MB`. */

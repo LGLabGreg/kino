@@ -7,7 +7,8 @@ import { useLayoutEffect, useState, useSyncExternalStore } from 'react'
  * on a desk. A container: narrower than a width in rem, for a part whose
  * container query lays it out and whose behaviour has to follow, such as
  * the Sidebar's Drawer and the AI chat popup's window that fills its
- * container.
+ * container. The pointer: a mouse or a trackpad, or a finger, for a part
+ * that behaves differently under one, such as the Drawer's body.
  */
 
 const ROOMY = '(min-width: 40rem)'
@@ -20,6 +21,23 @@ function watchRoom(change: () => void) {
 
 function isRoomy() {
   return window.matchMedia(ROOMY).matches
+}
+
+const MOUSE = '(hover: hover) and (pointer: fine)'
+
+function watchMouse(change: () => void) {
+  const query = window.matchMedia(MOUSE)
+  query.addEventListener('change', change)
+  return () => query.removeEventListener('change', change)
+}
+
+function pointsWithMouse() {
+  return window.matchMedia(MOUSE).matches
+}
+
+/** True when the device's main pointer is a mouse or a trackpad. False on the server. */
+export function usePointsWithMouse(): boolean {
+  return useSyncExternalStore(watchMouse, pointsWithMouse, () => false)
 }
 
 /** True on a screen wider than a phone, and on the server. */

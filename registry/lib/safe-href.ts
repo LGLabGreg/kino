@@ -11,3 +11,18 @@ export function safeHref(href: string): string | null {
   if (!scheme) return address
   return ['http', 'https', 'mailto', 'tel'].includes(scheme) ? address : null
 }
+
+/**
+ * The address typed or pasted text makes, or null when it makes none: a bare
+ * domain such as `kinoui.com/docs` gains `https://`, an email `mailto:`, and
+ * an address a page mustn't open, such as `javascript:`, gives null.
+ */
+export function typedHref(text: string): string | null {
+  const typed = text.trim()
+  if (typed === '' || /\s/.test(typed)) return null
+  const scheme = /^[a-z][a-z\d+.-]*:/i.test(typed)
+  const domain =
+    !scheme && !/^[/#?.]/.test(typed) && /^[^/@]+\.[a-z]{2,}(?:[/:?#]|$)/i.test(typed)
+  const email = !scheme && !domain && /^[^/@:]+@[^/@]+\.[a-z]{2,}$/i.test(typed)
+  return safeHref(domain ? `https://${typed}` : email ? `mailto:${typed}` : typed)
+}

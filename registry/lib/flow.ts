@@ -162,9 +162,10 @@ export function reordered<T>(before: readonly T[], after: readonly T[]): Set<T> 
  * Whether an item that was resized moves the others to new places they
  * glide to. Items that wrap move whenever one changes size, items stacked
  * one under another (a table's rows) only when one changes height. An item
- * that grows or shrinks on a height transition of its own (`sizing`), such
- * as an accordion's panel opening, carries what is below it as it goes, a
- * frame at a time: a glide would hold them back where they were.
+ * that grows or shrinks on a width or height transition of its own
+ * (`sizing`), such as an accordion's panel opening or a button's label
+ * swapping, carries what is after it as it goes, a frame at a time: a glide
+ * would hold them back where they were, then play a second `layout` after it.
  */
 export function sizeMoves({
   stacked,
@@ -753,7 +754,7 @@ export function followFlow(
           stacked,
           heightChanged: heights.get(entry.target) !== height,
           sizing: (sizing ??= runningTransitions(row, {
-            property: 'height',
+            property: ['width', 'height'],
             subtree: true,
           })).some((transition) => {
             const target = (transition.effect as KeyframeEffect | null)?.target

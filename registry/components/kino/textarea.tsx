@@ -24,6 +24,21 @@ const textareaSizeClassName = cn(
   fieldTextClassName,
 )
 
+/** A field's placeholder, which ui-sdk gives as `aria-placeholder`, drawn where the text would start. */
+const fieldPlaceholderClassName =
+  'data-empty:before:text-muted-foreground data-empty:before:pointer-events-none data-empty:before:absolute data-empty:before:content-[attr(aria-placeholder)]'
+
+/**
+ * A field's lines as a Textarea's: one line stands as tall as an Input, at
+ * every density, then it grows and scrolls, with its placeholder on one line.
+ */
+const fieldLinesClassName = cn(
+  textareaSizeClassName,
+  'scrollbar-thin overflow-y-auto py-[calc((var(--field-height)-1lh)/2)]',
+  fieldPlaceholderClassName,
+  'data-empty:before:inset-x-(--control-padding) data-empty:before:truncate',
+)
+
 /** The textarea inside a box: it grows with its text, then scrolls. */
 const textareaControlClassName = cn(
   textareaSizeClassName,
@@ -81,4 +96,11 @@ function Textarea({
   )
 }
 
-export { Textarea, TextareaControl, textareaRadiusClassName, textareaSizeClassName }
+export {
+  fieldLinesClassName,
+  fieldPlaceholderClassName,
+  Textarea,
+  TextareaControl,
+  textareaRadiusClassName,
+  textareaSizeClassName,
+}

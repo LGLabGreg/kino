@@ -27,6 +27,19 @@ import {
   parseMarkdown,
   plain,
 } from '@/registry/lib/markdown-parse'
+import {
+  proseClassName,
+  proseCodeClassName,
+  proseHeadingClassName,
+  proseItemClassName,
+  proseLinkClassName,
+  proseListClassName,
+  proseOrderedListClassName,
+  proseQuoteClassName,
+  proseStrongClassName,
+  proseTaskBoxClassName,
+  proseTaskItemClassName,
+} from '@/registry/lib/prose'
 import { safeHref } from '@/registry/lib/safe-href'
 import { languageName } from '@/registry/lib/syntax'
 import {
@@ -75,22 +88,6 @@ export type MarkdownCodeRenderer = (
   code: string,
   state: { streaming: boolean },
 ) => ReactNode
-
-const headingClassName = {
-  1: 'mt-2 text-xl leading-7 font-medium tracking-tight text-balance first:mt-0',
-  2: 'mt-2 text-lg leading-7 font-medium tracking-tight text-balance first:mt-0',
-  3: 'mt-1 text-base font-medium text-balance first:mt-0',
-  4: 'font-medium',
-  5: 'font-medium',
-  6: 'text-muted-foreground font-medium',
-} as const
-
-// The ring's corner and the code's box are in `em`, so they follow the text's size in a heading as in a paragraph.
-const linkClassName =
-  'text-foreground font-medium underline decoration-foreground/30 underline-offset-4 transition-[text-decoration-color] duration-(--motion-press-duration) ease-(--motion-press-fade-easing) hover:decoration-foreground focus-visible:rounded-[min(var(--control-radius-xs),0.2em)] focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-hidden data-pending:no-underline'
-
-const inlineCodeClassName =
-  'bg-muted rounded-[min(var(--control-radius-xs),0.375em)] px-[0.35em] py-[0.1em] font-mono text-[0.875em] [overflow-wrap:anywhere]'
 
 /* Rendering */
 
@@ -180,7 +177,7 @@ function blockElement(block: MarkdownBlock, scope: Scope, tight = false): ReactN
         <Heading
           data-slot='markdown-heading'
           dir='auto'
-          className={headingClassName[block.depth]}
+          className={proseHeadingClassName[block.depth]}
         >
           {inlines(block.children, scope)}
         </Heading>
@@ -190,11 +187,7 @@ function blockElement(block: MarkdownBlock, scope: Scope, tight = false): ReactN
       return <CodeView block={block} />
     case 'quote':
       return (
-        <blockquote
-          data-slot='markdown-quote'
-          dir='auto'
-          className='text-muted-foreground flex flex-col gap-3 border-s-2 ps-3'
-        >
+        <blockquote data-slot='markdown-quote' dir='auto' className={proseQuoteClassName}>
           {block.children.map((child) => (
             <BlockFragment key={child.from} block={child} scope={scope} />
           ))}
@@ -207,8 +200,8 @@ function blockElement(block: MarkdownBlock, scope: Scope, tight = false): ReactN
           data-slot='markdown-list'
           start={block.ordered && block.start !== 1 ? block.start : undefined}
           className={cn(
-            'marker:text-muted-foreground flex list-disc flex-col gap-1',
-            block.ordered && 'list-decimal marker:tabular-nums',
+            proseListClassName,
+            block.ordered && proseOrderedListClassName,
             !block.tight && 'gap-3',
           )}
         >
@@ -220,9 +213,9 @@ function blockElement(block: MarkdownBlock, scope: Scope, tight = false): ReactN
               data-task={item.checked === null ? undefined : ''}
               data-loose={block.tight ? undefined : ''}
               className={cn(
-                // The marker's room is the item's own margin, so it sits on the item's start side in either direction.
-                'ms-5 ps-0.5 [&>ol]:mt-1 [&>ul]:mt-1 data-loose:[&>*+*]:mt-3',
-                item.checked !== null && 'ms-0 flex list-none gap-2',
+                proseItemClassName,
+                'data-loose:[&>*+*]:mt-3',
+                item.checked !== null && proseTaskItemClassName,
               )}
             >
               {item.checked !== null ? (
@@ -339,7 +332,7 @@ const alignClassName = (align: MarkdownAlign) =>
 function TaskCheck({ checked }: { checked: boolean }) {
   return (
     <span inert data-agent-hidden className='contents'>
-      <Checkbox checked={checked} readOnly className='mt-[calc((1lh-1rem)/2)]' />
+      <Checkbox checked={checked} readOnly className={proseTaskBoxClassName} />
     </span>
   )
 }
@@ -390,7 +383,7 @@ function inlineElement(inline: MarkdownInline, scope: Scope): ReactNode {
     case 'code':
       return (
         <Leaf key={key} inline={inline} scope={scope}>
-          <code data-slot='markdown-code' className={inlineCodeClassName}>
+          <code data-slot='markdown-code' className={proseCodeClassName}>
             {inline.value}
           </code>
         </Leaf>
@@ -421,7 +414,7 @@ function inlineElement(inline: MarkdownInline, scope: Scope): ReactNode {
       return <em key={key}>{inlines(inline.children, scope)}</em>
     case 'strong':
       return (
-        <strong key={key} className='font-semibold'>
+        <strong key={key} className={proseStrongClassName}>
           {inlines(inline.children, scope)}
         </strong>
       )
@@ -437,7 +430,7 @@ function inlineElement(inline: MarkdownInline, scope: Scope): ReactNode {
           key={key}
           data-slot='markdown-link'
           data-pending=''
-          className={linkClassName}
+          className={proseLinkClassName}
         >
           {inlines(inline.children, scope)}
         </span>
@@ -449,7 +442,7 @@ function inlineElement(inline: MarkdownInline, scope: Scope): ReactNode {
           {...(/^https?:/i.test(href)
             ? { target: '_blank', rel: 'noopener noreferrer' }
             : {})}
-          className={linkClassName}
+          className={proseLinkClassName}
         >
           {inlines(inline.children, scope)}
         </a>
@@ -631,10 +624,7 @@ function Markdown({
           <div
             data-slot='markdown'
             data-streaming={streaming ? '' : undefined}
-            className={cn(
-              'flex min-w-0 flex-col gap-3 text-sm leading-6 text-pretty wrap-break-word',
-              className,
-            )}
+            className={cn(proseClassName, className)}
             {...props}
           >
             {doc.blocks.map((block, index) => (

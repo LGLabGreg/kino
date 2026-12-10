@@ -417,7 +417,8 @@ function CodeScroller({
         {...region}
         aria-label={region && !labelledBy ? label : undefined}
         className={cn(
-          'scrollbar-thin max-h-(--code-block-max-height) overflow-auto py-(--surface-padding) font-mono text-[0.8125rem] leading-6 focus-visible:outline-hidden',
+          'scrollbar-thin max-h-(--code-block-max-height) overflow-auto py-(--surface-padding) focus-visible:outline-hidden',
+          codeTextClassName,
           // Folded, its height is its lines' and its padding's, and it scrolls only sideways.
           // `data-folded` comes once a fold has finished moving, so the cap never cuts the move short.
           'data-folded:max-h-[calc(var(--code-collapsed-lines)*1lh+var(--surface-padding)*2)] data-folded:overflow-y-hidden data-moving:overflow-y-hidden',
@@ -501,6 +502,8 @@ function CodeFoldButton({
   )
 }
 
+// Code's own text, a step under the card's, wherever lines of code show.
+const codeTextClassName = 'font-mono text-[0.8125rem] leading-6'
 // The card code sits in, and its header: what the Code block and the Diff share.
 const codeCardClassName =
   'bg-card text-card-foreground flex min-w-0 flex-col overflow-clip rounded-(--surface-radius) border text-sm'
@@ -560,6 +563,7 @@ export {
   codeCardClassName,
   codeHeaderClassName,
   CodeLines,
+  codeTextClassName,
   markWords,
   CodeScroller,
   fileValue,

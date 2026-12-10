@@ -21,6 +21,7 @@ import {
   useScrollRegion,
 } from '@/registry/lib/panel'
 import { mergeRefs } from '@/registry/lib/refs'
+import { usePointsWithMouse } from '@/registry/lib/roomy'
 import { useSheetPhysics } from '@/registry/lib/sheet-physics'
 import {
   Drawer as DrawerPrimitive,
@@ -47,7 +48,6 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
 } from 'react'
 import { flushSync } from 'react-dom'
 
@@ -358,18 +358,16 @@ function DrawerDescription({
  * What scrolls between the header and the footer. `className` goes to its
  * content, every other prop to the element that scrolls. Dragging it down
  * once it is scrolled to the top moves the drawer. While it scrolls it takes
- * focus, so the keyboard can scroll it, as a region named by the title.
- */
-/**
- * What scrolls between the header and the footer. A finger drags the drawer
- * from it; a mouse selects its text, and drags from the header or the handle.
+ * focus, so the keyboard can scroll it, as a region named by the title. A
+ * finger drags the drawer from it; a mouse selects its text, and drags from
+ * the header or the handle.
  */
 function DrawerBody({ className, children, ref, ...props }: ComponentProps<'div'>) {
   const scrollerRef = useRef<HTMLDivElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
   const scrollRegion = useScrollRegion(scrollerRef, contentRef)
   const own = useMemo(() => mergeRefs(scrollerRef, ref), [ref])
-  const mouse = useSyncExternalStore(watchMouse, pointsWithMouse, () => false)
+  const mouse = usePointsWithMouse()
 
   return (
     <div data-panel='body' className={panelBodyFrameClassName}>
@@ -419,23 +417,6 @@ function holdFocusedStill(content: HTMLElement | null) {
   return () => content.removeEventListener('focusin', hold, true)
 }
 
-/**
- * Writes the panel's height as `--drawer-height`, and on the panel below it
- * as `--drawer-front-height`, so a `recede` panel below lifts to its top.
- */
-const MOUSE = '(hover: hover) and (pointer: fine)'
-
-/** Whether the device's main pointer is a mouse or a trackpad. */
-function pointsWithMouse() {
-  return window.matchMedia(MOUSE).matches
-}
-
-function watchMouse(onChange: () => void) {
-  const query = window.matchMedia(MOUSE)
-  query.addEventListener('change', onChange)
-  return () => query.removeEventListener('change', onChange)
-}
-
 /** Tells the drawer while a finger, mouse or pen drags it, in time for the release. */
 function followDrag(onDrag?: (dragging: boolean) => void) {
   return (panel: HTMLElement | null) => {
@@ -449,6 +430,10 @@ function followDrag(onDrag?: (dragging: boolean) => void) {
   }
 }
 
+/**
+ * Writes the panel's height as `--drawer-height`, and on the panel below it
+ * as `--drawer-front-height`, so a `recede` panel below lifts to its top.
+ */
 function stackHeights(below: RefObject<HTMLElement | null> | null) {
   return (panel: HTMLElement | null) => {
     if (!panel || typeof ResizeObserver === 'undefined') return
