@@ -273,8 +273,11 @@ const SAVE_BAR_TEXT: Record<SaveBarView, string> = {
 export function useSaveBar({
   onDiscard,
   container,
+  description,
 }: {
   onDiscard?: () => void
+  /** What saving does, such as who a change reaches, on the row under the message. */
+  description?: string
   /** Where the bar renders, in place of the end of the page. */
   container?: HTMLElement | null
 }) {
@@ -316,6 +319,9 @@ export function useSaveBar({
 
   // Why it failed, under what it says: a field turned down, while one still is.
   const problem = view === 'failed' ? (submission?.problem ?? null) : null
+  // What saving does, while the changes wait or save: a failure shows only why.
+  const describing = view === 'saved' || view === 'failed' ? null : description || null
+  const note = problem ?? describing
 
   useEffect(() => {
     if (!holding || !surface) return undefined
@@ -330,21 +336,28 @@ export function useSaveBar({
 
   // Said once each time it changes: the bar showing, a save starting, a
   // failure, and the save done.
-  const said = useRef<{ open: boolean; status: FormStatus; view: SaveBarView }>({
-    open: false,
-    status,
-    view,
-  })
+  const said = useRef<{
+    open: boolean
+    status: FormStatus
+    view: SaveBarView
+    heard: string | null
+  }>({ open: false, status, view, heard: null })
   useEffect(() => {
     const last = said.current
-    said.current = { open, status, view }
+    let heard = open ? last.heard : null
     if (status !== last.status && status === 'saving') announce(SAVE_BAR_TEXT.saving)
     else if (view === 'failed' && last.view !== 'failed')
       announce(problem ? `${SAVE_BAR_TEXT.failed}. ${problem}` : SAVE_BAR_TEXT.failed)
     else if (view === 'saved' && last.view !== 'saved' && open)
       announce(SAVE_BAR_TEXT.saved)
     else if (open && !last.open) announce(SAVE_BAR_TEXT.changed)
-  }, [open, status, view, problem])
+    // Said after the message as the bar shows, then once each time its words change.
+    if (open && describing && describing !== heard) {
+      announce(describing)
+      heard = describing
+    }
+    said.current = { open, status, view, heard }
+  }, [open, status, view, problem, describing])
 
   const surfaceRef = useRef(surface)
   useEffect(() => {
@@ -404,8 +417,8 @@ export function useSaveBar({
     open,
     view,
     text: SAVE_BAR_TEXT[view],
-    /** Why the save failed, such as the first field the server turned down, while the view is `failed`. */
-    problem,
+    /** What it says on the row under the message: why the save failed, such as the first field the server turned down, or else the description, while the changes wait or save. */
+    note,
     /** Every text it can say, so the bar can keep room for the longest and never change width. */
     texts: SAVE_BAR_TEXT,
     saving,

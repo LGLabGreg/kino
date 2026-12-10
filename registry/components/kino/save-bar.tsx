@@ -6,7 +6,7 @@ import { ActionBar } from '@/registry/lib/action-bar'
 import { useSaveBar } from '@/registry/lib/form-changes'
 import { useAriaKeyshortcuts } from '@/registry/lib/keys'
 import { Swap, SwapText, swapIconClassName } from '@/registry/lib/swap'
-import type { ComponentProps } from 'react'
+import { type ComponentProps, useId } from 'react'
 
 import { cn } from '@/lib/utils'
 
@@ -24,21 +24,24 @@ function SaveBar({
   className,
   onDiscard,
   container,
+  description,
   ...props
 }: Omit<ComponentProps<'div'>, 'children'> & {
   /** Runs after Discard has put every Field back, for state the form doesn't hold. */
   onDiscard?: () => void
   /** An element of your own to render into, in place of the end of the page. */
   container?: HTMLElement | null
+  /** What saving does, such as who a change reaches, on a row under the message while the changes wait or save. */
+  description?: string
 }) {
-  const { bar, view, text, problem, texts, saving, locked, discard, formId } = useSaveBar(
-    {
-      onDiscard,
-      container,
-    },
-  )
+  const { bar, view, text, note, texts, saving, locked, discard, formId } = useSaveBar({
+    onDiscard,
+    container,
+    description,
+  })
   const saveKeys = useAriaKeyshortcuts('mod+s')
   const spinning = useSpinner(saving)
+  const noteId = useId()
 
   return (
     <ActionBar
@@ -100,17 +103,21 @@ function SaveBar({
           disabled={locked}
           focusableWhenDisabled
           ref={saveKeys}
+          aria-describedby={note ? noteId : undefined}
           {...bar.stopProps}
         >
           Save
         </Button>
       </div>
-      {/* Why it failed, on a row of its own under the message and the buttons, wrapping across the bar without widening it. */}
+      {/* What saving does, or why it failed, on a row of its own under the message and the buttons, wrapping across the bar without widening it. */}
       <span className='flex min-w-0 basis-full [contain:inline-size]'>
-        <Swap block fill id={problem ?? 'none'}>
-          {problem ? (
-            <span className='text-muted-foreground line-clamp-2 text-xs font-normal break-words'>
-              {problem}
+        <Swap block fill id={note ?? 'none'}>
+          {note ? (
+            <span
+              id={noteId}
+              className='text-muted-foreground text-xs font-normal break-words'
+            >
+              {note}
             </span>
           ) : null}
         </Swap>
