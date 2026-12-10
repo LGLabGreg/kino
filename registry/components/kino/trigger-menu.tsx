@@ -15,8 +15,6 @@ import {
   MatchText,
 } from '@/registry/lib/filter-list'
 import { POPUP_COLLISION_PADDING, popupPlacedClassName } from '@/registry/lib/popup'
-import { mergeRefs } from '@/registry/lib/refs'
-import { useEdgeFades } from '@/registry/lib/scroll'
 import type { ListData, ListItem } from '@ui-sdk/core'
 import {
   TriggerMenu as TriggerMenuPrimitive,
@@ -142,12 +140,10 @@ function TriggerMenuList({
 }: Omit<ComponentProps<typeof TriggerMenuListPrimitive>, 'className'> & {
   className?: string
 }) {
-  const fades = useEdgeFades<HTMLDivElement>()
-  const refs = useMemo(() => mergeRefs(ref, fades), [ref, fades])
   const modes = use(TriggersContext)
   return (
     <TriggerMenuListPrimitive
-      ref={refs}
+      ref={ref}
       className={cn(filterListScrollerClassName, 'not-has-[[role=option]]:hidden')}
       {...props}
     >

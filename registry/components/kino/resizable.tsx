@@ -15,12 +15,7 @@
 import { gripClassName } from '@/registry/lib/grip'
 import { markMounted, mergeRefs } from '@/registry/lib/refs'
 import { markResizing, transitionsSettled } from '@/registry/lib/resize'
-import {
-  edgeFadeClassName,
-  followEdges,
-  scrollRegionRingClassName,
-  useScrollRegion,
-} from '@/registry/lib/scroll'
+import { scrollRegionRingClassName, useScrollRegion } from '@/registry/lib/scroll'
 import {
   Resizable as ResizablePrimitive,
   ResizableHandle as ResizableHandlePrimitive,
@@ -32,7 +27,6 @@ import {
   createContext,
   type ReactNode,
   use,
-  useEffect,
   useMemo,
   useRef,
 } from 'react'
@@ -187,11 +181,6 @@ function ResizablePanel({
     labelledBy: headingIdOf,
     refocus: handleBeside,
   })
-  useEffect(() => {
-    const scroller = scrollerRef.current
-    if (!scroller) return
-    return followEdges(scroller, '--scroll-fade')
-  }, [])
   return (
     <ResizablePanelPrimitive className={resizablePanelVariants({ variant })} {...props}>
       <div
@@ -201,7 +190,6 @@ function ResizablePanel({
         aria-label={region ? label : undefined}
         className={cn(
           'scrollbar-thin min-h-0 min-w-0 flex-1 overflow-auto focus-visible:outline-hidden',
-          edgeFadeClassName,
           className,
         )}
       >

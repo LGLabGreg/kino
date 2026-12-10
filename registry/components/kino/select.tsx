@@ -29,7 +29,6 @@ import {
   usePopupPresentation,
 } from '@/registry/lib/popup'
 import { mergeRefs } from '@/registry/lib/refs'
-import { edgeFadeClassName, followEdges } from '@/registry/lib/scroll'
 import {
   createSelectController,
   Select as SelectPrimitive,
@@ -355,17 +354,14 @@ function trackTrigger(content: HTMLElement, box: HTMLElement, trigger: HTMLEleme
   }
 }
 
-/** A ref for the rows: the highlight that glides between them, the list's fading edges and its place over the trigger. */
+/** A ref for the rows: the highlight that glides between them and its place over the trigger. */
 function followSelect(trigger: { current: HTMLElement | null } | undefined) {
   return (rows: HTMLDivElement | null) => {
     const list = rows?.parentElement
     const content = rows?.closest<HTMLElement>('[data-slot=select-content]')
     const layer = rows?.querySelector<HTMLElement>(':scope > [data-slot=menu-highlight]')
     if (!rows || !list || !content || !layer) return
-    const stops = [
-      followRows(rows, layer, { popup: content, bounds: list }),
-      followEdges(list, '--scroll-fade'),
-    ]
+    const stops = [followRows(rows, layer, { popup: content, bounds: list })]
     const box = list.parentElement
     if (box && trigger?.current) stops.push(trackTrigger(content, box, trigger.current))
     return () => {
@@ -446,12 +442,7 @@ function SelectContent({
           )}
         >
           {presentation === 'sheet' ? <PanelHandle /> : null}
-          <SelectListPrimitive
-            className={cn(
-              'scrollbar-thin relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain rounded-[inherit]',
-              edgeFadeClassName,
-            )}
-          >
+          <SelectListPrimitive className='scrollbar-thin relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain rounded-[inherit]'>
             <div
               ref={rowsRef}
               className={cn(

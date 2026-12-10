@@ -18,7 +18,6 @@ import {
   islandSurfaceClassName,
 } from '@/registry/lib/island'
 import { panelTitleClassName } from '@/registry/lib/panel'
-import { edgeFadeClassName, useEdgeFades } from '@/registry/lib/scroll'
 import { Swap } from '@/registry/lib/swap'
 import { type ComponentProps, type ReactNode, useId, useRef } from 'react'
 
@@ -61,7 +60,6 @@ function CookieConsentIsland<Id extends string>({
   const titleId = useId()
   // Reject all and Accept all weigh the same; once the switches show, Save choices leads.
   const answerVariant = model.customising ? 'outline' : 'default'
-  const fades = useEdgeFades<HTMLDivElement>()
   if (!model.ready) return null
 
   const buttons = (
@@ -115,13 +113,7 @@ function CookieConsentIsland<Id extends string>({
                 description={description}
                 policyHref={policyHref}
               />
-              <div
-                ref={fades}
-                className={cn(
-                  edgeFadeClassName,
-                  'scrollbar-thin -mx-(--surface-padding) mt-(--surface-gap) max-h-72 overflow-y-auto border-t px-(--surface-padding) pt-(--surface-gap)',
-                )}
-              >
+              <div className='scrollbar-thin -mx-(--surface-padding) mt-(--surface-gap) max-h-72 overflow-y-auto border-t px-(--surface-padding) pt-(--surface-gap)'>
                 <div className='flex flex-col gap-4 pb-1'>
                   {model.categories.map((category) => (
                     <CookieConsentCategory

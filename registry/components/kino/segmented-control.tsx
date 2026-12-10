@@ -89,7 +89,6 @@ function SegmentedControl<Value extends string>({
     const stopRow = revealInRow(scroller, {
       item: SEGMENT,
       picked: 'data-checked',
-      fade: '--segmented-control-fade',
     })
     return () => {
       stopHover()
@@ -113,8 +112,7 @@ function SegmentedControl<Value extends string>({
         className={cn(
           'min-w-0',
           // A row wider than its column scrolls; a column grows down the page.
-          orientation === 'horizontal' &&
-            'scrollbar-none overflow-x-auto [mask-image:linear-gradient(to_right,transparent,black_var(--segmented-control-fade-left,0px),black_calc(100%-var(--segmented-control-fade-right,0px)),transparent)]',
+          orientation === 'horizontal' && 'scrollbar-thin overflow-x-auto',
         )}
       >
         <SegmentedControlPrimitive<Value>

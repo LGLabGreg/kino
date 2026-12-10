@@ -15,7 +15,6 @@ import {
   POPUP_COLLISION_PADDING,
   popupGrowContentClassName,
 } from '@/registry/lib/popup'
-import { edgeFadeClassName, useEdgeFades } from '@/registry/lib/scroll'
 import {
   createHoverCardController,
   HoverCard as HoverCardPrimitive,
@@ -187,16 +186,13 @@ function HoverCardInside({
   className?: string
   children?: ReactNode
 }) {
-  const fades = useEdgeFades<HTMLDivElement>()
   return (
     <>
       <PopupCardSurface />
       <GlideContent>
         <div
-          ref={fades}
           className={cn(
             'scrollbar-thin flex max-h-(--popup-available-height) w-80 max-w-full flex-col gap-(--surface-gap) overflow-y-auto overscroll-contain p-(--surface-padding)',
-            edgeFadeClassName,
             popupGrowContentClassName,
             'group-data-instant/popup:transition-none',
             className,

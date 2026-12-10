@@ -31,7 +31,6 @@ import {
 import { RowLines, RowPicture } from '@/registry/lib/list-rows'
 import { POPUP_COLLISION_PADDING, usePopupPresentation } from '@/registry/lib/popup'
 import { mergeRefs } from '@/registry/lib/refs'
-import { useEdgeFades } from '@/registry/lib/scroll'
 import type { ListItem } from '@ui-sdk/core'
 import {
   Autocomplete as AutocompletePrimitive,
@@ -342,12 +341,10 @@ function AutocompleteList({
   /** How an item of the autocomplete's `items` is drawn, when the list has no children: an `AutocompleteItem`. */
   renderItem?: (item: ListItem<unknown>) => ReactNode
 }) {
-  const fades = useEdgeFades<HTMLDivElement>()
-  const refs = useMemo(() => mergeRefs(ref, fades), [ref, fades])
   const root = use(AutocompleteContext)
   return (
     <AutocompleteListPrimitive
-      ref={refs}
+      ref={ref}
       className={filterListScrollerClassName}
       {...props}
     >

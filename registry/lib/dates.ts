@@ -275,6 +275,19 @@ export function useNow(): number | null {
   )
 }
 
+/**
+ * The date in text someone typed or pasted, in `locale`'s order with any
+ * separator, as digits alone, with a month's name or as an ISO date, or
+ * undefined when it isn't a real date. A missing year is `today`'s.
+ */
+export function parseDate(
+  text: string,
+  locale?: string,
+  today?: string,
+): string | undefined {
+  return plain.parseDate(text, locale, today ? { referenceDate: today } : undefined)
+}
+
 /** How the locale writes an empty date to type, such as `DD/MM/YYYY` or `MM/DD/YYYY`. */
 export function datePlaceholder(locale?: string): string {
   return plain.datePattern(locale).placeholder

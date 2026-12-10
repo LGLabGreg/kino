@@ -21,7 +21,6 @@ import {
   usePopupPresentation,
 } from '@/registry/lib/popup'
 import { mergeRefs } from '@/registry/lib/refs'
-import { edgeFadeClassName } from '@/registry/lib/scroll'
 import { Field as FieldPrimitive } from '@ui-sdk/react/field'
 import {
   Popover as PopoverPrimitive,
@@ -241,8 +240,7 @@ function placeAgain(popup: HTMLElement) {
 }
 
 /**
- * What scrolls inside the box, so its fading edges leave the box's shadow,
- * ring and outline whole. While it scrolls it takes focus, so the keyboard
+ * What scrolls inside the box. While it scrolls it takes focus, so the keyboard
  * can scroll it, as a region named by the title. It mounts with the open
  * popup, so it measures what it holds then.
  */
@@ -271,10 +269,7 @@ function PopoverScroller({
       <div
         ref={scrollerRef}
         {...region}
-        className={cn(
-          'scrollbar-thin flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain rounded-[inherit] focus-visible:outline-hidden',
-          edgeFadeClassName,
-        )}
+        className='scrollbar-thin flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain rounded-[inherit] focus-visible:outline-hidden'
       >
         <div
           ref={contentRef}
@@ -359,10 +354,7 @@ function PopoverBody({ className, children, ref, ...props }: ComponentProps<'div
         ref={own}
         data-slot='popover-body'
         {...region}
-        className={cn(
-          'scrollbar-thin min-h-0 flex-1 overflow-y-auto overscroll-contain focus-visible:outline-hidden',
-          edgeFadeClassName,
-        )}
+        className='scrollbar-thin min-h-0 flex-1 overflow-y-auto overscroll-contain focus-visible:outline-hidden'
         {...props}
       >
         <div ref={contentRef} className={cn('flex flex-col', className)}>

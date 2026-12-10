@@ -85,7 +85,7 @@ const tabsListVariants = cva('group/tabs-track max-w-full min-w-0 shrink-0', {
 })
 
 /**
- * Scrolls a horizontal list that outgrows its column, fades its edges, and
+ * Scrolls a horizontal list that outgrows its column and
  * glides the picked or focused tab into view. ui-sdk's own scroll moves only
  * a list that scrolls itself, at once, and never for focus.
  */
@@ -99,7 +99,6 @@ function TabsScroller({ className, ...props }: ComponentProps<'div'>) {
     return revealInRow(scroller, {
       item: '[role="tab"]',
       picked: 'data-selected',
-      fade: '--tabs-fade',
     })
   }, [])
 
@@ -108,7 +107,7 @@ function TabsScroller({ className, ...props }: ComponentProps<'div'>) {
       ref={ref}
       data-slot='tabs-scroller'
       className={cn(
-        'min-w-0 scrollbar-none group-data-[orientation=horizontal]/tabs:overflow-x-auto group-data-[orientation=horizontal]/tabs:[mask-image:linear-gradient(to_right,transparent,black_var(--tabs-fade-left,0px),black_calc(100%-var(--tabs-fade-right,0px)),transparent)]',
+        'min-w-0 scrollbar-thin group-data-[orientation=horizontal]/tabs:overflow-x-auto',
         className,
       )}
       {...props}

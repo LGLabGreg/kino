@@ -393,7 +393,7 @@ function ToggleGroup<Value extends string>({
       itemOf: itemMatching(group, TOGGLE),
       focus: true,
     })
-    const stopRow = revealInRow(scroller, { item: TOGGLE, fade: '--toggle-group-fade' })
+    const stopRow = revealInRow(scroller, { item: TOGGLE })
     return () => {
       stopHover()
       stopRow()
@@ -423,8 +423,7 @@ function ToggleGroup<Value extends string>({
           data-slot='toggle-group-scroller'
           className={cn(
             'min-w-0',
-            orientation === 'horizontal' &&
-              'scrollbar-none overflow-x-auto [mask-image:linear-gradient(to_right,transparent,black_var(--toggle-group-fade-left,0px),black_calc(100%-var(--toggle-group-fade-right,0px)),transparent)]',
+            orientation === 'horizontal' && 'scrollbar-thin overflow-x-auto',
           )}
         >
           <ToggleGroupPrimitive<Value>

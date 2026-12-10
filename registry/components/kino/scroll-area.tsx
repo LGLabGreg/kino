@@ -1,11 +1,7 @@
 'use client'
 
 import { Button } from '@/registry/components/kino/button'
-import {
-  edgeFadeClassName,
-  followEdges,
-  scrollRegionRingClassName,
-} from '@/registry/lib/scroll'
+import { scrollRegionRingClassName } from '@/registry/lib/scroll'
 import {
   ScrollAreaContent as ScrollAreaContentPrimitive,
   ScrollAreaCorner as ScrollAreaCornerPrimitive,
@@ -15,15 +11,14 @@ import {
   ScrollAreaThumb as ScrollAreaThumbPrimitive,
   ScrollAreaViewport as ScrollAreaViewportPrimitive,
 } from '@ui-sdk/react/scroll-area'
-import { type ComponentProps, type ReactNode, useEffect, useRef } from 'react'
+import type { ComponentProps, ReactNode } from 'react'
 
 import { cn } from '@/lib/utils'
 
 /*
  * A box that scrolls with thin scrollbars of its own, drawn over its content's
  * edge: they fade in while the pointer is over the box or it scrolls, and out
- * once it rests. Each edge fades while there is more past it, as the Tabs'
- * list and a wide Table do.
+ * once it rests.
  */
 
 function ScrollArea({
@@ -39,14 +34,6 @@ function ScrollArea({
   /** A `ScrollAreaScrollToEnd`, over the foot of the box while the view is away from the end. */
   end?: ReactNode
 }) {
-  const viewportRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    const viewport = viewportRef.current
-    if (!viewport) return
-    return followEdges(viewport, '--scroll-fade')
-  }, [])
-
   return (
     <ScrollAreaPrimitive
       className={cn(
@@ -57,7 +44,6 @@ function ScrollArea({
       {...props}
     >
       <ScrollAreaViewportPrimitive
-        ref={viewportRef}
         // While it scrolls it is a region, named by the label given, which the
         // keyboard can reach. Content that fits leaves it a plain box, which
         // can't carry a name.
@@ -73,10 +59,7 @@ function ScrollArea({
             <div {...viewportProps} />
           )
         }
-        className={cn(
-          'scrollbar-none min-h-0 flex-auto rounded-[inherit] focus-visible:outline-hidden',
-          edgeFadeClassName,
-        )}
+        className='scrollbar-none min-h-0 flex-auto rounded-[inherit] focus-visible:outline-hidden'
       >
         <ScrollAreaContentPrimitive>{children}</ScrollAreaContentPrimitive>
       </ScrollAreaViewportPrimitive>

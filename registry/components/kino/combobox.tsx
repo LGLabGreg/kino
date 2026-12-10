@@ -56,7 +56,6 @@ import {
 } from '@/registry/lib/list-rows'
 import { POPUP_COLLISION_PADDING, usePopupPresentation } from '@/registry/lib/popup'
 import { markMounted, mergeRefs } from '@/registry/lib/refs'
-import { useEdgeFades } from '@/registry/lib/scroll'
 import type { ListItem } from '@ui-sdk/core'
 import {
   Combobox as ComboboxPrimitive,
@@ -566,11 +565,9 @@ function ComboboxList({
   /** How an item of the combobox's `items` is drawn, when the list has no children: a `ComboboxItem`. */
   renderItem?: (item: ListItem<unknown>) => ReactNode
 }) {
-  const fades = useEdgeFades<HTMLDivElement>()
-  const refs = useMemo(() => mergeRefs(ref, fades), [ref, fades])
   const root = use(ComboboxContext)
   return (
-    <ComboboxListPrimitive ref={refs} className={filterListScrollerClassName} {...props}>
+    <ComboboxListPrimitive ref={ref} className={filterListScrollerClassName} {...props}>
       {(state) => (
         <FilterListRows className={className}>
           {typeof children === 'function'

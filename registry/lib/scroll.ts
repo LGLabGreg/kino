@@ -2,24 +2,15 @@
 
 import { reducesMotion } from '@/registry/lib/reduce-motion'
 import { roleDuration, runningTransitions, transitionsQuiet } from '@/registry/lib/resize'
-import {
-  type RefCallback,
-  type RefObject,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useState,
-} from 'react'
+import { type RefObject, useEffect, useLayoutEffect, useState } from 'react'
 
 /*
- * What a box that scrolls shows about it: its edges fade while content is
- * hidden past them, as the Tabs' list, a wide Table and a Scroll area do, and
+ * What a box that scrolls shows about it: which sides hide content past
+ * them, for a sticky column to draw its edge, as a wide Table does, and
  * it takes focus while its content is larger than it, so the keyboard can
  * scroll it, as a panel's body and a Table do. And what moves as the page
  * scrolls past it, as the Hero's product shot does.
  */
-
-const EDGE_FADE_PX = 24
 
 /**
  * The nearest box that scrolls `element` up and down, or `null` when it's
@@ -38,47 +29,27 @@ export function scrollerOf(element: Element): HTMLElement | null {
 const REVEAL_PEEK_PX = 32
 
 /**
- * How wide each edge's fade is, in pixels, for a box scrolled `scrollLeft`
- * of `max`: only as wide as what is hidden past it, up to 24px. In right to
- * left the browser counts `scrollLeft` from 0 down to `-max`.
+ * Which sides of a box scrolled `scrollLeft` of `max` hide content past
+ * them. In right to left the browser counts `scrollLeft` from 0 down to
+ * `-max`.
  */
-export function edgeFades(scrollLeft: number, max: number, rtl: boolean) {
+export function hiddenSides(scrollLeft: number, max: number, rtl: boolean) {
   const left = rtl ? max + scrollLeft : scrollLeft
   // A scroll position can rest a fraction of a pixel short of its end.
-  const fade = (hidden: number) => (hidden <= 1 ? 0 : Math.min(hidden, EDGE_FADE_PX))
-  return { left: fade(left), right: fade(max - left) }
+  return { left: left > 1, right: max - left > 1 }
 }
 
 /**
- * Each of a box's four edges' fade, in pixels, from its scroll position and
- * how far it can scroll each way. Right to left mirrors the sides only: a box
- * scrolls down from its top in either direction.
- */
-export function boxEdgeFades(
-  box: { scrollLeft: number; scrollTop: number; maxX: number; maxY: number },
-  rtl: boolean,
-) {
-  const { left, right } = edgeFades(box.scrollLeft, box.maxX, rtl)
-  const { left: top, right: bottom } = edgeFades(box.scrollTop, box.maxY, false)
-  return { left, right, top, bottom }
-}
-
-/**
- * Writes each edge's fade on `scroller` as `<name>-left`, `<name>-right`,
- * `<name>-top` and `<name>-bottom` (`--tabs-fade-left`), for a mask to read,
- * its visible width as
- * `--scroller-width`, for what must stay in view as it scrolls sideways (a
- * caption), and marks it `data-scrolled`
- * while it is scrolled down from its top, for a sticky header to show it,
- * and `data-edge-start` and `data-edge-end` while content is hidden past
- * that side, with `<name>-start` and `<name>-end` as its fades, for a sticky
- * column to draw its edge and a mask to leave that side alone.
+ * Writes the visible width of `scroller` as `--scroller-width`, for what
+ * must stay in view as it scrolls sideways (a caption), and marks it
+ * `data-scrolled` while it is scrolled down from its top, for a sticky
+ * header to show it, and `data-edge-start` and `data-edge-end` while
+ * content is hidden past that side, for a sticky column to draw its edge.
  * It follows the scroll and any change of size of the box or of `content`.
  * Returns a function that stops following.
  */
 export function followEdges(
   scroller: HTMLElement,
-  name: `--${string}`,
   content: Element | null = scroller.firstElementChild,
 ): () => void {
   // What was last written, so a scroll that changes nothing restyles nothing.
@@ -91,9 +62,8 @@ export function followEdges(
   // Read when the box is laid out again or a `dir` changes, never on a scroll,
   // where a style read would restyle the page each frame.
   let rtl = getComputedStyle(scroller).direction === 'rtl'
-  // Read once a frame, after whatever else moves the scroll in it, such as a thread
-  // that follows its end: a fade that shows and goes again within the frame
-  // restyles everything inside the scroller twice for nothing.
+  // Read once a frame, after whatever else moves the scroll in it: a mark that
+  // shows and goes again within the frame restyles the scroller twice for nothing.
   let frame = 0
   const later = () => {
     if (frame === 0)
@@ -110,26 +80,15 @@ export function followEdges(
     // Every read before any write, which would make the next read lay the page out again.
     const width = scroller.clientWidth
     const scrollTop = scroller.scrollTop
-    const { left, right, top, bottom } = boxEdgeFades(
-      {
-        scrollLeft: scroller.scrollLeft,
-        scrollTop,
-        maxX: scroller.scrollWidth - width,
-        maxY: scroller.scrollHeight - scroller.clientHeight,
-      },
+    const { left, right } = hiddenSides(
+      scroller.scrollLeft,
+      scroller.scrollWidth - width,
       rtl,
     )
-    write(`${name}-left`, `${left}px`)
-    write(`${name}-right`, `${right}px`)
-    write(`${name}-top`, `${top}px`)
-    write(`${name}-bottom`, `${bottom}px`)
     write('--scroller-width', `${width}px`)
     scroller.toggleAttribute('data-scrolled', scrollTop > 0)
-    // Which sides hide content past them, for what is pinned to that side to draw an edge.
-    scroller.toggleAttribute('data-edge-start', (rtl ? right : left) > 0)
-    scroller.toggleAttribute('data-edge-end', (rtl ? left : right) > 0)
-    write(`${name}-start`, `${rtl ? right : left}px`)
-    write(`${name}-end`, `${rtl ? left : right}px`)
+    scroller.toggleAttribute('data-edge-start', rtl ? right : left)
+    scroller.toggleAttribute('data-edge-end', rtl ? left : right)
   }
   update()
   scroller.addEventListener('scroll', later, { passive: true })
@@ -148,26 +107,6 @@ export function followEdges(
     resized.disconnect()
     turned.disconnect()
   }
-}
-
-/**
- * The mask that fades a scroller's edges while content is hidden past them,
- * on the variables `useEdgeFades` writes. Its scroll padding is the fade's
- * width, so a row the keyboard brings into view stops clear of the fade.
- * It masks the whole box, so it goes on an inner scroller, never on a
- * surface with a shadow, a ring or an outline, and a scroller that takes
- * focus draws its ring on the box around it (`scrollRegionRingClassName`).
- */
-export const edgeFadeClassName =
-  'scroll-py-6 [mask-image:linear-gradient(to_right,transparent,black_var(--scroll-fade-left,0px),black_calc(100%-var(--scroll-fade-right,0px)),transparent),linear-gradient(to_bottom,transparent,black_var(--scroll-fade-top,0px),black_calc(100%-var(--scroll-fade-bottom,0px)),transparent)] [mask-composite:intersect]'
-
-/** A ref for a scroller with `edgeFadeClassName`: its edges fade while there is more past them. */
-export function useEdgeFades<Scroller extends HTMLElement>(): RefCallback<Scroller> {
-  return useCallback(
-    (scroller: Scroller | null) =>
-      scroller ? followEdges(scroller, '--scroll-fade') : undefined,
-    [],
-  )
 }
 
 /**
@@ -353,7 +292,7 @@ export function revealBy(
 /**
  * How far to scroll a list down (negative scrolls up) to bring an item in
  * sight: as `revealBy` does when some of it shows, so an item in view stays
- * put and one an edge or its fade cuts moves just clear of it, and to the
+ * put and one an edge cuts moves just clear of it, and to the
  * list's middle when none of it shows.
  */
 export function bringIntoSightBy(
@@ -405,14 +344,13 @@ function reveal(scroller: HTMLElement, item: Element | null, behavior: ScrollBeh
 
 /**
  * For a row of items that outgrows its column, as the Tabs' list and a
- * range's two dates: fades the edges as `followEdges` does, and scrolls the
- * picked item (the one that gains `picked`, such as `data-active`) or the
+ * range's two dates: scrolls the picked item (the one that gains `picked`, such as `data-active`) or the
  * focused one into view with a little of its neighbour, so the next can be
  * seen. Returns a function that stops following.
  */
 export function revealInRow(
   scroller: HTMLElement,
-  { item, picked, fade }: { item: string; picked?: string; fade: `--${string}` },
+  { item, picked }: { item: string; picked?: string },
 ): () => void {
   const pickedNow = new MutationObserver((records) => {
     for (const { target } of records) {
@@ -438,11 +376,9 @@ export function revealInRow(
     }
   }
   scroller.addEventListener('focusin', focused)
-  const stopEdges = followEdges(scroller, fade)
   if (picked) reveal(scroller, scroller.querySelector(`${item}[${picked}]`), 'instant')
   return () => {
     pickedNow.disconnect()
-    stopEdges()
     scroller.removeEventListener('focusin', focused)
   }
 }

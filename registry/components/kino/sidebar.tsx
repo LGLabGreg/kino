@@ -430,7 +430,7 @@ function SidebarFooter({ className, children, ...props }: ComponentProps<'div'>)
 
 /**
  * The groups of rows, between the header and the footer. It scrolls when
- * they don't fit, with thin scrollbars and fading edges. With no header or
+ * they don't fit, with thin scrollbars. With no header or
  * footer, its rows keep the gutter from the sidebar's top or bottom.
  */
 function SidebarContent({

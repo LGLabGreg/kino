@@ -18,7 +18,6 @@ import {
   MenuTick,
 } from '@/registry/lib/list-rows'
 import { followHeight } from '@/registry/lib/resize'
-import { edgeFadeClassName, useEdgeFades } from '@/registry/lib/scroll'
 import {
   Listbox as ListboxPrimitive,
   ListboxGroup as ListboxGroupPrimitive,
@@ -153,7 +152,6 @@ function Listbox<Value = string, Multiple extends boolean | undefined = false>({
   const [slot, setSlot] = useState<HTMLDivElement | null>(null)
   const [empty, setEmpty] = useState(false)
   const emptyId = useId()
-  const fades = useEdgeFades<HTMLDivElement>()
   const areaRef = useRef<HTMLDivElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
   const layerRef = useRef<HTMLSpanElement>(null)
@@ -196,13 +194,7 @@ function Listbox<Value = string, Multiple extends boolean | undefined = false>({
       // Combobox's box does, and they swap in place.
       className={cn(listboxVariants({ variant }), className)}
     >
-      <div
-        ref={fades}
-        className={cn(
-          'scrollbar-thin min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain',
-          edgeFadeClassName,
-        )}
-      >
+      <div className='scrollbar-thin min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain'>
         <div
           ref={areaRef}
           className='group/listbox relative isolate overflow-clip transition-[height] duration-(--motion-layout-duration) ease-(--motion-layout-easing) motion-reduce:transition-none'

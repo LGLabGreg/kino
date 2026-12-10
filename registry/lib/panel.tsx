@@ -4,8 +4,6 @@ import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
 import { gripClassName } from '@/registry/lib/grip'
 import { followHeight } from '@/registry/lib/resize'
 import {
-  edgeFadeClassName,
-  followEdges,
   scrollRegionRingClassName,
   useScrollRegion as useSharedScrollRegion,
 } from '@/registry/lib/scroll'
@@ -217,7 +215,7 @@ export const panelDescriptionClassName =
 /**
  * The box around what scrolls between the header and the footer. It draws
  * the scroller's ring, inside, while the scroller takes focus, because the
- * scroller's fading edges would fade a ring of its own.
+ * scroller would clip a ring of its own.
  */
 export const panelBodyFrameClassName = cn(
   'flex min-h-0 flex-1 flex-col',
@@ -233,7 +231,6 @@ export const panelBodyFrameClassName = cn(
  */
 export const panelBodyClassName = cn(
   'scrollbar-thin pt-0.75 min-h-0 flex-1 overflow-y-auto overscroll-contain focus-visible:outline-hidden',
-  edgeFadeClassName,
 )
 
 export const panelBodyContentClassName =
@@ -259,17 +256,12 @@ const panelTitleOf = (scroller: HTMLElement) =>
 /**
  * The props of a panel's body while its content is taller than it: it takes
  * focus as a region named by the panel's title, and hands focus to the panel
- * when it stops scrolling. Its edges fade while there is more past them.
+ * when it stops scrolling.
  */
 export function useScrollRegion(
   scrollerRef: RefObject<HTMLElement | null>,
   contentRef?: RefObject<HTMLElement | null>,
 ) {
-  useEffect(() => {
-    const scroller = scrollerRef.current
-    if (!scroller) return
-    return followEdges(scroller, '--scroll-fade', contentRef?.current ?? undefined)
-  }, [scrollerRef, contentRef])
   return useSharedScrollRegion(scrollerRef, {
     contentRef,
     labelledBy: panelTitleOf,

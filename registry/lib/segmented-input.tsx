@@ -229,7 +229,7 @@ function SegmentRow({
   useEffect(() => {
     const scroller = scrollerRef.current
     if (!scroller || !compact) return
-    return revealInRow(scroller, { item: '[data-segment]', fade: '--segment-row-fade' })
+    return revealInRow(scroller, { item: '[data-segment]' })
   }, [compact])
 
   useEffect(() => {
@@ -315,7 +315,7 @@ function SegmentRow({
     <div
       ref={scrollerRef}
       dir='ltr'
-      className='scrollbar-none flex min-w-0 overflow-x-auto [--segment-padding:0.25rem] [mask-image:linear-gradient(to_right,transparent,black_var(--segment-row-fade-left,0px),black_calc(100%-var(--segment-row-fade-right,0px)),transparent)]'
+      className='scrollbar-none flex min-w-0 overflow-x-auto [--segment-padding:0.25rem]'
     >
       <div
         ref={rowRef}

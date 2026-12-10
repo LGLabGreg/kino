@@ -54,7 +54,6 @@ import {
 } from '@/registry/lib/placeholder'
 import { markMounted, mergeRefs } from '@/registry/lib/refs'
 import { Roll } from '@/registry/lib/roll'
-import { edgeFadeClassName, followEdges } from '@/registry/lib/scroll'
 import type { OptionsOf } from '@ui-sdk/core'
 import {
   visibleWaterfallRows,
@@ -489,7 +488,6 @@ function WaterfallList({
     const scroller = scrollerRef.current
     if (!scroller) return
     const box = boxRef.current
-    const stopEdges = followEdges(scroller, '--scroll-fade')
     // The room the scrollbar takes, which the axis keeps clear: none where scrollbars float.
     const gutter = () =>
       box?.style.setProperty(
@@ -501,7 +499,6 @@ function WaterfallList({
     resized.observe(scroller)
     if (scroller.firstElementChild) resized.observe(scroller.firstElementChild)
     return () => {
-      stopEdges()
       resized.disconnect()
     }
   }, [])
@@ -620,10 +617,7 @@ function WaterfallList({
           <div
             ref={scrollerRef}
             data-waterfall-scroller=''
-            className={cn(
-              'scrollbar-thin relative min-h-0 flex-1 overflow-y-auto overscroll-contain',
-              edgeFadeClassName,
-            )}
+            className='scrollbar-thin relative min-h-0 flex-1 overflow-y-auto overscroll-contain'
           >
             {/* While a span is lit, every other bar steps back; the lit row sets it back to 0. */}
             <div className='@container/rows relative min-w-0'>

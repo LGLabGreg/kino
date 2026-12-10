@@ -31,13 +31,8 @@ import {
   popupSurfaceClassName,
 } from '@/registry/lib/popup'
 import { followHeight } from '@/registry/lib/resize'
-import { edgeFadeClassName } from '@/registry/lib/scroll'
-import {
-  createVirtualizer,
-  type ListData,
-  type ListItem,
-  type VirtualItem,
-} from '@ui-sdk/core'
+import { cssLengthPx, useVirtualRows } from '@/registry/lib/virtual'
+import { createVirtualizer, type ListData, type ListItem } from '@ui-sdk/core'
 import { matchRanges, matchSegments } from '@ui-sdk/core/text-match'
 import { type PartProps, renderElement } from '@ui-sdk/react/primitive'
 import {
@@ -47,13 +42,11 @@ import {
   type CSSProperties,
   Fragment,
   type ReactNode,
-  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
 } from 'react'
 
 import { cn } from '@/lib/utils'
@@ -163,11 +156,9 @@ function FilterListValue({ id, children }: { id?: string; children: ReactNode })
   )
 }
 
-/** The scroller around a list's rows: thin, its own scroll only, its edges fading (`useEdgeFades`). */
-const filterListScrollerClassName = cn(
-  'scrollbar-thin relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain',
-  edgeFadeClassName,
-)
+/** The scroller around a list's rows: thin, its own scroll only. */
+const filterListScrollerClassName =
+  'scrollbar-thin relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain'
 
 /**
  * A list's rows and the highlight that glides between them, to where ui-sdk
@@ -580,15 +571,6 @@ function rowEstimate(row: ListRow | undefined, itemSize: number) {
   return itemSize
 }
 
-/** A length in `rem` or `px` as pixels, or `fallback` for any other. */
-function lengthInPx(value: string, rootPx: number, fallback: number) {
-  const number = Number.parseFloat(value)
-  if (Number.isNaN(number)) return fallback
-  if (value.trim().endsWith('rem')) return number * rootPx
-  if (value.trim().endsWith('px')) return number
-  return fallback
-}
-
 /**
  * Where the root tells its list which item is highlighted, from its
  * `onHighlight`, so a list that draws only the rows in view scrolls to it.
@@ -745,55 +727,45 @@ function FilterListWindow({
   const boxRef = useRef<HTMLDivElement>(null)
   const rowOfItem = useMemo(() => rowsOfItems(rows), [rows])
   const latest = useRef({ rows, rowOfItem, itemSize: 32 })
-  const [virtual, setVirtual] = useState<ReturnType<typeof createVirtualizer> | null>(
-    null,
+  const { virtual, items: drawn } = useVirtualRows(
+    () => {
+      const box = boxRef.current
+      const scroller = box?.closest<HTMLElement>('[role=listbox]')
+      if (!box || !scroller) return null
+      latest.current.itemSize = cssLengthPx(box, '--control-height-sm', 32)
+      const virtualizer = createVirtualizer({
+        count: () => latest.current.rows.length,
+        key: (at) => latest.current.rows[at]?.key ?? String(at),
+        estimate: (at) => rowEstimate(latest.current.rows[at], latest.current.itemSize),
+        keep: () =>
+          keptRows(latest.current.rows, latest.current.rowOfItem, reveal.last()),
+        scrollMargin:
+          box.getBoundingClientRect().top -
+          scroller.getBoundingClientRect().top +
+          scroller.scrollTop,
+      })
+      const reach = (index: number) => {
+        const row = latest.current.rowOfItem[index]
+        if (row !== undefined) virtualizer.scrollToIndex(row)
+      }
+      return {
+        virtualizer,
+        scroller,
+        connected: () => {
+          const stop = reveal.connect(reach)
+          reach(reveal.last())
+          return stop
+        },
+      }
+    },
+    [reveal],
+    rows.length,
   )
   useLayoutEffect(() => {
     latest.current.rows = rows
     latest.current.rowOfItem = rowOfItem
     virtual?.refresh()
   }, [rows, rowOfItem, virtual])
-  useLayoutEffect(() => {
-    const box = boxRef.current
-    const scroller = box?.closest<HTMLElement>('[role=listbox]')
-    if (!box || !scroller) return
-    const root =
-      Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
-    latest.current.itemSize = lengthInPx(
-      getComputedStyle(box).getPropertyValue('--control-height-sm'),
-      root,
-      32,
-    )
-    const next = createVirtualizer({
-      count: () => latest.current.rows.length,
-      key: (at) => latest.current.rows[at]?.key ?? String(at),
-      estimate: (at) => rowEstimate(latest.current.rows[at], latest.current.itemSize),
-      keep: () => keptRows(latest.current.rows, latest.current.rowOfItem, reveal.last()),
-      scrollMargin:
-        box.getBoundingClientRect().top -
-        scroller.getBoundingClientRect().top +
-        scroller.scrollTop,
-    })
-    const reach = (index: number) => {
-      const row = latest.current.rowOfItem[index]
-      if (row !== undefined) next.scrollToIndex(row)
-    }
-    const stops = [next.connect(scroller), reveal.connect(reach)]
-    reach(reveal.last())
-    setVirtual(next)
-    return () => {
-      for (const stop of stops) stop()
-      setVirtual(null)
-    }
-  }, [reveal])
-  const subscribe = useCallback(
-    (listener: () => void) => virtual?.subscribe(listener) ?? (() => {}),
-    [virtual],
-  )
-  const snapshot = useCallback(() => virtual?.items() ?? noRows, [virtual])
-  const drawn = useSyncExternalStore(subscribe, snapshot, snapshot).filter(
-    (item) => item.index < rows.length,
-  )
   const placed = drawn.map((item) => ({
     ...rows[item.index]!,
     at: item.index,
@@ -836,8 +808,6 @@ function FilterListWindow({
   )
 }
 
-const noRows: VirtualItem[] = []
-
 export {
   createRowReveal,
   FilterListBody,
@@ -862,7 +832,6 @@ export {
   filterListSeparatorClassName,
   filterListValueTriggerClassName,
   keptRows,
-  lengthInPx,
   listItemCount,
   listRows,
   rowEstimate,

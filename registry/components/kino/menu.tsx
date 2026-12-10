@@ -32,7 +32,6 @@ import {
   usePopupPresentation,
 } from '@/registry/lib/popup'
 import { mergeRefs } from '@/registry/lib/refs'
-import { edgeFadeClassName, followEdges } from '@/registry/lib/scroll'
 import {
   Menu as MenuPrimitive,
   MenuCheckboxItem as MenuCheckboxItemPrimitive,
@@ -113,19 +112,13 @@ function MenuContextTrigger({
   )
 }
 
-/** A ref for the rows: the highlight that glides between them, and the list's fading edges. */
+/** A ref for the rows: the highlight that glides between them. */
 const followMenu: RefCallback<HTMLDivElement> = (rows) => {
   const list = rows?.parentElement
   const content = rows?.closest<HTMLElement>('[data-menu-content]')
   const layer = rows?.querySelector<HTMLElement>(':scope > [data-slot=menu-highlight]')
   if (!rows || !list || !content || !layer) return
-  const stops = [
-    followRows(rows, layer, { popup: content, bounds: list }),
-    followEdges(list, '--scroll-fade'),
-  ]
-  return () => {
-    for (const stop of stops) stop()
-  }
+  return followRows(rows, layer, { popup: content, bounds: list })
 }
 
 /** What the box takes: ui-sdk's content props, with `className` for the list of rows. */
@@ -176,13 +169,8 @@ function MenuBox({
           )}
         >
           {presentation === 'sheet' ? <PanelHandle /> : null}
-          {/* The rows scroll inside the surface, so their fading edges leave its shadow, ring and outline whole. Never sideways: at some zooms a scrollbar takes a fraction of a pixel more than the box made room for. */}
-          <div
-            className={cn(
-              'scrollbar-thin relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain rounded-[inherit]',
-              edgeFadeClassName,
-            )}
-          >
+          {/* The rows scroll inside the surface. Never sideways: at some zooms a scrollbar takes a fraction of a pixel more than the box made room for. */}
+          <div className='scrollbar-thin relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain rounded-[inherit]'>
             <div
               ref={followMenu}
               className={cn(

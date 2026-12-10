@@ -21,7 +21,6 @@ import {
 import { HOVER_DELAY, POPUP_COLLISION_PADDING } from '@/registry/lib/popup'
 import { mergeRefs } from '@/registry/lib/refs'
 import { transitionsSettled, withoutTransition } from '@/registry/lib/resize'
-import { edgeFadeClassName, useEdgeFades } from '@/registry/lib/scroll'
 import {
   NavigationMenuContent as NavigationMenuContentPrimitive,
   NavigationMenuItem as NavigationMenuItemPrimitive,
@@ -325,17 +324,14 @@ function NavigationMenuContent({
   className?: string
   children?: ReactNode
 }) {
-  const fades = useEdgeFades<HTMLDivElement>()
-  const refs = useMemo(() => mergeRefs(fades, ref), [fades, ref])
   const [frame, setFrame] = useState<HTMLElement | null>(null)
   const panel = useMemo(() => ({ frame, setFrame }), [frame])
   return (
     <NavigationMenuContentPrimitive
-      ref={refs}
+      ref={ref}
       render={<ContentFrame />}
       className={cn(
         'scrollbar-thin absolute start-0 top-0 max-h-(--popup-available-height) overflow-y-auto overscroll-contain',
-        edgeFadeClassName,
         'transition-[opacity,translate] duration-(--motion-layout-duration) ease-(--motion-layout-easing) group-data-[glide=open]/popup:data-open:delay-[calc(var(--motion-morph-duration)*0.15)] motion-reduce:transition-opacity',
         'data-starting-style:opacity-0 data-ending-style:opacity-0 data-ending-style:duration-[calc(var(--motion-exit-duration)*0.5)] data-ending-style:ease-(--motion-exit-easing)',
         // ui-sdk marks only the viewport as it closes, so the open panel fades with it.

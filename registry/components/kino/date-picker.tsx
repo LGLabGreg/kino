@@ -274,6 +274,27 @@ const rangeDateClassName =
  * button. `className` goes to the box, every other prop to the input, or a
  * range's first.
  */
+/**
+ * The text input alone, with no box around it, for a field of your own that
+ * draws the box, such as a grid's cell editor. A single date only.
+ */
+function DatePickerControl({
+  className,
+  placeholder,
+  ...props
+}: Omit<ComponentProps<typeof DatePickerInputPrimitive>, 'className' | 'end'> & {
+  className?: string
+}) {
+  const { locale } = useDatePicker('DatePickerControl')
+  return (
+    <DatePickerInputPrimitive
+      placeholder={placeholder ?? datePlaceholder(locale)}
+      className={cn(inputControlClassName, 'tabular-nums', className)}
+      {...props}
+    />
+  )
+}
+
 function DatePickerInput({
   className,
   children,
@@ -321,13 +342,11 @@ function DatePickerInput({
       onPointerDown={focusControl}
       className={cn(pickerBoxClassName(size), className)}
     >
-      <DatePickerInputPrimitive
+      <DatePickerControl
         placeholder={hint}
         aria-label={ariaLabel}
         aria-labelledby={ariaLabelledBy}
         className={cn(
-          inputControlClassName,
-          'tabular-nums',
           range && [
             rangeDateClassName,
             'pe-0 text-end placeholder:text-[length:var(--field-aside-text,var(--text-sm))]',
@@ -541,6 +560,7 @@ export {
   DatePicker,
   DatePickerClear,
   DatePickerContent,
+  DatePickerControl,
   DatePickerInput,
   DatePickerPreset,
   DatePickerPresets,

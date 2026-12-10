@@ -334,7 +334,7 @@ function Table({
       // One highlight for every row, so it glides from row to row.
       followPointer(area, layer, { itemOf: rowOf, focus: true }),
       markMounted(table),
-      followEdges(scroller, '--table-fade', table),
+      followEdges(scroller, table),
       // The rows' clip follows the table's height, inside the box that scrolls:
       // rows not yet shown, and the copies of rows still leaving, are clipped
       // as the height glides, never something to scroll to.
@@ -372,11 +372,9 @@ function Table({
         ref={scrollerRef}
         data-slot='table-scroller'
         {...region}
-        // Its padding keeps what Tab scrolls to clear of the sticky header. Its mask fades
-        // each side with content past it: sideways past the pinned columns, and down
-        // from under the sticky header, which it never fades.
+        // Its padding keeps what Tab scrolls to clear of the sticky header.
         className={cn(
-          'group/table-scroller min-h-0 flex-auto bg-inherit scroll-pt-[calc(var(--control-height)+1px)] [mask-image:linear-gradient(to_right,transparent,black_calc(var(--table-fade-start,0px)*var(--table-fade-start-on,1)),black_calc(100%-var(--table-fade-end,0px)*var(--table-fade-end-on,1)),transparent),linear-gradient(to_bottom,black_calc(var(--control-height)+1px),transparent_calc(var(--control-height)+1px),black_calc(var(--control-height)+1px+var(--table-fade-top,0px)),black_calc(100%-var(--table-fade-bottom,0px)),transparent)] rtl:[mask-image:linear-gradient(to_left,transparent,black_calc(var(--table-fade-start,0px)*var(--table-fade-start-on,1)),black_calc(100%-var(--table-fade-end,0px)*var(--table-fade-end-on,1)),transparent),linear-gradient(to_bottom,black_calc(var(--control-height)+1px),transparent_calc(var(--control-height)+1px),black_calc(var(--control-height)+1px+var(--table-fade-top,0px)),black_calc(100%-var(--table-fade-bottom,0px)),transparent)] [mask-composite:intersect] has-[[data-sticky=start]]:[--table-fade-start-on:0] has-[[data-sticky=end]]:[--table-fade-end-on:0] focus-visible:outline-hidden',
+          'group/table-scroller min-h-0 flex-auto bg-inherit [--sticky-head:calc(var(--control-height)+1px)] scroll-pt-(--sticky-head) focus-visible:outline-hidden',
           // Clipped, not scrolled, so the page is what the header sticks to.
           scroll
             ? 'scrollbar-thin overflow-auto overscroll-x-contain'

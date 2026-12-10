@@ -13,7 +13,6 @@ import {
   useCookieConsent,
 } from '@/registry/lib/cookie-consent-parts'
 import { panelTitleClassName } from '@/registry/lib/panel'
-import { edgeFadeClassName, useEdgeFades } from '@/registry/lib/scroll'
 import { type ComponentProps, useId, useRef } from 'react'
 
 import { cn } from '@/lib/utils'
@@ -46,7 +45,6 @@ function CookieConsent<Id extends string>({
   const titleId = useId()
   // Reject all and Accept all weigh the same; once the switches show, Save choices leads.
   const answerVariant = model.customising ? 'outline' : 'default'
-  const fades = useEdgeFades<HTMLDivElement>()
   if (!model.ready) return null
   return (
     <div
@@ -85,13 +83,7 @@ function CookieConsent<Id extends string>({
           aria-label='Cookie categories'
         >
           <CollapsiblePanel inset='none'>
-            <div
-              ref={fades}
-              className={cn(
-                edgeFadeClassName,
-                'scrollbar-thin -mx-(--surface-padding) mt-(--surface-gap) max-h-72 overflow-y-auto border-t px-(--surface-padding) pt-(--surface-gap)',
-              )}
-            >
+            <div className='scrollbar-thin -mx-(--surface-padding) mt-(--surface-gap) max-h-72 overflow-y-auto border-t px-(--surface-padding) pt-(--surface-gap)'>
               <div className='flex flex-col gap-4 pb-1'>
                 {model.categories.map((category) => (
                   <CookieConsentCategory

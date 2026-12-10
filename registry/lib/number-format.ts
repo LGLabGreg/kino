@@ -3,6 +3,9 @@ import { numberFormatter as madeOnce } from '@ui-sdk/core/number'
 /** Where a press along a scale lands, and on which step, as ui-sdk's own Slider works it out. */
 export { scrubTo, valueAt } from '@ui-sdk/core/number'
 
+/** The number in text typed or pasted in `locale`'s format, its currency, percent and unit text included, or null. */
+export { parseNumber } from '@ui-sdk/core/number'
+
 /*
  * One `Intl.NumberFormat` for each locale and set of options, however often
  * they are passed anew, so every part that writes numbers (a rolling number,

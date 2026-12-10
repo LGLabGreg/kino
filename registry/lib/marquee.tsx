@@ -6,11 +6,7 @@ import {
   roleDuration,
   withoutTransition,
 } from '@/registry/lib/resize'
-import {
-  scrollRegionRingClassName,
-  useEdgeFades,
-  useScrollRegion,
-} from '@/registry/lib/scroll'
+import { scrollRegionRingClassName, useScrollRegion } from '@/registry/lib/scroll'
 import {
   Children,
   type ReactNode,
@@ -74,7 +70,6 @@ function MarqueeRow({
   const trackRef = useRef<HTMLDivElement>(null)
   const copyRef = useRef<HTMLDivElement>(null)
   const leadRef = useRef<HTMLDivElement>(null)
-  const fades = useEdgeFades<HTMLDivElement>()
   const [copies, setCopies] = useState(1)
   const { control, still } = useDrift(
     { viewportRef, shiftRef, trackRef, copyRef, leadRef },
@@ -96,10 +91,7 @@ function MarqueeRow({
         {label}
       </span>
       <div
-        ref={(node) => {
-          viewportRef.current = node
-          return fades(node)
-        }}
+        ref={viewportRef}
         data-slot='marquee-row'
         {...(still ? region : undefined)}
         onFocus={(event) => {
@@ -110,8 +102,8 @@ function MarqueeRow({
         }}
         className={cn(
           // While it drifts it is clipped and fades at both ends. Standing still it
-          // scrolls instead, and an end fades only while there is more past it.
-          'scrollbar-thin overflow-x-clip [--marquee-fade:min(6rem,12%)] [mask-image:linear-gradient(to_right,transparent,black_var(--marquee-fade),black_calc(100%-var(--marquee-fade)),transparent)] focus-visible:outline-hidden motion-reduce:overflow-x-auto motion-reduce:[mask-image:linear-gradient(to_right,transparent,black_var(--scroll-fade-left,0px),black_calc(100%-var(--scroll-fade-right,0px)),transparent)]',
+          // scrolls instead, with no fade.
+          'scrollbar-thin overflow-x-clip [--marquee-fade:min(6rem,12%)] [mask-image:linear-gradient(to_right,transparent,black_var(--marquee-fade),black_calc(100%-var(--marquee-fade)),transparent)] focus-visible:outline-hidden motion-reduce:overflow-x-auto motion-reduce:[mask-image:none]',
         )}
       >
         {/* Moves an item that takes focus clear of the faded ends, on `layout`. */}

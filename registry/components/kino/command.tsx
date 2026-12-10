@@ -21,9 +21,7 @@ import {
 import { leaveAsCopy } from '@/registry/lib/flow'
 import { RowShortcut } from '@/registry/lib/list-rows'
 import { panelFooterTint } from '@/registry/lib/panel'
-import { mergeRefs } from '@/registry/lib/refs'
 import { followHeight, withoutTransition } from '@/registry/lib/resize'
-import { useEdgeFades } from '@/registry/lib/scroll'
 import { Swap } from '@/registry/lib/swap'
 import {
   Command as CommandPrimitive,
@@ -258,8 +256,6 @@ function CommandList({
   const frameRef = useRef<HTMLDivElement>(null)
   const innerRef = useRef<HTMLDivElement>(null)
   const layerRef = useRef<HTMLDivElement>(null)
-  const fades = useEdgeFades<HTMLDivElement>()
-  const listRef = useMemo(() => mergeRefs(ref, fades), [ref, fades])
   useEffect(() => {
     const frame = frameRef.current
     if (!frame || !innerRef.current) return
@@ -268,7 +264,7 @@ function CommandList({
   }, [])
   const list = (
     <CommandListPrimitive
-      ref={listRef}
+      ref={ref}
       className={cn(
         filterListScrollerClassName,
         // Collapsed rather than hidden while nothing matches, so the input's
@@ -323,7 +319,6 @@ function CommandList({
 
 /** A page's lead, which scrolls in the room its rows leave, and its rows under it at their full height. */
 function CommandLead({ lead, children }: { lead: ReactNode; children: ReactNode }) {
-  const fades = useEdgeFades<HTMLDivElement>()
   return (
     <div
       data-command-lead-page=''
@@ -331,7 +326,6 @@ function CommandLead({ lead, children }: { lead: ReactNode; children: ReactNode 
     >
       {/* A highlight that lands on a row never scrolls what the lead shows. */}
       <div
-        ref={fades}
         data-command-lead-scroller=''
         className={cn(filterListScrollerClassName, 'relative')}
       >
