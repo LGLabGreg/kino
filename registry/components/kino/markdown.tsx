@@ -269,7 +269,7 @@ function blockElement(block: MarkdownBlock, scope: Scope, tight = false): ReactN
         <Table
           data-slot='markdown-table'
           aria-label={`Table: ${block.head.map(plain).join(', ')}`}
-          containerClassName='rounded-(--surface-radius) border'
+          frame='own'
         >
           <TableHeader>
             <TableRow>

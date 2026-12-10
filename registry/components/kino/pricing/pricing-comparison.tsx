@@ -138,7 +138,7 @@ function PricingComparison({
       </div>
       <Table
         aria-labelledby={labelledBy}
-        variant='lined'
+        frame='none'
         scroll={false}
         className='table-fixed'
       >
@@ -146,7 +146,7 @@ function PricingComparison({
           {/* Names, prices and buttons in rows of their own, so each lines up
               across the plans, and a column's header is only its plan's name. */}
           <TableRow>
-            <TableHead rowSpan={3} className='border-b-border w-1/2 @2xl:w-auto'>
+            <TableHead rowSpan={3} className='w-1/2 @2xl:w-auto'>
               <span className='sr-only'>Feature</span>
             </TableHead>
             {cells(
@@ -186,7 +186,7 @@ function PricingComparison({
                 />
               ),
               TableCell,
-              'border-b-border h-auto border-b pt-3 pb-4 align-top',
+              'h-auto border-b pt-3 pb-4 align-top',
             )}
           </TableRow>
         </TableHeader>

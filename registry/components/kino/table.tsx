@@ -42,8 +42,8 @@ import { cn } from '@/lib/utils'
 
 /*
  * A table whose rows answer as one group: one highlight glides from row to
- * row under the pointer, and picked rows tint and join into one block (the
- * `lined` variant draws hairlines between rows instead). When rows come, go or reorder,
+ * row under the pointer, and picked rows tint. A tinted band holds the header
+ * and the footer, and a hairline runs between rows. When rows come, go or reorder,
  * each one glides to its new place on `layout` and one that leaves fades
  * where it was on `exit`, while the box follows the table's height, so an
  * empty state that takes the rows' place never makes the page jump. A wide
@@ -246,45 +246,47 @@ function followResizable(table: HTMLTableElement): () => void {
   }
 }
 
-const tableVariants = cva(
-  // Resizable, it lays out by its columns' widths and is as wide as they are.
-  'group/table relative w-full caption-bottom border-separate border-spacing-0 bg-inherit text-sm data-resizable:table-fixed data-resizable:w-(--table-width)',
+/**
+ * What frames the table, and how far in its first and last columns sit
+ * (`--table-edge`). `surface`: the Card around it, which its bands reach
+ * across, its words a surface's padding in. `own`: a border and corners of its
+ * own, for a table that stands alone, as in an answer or a page of docs.
+ * `none`: no frame, for a document: the header's band is a rounded strip
+ * that reaches past the words, so they line up with the headings around it.
+ */
+const tableFrameVariants = cva(
+  'relative flex w-full min-w-0 flex-col overflow-clip bg-inherit',
   {
     variants: {
-      variant: {
-        default: '',
-        lined: '',
-      },
-      /**
-       * `surface`: the first and last columns sit a surface's padding in, for
-       * a table in a Card. `none`: their words sit on the table's edges, for a
-       * table on a page's gutter, lined up with the headings around it. The
-       * default variant's row fills then reach past the edges, by the cells'
-       * padding, as a tool row's tint does.
-       */
-      inset: {
-        surface: '',
-        none: '',
+      frame: {
+        surface: '[--table-edge:var(--surface-padding)]',
+        own: 'rounded-(--surface-radius) border [--table-edge:var(--surface-padding)]',
+        none: '-mx-(--table-edge) w-[calc(100%+2*var(--table-edge))] [--table-edge:var(--control-padding)]',
       },
     },
-    defaultVariants: { variant: 'default', inset: 'surface' },
+    defaultVariants: { frame: 'surface' },
   },
 )
+
+// The bands' tint, the Card's and the Panel's footers' half of the muted
+// colour, over whatever the table sits on, so the sticky header stays opaque
+// (its cells inherit that colour under the tint).
+const tableClassName =
+  'group/table relative w-full caption-bottom border-separate border-spacing-0 bg-inherit text-sm [--table-band:color-mix(in_oklab,var(--muted)_50%,transparent)] data-resizable:table-fixed data-resizable:w-(--table-width)'
 
 function Table({
   className,
   containerClassName,
-  variant = 'default',
-  inset = 'surface',
+  frame = 'surface',
   loading = false,
   scroll = true,
   visibleRows,
   ref,
   id,
   ...props
-}: ComponentProps<'table'> & {
-  variant?: 'default' | 'lined'
-  inset?: 'surface' | 'none'
+}: Omit<ComponentProps<'table'>, 'frame'> & {
+  /** What frames it: the Card it sits in, a border of its own, or nothing, as in a document. */
+  frame?: 'surface' | 'own' | 'none'
   /** Sizes the box the table scrolls in: a `max-h-` makes the header stick. */
   containerClassName?: string
   /**
@@ -353,15 +355,9 @@ function Table({
       data-slot='table-container'
       className={cn(
         scrollRegionRingClassName,
-        'relative flex w-full min-w-0 flex-col overflow-clip bg-inherit',
-        // On the edges: a lined table reaches past them by the room its rows' rings keep,
-        // a default one by its cells' padding too, so its row fills reach past the words.
-        inset === 'none' &&
-          (variant === 'lined'
-            ? '-mx-1 w-[calc(100%+--spacing(2))]'
-            : '-mx-(--surface-padding) w-[calc(100%+2*var(--surface-padding))]'),
+        tableFrameVariants({ frame }),
         visibleRows !== undefined &&
-          'max-h-[calc(var(--control-height)+var(--control-height-lg)*var(--table-visible-rows)+--spacing(2))]',
+          'max-h-[calc(var(--control-height)+var(--control-height-lg)*var(--table-visible-rows)+1px)]',
         containerClassName,
       )}
       style={
@@ -380,30 +376,28 @@ function Table({
         // each side with content past it: sideways past the pinned columns, and down
         // from under the sticky header, which it never fades.
         className={cn(
-          'group/table-scroller min-h-0 flex-auto bg-inherit scroll-pt-[calc(var(--control-height)+5px)] [mask-image:linear-gradient(to_right,transparent,black_calc(var(--table-fade-start,0px)*var(--table-fade-start-on,1)),black_calc(100%-var(--table-fade-end,0px)*var(--table-fade-end-on,1)),transparent),linear-gradient(to_bottom,black_calc(var(--control-height)+5px),transparent_calc(var(--control-height)+5px),black_calc(var(--control-height)+5px+var(--table-fade-top,0px)),black_calc(100%-var(--table-fade-bottom,0px)),transparent)] rtl:[mask-image:linear-gradient(to_left,transparent,black_calc(var(--table-fade-start,0px)*var(--table-fade-start-on,1)),black_calc(100%-var(--table-fade-end,0px)*var(--table-fade-end-on,1)),transparent),linear-gradient(to_bottom,black_calc(var(--control-height)+5px),transparent_calc(var(--control-height)+5px),black_calc(var(--control-height)+5px+var(--table-fade-top,0px)),black_calc(100%-var(--table-fade-bottom,0px)),transparent)] [mask-composite:intersect] has-[[data-sticky=start]]:[--table-fade-start-on:0] has-[[data-sticky=end]]:[--table-fade-end-on:0] focus-visible:outline-hidden',
+          'group/table-scroller min-h-0 flex-auto bg-inherit scroll-pt-[calc(var(--control-height)+1px)] [mask-image:linear-gradient(to_right,transparent,black_calc(var(--table-fade-start,0px)*var(--table-fade-start-on,1)),black_calc(100%-var(--table-fade-end,0px)*var(--table-fade-end-on,1)),transparent),linear-gradient(to_bottom,black_calc(var(--control-height)+1px),transparent_calc(var(--control-height)+1px),black_calc(var(--control-height)+1px+var(--table-fade-top,0px)),black_calc(100%-var(--table-fade-bottom,0px)),transparent)] rtl:[mask-image:linear-gradient(to_left,transparent,black_calc(var(--table-fade-start,0px)*var(--table-fade-start-on,1)),black_calc(100%-var(--table-fade-end,0px)*var(--table-fade-end-on,1)),transparent),linear-gradient(to_bottom,black_calc(var(--control-height)+1px),transparent_calc(var(--control-height)+1px),black_calc(var(--control-height)+1px+var(--table-fade-top,0px)),black_calc(100%-var(--table-fade-bottom,0px)),transparent)] [mask-composite:intersect] has-[[data-sticky=start]]:[--table-fade-start-on:0] has-[[data-sticky=end]]:[--table-fade-end-on:0] focus-visible:outline-hidden',
           // Clipped, not scrolled, so the page is what the header sticks to.
           scroll
             ? 'scrollbar-thin overflow-auto overscroll-x-contain'
             : // The page scrolls it: its header sticks `--table-sticky-top` below the page's top, under an app's own header, and a row brought to the top stops below both.
-              'overflow-x-clip [&_thead]:top-(--table-sticky-top,0px) [&_tbody>tr]:scroll-mt-[calc(var(--table-sticky-top,0px)+var(--control-height)+5px)]',
+              'overflow-x-clip [&_thead]:top-(--table-sticky-top,0px) [&_tbody>tr]:scroll-mt-[calc(var(--table-sticky-top,0px)+var(--control-height)+1px)]',
         )}
       >
-        {/* As wide as the table, so the highlight scrolls with its rows; its
-            rows sit 4px inside the box, so their corners show. It clips
-            without scrolling, so the header still sticks to the box. */}
+        {/* As wide as the table, so the highlight scrolls with its rows. It
+            clips without scrolling, so the header still sticks to the box. */}
         <div
           ref={areaRef}
-          className='relative isolate w-fit min-w-full overflow-clip bg-inherit p-1 transition-[height] duration-(--motion-layout-duration) ease-(--motion-layout-easing) motion-reduce:transition-none'
+          className='relative isolate w-fit min-w-full overflow-clip bg-inherit transition-[height] duration-(--motion-layout-duration) ease-(--motion-layout-easing) motion-reduce:transition-none'
         >
           <table
             ref={mergeRefs(tableRef, ref)}
             id={id ?? ownId}
             data-slot='table'
-            data-variant={variant}
-            data-inset={inset}
+            data-frame={frame}
             data-loading={busy ? '' : undefined}
             aria-busy={loading || undefined}
-            className={cn(tableVariants({ variant, inset }), className)}
+            className={cn(tableClassName, className)}
             {...props}
           />
           <span
@@ -420,7 +414,7 @@ function Table({
         <div
           aria-hidden
           data-slot='table-loading'
-          className='pointer-events-none absolute inset-x-0 top-[calc(var(--control-height)+3px)] z-40 px-1'
+          className='pointer-events-none absolute inset-x-0 top-[calc(var(--control-height)-1px)] z-40'
         >
           <Progress
             value={busy ? null : 0}
@@ -452,13 +446,17 @@ const stickyClassName = {
 /** In the body, where a `TableHead` is a row's header. */
 const InBodyContext = createContext(false)
 
-// The first and last columns take the box's 4px inset off their padding, so
-// they line up with what is above the table.
+// The first and last columns sit `--table-edge` in, so they line up with
+// what is above the table. A header of column labels is a band, its tint
+// painted over the cell's own inherited colour, with a rule under it; with no
+// frame, a strip with rounded ends and no rule, which forced colours keep,
+// since they drop the band. A header of several rows, such as plans with
+// their prices, is no row of labels: it takes the rule and no band.
 const headClassName =
-  'group/head relative group-has-[th[data-resizable]]/table:px-[calc(var(--control-padding)*0.8+12px)] group-has-[th[data-resizable]]/table:first:ps-[calc(var(--surface-padding)-4px)] group-data-resizable/table:w-(--column-width) group-data-resizing/table:[transition:none] group-data-measuring/table:[transition:none] in-data-columns-moving:overflow-clip text-muted-foreground h-(--control-height) border-b border-transparent px-(--control-padding) text-start align-middle has-[>span>[role=checkbox]]:leading-0 text-xs font-medium whitespace-nowrap [transition:width_var(--motion-layout-duration)_var(--motion-layout-easing),border-color_var(--motion-enter-duration)_var(--motion-enter-fade-easing),background-color_var(--motion-press-duration)_var(--motion-press-fade-easing)] group-data-scrolled/table-scroller:border-border group-data-[variant=lined]/table:border-border motion-reduce:[transition:border-color_var(--motion-enter-duration)_var(--motion-enter-fade-easing),background-color_var(--motion-press-duration)_var(--motion-press-fade-easing)] first:ps-[calc(var(--surface-padding)-4px)] last:pe-[calc(var(--surface-padding)-4px)] group-[[data-variant=lined][data-inset=none]]/table:first:ps-0 group-[[data-variant=lined][data-inset=none]]/table:last:pe-0'
+  'group/head relative group-has-[th[data-resizable]]/table:px-[calc(var(--control-padding)*0.8+12px)] group-has-[th[data-resizable]]/table:first:ps-(--table-edge) group-data-resizable/table:w-(--column-width) group-data-resizing/table:[transition:none] group-data-measuring/table:[transition:none] in-data-columns-moving:overflow-clip text-muted-foreground h-(--control-height) border-b border-border [thead:not(:has(>tr+tr))>tr>&]:[background-image:linear-gradient(var(--table-band),var(--table-band))] px-(--control-padding) text-start align-middle has-[>span>[role=checkbox]]:leading-0 text-xs font-medium whitespace-nowrap [transition:width_var(--motion-layout-duration)_var(--motion-layout-easing),background-color_var(--motion-press-duration)_var(--motion-press-fade-easing)] motion-reduce:[transition:background-color_var(--motion-press-duration)_var(--motion-press-fade-easing)] first:ps-(--table-edge) last:pe-(--table-edge) group-data-[frame=none]/table:[thead:not(:has(>tr+tr))>tr>&]:border-b-0 forced-colors:group-data-[frame=none]/table:[thead:not(:has(>tr+tr))>tr>&]:border-b group-data-[frame=none]/table:[thead:not(:has(>tr+tr))>tr>&]:first:rounded-s-(--item-radius) group-data-[frame=none]/table:[thead:not(:has(>tr+tr))>tr>&]:last:rounded-e-(--item-radius)'
 
 const cellClassName =
-  'group-has-[th[data-resizable]]/table:px-[calc(var(--control-padding)*0.8+12px)] group-has-[th[data-resizable]]/table:first:ps-[calc(var(--surface-padding)-4px)] group-data-resizable/table:overflow-hidden group-data-resizable/table:text-ellipsis in-data-columns-moving:overflow-clip h-(--control-height-lg) px-(--control-padding) py-(--cell-padding) align-middle has-[>[role=checkbox]]:leading-0 whitespace-nowrap [transition:background-color_var(--motion-press-duration)_var(--motion-press-fade-easing),border-radius_var(--motion-morph-duration)_var(--motion-morph-easing)] motion-reduce:[transition:background-color_var(--motion-press-duration)_var(--motion-press-fade-easing)] first:ps-[calc(var(--surface-padding)-4px)] last:pe-[calc(var(--surface-padding)-4px)] group-[[data-variant=lined][data-inset=none]]/table:first:ps-0 group-[[data-variant=lined][data-inset=none]]/table:last:pe-0 group-data-[variant=default]/table:in-data-[slot=table-body]:first:rounded-s-(--item-radius) group-data-[variant=default]/table:in-data-[slot=table-body]:last:rounded-e-(--item-radius)'
+  'group-has-[th[data-resizable]]/table:px-[calc(var(--control-padding)*0.8+12px)] group-has-[th[data-resizable]]/table:first:ps-(--table-edge) group-data-resizable/table:overflow-hidden group-data-resizable/table:text-ellipsis in-data-columns-moving:overflow-clip h-(--control-height-lg) px-(--control-padding) py-(--cell-padding) align-middle has-[>[role=checkbox]]:leading-0 whitespace-nowrap transition-[background-color] duration-(--motion-press-duration) ease-(--motion-press-fade-easing) first:ps-(--table-edge) last:pe-(--table-edge)'
 
 /** Sticks to the top of a table that scrolls, over what passes under it. */
 function TableHeader({ className, ...props }: ComponentProps<'thead'>) {
@@ -484,7 +482,14 @@ function TableBody({ className, ref, children, ...props }: ComponentProps<'tbody
     // Rows fade in once the body has painted: a body put in fresh, as rows
     // swap on a page turn, shows its rows at once.
     const stopMounted = markMounted(body)
+    // The resize guide runs the body's height, never through the footer or caption.
+    const sized = new ResizeObserver(() =>
+      table.style.setProperty('--table-body-height', `${body.offsetHeight}px`),
+    )
+    sized.observe(body)
     return () => {
+      sized.disconnect()
+      table.style.removeProperty('--table-body-height')
       stopColumns()
       stopFlow()
       stopMounted?.()
@@ -507,7 +512,7 @@ function TableFooter({ className, ...props }: ComponentProps<'tfoot'>) {
     <tfoot
       data-slot='table-footer'
       className={cn(
-        'bg-inherit font-medium transition-[translate] duration-(--motion-layout-duration) ease-(--motion-layout-easing) motion-reduce:transition-none data-[flow=start]:transition-none [&>tr>*]:border-t',
+        'bg-inherit font-medium transition-[translate] duration-(--motion-layout-duration) ease-(--motion-layout-easing) motion-reduce:transition-none data-[flow=start]:transition-none [&>tr>*]:border-t [&>tr>*]:[background-image:linear-gradient(var(--table-band),var(--table-band))]',
         className,
       )}
       {...props}
@@ -515,7 +520,7 @@ function TableFooter({ className, ...props }: ComponentProps<'tfoot'>) {
   )
 }
 
-/** `selected` tints the row, for one picked; picked rows side by side join. */
+/** `selected` tints the row, for one picked. */
 function TableRow({
   className,
   selected = false,
@@ -529,13 +534,11 @@ function TableRow({
         flowItemClassName,
         // Opaque, so rows that cross as they reorder, and the copies of rows that leave, don't show through.
         'bg-inherit',
-        // Its corners, for the highlight to take; the cells draw them.
-        'group-data-[variant=default]/table:rounded-(--item-radius) forced-colors:[&[data-selected]]:text-[HighlightText]',
-        // Picked rows tint, and picked rows next to each other join into one block.
-        '[&[data-selected]>*]:bg-muted forced-colors:[&[data-selected]>*]:bg-[Highlight] forced-colors:[&[data-selected]>*]:forced-color-adjust-none forced-colors:[&[data-selected]>*]:text-[HighlightText] forced-colors:[&[data-selected]_*]:text-[HighlightText] [&[data-selected]:has(+[data-selected])>*]:rounded-b-none [[data-selected]+&[data-selected]>*]:rounded-t-none',
-        // Lined: a hairline above every row that follows another, not counting
-        // the copies of rows that leave, which fade where they were.
-        'in-data-[slot=table-body]:group-data-[variant=lined]/table:[[data-slot=table-row]:not([data-leaving])~&>*]:border-t',
+        // Picked rows tint.
+        'forced-colors:[&[data-selected]]:text-[HighlightText] [&[data-selected]>*]:bg-muted forced-colors:[&[data-selected]>*]:bg-[Highlight] forced-colors:[&[data-selected]>*]:forced-color-adjust-none forced-colors:[&[data-selected]>*]:text-[HighlightText] forced-colors:[&[data-selected]_*]:text-[HighlightText]',
+        // A hairline above every row that follows another, not counting the
+        // copies of rows that leave, which fade where they were.
+        'in-data-[slot=table-body]:[[data-slot=table-row]:not([data-leaving])~&>*]:border-t',
         tintedRowTextClassName,
         className,
       )}
@@ -699,8 +702,11 @@ function TableResizeHandle({
     {
       'aria-label': label,
       // 24px across the column's edge: a resizable table gives every column 12px of room beside it.
+      // Its divider shows in the band, so the table reads as one that drags, except on the
+      // table's end edge, where it shows under its own pointer; it darkens under the pointer and,
+      // dragged, runs the band's height, with a guide down the body's rows.
       className:
-        'absolute inset-y-0 -end-3 z-10 w-6 cursor-col-resize touch-none rounded-(--control-radius-xs) after:absolute after:inset-y-2 after:start-1/2 after:w-px after:-translate-x-1/2 after:bg-border after:opacity-0 after:transition-[opacity,background-color] after:duration-(--motion-press-duration) after:ease-(--motion-press-fade-easing) group-hover/head:after:opacity-100 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-hidden focus-visible:after:opacity-100 data-dragging:after:bg-primary data-dragging:after:opacity-100 forced-colors:after:bg-[CanvasText] rtl:after:translate-x-1/2',
+        'absolute inset-y-0 -end-3 z-10 w-6 cursor-col-resize touch-none rounded-(--control-radius-xs) after:absolute after:inset-y-2 after:start-1/2 after:w-px after:-translate-x-1/2 after:bg-border after:transition-[opacity,background-color] after:duration-(--motion-press-duration) after:ease-(--motion-press-fade-easing) [th:last-child>&:not(:hover):not(:focus-visible):not([data-dragging])]:after:opacity-0 group-hover/head:after:bg-muted-foreground before:pointer-events-none before:absolute before:top-full before:start-1/2 before:h-(--table-body-height,100vh) before:w-px before:-translate-x-1/2 before:bg-primary/35 before:opacity-0 before:transition-opacity before:duration-(--motion-press-duration) before:ease-(--motion-press-fade-easing) focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset focus-visible:outline-hidden data-dragging:after:inset-y-0 data-dragging:after:bg-primary data-dragging:before:opacity-100 forced-colors:after:bg-[CanvasText] forced-colors:before:bg-[CanvasText] rtl:after:translate-x-1/2 rtl:before:translate-x-1/2',
     },
     'span',
   )
@@ -820,14 +826,14 @@ function TableCaption({ className, children, ...props }: ComponentProps<'caption
       id={id}
       data-slot='table-caption'
       className={cn(
-        'bg-inherit transition-[translate] duration-(--motion-layout-duration) ease-(--motion-layout-easing) motion-reduce:transition-none data-[flow=start]:transition-none text-muted-foreground pt-(--surface-gap) text-start text-sm',
+        'bg-inherit transition-[translate] duration-(--motion-layout-duration) ease-(--motion-layout-easing) motion-reduce:transition-none data-[flow=start]:transition-none text-muted-foreground pt-(--surface-gap) pb-(--table-edge) group-data-[frame=none]/table:pb-0 text-start text-sm',
         className,
       )}
       {...props}
     >
       {/* Held to the box's visible width, so it wraps in view in a table that scrolls sideways;
           until that is measured, the container around the table stands in for it. */}
-      <div className='sticky start-0 max-w-[calc(var(--scroller-width,min(100%,100cqw))-8px)] px-[calc(var(--surface-padding)-4px)]'>
+      <div className='sticky start-0 max-w-(--scroller-width,min(100%,100cqw)) px-(--table-edge)'>
         {children}
       </div>
     </caption>
@@ -863,7 +869,7 @@ function TableEmpty({
       <td colSpan={colSpan} className='p-0 [--empty-wait:1]'>
         {/* Held to the box's visible width, so it shows in the middle of what is in view;
             until that is measured, the container around the table stands in for it. */}
-        <div className='sticky start-0 flex w-[calc(var(--scroller-width,min(100%,100cqw))-8px)] max-w-full'>
+        <div className='sticky start-0 flex w-(--scroller-width,min(100%,100cqw)) max-w-full'>
           {children}
         </div>
       </td>
@@ -949,7 +955,7 @@ function TableDetail({
         {/* Held to the box's visible width, so it stays in view in a table that scrolls sideways;
             until that is measured, the container around the table stands in for it, so the
             first paint lays it out as wide as it will be. */}
-        <div className='sticky start-0 w-[calc(var(--scroller-width,min(100%,100cqw))-8px)] max-w-full px-[calc(var(--surface-padding)-4px)] py-(--surface-gap)'>
+        <div className='sticky start-0 w-(--scroller-width,min(100%,100cqw)) max-w-full px-(--table-edge) py-(--surface-gap)'>
           {children}
         </div>
       </td>
