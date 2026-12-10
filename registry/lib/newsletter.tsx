@@ -8,7 +8,8 @@ import {
   Form,
   useFormSubmission,
 } from '@/registry/components/kino/field'
-import { AuthEmailInput, AuthMessage, looksLikeEmail } from '@/registry/lib/auth-screen'
+import { AuthEmailInput, AuthMessage } from '@/registry/lib/auth-screen'
+import { looksLikeEmail } from '@/registry/lib/email'
 import { useFocusStep } from '@/registry/lib/focus-step'
 import { NoticeGlyph } from '@/registry/lib/notice'
 import { Swap } from '@/registry/lib/swap'

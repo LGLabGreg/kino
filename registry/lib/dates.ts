@@ -942,6 +942,16 @@ export function dayOf(instant: string | number, timeZone?: string): string {
   return today(timeZone, instantTime(instant))
 }
 
+/** The time `instant` reads on the wall clock in `timeZone` (the visitor's own by default), `HH:mm`. */
+export function timeOf(instant: string | number, timeZone?: string): string {
+  return wallClock(instant, timeZone).slice(11, 16)
+}
+
+/** The instant `minutes` after `instant` (epoch ms), or before when negative: a booking's end from its start. */
+export function instantAfter(instant: number, minutes: number): number {
+  return instant + minutes * MINUTE_MS
+}
+
 /** Items that fall on one day (`yyyy-mm-dd`), in the order given. */
 export interface DayGroup<Item> {
   day: string
@@ -1402,8 +1412,7 @@ export function clockTime(
   locale?: string,
   timeZone?: string,
 ): string {
-  const time = wallClock(instant, timeZone).slice(11, 16)
-  return formatTime(time, locale, localeHourCycle(locale))
+  return formatTime(timeOf(instant, timeZone), locale, localeHourCycle(locale))
 }
 
 /** `instant` in full on `timeZone`'s wall clock: 17 Nov 2026, 09:42. */

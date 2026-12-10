@@ -107,7 +107,9 @@ function SkeletonContent({
   /** What stands in for the content while it loads: skeletons laid out as it will be. */
   placeholder: ReactNode
 }) {
-  const shown = useSpinner(loading)
+  // The wait keeps content in place; with none to keep, the placeholder shows at once.
+  const empty = children == null || children === false
+  const shown = useSpinner(loading) || (loading && empty)
   const [side, setSide] = useState(shown)
   // Which side is fading out, by whether it is the placeholder.
   const [leaving, setLeaving] = useState<boolean | null>(null)

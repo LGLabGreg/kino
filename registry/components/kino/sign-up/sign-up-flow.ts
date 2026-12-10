@@ -3,7 +3,7 @@ import {
   type PasswordRule,
   usesUserInputs,
 } from '@/registry/components/kino/password-strength'
-import { looksLikeEmail } from '@/registry/lib/auth-screen'
+import { looksLikeEmail } from '@/registry/lib/email'
 import { graphemes } from '@/registry/lib/swap'
 
 /*

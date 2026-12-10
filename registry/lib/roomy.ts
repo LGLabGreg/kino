@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState, useSyncExternalStore } from 'react'
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 
 /*
  * Whether there is room. The screen: wider than a phone, 40rem, Tailwind's
@@ -52,22 +52,37 @@ export function narrowerThan(width: number, rem: number, rootFontSize: number): 
 
 /**
  * Whether `element` is narrower than `rem` rem, followed as it resizes and
- * read before the first paint. False until there is an element.
+ * read before the first paint. False until there is an element. What the
+ * first reading changes lands at once: a page that loads narrow doesn't fade
+ * from the wide layout into its own.
  */
 export function useNarrowerThan(element: HTMLElement | null, rem: number): boolean {
   const [narrow, setNarrow] = useState(false)
+  const firstReading = useRef<HTMLElement | null>(null)
   useLayoutEffect(() => {
     if (!element) return
+    let first = true
     const measure = () => {
       const rootFontSize = Number.parseFloat(
         getComputedStyle(document.documentElement).fontSize,
       )
-      setNarrow(narrowerThan(element.getBoundingClientRect().width, rem, rootFontSize))
+      const next = narrowerThan(element.getBoundingClientRect().width, rem, rootFontSize)
+      if (first && next) firstReading.current = element
+      first = false
+      setNarrow(next)
     }
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(element)
     return () => observer.disconnect()
   }, [element, rem])
+  useLayoutEffect(() => {
+    const element = firstReading.current
+    if (!element || !narrow) return
+    firstReading.current = null
+    // Reading the animations styles the new layout, which starts its transitions: each ends where it lands.
+    for (const animation of element.getAnimations?.({ subtree: true }) ?? [])
+      if (animation instanceof CSSTransition) animation.finish()
+  }, [narrow])
   return narrow
 }

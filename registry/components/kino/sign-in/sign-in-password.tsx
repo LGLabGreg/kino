@@ -11,7 +11,7 @@ import {
   useSignInFocus,
   useSignInPart,
 } from '@/registry/components/kino/sign-in/sign-in-parts'
-import { looksLikeEmail } from '@/registry/lib/auth-screen'
+import { looksLikeEmail } from '@/registry/lib/email'
 import { Swap } from '@/registry/lib/swap'
 import { type FormEvent, useId } from 'react'
 

@@ -437,11 +437,6 @@ function countdownLabel(seconds: number) {
   return formatClock(Math.max(0, Math.ceil(seconds)))
 }
 
-/** Whether `email` reads as an address: something, an @, and a domain with a dot. */
-function looksLikeEmail(email: string) {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
-}
-
 export {
   AuthDivider,
   AuthEmailInput,
@@ -455,5 +450,5 @@ export {
   AuthTick,
   useCountdown,
 }
-export { countdownLabel, looksLikeEmail }
+export { countdownLabel }
 export type { AuthHeading }

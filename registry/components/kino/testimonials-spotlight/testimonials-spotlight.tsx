@@ -2,6 +2,7 @@
 
 import { Tabs, TabsPanel, TabsList, TabsTab } from '@/registry/components/kino/tabs'
 import { useControllable } from '@/registry/lib/controllable'
+import { firstName } from '@/registry/lib/names'
 import { followHeight } from '@/registry/lib/resize'
 import { SectionHeading } from '@/registry/lib/section-heading'
 import {
@@ -170,14 +171,9 @@ function SpotlightQuote({ testimonial }: { testimonial: Testimonial }) {
   )
 }
 
-/** The first word of a name, for its face's tab: Mei. */
-function firstName(name: string) {
-  return name.split(' ')[0] ?? name
-}
-
 /** The rest of the name, read after the first by a screen reader, so the tab's name is whole. */
 function restOfName(name: string) {
-  const rest = name.split(' ').slice(1).join(' ')
+  const rest = name.trim().split(/\s+/).slice(1).join(' ')
   return rest ? ` ${rest}` : ''
 }
 

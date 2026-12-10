@@ -1,6 +1,7 @@
 'use client'
 
-import { looksLikeEmail, useCountdown } from '@/registry/lib/auth-screen'
+import { useCountdown } from '@/registry/lib/auth-screen'
+import { looksLikeEmail } from '@/registry/lib/email'
 import { useLatestRequest } from '@/registry/lib/settle'
 import { useLayoutEffect, useRef, useState } from 'react'
 
