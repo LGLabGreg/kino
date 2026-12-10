@@ -1,5 +1,6 @@
 'use client'
 
+import { useClientValue } from '@/registry/lib/client-value'
 import { ariaKeyshortcuts, isComposing } from '@ui-sdk/core'
 import { shortcuts } from '@ui-sdk/core/shortcuts'
 import {
@@ -230,21 +231,26 @@ export function onlyTypes(
  * typed in a field stays text, and a modal over the page pauses it. `layer`
  * is ui-sdk's: an element on the page, or one inside a popup, so the
  * shortcut runs while that popup is open, such as ⌘K closing the dialog it
- * opened.
+ * opened. `when`, read as each key is pressed, keeps it to a place, such as
+ * focus inside a player.
  */
 export function useShortcut(
   keys: string | null | undefined,
   onPress: (event: KeyboardEvent) => void,
   layer?: Element | null,
+  when?: () => boolean,
 ) {
   const press = useRef(onPress)
+  const holds = useRef(when)
   useEffect(() => {
     press.current = onPress
+    holds.current = when
   })
   useEffect(() => {
     if (!keys) return undefined
     return shortcuts.register(keys, (event) => press.current(event), {
       layer: layer ?? undefined,
+      when: () => holds.current?.() ?? true,
     })
   }, [keys, layer])
 }
@@ -402,10 +408,6 @@ export function orderKeys<T>(keys: { key: KeyName; item: T }[], apple: boolean):
     .map(({ item }) => item)
 }
 
-function subscribeToNothing() {
-  return () => {}
-}
-
 function readPlatform() {
   const agent = navigator as Navigator & {
     userAgentData?: { platform?: string }
@@ -415,7 +417,7 @@ function readPlatform() {
 
 /** Whether the page runs on Apple's systems; false while it renders on the server. */
 export function useApplePlatform() {
-  return useSyncExternalStore(subscribeToNothing, readPlatform, () => false)
+  return useClientValue(readPlatform, false)
 }
 
 export interface KbdKeyProps {

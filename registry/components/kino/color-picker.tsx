@@ -17,6 +17,7 @@ import {
 } from '@/registry/components/kino/select'
 import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
 import { choicePressHandlers } from '@/registry/lib/choice'
+import { useClientValue } from '@/registry/lib/client-value'
 import { swatchClassName } from '@/registry/lib/swatch'
 import { thumbDotClassName, trackDirClassName } from '@/registry/lib/track'
 import {
@@ -60,7 +61,6 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  useSyncExternalStore,
 } from 'react'
 
 import { cn } from '@/lib/utils'
@@ -676,8 +676,6 @@ function ColorPickerFormat({
   )
 }
 
-const noSubscribe = () => () => {}
-
 /**
  * Picks a colour from anywhere on the screen, at the end of a
  * `ColorPickerInput`. Only Chrome and Edge on a desktop can, so elsewhere it
@@ -687,11 +685,7 @@ function ColorPickerEyeDropper({
   'aria-label': ariaLabel = 'Pick a colour from the screen',
   ...props
 }: Omit<ComponentProps<typeof InputGroupButton>, 'children'>) {
-  const supported = useSyncExternalStore(
-    noSubscribe,
-    () => 'EyeDropper' in window,
-    () => false,
-  )
+  const supported = useClientValue(() => 'EyeDropper' in window, false)
   if (!supported) return null
   return (
     <InputGroupAddon align='inline-end'>

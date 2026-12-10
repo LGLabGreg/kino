@@ -367,6 +367,13 @@ type SliderProps<Value extends number | number[]> = Omit<
     preview?: (value: number) => string
     /** The value under the pointer while it is over the track, and null once it leaves, such as for a picture of that moment. Never on a range. */
     onPreviewChange?: (value: number | null) => void
+    /**
+     * A picture over `preview`'s pill, such as a frame of a video at the
+     * pointer, which moves with the pill and stays inside the track's ends.
+     * It draws itself from `onPreviewChange`, so it alone renders as the
+     * pointer moves.
+     */
+    previewPicture?: ReactNode
   }
 
 /** How many bars of a waveform fit across `control`, as it resizes; 0 without one. */
@@ -410,6 +417,7 @@ function Slider<Value extends number | number[]>({
   spans,
   preview,
   onPreviewChange,
+  previewPicture,
   ...props
 }: SliderProps<Value>) {
   const count = thumbCount(value ?? defaultValue)
@@ -616,6 +624,7 @@ function Slider<Value extends number | number[]>({
                       hold={previewing.hold}
                       slideRef={previewing.slideRef}
                       textRef={previewing.textRef}
+                      picture={previewPicture}
                     />
                   ) : null}
                 </SliderTrackPrimitive>
@@ -669,11 +678,15 @@ function pillLine(control: HTMLElement, variant: SliderVariant) {
 const pillPlaceClassName =
   'absolute start-0 bottom-0 w-max max-w-full [translate:calc(var(--track-dir)*clamp(0px,var(--slider-value)*1cqw_-_50%,100cqw_-_100%))_0]'
 
-const sliderPillClassName = cn(
-  'bg-primary text-primary-foreground block h-6 max-w-full truncate rounded-full px-2 text-xs leading-6 font-medium tabular-nums shadow-md forced-colors:border',
-  // Rises out of the track, from a little below and a little smaller, and sinks back into it.
+/** How the pill, and a picture over it, rise out of the track and sink back into it, from a little below and a little smaller. */
+const pillMotionClassName = cn(
   'origin-bottom group-data-ending-style/value:[transform:translateY(var(--slider-value-rise,6px))_scale(0.95)] group-data-ending-style/value:opacity-0 group-data-starting-style/value:[transform:translateY(var(--slider-value-rise,6px))_scale(0.95)] group-data-starting-style/value:opacity-0',
   '[transition:transform_var(--motion-enter-duration)_var(--motion-enter-easing),opacity_var(--motion-enter-duration)_var(--motion-enter-easing)] group-data-ending-style/value:[transition:transform_var(--motion-exit-duration)_var(--motion-exit-easing),opacity_var(--motion-exit-duration)_var(--motion-exit-easing)] motion-reduce:[transition-property:opacity] motion-reduce:group-data-ending-style/value:[transform:none] motion-reduce:group-data-starting-style/value:[transform:none]',
+)
+
+const sliderPillClassName = cn(
+  'bg-primary text-primary-foreground block h-6 max-w-full truncate rounded-full px-2 text-xs leading-6 font-medium tabular-nums shadow-md forced-colors:border',
+  pillMotionClassName,
 )
 
 /**
@@ -786,10 +799,12 @@ function SliderPreview({
   hold,
   slideRef,
   textRef,
+  picture,
 }: {
   control: HTMLElement | null
   variant: SliderVariant
   open: boolean
+  picture?: ReactNode
   /** The thumb's value while the pill is at the thumb, null while it is at the pointer. */
   held: number | null
   /** The thumb is dragged, so the pill follows it at once. */
@@ -808,7 +823,14 @@ function SliderPreview({
           'transition-[translate] duration-(--motion-layout-duration) ease-(--motion-layout-easing) group-data-resizing/control:transition-none data-following:duration-0 motion-reduce:transition-none',
         )}
       >
-        <span ref={textRef} data-slider-preview='' className={sliderPillClassName} />
+        {picture ? (
+          <div className='flex flex-col items-center gap-1.5'>
+            <div className={pillMotionClassName}>{picture}</div>
+            <span ref={textRef} data-slider-preview='' className={sliderPillClassName} />
+          </div>
+        ) : (
+          <span ref={textRef} data-slider-preview='' className={sliderPillClassName} />
+        )}
       </div>
     </SliderPill>
   )

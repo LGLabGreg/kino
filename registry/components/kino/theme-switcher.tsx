@@ -18,6 +18,7 @@ import {
   TooltipTrigger,
 } from '@/registry/components/kino/tooltip'
 import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
+import { useClientValue } from '@/registry/lib/client-value'
 import {
   followPointer,
   highlightClassName,
@@ -314,15 +315,9 @@ function changeTheme(value: Theme, crossover: ThemeCrossover, change: ThemeChang
   })
 }
 
-const noSubscription = () => () => {}
-
 /** False on the server and while hydrating, when the saved theme isn't known yet. */
 function useMounted() {
-  return useSyncExternalStore(
-    noSubscription,
-    () => true,
-    () => false,
-  )
+  return useClientValue(() => true, false)
 }
 
 /**

@@ -1,4 +1,5 @@
 import { useControllable } from '@/registry/lib/controllable'
+import { focusLost, reachable } from '@/registry/lib/focus-lost'
 import { useAriaKeyshortcuts, useShortcut } from '@/registry/lib/keys'
 import { markMounted, mergeRefs } from '@/registry/lib/refs'
 import { narrowerThan, useNarrowerThan } from '@/registry/lib/roomy'
@@ -115,22 +116,11 @@ function useDockTrigger<Event extends { defaultPrevented: boolean }, Details>(
         return
       requestAnimationFrame(() =>
         requestAnimationFrame(() => {
-          const lost =
-            document.activeElement === pressed || document.activeElement === document.body
-          if (lost && !reachable(pressed)) shownDockTrigger(dock.id, pressed)?.focus()
+          if (focusLost(pressed)) shownDockTrigger(dock.id, pressed)?.focus()
         }),
       )
     },
   }
-}
-
-/** Whether a person can reach the element: shown, and not in an inert part of the page. */
-function reachable(element: HTMLElement) {
-  return (
-    element.isConnected &&
-    element.checkVisibility({ visibilityProperty: true }) &&
-    element.closest('[inert]') === null
-  )
 }
 
 /** A button that controls the dock with this `id` and can take focus now, other than `except`. */

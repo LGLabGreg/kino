@@ -1,3 +1,4 @@
+import { useClientValue } from '@/registry/lib/client-value'
 import { numberFormatter } from '@/registry/lib/number-format'
 import * as plain from '@ui-sdk/core/date'
 import { useSyncExternalStore } from 'react'
@@ -243,16 +244,9 @@ export function browserLocale(): string {
   return new Intl.DateTimeFormat().resolvedOptions().locale
 }
 
-/** The browser's locale never changes while the page is open. */
-const noChange = () => () => {}
-
 /** Today in `timeZone`; null while the server renders, which can't know the visitor's day. */
 export function useToday(timeZone?: string): string | null {
-  return useSyncExternalStore(
-    noChange,
-    () => today(timeZone),
-    () => null,
-  )
+  return useClientValue<string | null>(() => today(timeZone), null)
 }
 
 /*
@@ -293,7 +287,7 @@ export function datePlaceholder(locale?: string): string {
  * to hydrate where their clock or date order differs.
  */
 export function useLocale(locale: string | undefined): string {
-  const browser = useSyncExternalStore(noChange, browserLocale, () => 'en-US')
+  const browser = useClientValue(browserLocale, 'en-US')
   return locale ?? browser
 }
 
@@ -1623,7 +1617,7 @@ export function zoneCity(zone: string): string {
  * moves to the visitor's own right after hydration, as `useLocale` does.
  */
 export function useTimeZone(timeZone: string | undefined): string {
-  const browser = useSyncExternalStore(noChange, browserTimeZone, () => 'UTC')
+  const browser = useClientValue(browserTimeZone, 'UTC')
   return timeZone ?? browser
 }
 
