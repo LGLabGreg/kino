@@ -371,7 +371,7 @@ function ButtonRow({
       onSelect={(event) => {
         // The click replayed below runs only `onClick`: the row has already been picked.
         if (replaying.current) return event.preventDefault()
-        // A click runs `onClick` itself; a key or an agent's press replays one.
+        // A click runs `onClick` itself, as Enter and Space do; an agent's press replays one.
         if (event.type === 'click' || !onClick) return
         replaying.current = true
         try {

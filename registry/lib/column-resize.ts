@@ -160,7 +160,9 @@ const columnResize = definePrimitive({
         )
       }
       const next = width === null ? null : clamp(width)
-      if (next === store.get().width) return false
+      // Text, not `false`, when there is nothing to do: an agent's step then passes and says so.
+      if (next === store.get().width)
+        return next === null ? 'Already at its laid out width.' : `Already ${next}px.`
       return commit(next, { reason: 'imperative' })
     }
     /** Puts the width back to the one it was laid out at, and says so. */

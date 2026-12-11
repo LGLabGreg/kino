@@ -115,8 +115,11 @@ const diffReview = definePrimitive({
       event?: Event,
     ) => {
       const { resolved } = store.get()
-      const open = ids.filter((id) => decidable(id) && resolved[id] !== resolution)
-      if (open.length === 0) return false
+      const able = ids.filter(decidable)
+      if (able.length === 0) return false
+      const open = able.filter((id) => resolved[id] !== resolution)
+      // Text, not `false`, when there is nothing to do: an agent's step then passes and says so.
+      if (open.length === 0) return `Already ${resolution}.`
       const next = { ...resolved }
       for (const id of open) next[id] = resolution
       const { current, changes } = store.get()
@@ -162,9 +165,15 @@ const diffReview = definePrimitive({
       const { complete, readOnly } = store.get()
       return complete && !readOnly && open().length > 0
     }
-    const all = (resolution: Resolution, event?: Event) =>
-      canDecideAll() &&
-      decide(open(), resolution, event ? 'all-press' : 'imperative', event)
+    const all = (resolution: Resolution, event?: Event) => {
+      const { complete, readOnly } = store.get()
+      if (complete && !readOnly && open().length === 0)
+        return 'Every change is already decided.'
+      return (
+        canDecideAll() &&
+        decide(open(), resolution, event ? 'all-press' : 'imperative', event)
+      )
+    }
     /** The changes an agent can decide alone now, by id and name: one after may still rewrite is left out until it can't, and none when they are decided as one. */
     const items = () => {
       const { changes, resolved, whole } = store.get()

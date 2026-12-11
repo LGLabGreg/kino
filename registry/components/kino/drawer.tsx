@@ -392,7 +392,7 @@ function DrawerBody({ className, children, ref, ...props }: ComponentProps<'div'
 }
 
 /**
- * ui-sdk 0.1.0-beta.24's drawer scrolls a field that takes focus into view
+ * ui-sdk 0.1.0-beta.25's drawer scrolls a field that takes focus into view
  * in the area that scrolls around it, and takes a scroller that has focus
  * itself, such as the body or a Scroll area, for both, so every click or Tab
  * into one scrolled it 16px. While an element in the drawer has focus, a

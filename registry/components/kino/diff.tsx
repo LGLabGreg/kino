@@ -297,8 +297,8 @@ const allWords = { reject: 'Reject all', accept: 'Accept all' }
 /** Accept all or Reject all, from a press. */
 function decideAll(
   review: {
-    acceptAll: (event?: Event) => boolean
-    rejectAll: (event?: Event) => boolean
+    acceptAll: (event?: Event) => boolean | string
+    rejectAll: (event?: Event) => boolean | string
   },
   resolution: Resolution,
   event: Event,

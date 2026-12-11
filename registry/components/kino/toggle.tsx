@@ -151,7 +151,13 @@ type TogglePrimitiveProps = ComponentProps<typeof TogglePrimitive>
 /** A press of the toggle, or of its row in a Toolbar's More menu. */
 type TogglePressedChange = ChangeDetails<TogglePressedChangeReason> | MenuRowChange
 
-type ToggleProps = Omit<TogglePrimitiveProps, 'children' | 'onPressedChange'> & {
+// Two states only: ui-sdk's `"mixed"` has no look here, and a More menu's checkbox row can't show it.
+type ToggleProps = Omit<
+  TogglePrimitiveProps,
+  'children' | 'pressed' | 'defaultPressed' | 'onPressedChange'
+> & {
+  pressed?: boolean
+  defaultPressed?: boolean
   onPressedChange?: (pressed: boolean, details: TogglePressedChange) => void
 }
 

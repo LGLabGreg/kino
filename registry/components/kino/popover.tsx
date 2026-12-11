@@ -216,7 +216,7 @@ function PopoverContent({
 }
 
 /**
- * Starts the popup's own field scope: ui-sdk (0.1.0-beta.24) hands a Field
+ * Starts the popup's own field scope: ui-sdk (0.1.0-beta.25) hands a Field
  * around the trigger to the controls inside the popup too, so its label
  * named the Emoji picker's search "Message". A field of no name of its own
  * lays out nothing, and its controls take their own names.
@@ -226,7 +226,7 @@ function OwnFields({ children }: { children: ReactNode }) {
 }
 
 /**
- * Places a popup again at once, for a new anchor. ui-sdk (0.1.0-beta.24)
+ * Places a popup again at once, for a new anchor. ui-sdk (0.1.0-beta.25)
  * places it again when its side or offsets change, not its anchor: it waits
  * for a change on the page outside the popup, or for its check every 500ms,
  * so a tour's card sat still for up to half a second after Next. An
