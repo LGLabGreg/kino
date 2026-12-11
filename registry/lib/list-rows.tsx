@@ -204,12 +204,6 @@ function RowPicture({ className, alt = '', ...props }: ComponentProps<'img'>) {
   )
 }
 
-/**
- * The colour of a row's muted words beside its text, such as a description
- * or a country: muted text on the highlight falls under 4.5:1, so it takes
- * the row's colour there.
- */
-
 /** A row's text with a line under it in muted, such as a product's category: `children` is the row's text part. */
 function RowLines({
   description,

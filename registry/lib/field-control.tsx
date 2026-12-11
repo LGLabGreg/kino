@@ -138,7 +138,7 @@ function changeDetails<Reason extends string>(
 
 /**
  * Each of `values` as a hidden input under `name`, sent with the form, or with
- * the form `form` names.
+ * the form `form` names. A list with none sends nothing but keeps its name.
  */
 function FieldValues({
   name,
@@ -153,6 +153,9 @@ function FieldValues({
   many?: boolean
 }) {
   if (!name) return null
+  // So the Save bar sees every value taken off.
+  if (many && values.length === 0)
+    return <input type='hidden' name={name} form={form} disabled data-many='' />
   // By place: two values can be the same.
   return values.map((value, index) => (
     <input

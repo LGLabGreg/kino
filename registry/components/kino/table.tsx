@@ -830,26 +830,56 @@ function TableCell({
   className,
   numeric = false,
   sticky,
+  changed,
+  children,
   ...props
 }: ComponentProps<'td'> & {
   numeric?: boolean
   /** Keeps the cell in view at the table's start or end edge as the rest scrolls, with its head. */
   sticky?: 'start' | 'end'
+  /**
+   * How the cell differs from the last save, in a form with a Save bar: more
+   * turned on, fewer, or as many but others. A tint and a sign mark it; say
+   * so in words too, such as with `aria-describedby`.
+   */
+  changed?: 'on' | 'off' | 'other'
 }) {
   return (
     <td
       data-slot='table-cell'
       data-sticky={sticky}
+      data-changed={changed}
       className={cn(
         cellClassName,
         numeric && 'text-end tabular-nums',
         sticky && stickyClassName[sticky],
+        changed && !sticky && 'relative',
+        changedClassName,
         className,
       )}
       {...props}
-    />
+    >
+      {children}
+      {changed ? (
+        <span aria-hidden data-table-changed='' className={changedSignClassName[changed]}>
+          {changedSign[changed]}
+        </span>
+      ) : null}
+    </td>
   )
 }
+
+const changedClassName =
+  'data-[changed=on]:bg-success/10 dark:data-[changed=on]:bg-success/20 data-[changed=off]:bg-destructive/10 dark:data-[changed=off]:bg-destructive/20 data-[changed=other]:bg-muted-foreground/15'
+
+const changedSign = { on: '+', off: '\u2212', other: '\u00b1' } as const
+
+const changedSignClassName = {
+  on: 'pointer-events-none absolute end-1 top-0.5 text-xs leading-none font-medium text-success-foreground',
+  off: 'pointer-events-none absolute end-1 top-0.5 text-xs leading-none font-medium text-destructive',
+  other:
+    'pointer-events-none absolute end-1 top-0.5 text-xs leading-none font-medium text-muted-foreground',
+} as const
 
 function TableCaption({ className, children, ...props }: ComponentProps<'caption'>) {
   const id = useId()
@@ -924,15 +954,25 @@ function TableExpand({
   ...props
 }: Omit<ComponentProps<'button'>, 'className' | 'onClick'> & {
   className?: string
-  expanded: boolean
-  onExpandedChange: (expanded: boolean) => void
-  /** Whether the row has anything to show: one without keeps an empty space. */
-  expandable?: boolean
   /** How deep the row is, from 0: each step indents it by `--table-indent`. */
   depth?: number
-  /** Names the row it opens, such as “Show the items of KN-1090”. */
-  'aria-label': string
-}) {
+} & (
+    | {
+        expanded: boolean
+        onExpandedChange: (expanded: boolean) => void
+        /** Whether the row has anything to show: one without keeps an empty space. */
+        expandable?: boolean
+        /** Names the row it opens, such as “Show the items of KN-1090”. */
+        'aria-label': string
+      }
+    | {
+        expanded?: undefined
+        onExpandedChange?: undefined
+        /** A row with nothing to show keeps the button's space, so its label lines up. */
+        expandable: false
+        'aria-label'?: undefined
+      }
+  )) {
   const indent = {
     marginInlineStart: `calc(var(--table-indent, 1.25rem) * ${depth})`,
   }
@@ -954,7 +994,7 @@ function TableExpand({
       aria-expanded={expanded}
       style={indent}
       className={cn('align-middle', className)}
-      onClick={() => onExpandedChange(!expanded)}
+      onClick={() => onExpandedChange?.(!expanded)}
       {...props}
     >
       <CollapsibleIndicator open={expanded} />

@@ -96,7 +96,8 @@ export function leavesPage(
  * The names of the fields whose value differs from the last save, or from
  * where the form started, and whether they have been read since the last save
  * that worked: until then, they are the old ones. With them, what the form
- * sends, read in the same frame, a new object only when a value changed.
+ * sends and what it is compared with, read in the same frame, each a new
+ * object only when a value changed.
  * Inside a Kino Form, which moves the baseline on each save that works, and
  * reads again after a reset. A part that reads `values` holds none of the
  * form's fields: a field that re-renders from state its own input set is put
@@ -108,6 +109,7 @@ export function useFormChanges() {
   const baseline = useRef<Values>(new Map())
   const [changed, setChanged] = useState<string[]>([])
   const [values, setValues] = useState<FormValues>(noValues)
+  const [compared, setCompared] = useState<FormValues>(noValues)
   const read = useRef(() => {})
   // How many saves the baseline holds, and how many the last read had.
   const savesTaken = useRef(0)
@@ -123,6 +125,8 @@ export function useFormChanges() {
       const next = changedNames(baseline.current, formState(form, sent))
       setChanged((last) => (sameNames(last, next) ? last : next))
       setValues((last) => (sameValue(last, sent) ? last : sent))
+      const now = Object.fromEntries(baseline.current) as FormValues
+      setCompared((last) => (sameValue(last, now) ? last : now))
       setSavesRead(savesTaken.current)
     }
     // A frame later, so a change that renders has rendered, and many changes are read once.
@@ -164,7 +168,13 @@ export function useFormChanges() {
     read.current()
   }, [saved])
 
-  return { changed, values, current: savesRead === (saved?.count ?? 0) }
+  return {
+    changed,
+    values,
+    /** What each name is compared with: what the last save sent, or what the form started with; blank for a name that sent nothing. */
+    baseline: compared,
+    current: savesRead === (saved?.count ?? 0),
+  }
 }
 
 /** Presses on a link a guard has stopped, which the other guards answer too. */
