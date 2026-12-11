@@ -89,8 +89,8 @@ function TriggerMenuInput({
 }
 
 /**
- * The box: it grows out from under the trigger character and folds back
- * into it, at one width while it is open, so a row that leaves never jolts
+ * The box: it grows out from under the trigger character and fades where it
+ * is to close, at one width while it is open, so a row that leaves never jolts
  * it narrower; a long row wraps. `className` goes on the box's content;
  * every other prop goes to ui-sdk's content.
  */

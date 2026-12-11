@@ -1,13 +1,13 @@
 'use client'
 
 import { reducesMotion, watchReducedMotion } from '@/registry/lib/reduce-motion'
-import { useState, useSyncExternalStore } from 'react'
+import { type ReactNode, useEffect, useState, useSyncExternalStore } from 'react'
 
 /*
  * How every popup anchored to a trigger opens and closes: it grows out from
- * under the trigger, as wide as the trigger at first, and folds back into it.
- * Popover, Menus, Select and Combobox share it, and the glide lib builds on
- * its strip, its sides and its anchor.
+ * under the trigger, as wide as the trigger at first, and fades where it is
+ * to close. Popover, Menus, Select and Combobox share it, and the glide lib
+ * builds on its strip, its sides and its anchor.
  */
 
 /**
@@ -157,25 +157,124 @@ export const popupPlacedClassName =
   '[--field-text:initial] [--field-leading:initial] [--field-aside-text:initial] [--field-aside-leading:initial] group/popup isolate overflow-visible bg-transparent text-inherit outline-hidden [--popup-available-height:var(--available-height)] [--popup-available-width:var(--available-width)] data-[side=bottom]:[--popup-grow-from:inset(0px_max(0px,calc(100%_-_var(--arrow-offset,50%)_-_var(--anchor-width)_/_2))_100%_max(0px,calc(var(--arrow-offset,50%)_-_var(--anchor-width)_/_2))_round_var(--control-radius-capped))] data-[side=top]:[--popup-grow-from:inset(100%_max(0px,calc(100%_-_var(--arrow-offset,50%)_-_var(--anchor-width)_/_2))_0px_max(0px,calc(var(--arrow-offset,50%)_-_var(--anchor-width)_/_2))_round_var(--control-radius-capped))] data-[side=right]:[--popup-grow-from:inset(max(0px,calc(var(--arrow-offset,50%)_-_var(--anchor-height)_/_2))_100%_max(0px,calc(100%_-_var(--arrow-offset,50%)_-_var(--anchor-height)_/_2))_0px_round_var(--control-radius-capped))] data-[side=left]:[--popup-grow-from:inset(max(0px,calc(var(--arrow-offset,50%)_-_var(--anchor-height)_/_2))_0px_max(0px,calc(100%_-_var(--arrow-offset,50%)_-_var(--anchor-height)_/_2))_100%_round_var(--control-radius-capped))]'
 
 /**
- * The box inside a placed popup: it grows on `morph` and folds back on
- * `exit`, both turning back from where they are. Open, its clip reaches past
- * the box, so the ring and the shadow show. Under reduced motion it only
- * fades.
+ * The box inside a placed popup: it grows out of its trigger on `morph`,
+ * turning back from where it is, and closes by fading where it stands, in
+ * half of `exit`, so what was just picked shows at once and no box folds back
+ * over it. Open, its clip reaches past the box, so the ring and the shadow
+ * show. Under reduced motion it only fades.
  */
 export const popupGrowBoxClassName =
-  '[--popup-grow-to:inset(-2rem_round_calc(var(--surface-radius)+2rem))] [clip-path:var(--popup-grow-to)] transition-[clip-path,opacity] duration-(--motion-morph-duration) ease-(--motion-morph-easing) group-data-starting-style/popup:[clip-path:var(--popup-grow-from)] group-data-ending-style/popup:[clip-path:var(--popup-grow-from)] group-data-ending-style/popup:duration-(--motion-exit-duration) group-data-ending-style/popup:ease-(--motion-exit-easing) motion-reduce:transition-opacity motion-reduce:group-data-starting-style/popup:opacity-0 motion-reduce:group-data-starting-style/popup:[clip-path:var(--popup-grow-to)] motion-reduce:group-data-ending-style/popup:opacity-0 motion-reduce:group-data-ending-style/popup:[clip-path:var(--popup-grow-to)]'
+  '[--popup-grow-to:inset(-2rem_round_calc(var(--surface-radius)+2rem))] [clip-path:var(--popup-grow-to)] transition-[clip-path,opacity] duration-(--motion-morph-duration) ease-(--motion-morph-easing) group-data-starting-style/popup:[clip-path:var(--popup-grow-from)] group-data-ending-style/popup:opacity-0 group-data-ending-style/popup:duration-[calc(var(--motion-exit-duration)*0.5)] group-data-ending-style/popup:ease-(--motion-exit-easing) motion-reduce:transition-opacity motion-reduce:group-data-starting-style/popup:opacity-0 motion-reduce:group-data-starting-style/popup:[clip-path:var(--popup-grow-to)]'
 
 /**
- * The same box for a popup that carries its open state on itself
+ * A box like the placed one for a popup that carries its open state on itself
  * (`data-starting-style`), such as the AI chat popup's window, with its
- * `--popup-grow-from` set by its own code.
+ * `--popup-grow-from` set by its own code. Unlike the placed box, it folds
+ * back into where it came from as it closes.
  */
 export const popupGrowClassName =
   '[--popup-grow-to:inset(-2rem_round_calc(var(--surface-radius)+2rem))] [clip-path:var(--popup-grow-to)] transition-[clip-path,opacity] duration-(--motion-morph-duration) ease-(--motion-morph-easing) data-starting-style:[clip-path:var(--popup-grow-from)] data-ending-style:[clip-path:var(--popup-grow-from)] data-ending-style:duration-(--motion-exit-duration) data-ending-style:ease-(--motion-exit-easing) motion-reduce:transition-opacity motion-reduce:data-starting-style:opacity-0 motion-reduce:data-starting-style:[clip-path:var(--popup-grow-to)] motion-reduce:data-ending-style:opacity-0 motion-reduce:data-ending-style:[clip-path:var(--popup-grow-to)]'
 
 /**
- * What sits inside the box: it fades in once the box has started to grow,
- * and out quickly when it folds back. Needs `group/popup` on the popup.
+ * What sits inside a box that folds back: it fades in once the box has
+ * started to grow, and out quickly as it folds. Needs `group/popup` on the
+ * popup.
  */
 export const popupGrowContentClassName =
   'transition-opacity duration-(--motion-enter-duration) ease-(--motion-enter-easing) group-data-open/popup:delay-[calc(var(--motion-morph-duration)*0.15)] group-data-starting-style/popup:opacity-0 group-data-ending-style/popup:opacity-0 group-data-ending-style/popup:duration-[calc(var(--motion-exit-duration)*0.4)]'
+
+/**
+ * What sits inside a placed box: it fades in once the box has started to
+ * grow, and leaves with the box's own fade, so no empty box fades on its own.
+ * Needs `group/popup` on the popup.
+ */
+export const popupPlacedContentClassName =
+  'transition-opacity duration-(--motion-enter-duration) ease-(--motion-enter-easing) group-data-open/popup:delay-[calc(var(--motion-morph-duration)*0.15)] group-data-starting-style/popup:opacity-0'
+
+/**
+ * Where a placed popup is in its close, from its content element: whether it
+ * has finished closing (`settled`), so what it shows can follow its children
+ * again. As the close starts it stops any clip still growing where it is, so
+ * a close that cuts an open short fades with nothing moving.
+ */
+export function usePopupClose(popup: HTMLElement | null) {
+  const [settled, setSettled] = useState(false)
+  useEffect(() => (popup ? watchPopupClose(popup, setSettled) : undefined), [popup])
+  return { settled }
+}
+
+/**
+ * `usePopupClose` outside React: stops what still grows as the close starts,
+ * and says whether the popup has finished closing each time that changes.
+ */
+export function watchPopupClose(
+  popup: HTMLElement,
+  onSettled?: (settled: boolean) => void,
+) {
+  let held: HTMLElement[] = []
+  const update = () => {
+    const ending = popup.hasAttribute('data-ending-style')
+    if (ending && held.length === 0) held = holdGrowing(popup)
+    if (!ending) {
+      for (const target of held) target.style.clipPath = ''
+      held = []
+    }
+    onSettled?.(!ending && popup.hasAttribute('data-closed'))
+  }
+  update()
+  const watch = new MutationObserver(update)
+  watch.observe(popup, {
+    attributes: true,
+    attributeFilter: ['data-ending-style', 'data-closed'],
+  })
+  return () => {
+    watch.disconnect()
+    for (const target of held) target.style.clipPath = ''
+  }
+}
+
+/** Stops each clip still growing inside the popup where it is, and returns the boxes it stopped. */
+function holdGrowing(popup: HTMLElement) {
+  const held: HTMLElement[] = []
+  for (const glide of popup.getAnimations({ subtree: true })) {
+    const target = glide.effect instanceof KeyframeEffect ? glide.effect.target : null
+    if (
+      glide instanceof CSSTransition &&
+      glide.transitionProperty === 'clip-path' &&
+      target instanceof HTMLElement
+    ) {
+      target.style.clipPath = getComputedStyle(target).clipPath
+      held.push(target)
+    }
+  }
+  return held
+}
+
+/**
+ * What a placed popup shows: its children while it is open, and while it
+ * closes the ones it had while it was last open, so a pick that changes the
+ * rows (a menu whose items follow the state it just set, in the same render
+ * that closes it) never moves or resizes it as it fades. Once it has closed (`settled` from
+ * `usePopupClose`) it follows its children again, so a popup kept mounted
+ * still learns what changed.
+ */
+export function HeldAsItCloses({
+  open,
+  settled,
+  children,
+}: {
+  open: boolean
+  settled: boolean
+  children: ReactNode
+}) {
+  const [held, setHeld] = useState<{ children: ReactNode } | null>(null)
+  const [wasOpen, setWasOpen] = useState(open)
+  const [lastOpen, setLastOpen] = useState(children)
+  if (open && lastOpen !== children) setLastOpen(children)
+  if (wasOpen !== open) {
+    setWasOpen(open)
+    setHeld(open ? null : { children: lastOpen })
+  } else if (held && settled) setHeld(null)
+  if (open || !held || settled) return children
+  return held.children
+}

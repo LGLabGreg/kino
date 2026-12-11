@@ -35,7 +35,11 @@ import {
   PickerIcon,
   PickerTrigger,
 } from '@/registry/lib/picker-box'
-import { usePopupPresentationAt } from '@/registry/lib/popup'
+import {
+  HeldAsItCloses,
+  usePopupClose,
+  usePopupPresentationAt,
+} from '@/registry/lib/popup'
 import {
   PresetCopy,
   PresetGroup,
@@ -492,6 +496,9 @@ function DatePickerContent({
   labels?: Partial<CalendarLabels>
 }) {
   const picker = useDatePicker('DatePickerContent')
+  const [popup, setPopup] = useState<HTMLDivElement | null>(null)
+  const refs = useMemo(() => mergeRefs(ref, setPopup), [ref])
+  const { settled } = usePopupClose(popup)
   const content = usePopoverContent(ref)
   const look: CalendarLook = {
     ...picker.look,
@@ -502,12 +509,13 @@ function DatePickerContent({
   return (
     <DatePickerContentPrimitive
       {...content.props}
+      ref={refs}
       side='bottom'
       align='start'
       anchor={picker.box ?? undefined}
       {...props}
     >
-      {({ presentation }) => (
+      {({ open, presentation }) => (
         <PopoverBox
           presentation={presentation}
           className={cn(
@@ -516,7 +524,9 @@ function DatePickerContent({
           )}
         >
           <CalendarLookContext value={look}>
-            {children ?? <CalendarMonths />}
+            <HeldAsItCloses open={open} settled={settled}>
+              {children ?? <CalendarMonths />}
+            </HeldAsItCloses>
           </CalendarLookContext>
         </PopoverBox>
       )}

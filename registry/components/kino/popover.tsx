@@ -15,7 +15,10 @@ import {
   HOVER_DELAY,
   POPUP_COLLISION_PADDING,
   popupGrowBoxClassName,
+  HeldAsItCloses,
   popupGrowContentClassName,
+  popupPlacedContentClassName,
+  usePopupClose,
   popupPlacedClassName,
   popupSurfaceClassName,
   usePopupPresentation,
@@ -106,7 +109,7 @@ type PopoverMotion = 'grow' | 'glide'
 
 /**
  * The box inside ui-sdk's content, and what's in it: it grows out from under
- * its trigger and folds back into it, or as a sheet, it has a handle. For a
+ * its trigger and fades where it is to close, or as a sheet, it has a handle. For a
  * popup of ui-sdk's on the Popover's look, such as the Date picker's, as a
  * function of its content's state.
  */
@@ -144,8 +147,8 @@ function PopoverBox({
 }
 
 /**
- * The box and what's in it. It grows out from under its trigger and folds
- * back into it, or with `motion='glide'`, opens and closes as a Hover card
+ * The box and what's in it. It grows out from under its trigger and fades
+ * where it is to close, or with `motion='glide'`, opens and closes as a Hover card
  * and glides to its new place and size when its anchor moves. As a sheet, it
  * is as wide as the screen up to 40rem, over a dim unless `backdrop` is
  * false, for a popup that brings its own. `className` goes to the content
@@ -173,6 +176,7 @@ function PopoverContent({
 }) {
   const [element, setElement] = useState<HTMLDivElement | null>(null)
   const own = useMemo(() => mergeRefs(ref, setElement), [ref])
+  const { settled } = usePopupClose(element)
   const {
     props: { className: contentClassName, ...contentProps },
   } = usePopoverContent(undefined, { backdrop })
@@ -195,19 +199,27 @@ function PopoverContent({
       anchor={anchor}
       {...props}
     >
-      {({ presentation }) =>
+      {({ open, presentation }) =>
         glides(presentation) ? (
           <>
             <PopupCardSurface />
             <GlideContent>
               <PopoverScroller shown='glide' className={className}>
-                <OwnFields>{children}</OwnFields>
+                <OwnFields>
+                  <HeldAsItCloses open={open} settled={settled}>
+                    {children}
+                  </HeldAsItCloses>
+                </OwnFields>
               </PopoverScroller>
             </GlideContent>
           </>
         ) : (
           <PopoverBox presentation={presentation} className={className}>
-            <OwnFields>{children}</OwnFields>
+            <OwnFields>
+              <HeldAsItCloses open={open} settled={settled}>
+                {children}
+              </HeldAsItCloses>
+            </OwnFields>
           </PopoverBox>
         )
       }
@@ -279,8 +291,12 @@ function PopoverScroller({
               ? 'w-full [--popover-edge:var(--surface-padding-lg)]'
               : cn(
                   'w-(--popover-width,--spacing(72)) [--popover-edge:var(--surface-padding)]',
-                  popupGrowContentClassName,
-                  shown === 'glide' && 'group-data-instant/popup:transition-none',
+                  shown === 'glide'
+                    ? cn(
+                        popupGrowContentClassName,
+                        'group-data-instant/popup:transition-none',
+                      )
+                    : popupPlacedContentClassName,
                 ),
             className,
           )}

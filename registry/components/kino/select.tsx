@@ -23,9 +23,11 @@ import {
 import {
   POPUP_COLLISION_PADDING,
   popupGrowBoxClassName,
-  popupGrowContentClassName,
+  HeldAsItCloses,
+  popupPlacedContentClassName,
   popupPlacedClassName,
   popupSurfaceClassName,
+  usePopupClose,
   usePopupPresentation,
 } from '@/registry/lib/popup'
 import { mergeRefs } from '@/registry/lib/refs'
@@ -286,7 +288,22 @@ function triggerInset(box: Edges, trigger: Edges, rtl: boolean): Edges {
  * the React Compiler can drop side effects written inside one.
  */
 function trackTrigger(content: HTMLElement, box: HTMLElement, trigger: HTMLElement) {
+  // ui-sdk forgets where it lined the list up as the close starts and lines
+  // the row just picked up on the trigger again, in 0.1.0-beta.25, so the
+  // list would jump while it fades: it keeps the place it had, and nothing
+  // is measured again until it has gone.
+  let closingAt: string | null = null
+  const stay = () => {
+    if (!content.hasAttribute('data-ending-style')) {
+      closingAt = null
+      return false
+    }
+    closingAt ??= content.style.inset
+    if (content.style.inset !== closingAt) content.style.inset = closingAt
+    return true
+  }
   const write = () => {
+    if (stay()) return
     const placed = content.getBoundingClientRect()
     if (!placed.width) return
     const at = trigger.getBoundingClientRect()
@@ -327,21 +344,8 @@ function trackTrigger(content: HTMLElement, box: HTMLElement, trigger: HTMLEleme
       }
     }
   }
-  // A close that interrupts the unfold fades where the box is, rather than
-  // letting it grow on while it fades; once it has closed, the next open
-  // unfolds again.
-  const hold = () => {
-    box.style.clipPath =
-      content.hasAttribute('data-ending-style') &&
-      content.hasAttribute('data-over-trigger')
-        ? getComputedStyle(box).clipPath
-        : ''
-  }
   write()
-  const placing = new MutationObserver((records) => {
-    write()
-    if (records.some((record) => record.attributeName !== 'style')) hold()
-  })
+  const placing = new MutationObserver(write)
   placing.observe(content, {
     attributes: true,
     attributeFilter: ['style', 'data-side', 'data-starting-style', 'data-ending-style'],
@@ -373,17 +377,16 @@ function followSelect(trigger: { current: HTMLElement | null } | undefined) {
 /*
  * Over the trigger, the box starts as the trigger's own outline with its
  * rows already showing, so the picked row sits on the value from the first
- * frame. It closes by fading where it is, quickly, so the trigger and its
- * new value show through at once and are never covered by a box folding
- * back over them. Elsewhere, the Popover's Grow.
+ * frame. Elsewhere, the Popover's Grow. Either way it closes by fading
+ * where it is, as every placed popup does.
  */
 const selectUnfoldClassName =
-  'group-data-over-trigger/popup:group-data-starting-style/popup:[clip-path:var(--select-trigger-box)] group-data-over-trigger/popup:group-data-ending-style/popup:[clip-path:var(--popup-grow-to)] group-data-over-trigger/popup:group-data-ending-style/popup:opacity-0 group-data-over-trigger/popup:group-data-ending-style/popup:duration-[calc(var(--motion-exit-duration)*0.5)] motion-reduce:group-data-over-trigger/popup:group-data-starting-style/popup:[clip-path:var(--popup-grow-to)]'
+  'group-data-over-trigger/popup:group-data-starting-style/popup:[clip-path:var(--select-trigger-box)] motion-reduce:group-data-over-trigger/popup:group-data-starting-style/popup:[clip-path:var(--popup-grow-to)]'
 
-// Over the trigger the rows show at once and fade with the box; elsewhere
-// they fade in and out as a Popover's content does.
+// Over the trigger the rows show at once; elsewhere they fade in as a
+// Popover's content does. Either way they leave with the box.
 const selectRowsClassName =
-  'group-data-over-trigger/popup:transition-none group-data-over-trigger/popup:group-data-starting-style/popup:opacity-100 group-data-over-trigger/popup:group-data-ending-style/popup:opacity-100'
+  'group-data-over-trigger/popup:transition-none group-data-over-trigger/popup:group-data-starting-style/popup:opacity-100'
 
 /**
  * The list. Over the trigger by default, with the picked row on the
@@ -399,18 +402,23 @@ function SelectContent({
   side = 'bottom',
   align = 'start',
   sideOffset = 6,
+  ref,
   ...props
 }: Omit<ComponentProps<typeof SelectContentPrimitive>, 'className' | 'children'> & {
   className?: string
   children?: ReactNode
 }) {
   const context = use(TriggerContext)
+  const [popup, setPopup] = useState<HTMLDivElement | null>(null)
+  const refs = useMemo(() => mergeRefs(ref, setPopup), [ref])
+  const { settled } = usePopupClose(popup)
   const rowsRef: RefCallback<HTMLDivElement> = useMemo(
     () => followSelect(context?.trigger),
     [context],
   )
   return (
     <SelectContentPrimitive
+      ref={refs}
       alignItemWithTrigger={alignItemWithTrigger}
       side={side}
       align={align}
@@ -425,7 +433,7 @@ function SelectContent({
       )}
       {...props}
     >
-      {({ presentation }) => (
+      {({ open, presentation }) => (
         <div
           className={cn(
             'flex min-h-0 flex-1 flex-col',
@@ -450,13 +458,15 @@ function SelectContent({
                 // surface's padding, so it stays the same at every density.
                 'group/menu relative flex flex-col p-1',
                 menuGutterClassName,
-                presentation === 'sheet' ? null : popupGrowContentClassName,
+                presentation === 'sheet' ? null : popupPlacedContentClassName,
                 selectRowsClassName,
                 className,
               )}
             >
               <MenuHighlight />
-              {children}
+              <HeldAsItCloses open={open} settled={settled}>
+                {children}
+              </HeldAsItCloses>
             </div>
           </SelectListPrimitive>
         </div>

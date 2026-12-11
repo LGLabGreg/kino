@@ -26,9 +26,10 @@ import {
 } from '@/registry/lib/panel'
 import {
   popupGrowBoxClassName,
-  popupGrowContentClassName,
+  popupPlacedContentClassName,
   popupPlacedClassName,
   popupSurfaceClassName,
+  watchPopupClose,
 } from '@/registry/lib/popup'
 import { followHeight } from '@/registry/lib/resize'
 import { cssLengthPx, useVirtualRows } from '@/registry/lib/virtual'
@@ -329,9 +330,11 @@ function FilterListFrame({
   const innerRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!frameRef.current || !innerRef.current) return
+    const popup = frameRef.current.closest<HTMLElement>('[data-presentation]')
     const stops = [
       holdRowsAsItCloses(frameRef.current, innerRef.current),
       keepHighlightInView(innerRef.current),
+      ...(popup ? [watchPopupClose(popup)] : []),
     ]
     return () => {
       for (const stop of stops) stop()
@@ -349,8 +352,8 @@ function FilterListFrame({
           // tick; a long list stops at 24rem, so it never fills a tall screen.
           'flex max-h-[min(var(--popup-available-height),24rem)] w-(--anchor-width) max-w-(--popup-available-width) min-w-56 flex-col',
           // As it closes, only the rows it showed (`holdRowsAsItCloses`).
-          'data-holding:[&_[role=group]:not([data-held])]:hidden data-holding:[&_[role=option]:not([data-held])]:hidden data-holding:[&_[role=separator]:not([data-held])]:hidden',
-          popupGrowContentClassName,
+          'data-holding:[&_[role=group]:not([data-held])]:hidden data-holding:[&_[role=option]:not([data-held])]:hidden data-holding:[&_[data-slot$=-separator]:not([data-held])]:hidden',
+          popupPlacedContentClassName,
           className,
         )}
       >
@@ -363,8 +366,9 @@ function FilterListFrame({
 /*
  * The frame follows the rows' height while the list is open. As it closes,
  * ui-sdk empties the filter, which would bring every row back while the box
- * fades: the rows it showed stay, and no other shows, until it has gone or
- * opens again, and so does the line saying nothing matches. Each row is
+ * fades, or filters on the value just picked, which would hide the others:
+ * the rows it showed stay, and no other shows, until it has gone or opens
+ * again, and so does the line saying nothing matches. Each row is
  * marked while it shows with the list open, since ui-sdk shows the rows
  * again in the same task that closes it. Kept outside the
  * component: the React Compiler can drop side effects written inside one.
@@ -382,6 +386,22 @@ function holdRowsAsItCloses(frame: HTMLElement, rows: HTMLElement) {
     if (closed) {
       stop?.()
       stop = null
+      // A pick fills the field, and ui-sdk filters the rows on it as it
+      // closes: the rows it hides then show on until it has gone. `hidden`
+      // stays ui-sdk's, and the browser's `[hidden]` rule is `!important`
+      // in the base layer, so only an `!important` style on the row
+      // outranks it; the row's own display is read with `hidden` off for a
+      // moment, which ui-sdk never sees.
+      for (const row of rows.querySelectorAll<HTMLElement>(
+        '[data-held][hidden]:not([data-held-shown])',
+      )) {
+        row.hidden = false
+        const display = getComputedStyle(row).display
+        row.hidden = true
+        row.style.setProperty('display', display, 'important')
+        row.dataset.heldShown = ''
+      }
+      watch?.takeRecords()
       // ui-sdk empties the line too: a copy of what it said stays, unread.
       const empty = notice()
       if (
@@ -400,19 +420,24 @@ function holdRowsAsItCloses(frame: HTMLElement, rows: HTMLElement) {
       return
     }
     for (const copy of rows.querySelectorAll('[data-held-copy]')) copy.remove()
+    for (const row of rows.querySelectorAll<HTMLElement>('[data-held-shown]')) {
+      row.style.removeProperty('display')
+      delete row.dataset.heldShown
+    }
     const empty = notice()
     said = empty?.textContent?.trim()
       ? [...empty.childNodes].map((node) => node.cloneNode(true))
       : []
     for (const row of rows.querySelectorAll<HTMLElement>(
-      '[role=group], [role=option], [role=separator]',
+      '[role=group], [role=option], [data-slot$=-separator]',
     )) {
       row.toggleAttribute('data-held', !row.hidden)
     }
     stop ??= followHeight(frame, rows)
   }
+  let watch: MutationObserver | null = null
   mark()
-  const watch = new MutationObserver(mark)
+  watch = new MutationObserver(mark)
   watch.observe(content, {
     attributes: true,
     attributeFilter: ['data-closed', 'hidden'],
@@ -831,6 +856,7 @@ export {
   filterListScrollerClassName,
   filterListSeparatorClassName,
   filterListValueTriggerClassName,
+  holdRowsAsItCloses,
   keptRows,
   listItemCount,
   listRows,

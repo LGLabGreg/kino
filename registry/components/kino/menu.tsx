@@ -26,9 +26,11 @@ import {
 import {
   POPUP_COLLISION_PADDING,
   popupGrowBoxClassName,
-  popupGrowContentClassName,
+  HeldAsItCloses,
+  popupPlacedContentClassName,
   popupPlacedClassName,
   popupSurfaceClassName,
+  usePopupClose,
   usePopupPresentation,
 } from '@/registry/lib/popup'
 import { mergeRefs } from '@/registry/lib/refs'
@@ -59,13 +61,14 @@ import {
   type RefCallback,
   use,
   useMemo,
+  useState,
 } from 'react'
 
 import { cn } from '@/lib/utils'
 
 /*
  * A menu of actions and settings, opened from a button or by a right click.
- * It grows out of what opened it and folds back into it, and one highlight
+ * It grows out of what opened it and fades where it is to close, and one highlight
  * glides between its rows, across separators and into its submenus.
  */
 
@@ -131,7 +134,7 @@ type MenuContentProps = Omit<
 }
 
 /**
- * The box: it grows out of what opened it and folds back into it, or as a
+ * The box: it grows out of what opened it and fades where it is to close, or as a
  * sheet, it has a handle. A list taller than the screen, or than
  * `--menu-max-height` (24rem unless a menu that holds more sets it), scrolls.
  */
@@ -139,10 +142,15 @@ function MenuBox({
   Content,
   className,
   children,
+  ref,
   ...props
 }: MenuContentProps & { Content: typeof MenuContentPrimitive }) {
+  const [popup, setPopup] = useState<HTMLDivElement | null>(null)
+  const refs = useMemo(() => mergeRefs(ref, setPopup), [ref])
+  const { settled } = usePopupClose(popup)
   return (
     <Content
+      ref={refs}
       data-menu-content=''
       collisionPadding={POPUP_COLLISION_PADDING}
       arrowPadding={0}
@@ -154,7 +162,7 @@ function MenuBox({
       )}
       {...props}
     >
-      {({ presentation }) => (
+      {({ open, presentation }) => (
         <div
           className={cn(
             'flex min-h-0 flex-1 flex-col',
@@ -182,12 +190,14 @@ function MenuBox({
                 // A sheet spans the screen: its rows take a control's height for a finger, and they and their lines sit inside its edges.
                 presentation === 'sheet'
                   ? 'px-2 pt-1 pb-3 **:data-menu-row:min-h-(--control-height) **:[[role=separator]]:mx-0'
-                  : popupGrowContentClassName,
+                  : popupPlacedContentClassName,
                 className,
               )}
             >
               <MenuHighlight />
-              {children}
+              <HeldAsItCloses open={open} settled={settled}>
+                {children}
+              </HeldAsItCloses>
             </div>
           </div>
         </div>

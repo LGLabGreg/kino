@@ -611,7 +611,7 @@ function MonthPopover({ month, offset }: { month: string; offset: number }) {
   const triggerRef = useRef<HTMLButtonElement>(null)
   // Where the popover hangs from: its heading, until a pick turns the months
   // and the heading slides away with them; from then it stays where it was,
-  // so the popover folds back into the place it came from.
+  // so the popover fades where it stood.
   const [trigger, setTrigger] = useState<HTMLButtonElement | null>(null)
   const triggerRefs = useMemo(() => mergeRefs(triggerRef, setTrigger), [])
   const left = useRef<DOMRect | null>(null)
