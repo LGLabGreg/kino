@@ -3,7 +3,7 @@ import {
   type PasswordRule,
   usesUserInputs,
 } from '@/registry/components/kino/password-strength'
-import { looksLikeEmail } from '@/registry/lib/email'
+import { emailProblem } from '@/registry/lib/email'
 import { graphemes } from '@/registry/lib/swap'
 
 /*
@@ -52,8 +52,6 @@ function passwordRules(values: Pick<SignUpValues, 'name' | 'email'>): PasswordRu
 
 const signUpMessages = {
   'missing-name': 'Enter your name.',
-  'missing-email': 'Enter your email address.',
-  'invalid-email': 'Enter an email address, such as maya@kinoui.com.',
   'missing-password': 'Choose a password.',
   'password-rules': 'Meet every rule above to create your account.',
   'weak-password': 'It’s still easy to guess. Add a word or two.',
@@ -69,8 +67,7 @@ function nameError(name: string, tried: boolean) {
 
 /** What's wrong with the email, or null; an empty one only once the person has `tried`. */
 function emailError(email: string, tried: boolean) {
-  if (!email.trim()) return tried ? signUpMessages['missing-email'] : null
-  return looksLikeEmail(email) ? null : signUpMessages['invalid-email']
+  return email.trim() || tried ? emailProblem(email) : null
 }
 
 /**

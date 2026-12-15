@@ -234,7 +234,7 @@ function AlertDescription({ className, ...props }: ComponentProps<'div'>) {
       className={cn(
         noticeDescriptionClassName,
         // A tinted alert's takes more of the foreground than its title, for 4.5:1 on the tint.
-        'group-data-[type=error]/alert:text-[color-mix(in_oklch,var(--destructive),var(--foreground)_40%)] group-data-[type=success]/alert:text-[color-mix(in_oklch,var(--success-foreground),var(--foreground)_30%)] group-data-[type=warning]/alert:text-[color-mix(in_oklch,var(--warning-foreground),var(--foreground)_30%)] *:[a]:hover:text-foreground *:[a]:underline *:[a]:underline-offset-3',
+        'group-data-[type=error]/alert:text-[color-mix(in_oklch,var(--destructive),var(--foreground)_40%)] group-data-[type=success]/alert:text-[color-mix(in_oklch,var(--success-foreground),var(--foreground)_30%)] group-data-[type=warning]/alert:text-[color-mix(in_oklch,var(--warning-foreground),var(--foreground)_30%)] **:[a]:hover:text-foreground **:[a]:underline **:[a]:underline-offset-3',
         className,
       )}
       {...props}

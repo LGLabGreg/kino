@@ -19,6 +19,7 @@ import {
   useContext,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react'
@@ -149,6 +150,7 @@ function Stepper({
     setOwn(step)
     onValueChange?.(step)
   }
+  const listRefs = useMemo(() => mergeRefs(list, ref), [ref])
 
   return (
     <StepperContext.Provider
@@ -163,7 +165,7 @@ function Stepper({
         )}
       >
         <ol
-          ref={mergeRefs(list, ref)}
+          ref={listRefs}
           data-slot='stepper-list'
           data-orientation={orientation}
           className={cn(

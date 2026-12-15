@@ -20,3 +20,20 @@ export function downloadText(
 ) {
   downloadBlob(name, new Blob([text], { type }))
 }
+
+/**
+ * Saves the file at `src`, named by `name` from its media type. A link's
+ * `download` holds only on the page's own origin, and elsewhere the browser
+ * follows it away from the page, so the bytes are fetched first; where the
+ * host refuses that, the file opens in a new tab, from which it can be saved.
+ */
+export async function downloadUrl(src: string, name: (mediaType: string) => string) {
+  try {
+    const response = await fetch(src)
+    if (!response.ok) throw new Error(String(response.status))
+    const blob = await response.blob()
+    downloadBlob(name(blob.type), blob)
+  } catch {
+    window.open(src, '_blank', 'noopener')
+  }
+}

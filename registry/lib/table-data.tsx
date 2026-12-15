@@ -87,6 +87,8 @@ export interface TableView {
   hiddenColumns: string[]
   /** Widths in px of the columns a person has resized, by column id. */
   columnWidths: Record<string, number>
+  /** The columns kept in view at the start edge as the rest scroll, by id, in the order they were pinned. */
+  pinnedColumns: string[]
 }
 
 /** A range a `range` filter offers, with the words its menu and its chip show: values between two, or days counted from today. */
@@ -122,6 +124,8 @@ export interface TableColumn<Row> {
   hideable?: boolean
   /** Whether a person may drag its edge to resize it. */
   resizable?: boolean
+  /** Whether a columns menu may pin it at the start edge: only with a `width`, which a pinned column takes, so the next one knows where to sit. */
+  pinnable?: boolean
   /** Its width in px until it is resized; its laid-out width by default. */
   width?: number
   /** The narrowest a resize takes it, in px: 64 by default. */
@@ -232,6 +236,9 @@ export interface UseTableDataOptions<Row> {
   columnWidths?: Record<string, number>
   defaultColumnWidths?: Record<string, number>
   onColumnWidthsChange?: (widths: Record<string, number>) => void
+  pinnedColumns?: string[]
+  defaultPinnedColumns?: string[]
+  onPinnedColumnsChange?: (pinned: string[]) => void
 
   /** The ids of the rows picked. */
   selected?: string[]
@@ -428,6 +435,12 @@ function cleanHidden(hidden: readonly string[], columns: readonly string[]): str
   return kept.length >= columns.length ? kept.slice(0, columns.length - 1) : kept
 }
 
+/** Pinned columns the table has, each once, in the order pinned. */
+function cleanPinned(pinned: readonly string[], columns: readonly string[]): string[] {
+  const kept = [...new Set(pinned.filter((id) => columns.includes(id)))]
+  return kept.length === pinned.length ? (pinned as string[]) : kept
+}
+
 /** The view's slices that change which rows show, in a form that only changes when they do. */
 function viewKey(view: TableView): string {
   return JSON.stringify([view.sort, view.search, view.filter, view.pageSize])
@@ -461,6 +474,7 @@ function useTableData<Row extends object>(options: UseTableDataOptions<Row>) {
       pageSize: options.defaultPageSize ?? from.pageSize,
       hiddenColumns: options.defaultHiddenColumns ?? from.hiddenColumns ?? EMPTY,
       columnWidths: options.defaultColumnWidths ?? from.columnWidths ?? EMPTY_WIDTHS,
+      pinnedColumns: options.defaultPinnedColumns ?? from.pinnedColumns ?? EMPTY,
     }
   }
   const [ownView, setOwnView] = useState(initialView)
@@ -478,6 +492,10 @@ function useTableData<Row extends object>(options: UseTableDataOptions<Row>) {
       columnIds,
     ),
     columnWidths: options.columnWidths ?? given?.columnWidths ?? ownView.columnWidths,
+    pinnedColumns: cleanPinned(
+      options.pinnedColumns ?? given?.pinnedColumns ?? ownView.pinnedColumns,
+      columnIds,
+    ),
   }
 
   const [expanded, setExpanded] = useControllable(
@@ -507,6 +525,7 @@ function useTableData<Row extends object>(options: UseTableDataOptions<Row>) {
   // A change made since the last render, so a second one in the same event, such as a pager's
   // new page after its new page size, builds on it rather than on the view this render saw.
   const changedRef = useRef<TableView | null>(null)
+  const searchRef = useRef<HTMLInputElement | null>(null)
   useLayoutEffect(() => {
     changedRef.current = null
   })
@@ -526,6 +545,7 @@ function useTableData<Row extends object>(options: UseTableDataOptions<Row>) {
       ['pageSize', options.onPageSizeChange],
       ['hiddenColumns', options.onHiddenColumnsChange],
       ['columnWidths', options.onColumnWidthsChange],
+      ['pinnedColumns', options.onPinnedColumnsChange],
     ]
     for (const [key, onChange] of told) {
       if (key in patch && !Object.is(patch[key], was[key])) onChange?.(next[key] as never)
@@ -744,7 +764,16 @@ function useTableData<Row extends object>(options: UseTableDataOptions<Row>) {
   const pageSelected = rowIds.length > 0 && rowIds.every(isSelected)
 
   const rowsById = new Map(pageRows.map((row) => [row.id, row]))
-  const shownColumns = columns.filter((column) => !view.hiddenColumns.includes(column.id))
+  // Pinned columns come first, in the order pinned, then the rest in theirs.
+  const pinnedShown = view.pinnedColumns.filter((id) => !view.hiddenColumns.includes(id))
+  const shownColumns = [
+    ...pinnedShown.flatMap((id) => columns.filter((column) => column.id === id)),
+    ...columns.filter(
+      (column) =>
+        !view.hiddenColumns.includes(column.id) &&
+        !view.pinnedColumns.includes(column.id),
+    ),
+  ]
   const sortIndex = new Map(view.sort.map(({ column }, index) => [column, index]))
 
   const setSort = (sort: TableSortBy[]) => {
@@ -891,6 +920,8 @@ function useTableData<Row extends object>(options: UseTableDataOptions<Row>) {
 
   const setHiddenColumns = (hidden: string[]) =>
     changeView({ hiddenColumns: cleanHidden(hidden, columnIds) })
+  const setPinnedColumns = (pinned: string[]) =>
+    changeView({ pinnedColumns: cleanPinned(pinned, columnIds) })
 
   return {
     /** This page's rows, in order. */
@@ -912,6 +943,16 @@ function useTableData<Row extends object>(options: UseTableDataOptions<Row>) {
     canHide: (id: string) =>
       (columns.find((column) => column.id === id)?.hideable ?? true) &&
       (view.hiddenColumns.includes(id) || shownColumns.length > 1),
+    pinnedColumns: view.pinnedColumns,
+    setPinnedColumns,
+    /** Whether a columns menu may pin this column. */
+    // A pinned column needs a width, so the next one knows where to sit.
+    canPin: (id: string) => {
+      const column = columns.find((each) => each.id === id)
+      return column?.pinnable === true && column.width !== undefined
+    },
+    /** Give it to the toolbar's search, so a key elsewhere, such as Ctrl+F in a grid, can bring focus there. */
+    searchRef,
     cell: (row: Row, column: TableColumn<Row>): ReactNode =>
       column.cell ? column.cell(row) : String(column.value?.(row) ?? ''),
 
@@ -1130,6 +1171,7 @@ export type TableData<Row extends object> = ReturnType<typeof useTableData<Row>>
 
 export {
   cleanHidden,
+  cleanPinned,
   cleanSort,
   compareValues,
   kindOf,
@@ -1139,4 +1181,5 @@ export {
   swapsRows,
   tableFields,
   useTableData,
+  viewKey,
 }

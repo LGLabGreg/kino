@@ -7,6 +7,7 @@ import {
   IndexActive,
   pickedName,
   rootPick,
+  seriesName,
   ShareTooltipContent,
   useChartActive,
   useChartLife,
@@ -156,8 +157,7 @@ function TreemapChart(props: TreemapChartProps) {
   /** A tile's name as the table and a screen reader give it: its group's label for a top. */
   const stopName = (name: unknown) => {
     if (props.categoryFormat) return props.categoryFormat(name)
-    const named = groups[String(name)]?.label
-    return typeof named === 'string' ? named : String(name)
+    return seriesName(groups, String(name))
   }
 
   // The tiles in view, in the order the keys step through them, but those of a hidden group.

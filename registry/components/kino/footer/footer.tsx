@@ -29,6 +29,22 @@ import { cn } from '@/lib/utils'
  *   />
  */
 
+// On a wide footer the logo's column and each group's are the same width: the groups sit
+// across the rest of the footer's columns.
+const EQUAL_COLUMNS = {
+  2: '@5xl/footer:grid-cols-3',
+  3: '@5xl/footer:grid-cols-4',
+  4: '@5xl/footer:grid-cols-5',
+  5: '@5xl/footer:grid-cols-6',
+} as const
+
+const GROUPS_SPAN = {
+  2: '@5xl/footer:col-span-2',
+  3: '@5xl/footer:col-span-3',
+  4: '@5xl/footer:col-span-4',
+  5: '@5xl/footer:col-span-5',
+} as const
+
 interface FooterProps extends FooterBaseProps {
   groups: FooterGroup[]
   /** A line or two about the product, under the logo. */
@@ -63,7 +79,14 @@ function Footer({
           'flex flex-col gap-12 pt-14 pb-8 @3xl/footer:pt-16',
         )}
       >
-        <div className='grid min-w-0 gap-10 @3xl/footer:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] @3xl/footer:gap-12 @5xl/footer:grid-cols-[minmax(0,18rem)_minmax(0,1fr)] @5xl/footer:gap-16'>
+        <div
+          className={cn(
+            'grid min-w-0 gap-10 @3xl/footer:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] @3xl/footer:gap-12 @5xl/footer:gap-x-16',
+            EQUAL_COLUMNS[
+              Math.min(Math.max(groups.length, 2), 5) as keyof typeof EQUAL_COLUMNS
+            ],
+          )}
+        >
           <div className='flex min-w-0 flex-col items-start gap-4'>
             <div className='flex shrink-0 items-center'>{logo}</div>
             {description ? (
@@ -74,7 +97,16 @@ function Footer({
             {status ? <FooterStatusLink status={status} /> : null}
             {social?.length ? <FooterSocial social={social} className='mt-1' /> : null}
           </div>
-          <FooterGroups groups={groups} heading={heading} label={label} />
+          <FooterGroups
+            groups={groups}
+            heading={heading}
+            label={label}
+            className={
+              GROUPS_SPAN[
+                Math.min(Math.max(groups.length, 2), 5) as keyof typeof GROUPS_SPAN
+              ]
+            }
+          />
         </div>
         <FooterLegal
           className='border-t pt-6'

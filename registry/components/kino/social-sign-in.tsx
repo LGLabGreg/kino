@@ -2,12 +2,6 @@
 
 import { Badge } from '@/registry/components/kino/badge'
 import { Button } from '@/registry/components/kino/button'
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipGroup,
-  TooltipTrigger,
-} from '@/registry/components/kino/tooltip'
 import { useControllable } from '@/registry/lib/controllable'
 import { settle } from '@/registry/lib/settle'
 import { flattenChildren } from '@/registry/lib/swap'
@@ -152,7 +146,7 @@ function SocialSignIn({
     <SocialSignInContext
       value={{ layout, pending, disabled, lastUsed, lastUsedLabel, start }}
     >
-      {layout === 'row' ? <TooltipGroup>{group}</TooltipGroup> : group}
+      {group}
     </SocialSignInContext>
   )
 }
@@ -222,23 +216,14 @@ function SocialSignInButton({
   if (group?.layout === 'row') {
     return (
       <div data-slot='social-sign-in-item' className={item}>
-        <Tooltip>
-          <TooltipTrigger
-            {...(last ? { 'aria-describedby': badgeId } : {})}
-            render={
-              <Button
-                {...shared}
-                size='icon'
-                aria-label={label}
-                className='w-full [--button-press-depth:0]'
-              >
-                <Logo />
-              </Button>
-            }
-          />
-          {/* Above the badge, which rises 14px over the button's edge. */}
-          <TooltipContent sideOffset={last ? 20 : undefined}>{label}</TooltipContent>
-        </Tooltip>
+        <Button
+          {...shared}
+          size='icon'
+          aria-label={label}
+          className='w-full [--button-press-depth:0]'
+        >
+          <Logo />
+        </Button>
         {badge}
       </div>
     )
@@ -259,7 +244,7 @@ function SocialSignInButton({
  * Each provider's mark, drawn as its brand asks: Google's G in its four
  * colours, and GitHub's and Apple's marks in the text colour, so they follow
  * light and dark. Sized by the Button, as an icon is, and decorative: the
- * label or the tooltip names the provider. Paths: Google's G from its own
+ * label or the `aria-label` names the provider. Paths: Google's G from its own
  * sign-in button script, GitHub's mark from Octicons (MIT), Apple's from
  * Simple Icons (CC0).
  */

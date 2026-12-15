@@ -94,9 +94,12 @@ function AuthScreen({
   end,
   step = 'form',
   slot,
+  logo = <AuthLogo />,
   className,
   children,
 }: {
+  /** The mark over the card; `null` leaves it out, such as under a header that shows it already. */
+  logo?: ReactNode
   /** The screen's `data-slot`, such as `sign-in`, so each block can be styled and found on its own. */
   slot: string
   title: string
@@ -133,9 +136,7 @@ function AuthScreen({
           ref={focusRef}
           className='w-full @max-md:border-transparent @max-md:bg-transparent @max-md:shadow-none'
         >
-          <div className='px-(--surface-padding)'>
-            <AuthLogo />
-          </div>
+          {logo == null ? null : <div className='px-(--surface-padding)'>{logo}</div>}
           <Swap fill block wait id={shown}>
             {ended ? (
               <CardContent className='w-full'>{end}</CardContent>
@@ -300,19 +301,32 @@ function AuthDivider({ children = 'or' }: { children?: ReactNode }) {
   )
 }
 
+const allProviders: SocialProvider[] = ['google', 'github', 'apple']
+
+/** Names a group of providers after what it does: "Sign in with Google, GitHub or Apple". */
+function socialLabel(action: string, shown: readonly SocialProvider[]) {
+  const names = shown.map((provider) => providers[provider].name)
+  const list =
+    names.length > 1 ? `${names.slice(0, -1).join(', ')} or ${names.at(-1)}` : names[0]
+  return `${action} with ${list}`
+}
+
 /**
- * Google, GitHub and Apple, with the one used last first. A press opens
- * the provider; one that can't be reached goes back to rest and says so
- * under the buttons.
+ * Google, GitHub and Apple, or the ones given, with the one used last first.
+ * A press opens the provider; one that can't be reached goes back to rest
+ * and says so under the buttons.
  */
 function AuthSocial({
-  label,
+  action,
+  providers: shown = allProviders,
   onOpen,
   lastUsed,
   layout,
 }: {
-  /** Names the group, such as "Sign in with Google, GitHub or Apple". */
-  label: string
+  /** What a press does, which names the group: `Sign in` reads "Sign in with Google, GitHub or Apple". */
+  action: string
+  /** The providers offered, in this order until one has been used. */
+  providers?: readonly SocialProvider[]
   /** Opens the provider. A throw or a rejected promise says it couldn't be reached. */
   onOpen?: (provider: SocialProvider) => unknown
   lastUsed?: SocialProvider
@@ -322,7 +336,7 @@ function AuthSocial({
   return (
     <>
       <SocialSignIn
-        aria-label={label}
+        aria-label={socialLabel(action, shown)}
         layout={layout}
         lastUsed={lastUsed}
         onSignIn={async (provider) => {
@@ -335,9 +349,9 @@ function AuthSocial({
           }
         }}
       >
-        <SocialSignInButton provider='google' />
-        <SocialSignInButton provider='github' />
-        <SocialSignInButton provider='apple' />
+        {shown.map((provider) => (
+          <SocialSignInButton key={provider} provider={provider} />
+        ))}
       </SocialSignIn>
       <AuthMessage>
         {unreachable
@@ -450,5 +464,5 @@ export {
   AuthTick,
   useCountdown,
 }
-export { countdownLabel }
+export { countdownLabel, socialLabel }
 export type { AuthHeading }

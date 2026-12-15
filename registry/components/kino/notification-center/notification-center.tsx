@@ -21,11 +21,6 @@ import {
   useRow,
 } from '@/registry/components/kino/notification-center/notification-parts'
 import { PopoverFooter } from '@/registry/components/kino/popover'
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/registry/components/kino/tooltip'
 import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
 import { announce } from '@/registry/lib/announce'
 import { settle } from '@/registry/lib/settle'
@@ -324,7 +319,7 @@ function MarkAllReadHeader({
   return <MarkAllRead unread={unread} onClick={markAllRead} />
 }
 
-/** Mark all as read and Archive all read, as icons named by their tooltips. */
+/** Mark all as read and Archive all read, as icons named by their `aria-label`s. */
 function InboxHeader({
   unread,
   markAllRead,
@@ -386,24 +381,17 @@ function HeaderButton({
   children: ReactNode
 }) {
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button
-            variant='ghost'
-            size='icon-sm'
-            aria-label={label}
-            disabled={disabled}
-            focusableWhenDisabled
-            onClick={onClick}
-            className='text-muted-foreground'
-          />
-        }
-      >
-        {children}
-      </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
-    </Tooltip>
+    <Button
+      variant='ghost'
+      size='icon-sm'
+      aria-label={label}
+      disabled={disabled}
+      focusableWhenDisabled
+      onClick={onClick}
+      className='text-muted-foreground'
+    >
+      {children}
+    </Button>
   )
 }
 

@@ -21,7 +21,14 @@ import {
   ToastTitle as ToastTitlePrimitive,
 } from '@ui-sdk/react/toast'
 import { cva } from 'class-variance-authority'
-import { type ComponentProps, createContext, type ReactNode, use, useState } from 'react'
+import {
+  type ComponentProps,
+  createContext,
+  type ReactNode,
+  use,
+  useEffect,
+  useState,
+} from 'react'
 
 import { cn } from '@/lib/utils'
 
@@ -226,6 +233,16 @@ function Toaster({
   variant?: ToastVariant
 }) {
   const [waited] = useState(() => new Set<string>())
+  const toaster = props.toaster ?? toast
+  // A toast that closes leaves the queue, and is forgotten.
+  useEffect(
+    () =>
+      toaster.subscribe(() => {
+        const queued = new Set(toaster.toasts().map((queuedToast) => queuedToast.id))
+        for (const id of waited) if (!queued.has(id)) waited.delete(id)
+      }),
+    [toaster, waited],
+  )
   const render = children ?? defaultToast
   return (
     <ToastVariantContext value={variant}>
@@ -240,8 +257,10 @@ function Toaster({
         {...props}
       >
         {(data, item) => {
-          // ui-sdk marks a toast leaving when it closes and when it goes back to wait; only one that waited shows again.
-          if (item.leaving) waited.add(data.id)
+          // ui-sdk marks a toast leaving when it closes and when it goes back to wait, still in the
+          // queue; only one that waited shows again.
+          if (item.leaving && toaster.toasts().some(({ id }) => id === data.id))
+            waited.add(data.id)
           return (
             <ToastReturningContext value={item.index > 0 && waited.has(data.id)}>
               {render(data, item)}

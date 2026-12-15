@@ -251,11 +251,6 @@ function AlertDialogClose(props: ComponentProps<typeof AlertDialogClosePrimitive
 }
 
 /**
- * Closes the dialog without doing anything: an outline Button unless
- * `render` says otherwise. It can't be pressed while an action runs, and under
- * reduced motion it lights up at a press outside.
- */
-/**
  * The dim behind the dialog. Opened from another dialog, it doesn't dim the
  * page again: the dialog below already does, and steps back itself.
  */
@@ -273,6 +268,11 @@ function AlertDialogBackdrop({
   )
 }
 
+/**
+ * Closes the dialog without doing anything: an outline Button unless
+ * `render` says otherwise. It can't be pressed while an action runs, and under
+ * reduced motion it lights up at a press outside.
+ */
 function AlertDialogCancel({
   className,
   render = <Button variant='outline' />,

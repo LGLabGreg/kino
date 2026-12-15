@@ -4,6 +4,7 @@ import {
   axisLayerClassName,
   type CategoryChartProps,
   figureProps,
+  seriesName,
   seriesWords,
   slideLine,
   useDeclared,
@@ -367,10 +368,7 @@ function BumpChart(props: BumpChartProps) {
   const shown = chart.series.filter((key) => !chart.hidden.includes(key))
   // A period a series has no rank in leaves a gap; a hidden line fades where it is.
   const pointsOf = (key: string) => framePoints(chart, model, key, false, false)
-  const labelOf = (key: string) => {
-    const label = config[key]?.label
-    return typeof label === 'string' ? label : key
-  }
+  const labelOf = (key: string) => seriesName(config, key)
   // What each item says for a period: its rank, its move since the period before and, ranked
   // by amount, the amount.
   const itemText = (key: string, period: CartesianStop) => {

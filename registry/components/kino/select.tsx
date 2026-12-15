@@ -31,6 +31,8 @@ import {
   usePopupPresentation,
 } from '@/registry/lib/popup'
 import { mergeRefs } from '@/registry/lib/refs'
+import { isRTL } from '@ui-sdk/core'
+import { useFieldControl } from '@ui-sdk/react/field'
 import {
   createSelectController,
   Select as SelectPrimitive,
@@ -74,6 +76,7 @@ type TriggerContextValue = {
   trigger: { current: HTMLButtonElement | null }
   /** Tells the presentation where the trigger is, to read the motion preference there. */
   setTrigger: (element: HTMLElement | null) => void
+  disabled: boolean
 }
 
 const TriggerContext = createContext<TriggerContextValue | null>(null)
@@ -89,7 +92,11 @@ function Select<Value = string, Multiple extends boolean | undefined = false>(
 ) {
   const trigger = useRef<HTMLButtonElement>(null)
   const [shown, setTrigger] = usePopupPresentation(props.presentation ?? 'popover')
-  const context = useMemo(() => ({ trigger, setTrigger }), [setTrigger])
+  const disabled = !!props.disabled
+  const context = useMemo(
+    () => ({ trigger, setTrigger, disabled }),
+    [setTrigger, disabled],
+  )
   const [ownController] = useState(() => createSelectController<Value, Multiple>())
   const controller = props.controller ?? ownController
   // Open from the first paint as a press opens it, with the picked row
@@ -173,35 +180,38 @@ function SelectTrigger({
     children?: ReactNode
   }) {
   const context = use(TriggerContext)
+  const field = useFieldControl()
   const refs = useMemo(
     () => mergeRefs(context?.trigger, context?.setTrigger, ref),
     [context, ref],
   )
-  return (
-    <CutTooltip
-      render={
-        <SelectTriggerPrimitive
-          ref={refs}
-          data-size={size}
-          className={cn(selectTriggerVariants({ size }), className)}
-          {...props}
-        >
-          {children}
-          {/* As on every text control, an invalid value is marked by more than its colour. */}
-          <InputInvalidIcon className='-me-1 pe-0' />
-          <span aria-hidden className='flex shrink-0'>
-            <IconPlaceholder
-              lucide='ChevronDownIcon'
-              tabler='IconChevronDown'
-              hugeicons='ArrowDown01Icon'
-              phosphor='CaretDownIcon'
-              remixicon='RiArrowDownSLine'
-              aria-hidden
-            />
-          </span>
-        </SelectTriggerPrimitive>
-      }
-    />
+  const trigger = (
+    <SelectTriggerPrimitive
+      ref={refs}
+      data-size={size}
+      className={cn(selectTriggerVariants({ size }), className)}
+      {...props}
+    >
+      {children}
+      {/* As on every text control, an invalid value is marked by more than its colour. */}
+      <InputInvalidIcon className='-me-1 pe-0' />
+      <span aria-hidden className='flex shrink-0'>
+        <IconPlaceholder
+          lucide='ChevronDownIcon'
+          tabler='IconChevronDown'
+          hugeicons='ArrowDown01Icon'
+          phosphor='CaretDownIcon'
+          remixicon='RiArrowDownSLine'
+          aria-hidden
+        />
+      </span>
+    </SelectTriggerPrimitive>
+  )
+  // A disabled trigger takes no focus, so no tooltip goes on it: only a pointer could open one.
+  return props.disabled || context?.disabled || field?.disabled ? (
+    trigger
+  ) : (
+    <CutTooltip render={trigger} />
   )
 }
 
@@ -310,7 +320,7 @@ function trackTrigger(content: HTMLElement, box: HTMLElement, trigger: HTMLEleme
     const over = content.dataset.presentation !== 'sheet' && overTrigger(placed, at)
     content.toggleAttribute('data-over-trigger', over)
     if (!over) return
-    const rtl = getComputedStyle(content).direction === 'rtl'
+    const rtl = isRTL(content)
     const row = content.querySelector<HTMLElement>(
       '[data-slot=select-item][data-selected]',
     )

@@ -100,8 +100,9 @@ const aligns = {
  * The graph the rows make: a node for each name a row goes from or to, and a
  * flow for each pair of them, its rows' values added up. A row without both
  * names, or whose value is missing, zero or below, takes no room, nor does a
- * row from or to a node in `hidden`. Flows can't loop: a row leading back to
- * where it came from throws, naming it.
+ * row from or to a node in `hidden`. Flows can't loop, so a row that leads
+ * back to where it came from, by the rows before it, takes no room either,
+ * whatever is hidden.
  */
 function flowGraph(
   rows: readonly ChartDatum[],
@@ -133,6 +134,7 @@ function flowGraph(
     }
     return node
   }
+  const loops = loopingFlows(rows, keys)
   for (const row of rows) {
     const from = nameText(row[keys.source])
     const to = nameText(row[keys.target])
@@ -140,8 +142,8 @@ function flowGraph(
     if (from === null || to === null) continue
     if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) continue
     if (hidden.has(from) || hidden.has(to)) continue
-    if (from === to) throw new Error(`A flow can't go from "${from}" back into itself.`)
     const key = flowKey(from, to)
+    if (loops.has(key)) continue
     const link = linkByKey.get(key)
     if (link) {
       link.value += value
@@ -179,6 +181,45 @@ function flowGraph(
   }
 }
 
+/**
+ * The keys of the flows that would close a loop, in the rows' order: a flow
+ * into the node it leaves, or to a node that already leads back to it by
+ * the flows before it.
+ */
+function loopingFlows(
+  rows: readonly ChartDatum[],
+  keys: { source: string; target: string; dataKey: string },
+): Set<string> {
+  const next = new Map<string, Set<string>>()
+  const loops = new Set<string>()
+  const reaches = (from: string, to: string) => {
+    const seen = new Set<string>()
+    const ahead = [from]
+    for (let node = ahead.pop(); node !== undefined; node = ahead.pop()) {
+      if (node === to) return true
+      if (seen.has(node)) continue
+      seen.add(node)
+      ahead.push(...(next.get(node) ?? []))
+    }
+    return false
+  }
+  for (const row of rows) {
+    const from = nameText(row[keys.source])
+    const to = nameText(row[keys.target])
+    const value = row[keys.dataKey]
+    if (from === null || to === null) continue
+    if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) continue
+    const key = flowKey(from, to)
+    if (loops.has(key) || next.get(from)?.has(to)) continue
+    if (reaches(to, from)) {
+      loops.add(key)
+      continue
+    }
+    next.set(from, (next.get(from) ?? new Set()).add(to))
+  }
+  return loops
+}
+
 /** A node's name as text: a string or a number, or null for a row that names none. */
 function nameText(name: unknown): string | null {
   if (typeof name === 'string') return name === '' ? null : name
@@ -192,27 +233,17 @@ function sumOf(links: readonly FlowLink[]) {
 
 /**
  * Each node's depth, its longest way in, and height, its longest way out,
- * walking the flows from the nodes nothing flows into. A node reached again
- * on its own way is a loop, which throws, naming the flow that closes it.
+ * walking the flows, which never loop, from the nodes nothing flows into.
  */
 function depthsOf(nodes: readonly FlowNode[]) {
-  const state = new Map<FlowNode, 'open' | 'done'>()
+  const seen = new Set<FlowNode>()
   const order: FlowNode[] = []
   const visit = (node: FlowNode) => {
-    state.set(node, 'open')
-    for (const link of node.sourceLinks) {
-      const seen = state.get(link.target)
-      if (seen === 'open') {
-        throw new Error(
-          `Flows can't loop: the flow from "${link.source.key}" to "${link.target.key}" leads back to where it came from.`,
-        )
-      }
-      if (seen === undefined) visit(link.target)
-    }
-    state.set(node, 'done')
+    seen.add(node)
+    for (const link of node.sourceLinks) if (!seen.has(link.target)) visit(link.target)
     order.push(node)
   }
-  for (const node of nodes) if (!state.has(node)) visit(node)
+  for (const node of nodes) if (!seen.has(node)) visit(node)
   // `order` runs from the last nodes back to the first.
   for (const node of order.toReversed()) {
     for (const link of node.sourceLinks) {

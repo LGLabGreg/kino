@@ -3,6 +3,7 @@
 import { labelClassName } from '@/registry/components/kino/label'
 import { commitStyles, markMounted, mergeRefs } from '@/registry/lib/refs'
 import { withoutTransition } from '@/registry/lib/resize'
+import { sameValue } from '@/registry/lib/same-value'
 import { settle } from '@/registry/lib/settle'
 import {
   Field as FieldPrimitive,
@@ -200,13 +201,13 @@ function Form({
     [status, problem, saved, revision, formId],
   )
 
-  // Errors given from outside show until a field is edited, and again when new ones come.
+  // Errors given from outside show until a field is edited, and again when different ones come.
   const [given, setGiven] = useState(errors)
-  if (errors !== given) {
+  if (!sameValue(errors, given)) {
     setGiven(errors)
     setCleared(new Set())
   }
-  const shown = refused ?? errors
+  const shown = refused ?? given
   const fieldErrors = useMemo(
     () => ({
       errors: shown
@@ -225,14 +226,24 @@ function Form({
   }, [refused])
 
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
+    // A busy or unusable submit Button stays focusable, so Enter in a field still reaches it.
+    const submitter = event.submitter
+    if (
+      submitter?.getAttribute('aria-disabled') === 'true' ||
+      submitter?.getAttribute('aria-busy') === 'true'
+    ) {
+      event.preventDefault()
+      return
+    }
     onSubmit?.(event)
+    // Errors given from outside apply again on a submit, a native action's included.
+    setCleared(new Set())
     if (!onFormSubmit || event.defaultPrevented) return
     event.preventDefault()
     if (saving.current) return
     const values = formValues(event.currentTarget)
     saving.current = true
     setRefused(null)
-    setCleared(new Set())
     setStatus('saving')
     settle(
       () => onFormSubmit(values, event),

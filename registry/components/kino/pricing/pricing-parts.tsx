@@ -13,6 +13,7 @@ import {
   SegmentedControl,
   SegmentedControlItem,
 } from '@/registry/components/kino/segmented-control'
+import { TableHead } from '@/registry/components/kino/table'
 import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
 import { formatAmount, moneyFormat } from '@/registry/lib/money'
 import type { SectionHeadingLevel } from '@/registry/lib/section-heading'
@@ -105,7 +106,7 @@ function PlanPrice({
 }) {
   const { billing, locale, currency } = usePricing()
   const free = plan.price.monthly === 0
-  const total = yearlyTotal(plan)
+  const total = yearlyTotal(plan, currency)
   const money = formatAmount(total, currency, 'when-needed', locale)
   const small = size === 'sm'
   // As text, so the line rolls when it changes.
@@ -292,7 +293,40 @@ function FeatureValue({ value }: { value: boolean | string | undefined }) {
   )
 }
 
+/** A group's title in the comparison: the heading of the rows under it, set apart above them. */
+function FeatureGroupHead({
+  className,
+  ...props
+}: Omit<ComponentProps<typeof TableHead>, 'scope'>) {
+  return (
+    <TableHead
+      scope='rowgroup'
+      className={cn(
+        'text-foreground h-auto pt-8 pb-3 align-bottom text-sm font-medium whitespace-normal',
+        className,
+      )}
+      {...props}
+    />
+  )
+}
+
+/** A feature's name in the comparison: the heading of its row. */
+function FeatureHead({
+  className,
+  ...props
+}: Omit<ComponentProps<typeof TableHead>, 'scope'>) {
+  return (
+    <TableHead
+      scope='row'
+      className={cn('font-normal whitespace-normal', className)}
+      {...props}
+    />
+  )
+}
+
 export {
+  FeatureGroupHead,
+  FeatureHead,
   FeatureValue,
   PlanAction,
   PlanFeatures,

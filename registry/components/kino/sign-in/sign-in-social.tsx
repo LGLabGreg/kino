@@ -11,17 +11,21 @@ import type {
 import { AuthSocial } from '@/registry/lib/auth-screen'
 
 /*
- * Signing in with an account the person already has: Google, GitHub or Apple,
- * with the one they used last first. A press opens the provider; one that
- * can't be reached goes back to rest and says so under the buttons. It folds
- * away while another way in is on its next step.
+ * Signing in with an account the person already has: Google, GitHub and
+ * Apple, or the ones you offer, with the one they used last first. A press
+ * opens the provider; one that can't be reached goes back to rest and says
+ * so under the buttons. It folds away while another way in is on its next
+ * step.
  */
 
 function SignInSocial({
   onSignIn,
+  providers,
   lastUsed,
   layout,
 }: {
+  /** The providers offered, in this order until one has been used: Google, GitHub and Apple by default. */
+  providers?: readonly SocialProvider[]
   /** Opens the provider's sign-in. A throw or a rejected promise says it couldn't be reached. */
   onSignIn?: (provider: SocialProvider) => unknown
   /** The provider this person signed in with last, which leads. */
@@ -33,7 +37,8 @@ function SignInSocial({
   return (
     <SignInFold hidden={hidden}>
       <AuthSocial
-        label='Sign in with Google, GitHub or Apple'
+        action='Sign in'
+        providers={providers}
         onOpen={onSignIn}
         lastUsed={lastUsed}
         layout={layout}

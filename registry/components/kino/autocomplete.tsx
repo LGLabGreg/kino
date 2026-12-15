@@ -116,8 +116,8 @@ function Autocomplete({ onValueChange, ...props }: AutocompleteProps) {
           reveal.highlight(details.index)
         }}
         onValueChange={(next, details) => {
-          setTyped(next !== '')
           onValueChange?.(next, details)
+          if (!details.canceled) setTyped(next !== '')
         }}
       />
     </AutocompleteContext>

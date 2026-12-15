@@ -156,8 +156,9 @@ function SearchField({
         disabled={disabled}
         readOnly={readOnly}
         onValueChange={(next, details) => {
-          setTyped(next !== '')
           onValueChange?.(next, details)
+          if (details.canceled) return
+          setTyped(next !== '')
           if (next === '' && details.reason === 'clear-press') onClear?.()
         }}
         onFocus={(event: InputEvent<'onFocus'>) => {

@@ -35,12 +35,6 @@ import {
   PopoverTitle,
 } from '@/registry/components/kino/popover'
 import { Tabs, TabsList, TabsPanel, TabsTab } from '@/registry/components/kino/tabs'
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipGroup,
-  TooltipTrigger,
-} from '@/registry/components/kino/tooltip'
 import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
 import { announce } from '@/registry/lib/announce'
 import { useControllable } from '@/registry/lib/controllable'
@@ -504,7 +498,7 @@ function NotificationList({
   const groups = byDay(items, timeZone)
   const listRef = useMemo(() => mergeRefs(list, markMounted), [list])
   return (
-    <TooltipGroup>
+    <>
       <div
         ref={frame}
         className='[overflow-clip-margin:0.25rem] overflow-clip transition-[height] duration-(--motion-layout-duration) ease-(--motion-layout-easing) motion-reduce:transition-none'
@@ -549,7 +543,7 @@ function NotificationList({
           <EmptyDescription>{empty.description}</EmptyDescription>
         </EmptyHeader>
       </Empty>
-    </TooltipGroup>
+    </>
   )
 }
 
@@ -720,7 +714,7 @@ function NotificationTime({ className }: { className?: string }) {
   )
 }
 
-/** A row's own icon button, described by its title, with its name as a tooltip. */
+/** A row's own icon button, described by its title. */
 function NotificationButton({
   label,
   control,
@@ -735,23 +729,16 @@ function NotificationButton({
 }) {
   const { titleId } = useRow()
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button
-            variant='ghost'
-            size='icon-sm'
-            aria-label={label}
-            aria-describedby={titleId}
-            data-notification-control={control}
-            onClick={onClick}
-          />
-        }
-      >
-        {children}
-      </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
-    </Tooltip>
+    <Button
+      variant='ghost'
+      size='icon-sm'
+      aria-label={label}
+      aria-describedby={titleId}
+      data-notification-control={control}
+      onClick={onClick}
+    >
+      {children}
+    </Button>
   )
 }
 

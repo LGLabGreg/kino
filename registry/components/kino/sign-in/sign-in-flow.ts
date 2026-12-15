@@ -14,8 +14,11 @@ import { useLayoutEffect, useRef, useState } from 'react'
 
 type SignInStep = 'email' | 'code' | 'reset' | 'done'
 
-/** What the server says of a code: `ok` signs in. */
-type CodeCheck = 'ok' | 'wrong' | 'expired'
+/** What the server says of a code: `ok` signs in; `rate-limited` refuses it unchecked, after too many tries. */
+type CodeCheck = 'ok' | 'wrong' | 'expired' | 'rate-limited'
+
+/** What the server says of a request for a code, when it isn't sent: too many asked for. */
+type CodeSend = 'rate-limited'
 
 type SignInError =
   | 'invalid-email'
@@ -23,16 +26,29 @@ type SignInError =
   | 'incomplete-code'
   | 'wrong-code'
   | 'expired-code'
+  | 'rate-limited'
   | 'check-failed'
   | 'missing-password'
   | 'wrong-password'
   | 'sign-in-failed'
   | 'reset-failed'
 
+/** The error each refused code shows. */
+const codeErrors = {
+  wrong: 'wrong-code',
+  expired: 'expired-code',
+  'rate-limited': 'rate-limited',
+} as const satisfies Record<Exclude<CodeCheck, 'ok'>, SignInError>
+
+/** The error a refused request for a code left, if that's what it is: both flows show it where the code was asked for. */
+function sendRefusal(error: string | null | undefined) {
+  return error === 'send-failed' || error === 'rate-limited' ? error : null
+}
+
 type SignInBusy = 'send' | 'resend' | 'code' | 'password' | 'reset'
 
 interface SignInHandlers {
-  /** Emails a sign-in code. A throw or a rejected promise says it couldn't. */
+  /** Emails a sign-in code. A throw or a rejected promise says it couldn't, and an answer of `rate-limited` (`CodeSend`) that it won't yet. */
   onSendCode?: (email: string) => unknown
   /** Checks a code against the last one sent. */
   onVerifyCode?: (email: string, code: string) => CodeCheck | Promise<CodeCheck>
@@ -116,8 +132,8 @@ function useSignInFlow(
   const send = async (email: string, busy: 'send' | 'resend') => {
     const answer = await request(busy, () => latest.current.handlers.onSendCode?.(email))
     if (!answer) return false
-    if (!answer.ok) {
-      fail('send-failed')
+    if (!answer.ok || answer.value === 'rate-limited') {
+      fail(answer.ok ? 'rate-limited' : 'send-failed')
       return false
     }
     setState((now) => ({
@@ -155,7 +171,7 @@ function useSignInFlow(
       else if (answer.value === 'ok') signedIn(email)
       else {
         if (answer.value === 'expired') countdown.end()
-        fail(answer.value === 'expired' ? 'expired-code' : 'wrong-code')
+        fail(codeErrors[answer.value ?? 'wrong'])
       }
       return answer.ok ? answer.value : undefined
     },
@@ -198,13 +214,16 @@ function useSignInFlow(
 
 type SignInFlow = ReturnType<typeof useSignInFlow>
 
-/** What each error says. None of them tells whether an account exists for the email. */
-const signInMessages: Record<SignInError, string> = {
-  'invalid-email': 'Enter your email address, such as maya@kinoui.com.',
+/**
+ * What each error says, but for an email that isn't one, which says what
+ * `emailProblem` finds. None of them tells whether an account exists for the email.
+ */
+const signInMessages: Record<Exclude<SignInError, 'invalid-email'>, string> = {
   'send-failed': 'We couldn’t send a code just now. Try again in a moment.',
   'incomplete-code': 'Enter the 6-digit code from the email.',
   'wrong-code': 'That code doesn’t match. Check the latest email from us.',
   'expired-code': 'That code has expired. Send a new one to carry on.',
+  'rate-limited': 'Too many tries. Wait a few minutes, then try again.',
   'check-failed': 'We couldn’t check that code just now. Try again in a moment.',
   'missing-password': 'Enter your password.',
   'wrong-password':
@@ -213,10 +232,11 @@ const signInMessages: Record<SignInError, string> = {
   'reset-failed': 'We couldn’t send a reset link just now. Try again in a moment.',
 }
 
-export { signInMessages, useSignInFlow }
+export { codeErrors, sendRefusal, signInMessages, useSignInFlow }
 export { nextActive }
 export type {
   CodeCheck,
+  CodeSend,
   SignInBusy,
   SignInError,
   SignInFlow,

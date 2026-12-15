@@ -20,6 +20,7 @@ import { choicePressHandlers } from '@/registry/lib/choice'
 import { useClientValue } from '@/registry/lib/client-value'
 import { swatchClassName } from '@/registry/lib/swatch'
 import { thumbDotClassName, trackDirClassName } from '@/registry/lib/track'
+import type { ChangeDetails } from '@ui-sdk/core'
 import {
   type Color,
   type ColorFormat,
@@ -51,6 +52,7 @@ import {
   type ColorPickerValueCommitDetails,
   createColorPickerController,
 } from '@ui-sdk/react/color-picker'
+import type { SelectValueChangeReason } from '@ui-sdk/react/select'
 import { Toggle as TogglePrimitive } from '@ui-sdk/react/toggle'
 import {
   type ComponentProps,
@@ -72,12 +74,14 @@ import { cn } from '@/lib/utils'
  * once.
  */
 
+type FormatChangeDetails = ChangeDetails<SelectValueChangeReason>
+
 type ChangeListener = (value: string, details: ColorPickerValueChangeDetails) => void
 
 interface ColorPickerContextValue {
   state: ColorPickerState
   format: ColorFormat
-  setFormat: (format: ColorFormat) => void
+  setFormat: (format: ColorFormat, details: FormatChangeDetails) => void
   /** Sets a colour as a press on a member of the picker does: a change, then a commit. */
   choose: (value: string, details: { event?: Event; source: CommitSource }) => void
   /** Hears every change, before the picker's own `onValueChange`. */
@@ -107,7 +111,7 @@ type ColorPickerProps = Omit<
   /** How the value is written; `ColorPickerFormat` changes it. */
   format?: ColorFormat
   defaultFormat?: ColorFormat
-  onFormatChange?: (format: ColorFormat) => void
+  onFormatChange?: (format: ColorFormat, details: FormatChangeDetails) => void
 }
 
 function ColorPicker({
@@ -151,9 +155,9 @@ function ColorPicker({
   const context = (state: ColorPickerState): ColorPickerContextValue => ({
     state,
     format,
-    setFormat: (next) => {
-      setFormatState(next)
-      onFormatChange?.(next)
+    setFormat: (next, details) => {
+      onFormatChange?.(next, details)
+      if (!details.canceled) setFormatState(next)
     },
     choose: (value, { event, source }) => {
       if (!controller.setValue(value, { reason: 'item-press', event })) return
@@ -654,8 +658,8 @@ function ColorPickerFormat({
       items={FORMATS}
       value={format}
       disabled={disabled ?? state.disabled}
-      onValueChange={(next) => {
-        if (next) setFormat(next)
+      onValueChange={(next, details) => {
+        if (next) setFormat(next, details)
       }}
     >
       <SelectTrigger

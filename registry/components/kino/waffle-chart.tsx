@@ -4,6 +4,7 @@ import {
   type CategoryChartProps,
   figureProps,
   pickedName,
+  seriesName,
   shareColor,
   ShareTooltipContent,
   shareValue,
@@ -206,8 +207,7 @@ function WaffleChart(props: WaffleChartProps) {
   const nameOf = (stop: ListStop) => {
     if (stop.datum === null) return remainingLabel
     if (props.categoryFormat) return props.categoryFormat(stop.value)
-    const named = props.config[String(stop.value)]?.label
-    return typeof named === 'string' ? named : String(stop.value)
+    return seriesName(props.config, String(stop.value))
   }
   const label = valueLabel ?? words.total
   const values = stops.map((stop) =>

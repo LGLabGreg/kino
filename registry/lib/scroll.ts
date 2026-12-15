@@ -2,6 +2,7 @@
 
 import { reducesMotion } from '@/registry/lib/reduce-motion'
 import { roleDuration, runningTransitions, transitionsQuiet } from '@/registry/lib/resize'
+import { isRTL } from '@ui-sdk/core'
 import { type RefObject, useEffect, useLayoutEffect, useState } from 'react'
 
 /*
@@ -61,7 +62,7 @@ export function followEdges(
   }
   // Read when the box is laid out again or a `dir` changes, never on a scroll,
   // where a style read would restyle the page each frame.
-  let rtl = getComputedStyle(scroller).direction === 'rtl'
+  let rtl = isRTL(scroller)
   // Read once a frame, after whatever else moves the scroll in it: a mark that
   // shows and goes again within the frame restyles the scroller twice for nothing.
   let frame = 0
@@ -73,7 +74,7 @@ export function followEdges(
       })
   }
   const reread = () => {
-    rtl = getComputedStyle(scroller).direction === 'rtl'
+    rtl = isRTL(scroller)
     later()
   }
   const update = () => {

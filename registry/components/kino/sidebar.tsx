@@ -496,6 +496,10 @@ function SidebarGroup({ className, children, ...props }: ComponentProps<'div'>) 
 const contentWidth =
   'w-full in-data-[slot=sidebar]:w-[calc(var(--sidebar-width,16rem)-1px-2*var(--control-padding)-(var(--control-height)-1rem))]'
 
+/** A heading's look: a group's, and a run of a section's rows'. */
+const headingClassName =
+  'text-muted-foreground flex h-(--control-height-sm) items-center text-xs font-medium'
+
 /**
  * A group's heading. In the rail its words fade and a short line takes its
  * place, so the rows below stay where they are. Given `open`, it is a
@@ -541,7 +545,8 @@ function SidebarGroupLabel({
       id={group?.id}
       data-sidebar-group-label=''
       className={cn(
-        'text-muted-foreground relative flex h-(--control-height-sm) shrink-0 items-center overflow-hidden text-xs font-medium',
+        headingClassName,
+        'relative shrink-0 overflow-hidden',
         !toggles && rowPadding,
         // The line drawn in the rail, as wide as an icon, under where the words were.
         'after:bg-border after:pointer-events-none after:absolute after:start-[calc((var(--control-height)-1rem)/2)] after:w-4 after:top-1/2 after:h-px after:opacity-0 after:transition-opacity after:duration-(--motion-exit-duration) after:ease-(--motion-exit-easing) forced-colors:after:bg-[CanvasText] group-data-[state=collapsed]/sidebar:after:opacity-100 group-data-[state=collapsed]/sidebar:after:duration-(--motion-enter-duration) group-data-[state=collapsed]/sidebar:after:ease-(--motion-enter-easing)',
@@ -903,6 +908,9 @@ function SidebarMenuSectionTrigger({
       className={cn(
         sidebarRowVariants(),
         'group/collapsible-trigger',
+        // Open over rows in groups, it stays at the top while they scroll under it, as their headings do: over them and the highlight, so it draws its own under the pointer, the highlight's tint laid over its ground.
+        'group-has-data-[slot=sidebar-menu-sub-group]/sidebar-item:data-open:bg-sidebar group-has-data-[slot=sidebar-menu-sub-group]/sidebar-item:data-open:sticky group-has-data-[slot=sidebar-menu-sub-group]/sidebar-item:data-open:top-0 group-has-data-[slot=sidebar-menu-sub-group]/sidebar-item:data-open:z-40',
+        'group-has-data-[slot=sidebar-menu-sub-group]/sidebar-item:data-open:hover:bg-linear-to-b group-has-data-[slot=sidebar-menu-sub-group]/sidebar-item:data-open:hover:from-foreground/5 group-has-data-[slot=sidebar-menu-sub-group]/sidebar-item:data-open:hover:to-foreground/5 dark:group-has-data-[slot=sidebar-menu-sub-group]/sidebar-item:data-open:hover:from-foreground/7 dark:group-has-data-[slot=sidebar-menu-sub-group]/sidebar-item:data-open:hover:to-foreground/7',
         // Under forced colours, it takes the current page's highlight while it hides that page, closed or in the rail.
         'forced-colors:not-data-open:group-has-[[aria-current=page]]/sidebar-item:bg-[Highlight] forced-colors:not-data-open:group-has-[[aria-current=page]]/sidebar-item:text-[HighlightText] forced-colors:not-data-open:group-has-[[aria-current=page]]/sidebar-item:forced-color-adjust-none forced-colors:not-data-open:group-has-[[aria-current=page]]/sidebar-item:*:text-[HighlightText]',
         className,
@@ -966,6 +974,64 @@ function SidebarMenuSub({ className, children, ...props }: ComponentProps<'ul'>)
         {children}
       </ul>
     </CollapsiblePanelPrimitive>
+  )
+}
+
+/**
+ * A run of a section's rows under a heading, for a section long enough to
+ * need them. While its rows scroll, the heading stays at the top, under the
+ * section's own row, which stays too.
+ */
+function SidebarMenuSubGroup({
+  label,
+  icon,
+  className,
+  children,
+  ...props
+}: Omit<ComponentProps<'li'>, 'className'> & {
+  className?: string
+  /** The heading's words, which name the group's list. */
+  label: ReactNode
+  /** An icon before the heading's words. */
+  icon?: ReactNode
+}) {
+  const id = useId()
+  return (
+    <li
+      data-slot='sidebar-menu-sub-group'
+      className={cn(
+        // Half a surface gap: the heading already sets the groups apart, where a whole gap split one section's rows into islands.
+        'min-w-0 not-first:mt-[calc(var(--surface-gap)/2)]',
+        // A row it brings into view by key clears the two headings stuck above it.
+        '[&_[data-sidebar-menu-button]]:scroll-mt-[calc(var(--control-height)+var(--control-height-sm))]',
+        className,
+      )}
+      {...props}
+    >
+      <div
+        id={id}
+        data-sidebar-menu-sub-label=''
+        className={cn(
+          headingClassName,
+          // Over the highlight, which a row passing under it keeps, and under its section's row, which it passes under at its group's end.
+          'bg-sidebar sticky top-(--control-height) z-30 min-w-0 gap-1.5 [&_svg]:size-3.5 [&_svg]:shrink-0',
+          rowPadding,
+        )}
+      >
+        {icon}
+        {/* A long heading truncates, and shows whole under the pointer. */}
+        <CutTooltip
+          render={
+            <span data-cut className='truncate'>
+              {label}
+            </span>
+          }
+        />
+      </div>
+      <ul aria-labelledby={id} className='flex min-w-0 flex-col gap-px'>
+        {children}
+      </ul>
+    </li>
   )
 }
 
@@ -1326,8 +1392,8 @@ function usePeek({
 }
 
 /**
- * Opens and closes the sidebar, or the Drawer on a phone. Its tooltip names
- * the shortcut.
+ * Opens and closes the sidebar, or the Drawer on a phone. Its tooltip shows
+ * the shortcut, so with none it has no tooltip.
  */
 function SidebarTrigger({
   className,
@@ -1340,7 +1406,7 @@ function SidebarTrigger({
   const trigger = useDockTrigger(dock, { onClick, ref })
   const label = sheet ? 'Open sidebar' : open ? 'Collapse sidebar' : 'Expand sidebar'
   return (
-    <Tooltip>
+    <Tooltip disabled={!dock.shortcut}>
       <TooltipTrigger
         render={
           <Button
@@ -1401,6 +1467,7 @@ export {
   SidebarMenuSectionTrigger,
   SidebarMenuSub,
   SidebarMenuSubButton,
+  SidebarMenuSubGroup,
   SidebarMenuSubItem,
   SidebarProvider,
   SidebarTrigger,

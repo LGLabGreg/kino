@@ -7,6 +7,7 @@ import {
   withoutTransition,
 } from '@/registry/lib/resize'
 import { scrollRegionRingClassName, useScrollRegion } from '@/registry/lib/scroll'
+import { isRTL } from '@ui-sdk/core'
 import {
   Children,
   type ReactNode,
@@ -233,7 +234,7 @@ function useDrift(
       const progress = animation ? progressOf(animation) : 0
       animation?.cancel()
       animation = null
-      rtl = isRtl(viewport)
+      rtl = isRTL(viewport)
       const reduced = reducesMotion(viewport)
       setStill(reduced)
       if (reduced) return
@@ -326,11 +327,6 @@ function progressOf(animation: Animation) {
   return (time % duration) / duration
 }
 
-/** Whether a row lays out right to left. */
-function isRtl(element: Element) {
-  return getComputedStyle(element).direction === 'rtl'
-}
-
 /** An element's `translate` along the row, in px. */
 function translateX(element: Element) {
   return Number.parseFloat(getComputedStyle(element).translate) || 0
@@ -404,7 +400,7 @@ function bringClear(target: Element) {
     ),
     item: along(item.getBoundingClientRect()),
     fade,
-    rtl: isRtl(row),
+    rtl: isRTL(row),
   })
   if (Math.abs(by) < 0.5) return
   shift.style.translate = `${translateX(shift) + by}px 0`

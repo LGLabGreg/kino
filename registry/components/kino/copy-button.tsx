@@ -9,6 +9,7 @@ import {
 } from '@/registry/components/kino/tooltip'
 import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
 import { announce } from '@/registry/lib/announce'
+import { undescribed } from '@/registry/lib/cut'
 import { mergeProps } from '@ui-sdk/react/primitive'
 import {
   cloneElement,
@@ -36,7 +37,8 @@ function Rendered({
 /*
  * A Button that copies a value. Its icon rolls to a tick, its label changes to
  * "Copied", a status region says so, and after `timeout` it goes back. An
- * icon-only one is named in a tooltip, which says how the copy went.
+ * icon-only one, named by its `aria-label` or else its words, keeps its name
+ * and shows the result in a tooltip while it lasts.
  */
 function CopyButton({
   value,
@@ -48,7 +50,7 @@ function CopyButton({
   render,
   variant,
   size,
-  children = 'Copy',
+  children,
   onClick,
   onStatusChange,
   'aria-label': ariaLabel,
@@ -65,7 +67,7 @@ function CopyButton({
   icon?: ReactNode
   copiedLabel?: string
   failedLabel?: string
-  /** An icon-only button's tooltip; its text is the button's `aria-label`, then the result. */
+  /** An icon-only button's tooltip, which shows the result. */
   tooltipProps?: Omit<TooltipContentProps, 'children'>
   /**
    * The button to render in place of the Button, such as a `ToolbarButton` or
@@ -76,6 +78,8 @@ function CopyButton({
   onStatusChange?: (status: CopyStatus) => void
 }) {
   const [status, setStatus] = useState<CopyStatus>('idle')
+  // The last result, which the tooltip keeps while it fades out.
+  const [lastResult, setLastResult] = useState<Exclude<CopyStatus, 'idle'>>('copied')
   const shown = useRef<CopyStatus>('idle')
   const report = useRef(onStatusChange)
   useEffect(() => {
@@ -83,11 +87,14 @@ function CopyButton({
   })
   const changeStatus = (next: CopyStatus) => {
     setStatus(next)
+    if (next !== 'idle') setLastResult(next)
     if (shown.current === next) return
     shown.current = next
     report.current?.(next)
   }
   const [waiting, setWaiting] = useState(false)
+  // Whether the pointer or focus asks for the tooltip: it shows only a result.
+  const [tipAsked, setTipAsked] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   // The button's lifetime: a copy that ends after it unmounts reports nothing.
   const life = useRef<AbortController>(undefined)
@@ -115,7 +122,7 @@ function CopyButton({
   }
 
   const iconOnly = size?.startsWith('icon') ?? false
-  const name = ariaLabel ?? 'Copy'
+  const name = ariaLabel ?? (typeof children === 'string' ? children : 'Copy')
   // Each result is its own span, so the Button's swap rolls from one to the next.
   const shownIcon = (
     <span key={status} data-icon='inline-start' className='flex'>
@@ -175,7 +182,7 @@ function CopyButton({
     ) : (
       <>
         {shownIcon}
-        {result ?? children}
+        {result ?? children ?? 'Copy'}
       </>
     ),
   }
@@ -184,9 +191,16 @@ function CopyButton({
   if (iconOnly) {
     return (
       // It stays open on the press, so the tooltip can say how it went.
-      <Tooltip closeOnPress={false}>
-        <TooltipTrigger render={button} />
-        <TooltipContent {...tooltipProps}>{result ?? name}</TooltipContent>
+      <Tooltip
+        closeOnPress={false}
+        open={tipAsked && result !== undefined}
+        onOpenChange={setTipAsked}
+      >
+        {/* The status region says how it went, so the tooltip neither names nor describes it. */}
+        <TooltipTrigger render={undescribed(button)} />
+        <TooltipContent {...tooltipProps}>
+          {lastResult === 'copied' ? copiedLabel : failedLabel}
+        </TooltipContent>
       </Tooltip>
     )
   }

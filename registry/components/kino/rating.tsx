@@ -2,6 +2,7 @@
 
 import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
 import { choicePressingClassName } from '@/registry/lib/choice'
+import { numberFormatter } from '@/registry/lib/number-format'
 import { renderElement } from '@ui-sdk/react/primitive'
 import {
   Rating as RatingPrimitive,
@@ -31,7 +32,11 @@ type RatingProps = Omit<
   size?: 'default' | 'sm'
 }
 
-const defaultValueLabel = (value: number, max: number) => `${value} out of ${max} stars`
+/** What a screen reader hears for a score: “4.5 out of 5 stars”. */
+function ratingValueLabel(value: number, max: number) {
+  const format = numberFormatter('en-US')
+  return `${format.format(value)} out of ${format.format(max)} stars`
+}
 
 // Each star sits in a cell as large as the density's smallest control, which
 // is what the pointer aims at: a whole star is one target, and with half steps
@@ -165,7 +170,7 @@ function RatingItem() {
 function Rating({
   className,
   max = 5,
-  getValueLabel = defaultValueLabel,
+  getValueLabel = ratingValueLabel,
   readOnly,
   size,
   style,
@@ -251,5 +256,5 @@ function ratingFill(value: number, max: number) {
 }
 
 export { Rating }
-export { ratingFill }
+export { ratingFill, ratingValueLabel }
 export type { RatingProps }

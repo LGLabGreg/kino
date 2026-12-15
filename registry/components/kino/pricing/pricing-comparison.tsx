@@ -7,6 +7,8 @@ import {
   type PricingPlan,
 } from '@/registry/components/kino/pricing/pricing-model'
 import {
+  FeatureGroupHead,
+  FeatureHead,
   FeatureValue,
   PlanAction,
   PlanPrice,
@@ -193,20 +195,13 @@ function PricingComparison({
         {groups.map((group) => (
           <TableBody key={group.name}>
             <TableRow>
-              <TableHead
-                scope='rowgroup'
-                className='text-foreground h-auto pt-8 pb-3 align-bottom text-sm font-medium whitespace-normal'
-              >
-                {group.name}
-              </TableHead>
+              <FeatureGroupHead>{group.name}</FeatureGroupHead>
               {/* Empty, so a marked column runs on through the group's title. */}
               {cells(() => null)}
             </TableRow>
             {group.features.map((feature) => (
               <TableRow key={feature.name}>
-                <TableHead scope='row' className='font-normal whitespace-normal'>
-                  {feature.name}
-                </TableHead>
+                <FeatureHead>{feature.name}</FeatureHead>
                 {cells((plan) => (
                   <FeatureValue value={feature.values[plan.value]} />
                 ))}

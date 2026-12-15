@@ -1401,6 +1401,7 @@ export {
   plotPlace,
   rootPick,
   rowsShown,
+  seriesName,
   seriesWords,
   type SeriesWordsInput,
   SeriesWordsContext,

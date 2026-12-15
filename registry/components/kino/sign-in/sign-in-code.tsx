@@ -36,7 +36,7 @@ function SignInCode({
   defaultStep,
   defaultError,
 }: {
-  /** Emails a sign-in code. A throw or a rejected promise says it couldn't be sent. */
+  /** Emails a sign-in code. A throw or a rejected promise says it couldn't be sent, and `rate-limited` that it won't be yet. */
   onSendCode?: (email: string) => unknown
   /** Checks a code against the last one sent. */
   onVerifyCode?: (email: string, code: string) => CodeCheck | Promise<CodeCheck>
@@ -46,7 +46,7 @@ function SignInCode({
   /** `code` opens on the boxes, such as from a link in the email that carried the code. */
   defaultStep?: 'email' | 'code'
   /** Opens with the code refused, such as a link whose code has expired. */
-  defaultError?: 'wrong-code' | 'expired-code'
+  defaultError?: 'wrong-code' | 'expired-code' | 'rate-limited'
 }) {
   const signedIn = useSignedIn()
   const flow = useSignInFlow(

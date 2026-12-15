@@ -19,6 +19,7 @@ import {
   type EntrancePhase,
   figureProps,
   pickedName,
+  seriesName,
   tooltipRowClassName,
   tooltipRowLabelClassName,
   tooltipRowValueClassName,
@@ -207,10 +208,7 @@ function FunnelChart(props: FunnelChartProps) {
     ] as const
   }
   const terms = [messages.ofFirst, messages.ofPrevious, messages.droppedOff] as const
-  const nameOf = (key: string) => {
-    const label = config[key]?.label
-    return typeof label === 'string' ? label : key
-  }
+  const nameOf = (key: string) => seriesName(config, key)
   const words: ChartWords = {
     describe: (stop) => {
       const name = pickedName(chart.stopText(stop), chart.selected === stop.key, messages)

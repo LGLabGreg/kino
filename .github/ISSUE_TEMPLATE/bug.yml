@@ -1,0 +1,50 @@
+name: Bug report
+description: A Kino component or block does something its docs say it won't.
+title: '<Item>: <what goes wrong>'
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Kino installs as source your project owns, so first check the bug isn't in an edit to the item's file.
+  - type: input
+    id: item
+    attributes:
+      label: Item
+      description: The component or block, as its docs page names it.
+      placeholder: Date picker
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction
+      description: The smallest code that shows it, using the item's parts and props, or numbered steps on its docs page. Nothing from your app.
+      render: tsx
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected
+      description: What should happen. Quote the docs page where it says so.
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual
+      description: What happens instead, with the full error text if there is one.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Framework and React version, UI SDK version (from node_modules/@ui-sdk/core/package.json), browser, and whether you changed the item's file.
+      placeholder: |
+        Framework: Next.js 16, React 19.2
+        UI SDK: 0.1.0-beta.25
+        Browser: Chrome 143
+        Item's file changed: no
+    validations:
+      required: true

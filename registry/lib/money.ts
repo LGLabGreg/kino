@@ -27,6 +27,11 @@ function moneyOf(amount: number, currency: string): Money {
   return { amount: Math.round(amount * 10 ** minorDigits(currency)), currency }
 }
 
+/** An amount in whole units, rounded to the currency's smallest unit, so a sum in whole units keeps no stray fraction: 12 × 9.99 USD is 119.88, 1000 ÷ 3 JPY is 333. */
+function roundAmount(amount: number, currency: string): number {
+  return majorOf(moneyOf(amount, currency))
+}
+
 /**
  * The format for an amount in whole units. `when-needed` drops the cents of a
  * whole amount (`$10`, `$12.50`), as a pricing page or a seat's price reads;
@@ -74,4 +79,5 @@ export {
   moneyFormat,
   moneyOf,
   type Money,
+  roundAmount,
 }

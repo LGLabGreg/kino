@@ -247,6 +247,8 @@ function TagInput({
           }
           const repeated = repeatedRef.current
           repeatedRef.current = []
+          onValueChange?.(next, details)
+          if (details.canceled) return
           announce(
             announcement(
               next.filter((tag) => !tags.includes(tag)),
@@ -256,12 +258,11 @@ function TagInput({
           )
           point(repeated)
           setOwnTags(next)
-          onValueChange?.(next, details)
         }}
         query={query}
         onQueryChange={(next, details) => {
-          setOwnQuery(next)
           onQueryChange?.(next, details)
+          if (!details.canceled) setOwnQuery(next)
         }}
         {...props}
       >

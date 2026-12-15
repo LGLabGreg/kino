@@ -53,6 +53,8 @@ import {
   MenuSubTrigger as MenuSubTriggerPrimitive,
   MenuTrigger as MenuTriggerPrimitive,
 } from '@ui-sdk/react/menu'
+import { type PartProps, renderElement } from '@ui-sdk/react/primitive'
+import { cva } from 'class-variance-authority'
 import {
   type ComponentProps,
   createContext,
@@ -263,33 +265,83 @@ function MenuItem({
   )
 }
 
-/** A row that turns a setting on and off, with a tick in the gutter. */
+/**
+ * A row that turns a setting on and off, with a tick in the gutter. As
+ * `variant='icon'` it is the icon alone, at the end of a `MenuItemPair`, named by
+ * its `aria-label`: faint until its row is highlighted, and full once on.
+ */
 function MenuCheckboxItem({
   className,
   ref,
   shortcut,
+  variant = 'default',
   children,
   ...props
 }: Omit<ComponentProps<typeof MenuCheckboxItemPrimitive>, 'className' | 'children'> &
   ShortcutProps & {
     className?: string
+    variant?: 'default' | 'icon'
     children?: ReactNode
   }) {
   return (
     <MenuCheckboxItemPrimitive
       data-menu-row=''
       ref={useShortcutRef(shortcut, ref)}
-      className={cn(menuRowVariants(), 'group/menu-row', className)}
+      className={cn(
+        menuRowVariants(),
+        'group/menu-row',
+        menuCheckboxItemVariants({ variant }),
+        className,
+      )}
       {...props}
     >
-      <span data-menu-indicator='' className={menuIndicatorSlot}>
-        <MenuItemIndicatorPrimitive keepMounted className={listIndicatorClassName}>
-          <MenuTick />
-        </MenuItemIndicatorPrimitive>
-      </span>
+      {variant === 'icon' ? null : (
+        <span data-menu-indicator='' className={menuIndicatorSlot}>
+          <MenuItemIndicatorPrimitive keepMounted className={listIndicatorClassName}>
+            <MenuTick />
+          </MenuItemIndicatorPrimitive>
+        </span>
+      )}
       {children}
       {shortcut ? <MenuShortcut shortcut={shortcut} /> : null}
     </MenuCheckboxItemPrimitive>
+  )
+}
+
+const menuCheckboxItemVariants = cva('', {
+  variants: {
+    variant: {
+      default: '',
+      // Square, as tall as a row. Its icon shows once its row is pointed at or
+      // highlighted, and always on a touch screen, where nothing hovers. Once on,
+      // the icon is filled, so its state never rests on colour alone.
+      icon: 'w-(--control-height-sm) shrink-0 justify-center px-0 text-muted-foreground [&>svg]:opacity-0 [&>svg]:transition-opacity [&>svg]:duration-(--motion-press-duration) [&>svg]:ease-(--motion-press-fade-easing) pointer-coarse:[&>svg]:opacity-100 group-hover/menu-item-pair:[&>svg]:opacity-100 group-has-data-highlighted/menu-item-pair:[&>svg]:opacity-100 data-checked:text-foreground data-checked:[&>svg]:text-foreground data-highlighted:[&>svg]:text-accent-foreground data-checked:[&>svg]:fill-current data-checked:[&>svg]:opacity-100',
+    },
+  },
+  defaultVariants: { variant: 'default' },
+})
+
+/**
+ * Two items side by side on one row, such as a column's Show and its Pin in
+ * a columns menu: the first takes the room, and the arrows visit each in turn.
+ */
+function MenuItemPair({
+  className,
+  render,
+  ...props
+}: Omit<PartProps<'div'>, 'className'> & { className?: string }) {
+  return renderElement(
+    'div',
+    {
+      role: 'none',
+      'data-menu-item-pair': '',
+      className: cn(
+        'group/menu-item-pair flex items-stretch [&>:first-child]:min-w-0 [&>:first-child]:flex-1',
+        className,
+      ),
+      ...props,
+    },
+    render,
   )
 }
 
@@ -488,6 +540,7 @@ export {
   MenuItemIcon,
   MenuRadioGroup,
   MenuRadioItem,
+  MenuItemPair,
   MenuSeparator,
   MenuShortcut,
   MenuSub,

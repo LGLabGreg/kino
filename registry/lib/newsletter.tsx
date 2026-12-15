@@ -9,7 +9,7 @@ import {
   useFormSubmission,
 } from '@/registry/components/kino/field'
 import { AuthEmailInput, AuthMessage } from '@/registry/lib/auth-screen'
-import { looksLikeEmail } from '@/registry/lib/email'
+import { emailProblem } from '@/registry/lib/email'
 import { useFocusStep } from '@/registry/lib/focus-step'
 import { NoticeGlyph } from '@/registry/lib/notice'
 import { Swap } from '@/registry/lib/swap'
@@ -22,14 +22,6 @@ import { cn } from '@/lib/utils'
  * newsletter and the Changelog's release emails. It lays out by its own
  * width, the button beside the box once there is room.
  */
-
-/** What the newsletter says when the address is missing or doesn't read as one. */
-function newsletterError(email: string): string | null {
-  const address = email.trim()
-  if (!address) return 'Enter your email address.'
-  if (!looksLikeEmail(address)) return 'Enter an email address, like name@company.com.'
-  return null
-}
 
 /**
  * The newsletter's form: an email box and a button, the box's label for
@@ -133,7 +125,7 @@ function NewsletterFields({
           <div className='flex w-full min-w-0 flex-col'>
             <Field
               name='email'
-              validate={() => (triedRef.current ? newsletterError(email) : null)}
+              validate={() => (triedRef.current ? emailProblem(email) : null)}
               className='w-full'
             >
               <FieldLabel className='sr-only'>Email</FieldLabel>
@@ -163,4 +155,4 @@ function NewsletterFields({
   )
 }
 
-export { NewsletterForm, newsletterError }
+export { NewsletterForm }

@@ -6,6 +6,7 @@ import {
   ChartPartsContext,
   figureProps,
   pickedName,
+  seriesName,
   shareColor,
   ShareTooltipContent,
   shareValue,
@@ -220,11 +221,7 @@ function DonutChart(props: DonutChartProps) {
       ...props,
       // A slice is named by its config's label, as its legend entry is.
       categoryFormat:
-        props.categoryFormat ??
-        ((value) => {
-          const named = props.config[String(value)]?.label
-          return typeof named === 'string' ? named : String(value)
-        }),
+        props.categoryFormat ?? ((value) => seriesName(props.config, String(value))),
       messages: {
         series: 'Slices',
         empty: 'No data yet',

@@ -13,7 +13,7 @@ import { hierarchy, type HierarchyNode, pack, partition, treemap } from 'd3-hier
 interface TileNode {
   /** Its path joined, unique in the tree: the root's is the empty string. */
   key: string
-  /** The `index` values from the top down to it, as text. */
+  /** The `index` values from the top down to it, as text, a repeated sibling's with its count. */
   path: readonly string[]
   /** Its own `index` value. */
   name: unknown
@@ -85,6 +85,24 @@ function keyOf(path: readonly string[]) {
   return path.join(PATH_SEPARATOR)
 }
 
+/** What marks a name that an earlier sibling already has, before its count. */
+const REPEAT_MARK = '\u001e'
+
+/**
+ * The path segments of sibling rows: each one's `index` value, and a name an
+ * earlier sibling has with its count beside it, so every node keeps a key,
+ * and a zoom a path, of its own.
+ */
+function segmentsOf(rows: readonly ChartDatum[], index: string): string[] {
+  const seen = new Map<string, number>()
+  return rows.map((row) => {
+    const name = String(row[index])
+    const count = (seen.get(name) ?? 0) + 1
+    seen.set(name, count)
+    return count === 1 ? name : `${name}${REPEAT_MARK}${count}`
+  })
+}
+
 /** A value above zero, or zero for one missing, not a number, or below zero. */
 function positive(value: unknown) {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0
@@ -98,14 +116,14 @@ function positive(value: unknown) {
 function tileTree(rows: readonly ChartDatum[], index: string, dataKey: string): TileNode {
   const build = (datum: ChartDatum, path: readonly string[]): TileNode => {
     const below = datum.children
-    const children = Array.isArray(below)
-      ? below
-          .filter(
-            (row): row is ChartDatum =>
-              typeof row === 'object' && row !== null && !Array.isArray(row),
-          )
-          .map((row) => build(row, [...path, String(row[index])]))
+    const under = Array.isArray(below)
+      ? below.filter(
+          (row): row is ChartDatum =>
+            typeof row === 'object' && row !== null && !Array.isArray(row),
+        )
       : []
+    const segments = segmentsOf(under, index)
+    const children = under.map((row, at) => build(row, [...path, segments[at] ?? '']))
     return {
       key: keyOf(path),
       path,

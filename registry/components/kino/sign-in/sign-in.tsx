@@ -36,10 +36,13 @@ function SignIn({
   footer,
   heading = 'h1',
   onSignedIn,
+  logo,
   className,
   children,
 }: {
   title?: string
+  /** The mark over the card, Kino's own until you give yours; `null` leaves it out, such as under your header. */
+  logo?: ReactNode
   /** The title's level: the page's `h1` on a sign-in page, lower inside another page. */
   heading?: AuthHeading
   description?: ReactNode
@@ -72,6 +75,7 @@ function SignIn({
     <SignInContext value={{ active, setMoved, signedIn }}>
       <AuthScreen
         slot='sign-in'
+        logo={logo}
         title={title}
         description={description}
         heading={heading}
@@ -103,4 +107,4 @@ function SignInDivider({ children = 'or' }: { children?: ReactNode }) {
 }
 
 export { SignIn, SignInCode, SignInDivider, SignInPassword, SignInSocial }
-export type { CodeCheck } from '@/registry/components/kino/sign-in/sign-in-flow'
+export type { CodeCheck, CodeSend } from '@/registry/components/kino/sign-in/sign-in-flow'

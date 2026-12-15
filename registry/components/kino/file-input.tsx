@@ -22,6 +22,7 @@ import { formatFileSize } from '@/registry/lib/number-format'
 import { useObjectUrl } from '@/registry/lib/object-url'
 import { markMounted, mergeRefs } from '@/registry/lib/refs'
 import { transitionsSettled } from '@/registry/lib/resize'
+import { RetryIcon } from '@/registry/lib/retry'
 import { Swap, SwapText } from '@/registry/lib/swap'
 import {
   rowProgress,
@@ -550,9 +551,7 @@ function FileInput({
 type FileInputTriggerProps = Omit<
   ComponentProps<typeof FileInputTriggerPrimitive>,
   'className'
-> & {
-  className?: string
-} & VariantProps<typeof buttonVariants>
+> & { className?: string } & VariantProps<typeof buttonVariants>
 
 /**
  * The way in by keyboard and pointer: ui-sdk's trigger, in a Kino Button's
@@ -820,17 +819,6 @@ const fileItemVariants = cva(
   },
 )
 
-const RETRY_ICON = (
-  <IconPlaceholder
-    lucide='RotateCwIcon'
-    tabler='IconRotateClockwise'
-    hugeicons='RotateClockwiseIcon'
-    phosphor='ArrowClockwiseIcon'
-    remixicon='RiRestartLine'
-    aria-hidden
-  />
-)
-
 const REMOVE_ICON = (
   <IconPlaceholder
     lucide='XIcon'
@@ -966,7 +954,7 @@ function FileInputItem({
       disabled={disabled}
       onClick={() => retry(file)}
     >
-      {RETRY_ICON}
+      <RetryIcon />
     </Button>
   ) : null
   // Out of the tab order, as Delete on the row does the same.

@@ -5,6 +5,7 @@ import {
   figureProps,
   localeTag,
   pickedName,
+  seriesName,
 } from '@/registry/lib/chart-base'
 import {
   type CellAt,
@@ -294,7 +295,7 @@ function HeatmapChart(props: HeatmapChartProps) {
   const chart = useCellsChart(props, layout)
   const { state } = chart
   const valueLabel = config[value]?.label
-  const valueName = typeof valueLabel === 'string' ? valueLabel : value
+  const valueName = seriesName(config, value)
   const columns = Math.max(1, layout.columns || (calendar ? 53 : 24))
   const rows = Math.max(1, layout.rowCount || 7)
   const cells: CellsContextValue = {

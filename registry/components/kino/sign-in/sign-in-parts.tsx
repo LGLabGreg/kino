@@ -19,6 +19,7 @@ import {
   type CodeCheck,
   type SignInError,
   type SignInFlow,
+  sendRefusal,
   signInMessages,
 } from '@/registry/components/kino/sign-in/sign-in-flow'
 import {
@@ -29,6 +30,7 @@ import {
   AuthTick,
   type AuthHeading,
 } from '@/registry/lib/auth-screen'
+import { emailProblem } from '@/registry/lib/email'
 import { useFocusStep } from '@/registry/lib/focus-step'
 import { Swap } from '@/registry/lib/swap'
 import {
@@ -111,10 +113,9 @@ function SignInFold({
 
 /** An error about the address, shown under the email while it is the step's field. */
 function emailError(flow: SignInFlow) {
-  if (flow.error === 'invalid-email') return signInMessages[flow.error]
-  return flow.error === 'send-failed' && flow.step === 'email'
-    ? signInMessages[flow.error]
-    : null
+  if (flow.error === 'invalid-email') return emailProblem(flow.email)
+  const refused = sendRefusal(flow.error)
+  return refused && flow.step === 'email' ? signInMessages[refused] : null
 }
 
 /**
@@ -160,6 +161,8 @@ function PasswordField({ flow, className }: { flow: SignInFlow; className?: stri
     flow.error === 'wrong-password' ||
     flow.error === 'sign-in-failed' ||
     flow.error === 'reset-failed'
+      ? flow.error
+      : null
   return (
     <Field name='password' invalid={error ? true : undefined} className={className}>
       <FieldLabel>Password</FieldLabel>
@@ -180,7 +183,7 @@ function PasswordField({ flow, className }: { flow: SignInFlow; className?: stri
       >
         Forgot password?
       </Button>
-      <FieldError>{error && flow.error ? signInMessages[flow.error] : null}</FieldError>
+      <FieldError>{error ? signInMessages[error] : null}</FieldError>
     </Field>
   )
 }
@@ -271,6 +274,7 @@ const CODE_ERRORS = [
   'incomplete-code',
   'wrong-code',
   'expired-code',
+  'rate-limited',
   'check-failed',
   'send-failed',
 ] as const

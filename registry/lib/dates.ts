@@ -471,6 +471,30 @@ export function monthLabel(
   })
 }
 
+/**
+ * A point of a series counted by day, week or month, as a chart writes it:
+ * `long` in its tooltip (Mon 7 Dec, or December 2026 for a month), `short`
+ * on its axis (7 Dec, or Dec). A week goes by its first day.
+ */
+export function pointLabel(
+  date: string,
+  unit: 'day' | 'week' | 'month',
+  locale: string | undefined,
+  width: 'long' | 'short',
+): string {
+  return formatDate(
+    date,
+    locale,
+    unit === 'month'
+      ? width === 'long'
+        ? { month: 'long', year: 'numeric' }
+        : { month: 'short' }
+      : width === 'long'
+        ? { weekday: 'short', day: 'numeric', month: 'short' }
+        : { day: 'numeric', month: 'short' },
+  )
+}
+
 /** A day's number as a calendar's grid shows it: 7, in the same Latin digits as the Date input. */
 export function dayLabel(date: string, locale?: string): string {
   return formatDate(date, locale, { day: 'numeric', numberingSystem: 'latn' })

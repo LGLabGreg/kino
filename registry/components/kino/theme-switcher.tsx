@@ -11,12 +11,6 @@ import {
   SegmentedControl,
   SegmentedControlItem,
 } from '@/registry/components/kino/segmented-control'
-import {
-  Tooltip,
-  TooltipContent,
-  type TooltipContentProps,
-  TooltipTrigger,
-} from '@/registry/components/kino/tooltip'
 import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
 import { useClientValue } from '@/registry/lib/client-value'
 import {
@@ -448,15 +442,14 @@ function DialMark() {
 }
 
 /**
- * An icon button that flips between light and dark, named in a tooltip. On
- * `system`, it shows what the device asks for and flips away from it.
+ * An icon button that flips between light and dark, its `aria-label` saying
+ * which. On `system`, it shows what the device asks for and flips away from it.
  */
 function ThemeToggle({
   icon = 'roll',
   crossover = 'fade',
   variant = 'ghost',
   size = 'icon',
-  tooltipProps,
   onClick,
   ...props
 }: Omit<ComponentProps<typeof Button>, 'children'> & {
@@ -464,8 +457,6 @@ function ThemeToggle({
   icon?: ThemeIcon
   /** How the page crosses over to the new theme. */
   crossover?: ThemeCrossover
-  /** The tooltip that names it. */
-  tooltipProps?: Omit<TooltipContentProps, 'children'>
 }) {
   const { resolved } = useTheme()
   const mounted = useMounted()
@@ -477,37 +468,30 @@ function ThemeToggle({
         ? 'Switch to the light theme'
         : 'Switch to the dark theme'
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button
-            data-theme-toggle=''
-            variant={variant}
-            size={size}
-            aria-label={label}
-            onClick={(event, details) => {
-              onClick?.(event, details)
-              if (!event.defaultPrevented) {
-                changeTheme(dark ? 'light' : 'dark', crossover, {
-                  event: event.nativeEvent,
-                  source: details.source,
-                })
-              }
-            }}
-            {...props}
-          />
+    <Button
+      data-theme-toggle=''
+      variant={variant}
+      size={size}
+      aria-label={label}
+      onClick={(event, details) => {
+        onClick?.(event, details)
+        if (!event.defaultPrevented) {
+          changeTheme(dark ? 'light' : 'dark', crossover, {
+            event: event.nativeEvent,
+            source: details.source,
+          })
         }
-      >
-        {icon === 'eclipse' ? (
-          <EclipseMark />
-        ) : icon === 'dial' ? (
-          <DialMark />
-        ) : (
-          <RollMark dark={dark} />
-        )}
-      </TooltipTrigger>
-      <TooltipContent {...tooltipProps}>{label}</TooltipContent>
-    </Tooltip>
+      }}
+      {...props}
+    >
+      {icon === 'eclipse' ? (
+        <EclipseMark />
+      ) : icon === 'dial' ? (
+        <DialMark />
+      ) : (
+        <RollMark dark={dark} />
+      )}
+    </Button>
   )
 }
 

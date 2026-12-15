@@ -385,7 +385,8 @@ function AppShellSearch({
           </Button>
         }
       />
-      <Tooltip>
+      {/* Its tooltip shows the shortcut, so with none it has no tooltip. */}
+      <Tooltip disabled={!shortcut}>
         <TooltipTrigger
           render={
             <Button

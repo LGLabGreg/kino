@@ -31,10 +31,13 @@ function SignUp({
   description = 'It takes less than a minute.',
   footer,
   heading = 'h1',
+  logo,
   className,
   children,
 }: {
   title?: string
+  /** The mark over the card, Kino's own until you give yours; `null` leaves it out, such as under your header. */
+  logo?: ReactNode
   /** The title's level: the page's `h1` on a sign-up page, lower inside another page. */
   heading?: AuthHeading
   description?: ReactNode
@@ -57,6 +60,7 @@ function SignUp({
     <SignUpContext value={context}>
       <AuthScreen
         slot='sign-up'
+        logo={logo}
         title={title}
         description={description}
         heading={heading}

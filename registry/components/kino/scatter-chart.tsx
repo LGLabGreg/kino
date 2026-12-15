@@ -6,6 +6,7 @@ import {
   numberAxis,
   plotFraction,
   plotPlace,
+  seriesName,
   seriesWords,
   useChartActive,
   useDeclared,
@@ -272,10 +273,7 @@ function ScatterChart(props: ScatterChartProps) {
   const xText = formatterOf(locale, xFormat ?? format)
   const sizeText = formatterOf(locale, sizeFormat ?? format)
   const several = keys.length > 1
-  const seriesName = (key: string) => {
-    const label = config[key]?.label
-    return typeof label === 'string' ? label : key
-  }
+  const nameOfSeries = (key: string) => seriesName(config, key)
   const radii = chart.stops.map((stop) => radiusOfRow(rowOf(stop)))
   const depth = new Map(
     drawOrder(radii).map((at, place) => [chart.stops[at]?.key ?? '', place]),
@@ -310,7 +308,7 @@ function ScatterChart(props: ScatterChartProps) {
     const stop = byKey.get(item.key)
     if (!stop) return ''
     const values = valuesOf(stop).map(([name, value]) => `${name} ${value}`)
-    return [several ? seriesName(seriesOfRow(rowOf(stop))) : null, ...values]
+    return [several ? nameOfSeries(seriesOfRow(rowOf(stop))) : null, ...values]
       .filter(Boolean)
       .join(', ')
   }
@@ -320,7 +318,7 @@ function ScatterChart(props: ScatterChartProps) {
       <ScatterTooltipContent
         index={item.index}
         values={valuesOf}
-        seriesName={several ? seriesName : undefined}
+        nameOfSeries={several ? nameOfSeries : undefined}
       />
     ),
     table: cartesianTable(
@@ -332,7 +330,7 @@ function ScatterChart(props: ScatterChartProps) {
         ...(size ? [sizeLabel] : []),
       ],
       (stop) => [
-        ...(several ? [seriesName(seriesOfRow(rowOf(stop)))] : []),
+        ...(several ? [nameOfSeries(seriesOfRow(rowOf(stop)))] : []),
         ...valuesOf(stop).map(([, value]) => value ?? ''),
       ],
     ),
@@ -399,11 +397,11 @@ function pointPlace(
 function ScatterTooltipContent({
   index,
   values,
-  seriesName,
+  nameOfSeries,
 }: {
   index: number
   values: (stop: CartesianStop) => string[][]
-  seriesName?: (key: string) => string
+  nameOfSeries?: (key: string) => string
 }) {
   const chart = useCartesian()
   const scatter = useScatter()
@@ -414,7 +412,7 @@ function ScatterTooltipContent({
     // The tooltip sits outside the chart, so it carries the chart's id for its colours.
     <div data-chart={chart.id} className='grid min-w-36 gap-1'>
       <div className='font-medium'>{chart.stopText(stop)}</div>
-      {seriesName && (
+      {nameOfSeries && (
         <div className='flex items-center gap-2'>
           <svg
             aria-hidden
@@ -429,7 +427,7 @@ function ScatterTooltipContent({
             <path d={scatter.markerOf(key)} />
           </svg>
           <span className='text-background/75 min-w-0 flex-1 truncate forced-colors:text-[CanvasText]'>
-            {seriesName(key)}
+            {nameOfSeries(key)}
           </span>
         </div>
       )}

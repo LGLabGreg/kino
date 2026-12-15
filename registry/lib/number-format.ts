@@ -161,6 +161,22 @@ export function formatFileSize(bytes: number, locale?: string) {
 }
 
 /**
+ * A share from 0 to 1 as a whole percent: 0.6 is `60%`. `down` is for work
+ * under way, so 99.7% done never reads 100% before it ends.
+ */
+export function formatPercent(
+  share: number,
+  locale?: Intl.LocalesArgument,
+  round: 'nearest' | 'down' = 'nearest',
+) {
+  // Nudged up, so 29% worked out as 28.999… still reads as 29%.
+  const shown = round === 'down' ? Math.floor(share * 100 + 1e-9) / 100 : share
+  return numberFormatter(locale, { style: 'percent', maximumFractionDigits: 0 }).format(
+    shown,
+  )
+}
+
+/**
  * A time in seconds as a player's clock writes it, rounded down to the
  * second: `0:09`, `4:51`, `1:02:05`, and `-23:45` for a time left. The
  * minutes take two digits once there are hours, and the seconds always do.

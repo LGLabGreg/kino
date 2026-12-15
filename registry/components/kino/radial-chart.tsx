@@ -4,6 +4,7 @@ import {
   type CategoryChartProps,
   figureProps,
   pickedName,
+  seriesName,
   shareColor,
   ShareTooltipContent,
   useChartActive,
@@ -383,11 +384,7 @@ function RadialChart(props: RadialChartProps) {
       ...props,
       // A ring is named by its config's label, as its legend entry is.
       categoryFormat:
-        props.categoryFormat ??
-        ((value) => {
-          const named = props.config[String(value)]?.label
-          return typeof named === 'string' ? named : String(value)
-        }),
+        props.categoryFormat ?? ((value) => seriesName(props.config, String(value))),
       messages: {
         series: 'Rings',
         empty: 'No data yet',

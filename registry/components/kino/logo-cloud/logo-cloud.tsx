@@ -44,7 +44,10 @@ function LogoCloud({
         <LogoCloudTitle id={titleId} title={title} heading={heading} />
         {/* Each cell draws its lines at its end and bottom, so a short last row still closes the cells above it; the frame clips those on its own edges. */}
         <div className='overflow-clip rounded-(--surface-radius) border'>
-          <ul className='-me-px -mb-px grid grid-cols-2 @lg/logo-cloud:grid-cols-3 @3xl/logo-cloud:grid-cols-4'>
+          <ul
+            aria-labelledby={titleId}
+            className='-me-px -mb-px grid grid-cols-2 @lg/logo-cloud:grid-cols-3 @3xl/logo-cloud:grid-cols-4'
+          >
             {logos.map((logo) => (
               <li key={logo.name} className='flex border-e border-b'>
                 <Cell logo={logo} />

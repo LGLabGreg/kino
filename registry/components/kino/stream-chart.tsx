@@ -11,6 +11,7 @@ import {
 import {
   type CategoryChartProps,
   figureProps,
+  seriesName,
   seriesWords,
   useChartActive,
   useDeclared,
@@ -284,10 +285,7 @@ function StreamChart(props: StreamChartProps) {
     style: 'percent',
     maximumFractionDigits: 0,
   })
-  const labelOf = (key: string) => {
-    const label = config[key]?.label
-    return typeof label === 'string' ? label : key
-  }
+  const labelOf = (key: string) => seriesName(config, key)
   // What a stop says: the lit layer alone, with its share of the total, so Up and Down are heard
   // to move; with none lit, every layer and the total.
   const stopText = (item: ChartItem) => {

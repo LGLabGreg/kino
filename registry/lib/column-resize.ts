@@ -20,8 +20,12 @@ import {
  * sets a width with `resizeTo`.
  */
 
-/** Why a width changed: a drag, a key, a double press that put it back, or code and agents. */
-type ColumnResizeReason = 'drag' | 'resize-key' | 'reset' | 'imperative'
+/**
+ * Why a width changed: a drag, a key, Enter or a double press that put it
+ * back or fit it (`width-reset`, a word of our own, since ui-sdk's `reset` takes no
+ * event), or code and agents.
+ */
+type ColumnResizeReason = 'drag' | 'resize-key' | 'width-reset' | 'imperative'
 
 interface ColumnResizeOptions {
   /** The column's width in px, once resized: null while it keeps the width it was laid out at. */
@@ -41,13 +45,18 @@ interface ColumnResizeOptions {
   step?: number
   /** How far Shift with an arrow moves the edge, in px: 64 by default. */
   largeStep?: number
+  /** Reached only by a key of the table around it, such as a grid's F2, never by Tab. */
+  keysOnly?: boolean
+  /** The width a reset gives it, worked out when it's asked for, such as its widest value: the width it was laid out at by default. */
+  fit?: () => number
 }
 
 /** The one box this resizes. */
 const COLUMN = 'column'
 
 /** The column's head, which holds its width. */
-const headOf = (el: HTMLElement | undefined) => el?.closest('th') ?? undefined
+const headOf = (el: HTMLElement | undefined) =>
+  el?.closest<HTMLElement>('th, [role=columnheader]') ?? undefined
 
 /** The width the head has now: the one it is going to, not one partway through an ease. */
 function headWidth(head: HTMLElement) {
@@ -55,18 +64,30 @@ function headWidth(head: HTMLElement) {
   return Number.isNaN(kept) ? head.getBoundingClientRect().width : kept
 }
 
+/** The table or grid the head is in: it holds `data-resizing` while widths land at once. */
+function tableOf(head: HTMLElement | undefined) {
+  return head?.closest('table, [role=grid], [role=treegrid]') ?? null
+}
+
+/** The head's column, counted from 1: its `aria-colindex`, or its place in the row. */
+function columnIndexOf(head: HTMLElement) {
+  const given = Number(head.getAttribute('aria-colindex'))
+  if (Number.isInteger(given) && given > 0) return given
+  return [...(head.parentElement?.children ?? [])].indexOf(head) + 1
+}
+
 /**
  * Lets the table's columns take a width at once, with no ease, while `run`
  * changes one and for the frame after, so the render that follows lands too.
  */
-function atOnce(table: HTMLElement | null | undefined, run: () => void) {
+function atOnce(table: Element | null | undefined, run: () => void) {
   if (!table) return run()
-  table.dataset.resizing = ''
+  table.setAttribute('data-resizing', '')
   run()
   requestAnimationFrame(() =>
     requestAnimationFrame(() => {
       if (!table.querySelector('[data-slot=column-resize][data-dragging]'))
-        delete table.dataset.resizing
+        table.removeAttribute('data-resizing')
     }),
   )
 }
@@ -91,6 +112,8 @@ const columnResize = definePrimitive({
     max: 'number',
     step: 'number',
     largeStep: 'number',
+    keysOnly: 'boolean',
+    fit: 'action',
   },
   controlled: ['width'],
   state: (options: ColumnResizeOptions) => ({
@@ -126,7 +149,7 @@ const columnResize = definePrimitive({
       const run = () => change('width', width, details)
       // Every resize lands at once, as the table's own width does.
       let done = false
-      atOnce(headOf(handleEl())?.closest('table'), () => {
+      atOnce(tableOf(headOf(handleEl())), () => {
         done = run()
       })
       // A drop that went through keeps its width on the head until the render brings it.
@@ -165,25 +188,32 @@ const columnResize = definePrimitive({
         return next === null ? 'Already at its laid out width.' : `Already ${next}px.`
       return commit(next, { reason: 'imperative' })
     }
-    /** Puts the width back to the one it was laid out at, and says so. */
+    /** Puts the width back to the one it was laid out at, or fits it when it's told how, and says so. */
     const reset = (event: Event) => {
-      if (store.get().width === null) return
-      if (commit(null, { reason: 'reset', event }))
-        announce(columnResetMessage(options().name ?? 'Column'), {
-          priority: 'assertive',
-        })
+      const fit = options().fit
+      const next = fit ? clamp(fit()) : null
+      if (next === store.get().width) return
+      const name = options().name ?? 'Column'
+      if (commit(next, { reason: 'width-reset', event }))
+        announce(
+          next === null
+            ? columnResetMessage(name)
+            : columnResizeMessage(name, next, document.documentElement.lang || undefined),
+          { priority: 'assertive' },
+        )
     }
     return {
       resize,
       resizeTo,
       bounds,
       edge,
+      keysOnly: () => options().keysOnly ?? false,
       keydown(event: KeyboardEvent, el: HTMLElement) {
         if (event.altKey || event.ctrlKey || event.metaKey) return
         // Enter puts it back, as a double press does; Home and End take it to its bounds.
         const to =
           event.key === 'Enter'
-            ? { width: null, reason: 'reset' as const }
+            ? { width: null, reason: 'width-reset' as const }
             : event.key === 'Home'
               ? { width: bounds().min, reason: 'resize-key' as const }
               : event.key === 'End'
@@ -212,21 +242,30 @@ const columnResize = definePrimitive({
         )
       },
       reset,
-      /** Follows a drag on the head: each width the pointer gives, at once. */
+      /**
+       * Follows a drag on the head: each width the pointer gives, at once, as
+       * the head's `--column-width` and the table's `--column-<n>-width`, `n`
+       * the column's place from 1, for a table laid out on a CSS grid.
+       */
       follow(el: HTMLElement) {
         const head = headOf(el)
-        const table = head?.closest('table')
+        const table = tableOf(head)
         if (!head) return
+        // Read as each drag starts: pinning or hiding a column moves its place.
+        let own = ''
         let dragging = false
         return store.subscribe(() => {
           const draft = store.get().draft
           if (draft) {
             if (!dragging) {
+              own = `--column-${columnIndexOf(head)}-width`
               table?.setAttribute('data-resizing', '')
               laidOut = store.get().width === null ? widthOf(null) : null
             }
             dragging = true
             head.style.setProperty('--column-width', `${draft.box.width}px`)
+            if (table instanceof HTMLElement)
+              table.style.setProperty(own, `${draft.box.width}px`)
             return
           }
           if (!dragging) return
@@ -239,6 +278,10 @@ const columnResize = definePrimitive({
             dropped = false
             laidOut = null
             atOnce(table, () => {})
+            // The table's own width holds until the render brings the drop's.
+            requestAnimationFrame(() => {
+              if (table instanceof HTMLElement) table.style.removeProperty(own)
+            })
           })
         })
       },
@@ -259,7 +302,7 @@ const columnResize = definePrimitive({
         'Enter',
       ],
       attrs: (state, { api }) => ({
-        tabindex: '0',
+        tabindex: api.keysOnly() ? '-1' : '0',
         'aria-orientation': 'vertical',
         'aria-valuemin': String(api.bounds().min),
         'aria-valuemax': String(api.bounds().max),

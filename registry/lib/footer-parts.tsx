@@ -105,6 +105,15 @@ const COLUMNS = {
   5: '@xl/groups:grid-cols-3 @3xl/groups:grid-cols-5',
 } as const
 
+// On a wide Footer each group is as wide as the logo's column: one column per group, with the
+// Footer's own gap.
+const WIDE_COLUMNS = {
+  2: '@5xl/footer:grid-cols-2 @5xl/footer:gap-x-16',
+  3: '@5xl/footer:grid-cols-3 @5xl/footer:gap-x-16',
+  4: '@5xl/footer:grid-cols-4 @5xl/footer:gap-x-16',
+  5: '@5xl/footer:grid-cols-5 @5xl/footer:gap-x-16',
+} as const
+
 /**
  * The groups of links, each a heading over its list, in one labelled
  * navigation. Two to a row in a phone's column, and up to five side by
@@ -133,6 +142,9 @@ function FooterGroups({
         className={cn(
           'grid min-w-0 grid-cols-2 gap-x-6 gap-y-10',
           COLUMNS[Math.min(Math.max(groups.length, 2), 5) as keyof typeof COLUMNS],
+          WIDE_COLUMNS[
+            Math.min(Math.max(groups.length, 2), 5) as keyof typeof WIDE_COLUMNS
+          ],
         )}
       >
         {groups.map((group) => (

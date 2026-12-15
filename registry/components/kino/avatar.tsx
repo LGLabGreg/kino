@@ -1,6 +1,7 @@
 'use client'
 
 import { followFlow } from '@/registry/lib/flow'
+import { numberFormatter } from '@/registry/lib/number-format'
 import { markMounted, mergeRefs } from '@/registry/lib/refs'
 import { Roll } from '@/registry/lib/roll'
 import {
@@ -15,6 +16,7 @@ import {
   createContext,
   use,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react'
@@ -164,10 +166,11 @@ function AvatarStack({
     if (!row.current) return
     return followFlow(row.current, '*')
   }, [])
+  const refs = useMemo(() => mergeRefs(row, markMounted, ref), [ref])
   return (
     <AvatarSizeContext value={size}>
       <div
-        ref={mergeRefs(row, markMounted, ref)}
+        ref={refs}
         role='group'
         data-slot='avatar-stack'
         className={cn(
@@ -244,7 +247,10 @@ function stackCountLabel(count: number) {
   const shown = count > 99 ? '99+' : `+${count}`
   return {
     shown,
-    spoken: count > 99 ? `${shown} more, ${count} to be exact` : `${shown} more`,
+    spoken:
+      count > 99
+        ? `${shown} more, ${numberFormatter('en-US').format(count)} to be exact`
+        : `${shown} more`,
   }
 }
 

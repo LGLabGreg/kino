@@ -270,7 +270,7 @@ const SAVE_BAR_TEXT: Record<SaveBarView, string> = {
   changed: 'Unsaved changes',
   saving: 'Saving changes',
   saved: 'Changes saved',
-  failed: "Couldn't save",
+  failed: 'Couldn’t save',
   blocked: 'Save or discard first',
 }
 

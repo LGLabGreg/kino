@@ -397,6 +397,9 @@ interface CodeDiff {
 
 let wordSegmenter: Intl.Segmenter | null = null
 
+// Engines disagree on a full stop or a colon between letters: Node keeps `plan.price` one word and Chrome splits it, so a page drawn on a server changed on hydration. It is always split.
+const BETWEEN_LETTERS = /(?<=[\p{L}\p{M}])([.:])(?=\p{L})/u
+
 /**
  * `text` as tokens: each word, each run of white space and each other mark
  * on its own, from `Intl.Segmenter`, so Chinese and Japanese split by word.
@@ -404,7 +407,9 @@ let wordSegmenter: Intl.Segmenter | null = null
 function wordsOf(text: string): string[] {
   wordSegmenter ??= new Intl.Segmenter(undefined, { granularity: 'word' })
   const tokens: string[] = []
-  for (const { segment } of wordSegmenter.segment(text)) tokens.push(segment)
+  for (const { segment } of wordSegmenter.segment(text)) {
+    for (const piece of segment.split(BETWEEN_LETTERS)) if (piece) tokens.push(piece)
+  }
   return tokens
 }
 

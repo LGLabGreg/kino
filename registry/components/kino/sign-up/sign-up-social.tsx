@@ -7,16 +7,19 @@ import type {
 import { AuthSocial } from '@/registry/lib/auth-screen'
 
 /*
- * Signing up with an account the person already has: Google, GitHub or
- * Apple. A press opens the provider, which makes the account on its way
- * back; one that can't be reached goes back to rest and says so under the
- * buttons.
+ * Signing up with an account the person already has: Google, GitHub and
+ * Apple, or the ones you offer. A press opens the provider, which makes the
+ * account on its way back; one that can't be reached goes back to rest and
+ * says so under the buttons.
  */
 
 function SignUpSocial({
   onSignUp,
+  providers,
   layout,
 }: {
+  /** The providers offered, in this order: Google, GitHub and Apple by default. */
+  providers?: readonly SocialProvider[]
   /** Opens the provider's sign-up. A throw or a rejected promise says it couldn't be reached. */
   onSignUp?: (provider: SocialProvider) => unknown
   /** `stack`: full-width buttons with their names. `row`: the logos alone, side by side. */
@@ -25,7 +28,8 @@ function SignUpSocial({
   return (
     <div className='flex flex-col pt-(--surface-gap)'>
       <AuthSocial
-        label='Sign up with Google, GitHub or Apple'
+        action='Sign up'
+        providers={providers}
         onOpen={onSignUp}
         layout={layout}
       />

@@ -59,11 +59,12 @@ function TestimonialsMarquee({
       className={cn(testimonialsSectionClassName, className)}
       {...props}
     >
+      {/* With the rows' own py-1, the cards sit gap-12 under the heading, as in the grid. */}
       <div
         className={cn(
           pageColumnClassName,
           sectionPaddingTopClassName,
-          'flex flex-col pb-10 @3xl:pb-14',
+          'flex flex-col pb-11',
         )}
       >
         <SectionHeading

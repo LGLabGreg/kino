@@ -34,6 +34,7 @@ import {
   useEffect,
   useId,
   type CSSProperties,
+  useMemo,
   useRef,
   useState,
 } from 'react'
@@ -348,6 +349,7 @@ function Table({
       for (const stop of stops) stop?.()
     }
   }, [])
+  const tableRefs = useMemo(() => mergeRefs(tableRef, ref), [ref])
 
   return (
     <div
@@ -389,7 +391,7 @@ function Table({
           className='relative isolate w-fit min-w-full overflow-clip bg-inherit transition-[height] duration-(--motion-layout-duration) ease-(--motion-layout-easing) motion-reduce:transition-none'
         >
           <table
-            ref={mergeRefs(tableRef, ref)}
+            ref={tableRefs}
             id={id ?? ownId}
             data-slot='table'
             data-frame={frame}
@@ -493,9 +495,10 @@ function TableBody({ className, ref, children, ...props }: ComponentProps<'tbody
       stopMounted?.()
     }
   }, [])
+  const bodyRefs = useMemo(() => mergeRefs(bodyRef, ref), [ref])
   return (
     <tbody
-      ref={mergeRefs(bodyRef, ref)}
+      ref={bodyRefs}
       data-slot='table-body'
       className={cn('group/flow relative isolate bg-inherit', className)}
       {...props}
@@ -708,6 +711,8 @@ function TableResizeHandle({
   width,
   minWidth,
   maxWidth,
+  keysOnly,
+  fit,
   onWidthChange,
 }: {
   label: string
@@ -715,6 +720,10 @@ function TableResizeHandle({
   width: number | undefined
   minWidth: number
   maxWidth: number
+  /** Reached by a grid's F2 from its head, never by Tab. */
+  keysOnly?: boolean
+  /** The width a double press or Enter gives it, such as its widest value: the width it was laid out at by default. */
+  fit?: () => number
   onWidthChange: (
     width: number | undefined,
     details: ChangeDetails<ColumnResizeReason>,
@@ -725,6 +734,8 @@ function TableResizeHandle({
     name,
     min: minWidth,
     max: maxWidth,
+    keysOnly,
+    fit,
     onWidthChange: (next, details) => onWidthChange(next ?? undefined, details),
   })
   return usePart(
@@ -738,7 +749,7 @@ function TableResizeHandle({
       // table's end edge, where it shows under its own pointer; it darkens under the pointer and,
       // dragged, runs the band's height, with a guide down the body's rows.
       className:
-        'absolute inset-y-0 -end-3 z-10 w-6 cursor-col-resize touch-none rounded-(--control-radius-xs) after:absolute after:inset-y-2 after:start-1/2 after:w-px after:-translate-x-1/2 after:bg-border after:transition-[opacity,background-color] after:duration-(--motion-press-duration) after:ease-(--motion-press-fade-easing) [th:last-child>&:not(:hover):not(:focus-visible):not([data-dragging])]:after:opacity-0 group-hover/head:after:bg-muted-foreground before:pointer-events-none before:absolute before:top-full before:start-1/2 before:h-(--table-body-height,100vh) before:w-px before:-translate-x-1/2 before:bg-primary/35 before:opacity-0 before:transition-opacity before:duration-(--motion-press-duration) before:ease-(--motion-press-fade-easing) focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset focus-visible:outline-hidden data-dragging:after:inset-y-0 data-dragging:after:bg-primary data-dragging:before:opacity-100 forced-colors:after:bg-[CanvasText] forced-colors:before:bg-[CanvasText] rtl:after:translate-x-1/2 rtl:before:translate-x-1/2',
+        'absolute inset-y-0 -end-3 z-10 w-6 cursor-col-resize touch-none rounded-(--control-radius-xs) after:absolute after:inset-y-2 after:start-1/2 after:w-px after:-translate-x-1/2 after:bg-border after:transition-[opacity,background-color] after:duration-(--motion-press-duration) after:ease-(--motion-press-fade-easing) [:last-child>&:not(:hover):not(:focus-visible):not([data-dragging])]:after:opacity-0 group-hover/head:after:bg-muted-foreground before:pointer-events-none before:absolute before:top-full before:start-1/2 before:h-(--table-body-height,100vh) before:w-px before:-translate-x-1/2 before:bg-primary/35 before:opacity-0 before:transition-opacity before:duration-(--motion-press-duration) before:ease-(--motion-press-fade-easing) focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset focus-visible:outline-hidden data-dragging:after:inset-y-0 data-dragging:after:bg-primary data-dragging:before:opacity-100 forced-colors:after:bg-[CanvasText] forced-colors:before:bg-[CanvasText] rtl:after:translate-x-1/2 rtl:before:translate-x-1/2',
     },
     'span',
   )
@@ -750,12 +761,15 @@ function TableSortButton({
   sortIndex,
   numeric,
   onSort,
+  tabIndex,
   children,
 }: {
   sort: 'ascending' | 'descending' | 'none'
   sortIndex?: number
   numeric: boolean
   onSort: (event: { shiftKey: boolean }) => void
+  /** -1 where a grid's arrows reach the header instead of Tab. */
+  tabIndex?: number
   children: ReactNode
 }) {
   const sorted = sort !== 'none'
@@ -799,6 +813,7 @@ function TableSortButton({
           size='xs'
           data-table-sort=''
           data-sorted={sorted ? '' : undefined}
+          tabIndex={tabIndex}
           // Its sides' padding and border sit outside the column, so the label lines up with the cells.
           className={cn(
             'group/sort text-muted-foreground -mx-[calc(var(--control-padding)*0.8+1px)] max-w-none data-sorted:text-foreground',
@@ -1096,8 +1111,10 @@ export {
   TableFooter,
   TableHead,
   TableHeader,
+  TableResizeHandle,
   TableRow,
   TableSkeleton,
+  TableSortButton,
   clearOfPinned,
   visibleRowsOf,
 }

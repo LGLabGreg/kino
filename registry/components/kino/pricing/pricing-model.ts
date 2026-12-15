@@ -1,3 +1,5 @@
+import { roundAmount } from '@/registry/lib/money'
+
 /*
  * The Pricing block's plans and the sums it shows from them: what a year
  * comes to, and how much paying for the year saves. Prices are what a month
@@ -43,12 +45,9 @@ interface PricingFeatureGroup {
   features: PricingFeature[]
 }
 
-/** Cents survive the sums: 12 × 9.99 is 119.88, never 119.88000000000001. */
-const round = (amount: number) => Math.round(amount * 100) / 100
-
-/** What a year costs, paid yearly: twelve of its months. */
-function yearlyTotal(plan: PricingPlan) {
-  return round(plan.price.yearly * 12)
+/** What a year costs, paid yearly: twelve of its months, to the currency's smallest unit. */
+function yearlyTotal(plan: PricingPlan, currency: string) {
+  return roundAmount(plan.price.yearly * 12, currency)
 }
 
 /**

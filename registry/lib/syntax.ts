@@ -207,6 +207,9 @@ export async function highlightCode(
   const lines = shiki.codeToTokensBase(codeLines(code).join('\n'), {
     lang: language,
     theme: 'kino',
+    // Shiki's 500ms a line counts the grammar's first compile, so on a busy
+    // device the first line ran out and came back in one colour.
+    tokenizeTimeLimit: 0,
   })
   return lines.map((line) =>
     mergeTokens(

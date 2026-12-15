@@ -67,10 +67,14 @@ function keyedFocus(element: Element) {
 const CONTROLS =
   'a[href], input:not([type=hidden]):not([disabled]), textarea:not([disabled]), select:not([disabled]), button:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
-/** The controls in `owner` that can take focus, outside its bar. */
+/**
+ * The Tab stops in `owner`, outside its bar: a control that takes focus only
+ * by pointer or by arrows, such as a grid's row checkbox, is no place to hand
+ * focus back to by its place.
+ */
 function ownerControls(owner: HTMLElement | null, bar: HTMLElement | null) {
   return [...(owner?.querySelectorAll<HTMLElement>(CONTROLS) ?? [])].filter(
-    (control) => !bar?.contains(control),
+    (control) => control.tabIndex >= 0 && !bar?.contains(control),
   )
 }
 

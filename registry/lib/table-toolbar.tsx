@@ -10,6 +10,8 @@ import {
   MenuGroupLabel,
   MenuRadioGroup,
   MenuRadioItem,
+  MenuItemPair,
+  MenuSeparator,
   MenuTrigger,
 } from '@/registry/components/kino/menu'
 import { SearchField } from '@/registry/components/kino/search-field'
@@ -31,10 +33,11 @@ import {
 } from '@/registry/lib/filter'
 import { focusAfterLeaving } from '@/registry/lib/flow'
 import { numberFormatter } from '@/registry/lib/number-format'
+import { mergeRefs } from '@/registry/lib/refs'
 import { followHeight } from '@/registry/lib/resize'
 import type { TableColumn, TableData, TableRangeOption } from '@/registry/lib/table-data'
 import { type PartProps, renderElement } from '@ui-sdk/react/primitive'
-import { type ComponentProps, useEffect, useRef } from 'react'
+import { type ComponentProps, useEffect, useMemo, useRef, useState } from 'react'
 
 import { cn } from '@/lib/utils'
 
@@ -55,7 +58,12 @@ function TableToolbar({
     'div',
     {
       'data-table-toolbar': '',
-      className: cn('flex flex-wrap items-center gap-2', className),
+      // A container, so the search takes a row of its own at a phone's width
+      // rather than squeezing beside one filter while the rest wrap under.
+      className: cn(
+        '@container/table-toolbar flex flex-wrap items-center gap-2',
+        className,
+      ),
       ...props,
     },
     render,
@@ -67,14 +75,16 @@ function TableSearch<Row extends object>({
   table,
   placeholder,
   loading,
+  ref,
   ...props
 }: Omit<
   ComponentProps<typeof SearchField>,
   'value' | 'defaultValue' | 'onValueChange' | 'count' | 'variant'
 > & { table: TableData<Row> }) {
+  const refs = useMemo(() => mergeRefs(table.searchRef, ref), [table.searchRef, ref])
   // The room it widens into: the rest of its line, so nothing beside it wraps.
   return (
-    <search className='flex min-w-0 grow basis-(--search-field-width,15rem)'>
+    <search className='flex min-w-0 grow basis-(--search-field-width,15rem) @max-md/table-toolbar:basis-full'>
       <SearchField
         variant='widen'
         aria-label={placeholder}
@@ -84,6 +94,7 @@ function TableSearch<Row extends object>({
         loading={loading}
         // While new rows are on their way, the count would be the last ones'.
         count={table.filtered && !table.pending ? table.rowCount : undefined}
+        ref={refs}
         {...props}
       />
     </search>
@@ -227,7 +238,12 @@ function TableRangeFilter<Row extends object>({
   )
 }
 
-/** Which columns show. The last one shown can't be hidden. */
+/**
+ * Which columns show, and which stay pinned at the start edge: the last one
+ * shown can't be hidden. The pinned ones are listed first, in the order
+ * pinned, as they were when the menu opened, so a row never moves under the
+ * pointer that pinned it.
+ */
 function TableColumnsMenu<Row extends object>({
   table,
   className,
@@ -235,8 +251,62 @@ function TableColumnsMenu<Row extends object>({
   table: TableData<Row>
   className?: string
 }) {
+  const [listed, setListed] = useState(table.pinnedColumns)
+  const pinnable = table.allColumns.some((column) => table.canPin(column.id))
+  const pinnedFirst = listed.flatMap((id) =>
+    table.allColumns.filter((column) => column.id === id && table.canPin(id)),
+  )
+  const rest = table.allColumns.filter((column) => !pinnedFirst.includes(column))
+  const row = (column: TableColumn<Row>) => {
+    const show = (
+      <MenuCheckboxItem
+        key={column.id}
+        value={column.id}
+        checked={!table.hiddenColumns.includes(column.id)}
+        disabled={!table.canHide(column.id)}
+        onCheckedChange={(checked) =>
+          table.setHiddenColumns(
+            checked
+              ? table.hiddenColumns.filter((id) => id !== column.id)
+              : [...table.hiddenColumns, column.id],
+          )
+        }
+      >
+        {column.label}
+      </MenuCheckboxItem>
+    )
+    if (!table.canPin(column.id)) return show
+    const pinned = table.pinnedColumns.includes(column.id)
+    return (
+      <MenuItemPair key={column.id}>
+        {show}
+        <MenuCheckboxItem
+          variant='icon'
+          value={`pin:${column.id}`}
+          aria-label={`Pin ${column.label}`}
+          checked={pinned}
+          onCheckedChange={(checked) =>
+            table.setPinnedColumns(
+              checked
+                ? [...table.pinnedColumns, column.id]
+                : table.pinnedColumns.filter((id) => id !== column.id),
+            )
+          }
+        >
+          <IconPlaceholder
+            lucide='PinIcon'
+            tabler='IconPin'
+            hugeicons='PinIcon'
+            phosphor='PushPinIcon'
+            remixicon='RiPushpinLine'
+            aria-hidden
+          />
+        </MenuCheckboxItem>
+      </MenuItemPair>
+    )
+  }
   return (
-    <Menu>
+    <Menu onOpenChange={(open) => open && setListed(table.pinnedColumns)}>
       <MenuTrigger
         render={<Button variant='outline' className={cn('ms-auto', className)} />}
       >
@@ -250,26 +320,21 @@ function TableColumnsMenu<Row extends object>({
         />
         Columns
       </MenuTrigger>
-      <MenuContent align='end' className='min-w-44'>
+      <MenuContent align='end' className={pinnable ? 'min-w-56' : 'min-w-44'}>
+        {pinnedFirst.length > 0 ? (
+          <>
+            <MenuGroup>
+              <MenuGroupLabel>Pinned</MenuGroupLabel>
+              {pinnedFirst.map(row)}
+            </MenuGroup>
+            <MenuSeparator />
+          </>
+        ) : null}
         <MenuGroup>
-          <MenuGroupLabel>Show columns</MenuGroupLabel>
-          {table.allColumns.map((column) => (
-            <MenuCheckboxItem
-              key={column.id}
-              value={column.id}
-              checked={!table.hiddenColumns.includes(column.id)}
-              disabled={!table.canHide(column.id)}
-              onCheckedChange={(checked) =>
-                table.setHiddenColumns(
-                  checked
-                    ? table.hiddenColumns.filter((id) => id !== column.id)
-                    : [...table.hiddenColumns, column.id],
-                )
-              }
-            >
-              {column.label}
-            </MenuCheckboxItem>
-          ))}
+          <MenuGroupLabel>
+            {pinnedFirst.length > 0 ? 'Columns' : 'Show columns'}
+          </MenuGroupLabel>
+          {rest.map(row)}
         </MenuGroup>
       </MenuContent>
     </Menu>
