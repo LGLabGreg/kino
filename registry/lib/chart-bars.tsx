@@ -201,16 +201,21 @@ const BarShape = memo(function BarShape({
   entering: boolean
   delay: string | undefined
   color: string
-  images: string
+  /** Its pattern and gradient, as CSS `background-image`s. */
+  images?: string
   slot: number
   /** Its colour under forced colours, the series' own by default. */
   forced?: string
-  track: string | undefined
-  missing: CSSProperties | undefined
-  /** A pattern the bar and its track are cut to, as a CSS `mask`, laid on the plot so it lines up across bars; dropped under forced colours. */
+  /** Its track's clip, for a track behind the bar. */
+  track?: string
+  /** The mark of a missing value, in place of the bar. */
+  missing?: CSSProperties
+  /** A pattern the bar and its track are cut to, as a CSS `mask`, laid on the plot so it lines up across bars; the bar drops it under forced colours. */
   mask?: string
 }) {
-  const masked = mask && '[mask:var(--bar-mask)] forced-colors:[mask:none]'
+  // Under forced colours the bar goes solid and its track keeps its lines, so the two read apart.
+  const masked = mask && '[mask:var(--bar-mask)]'
+  const barMasked = mask && '[mask:var(--bar-mask)] forced-colors:[mask:none]'
   return (
     <>
       {track && (
@@ -229,7 +234,7 @@ const BarShape = memo(function BarShape({
           'absolute inset-0 bg-(--mark-ink) transition-none group-data-mounted/chart:transition-[background-color,clip-path] duration-(--motion-layout-duration) ease-[var(--motion-layout-fade-easing),var(--motion-layout-easing)] [clip-path:var(--bar-clip)] group-data-mounted/chart:starting:[clip-path:var(--bar-from)] data-entering:duration-(--motion-draw-duration) data-entering:ease-[var(--motion-draw-fade-easing),var(--motion-draw-easing)] motion-reduce:group-data-mounted/chart:transition-[background-color] motion-reduce:ease-(--motion-layout-fade-easing)',
           stepBackInkClassName,
           forced,
-          masked,
+          barMasked,
         )}
         style={
           {
@@ -849,6 +854,39 @@ function isOutermost(
   })
 }
 
+/** What a bar that arrives grows out of: the placeholder's bar in its place, or a bar of nothing at `start`. */
+function barFrom(
+  chart: CartesianChartValue,
+  bar: BarFrameValue,
+  stop: CartesianStop,
+  band: Band,
+  start: number,
+) {
+  const at = Math.min(stop.index, PLACEHOLDER_COUNT - 1)
+  return bar.fromPlaceholder
+    ? placeholderClip(chart, at, placeholderValues(PLACEHOLDER_COUNT)[at]!)
+    : barClip(chart, { band, from: start, to: start }, true)
+}
+
+/**
+ * Whether the bar of `key` at `stop` is missing, marked by a short dash: its
+ * row has the key with no value. A row without the key has none of the
+ * series there, so nothing marks it.
+ */
+function isMissing(chart: CartesianChartValue, stop: CartesianStop, key: string) {
+  const row = chart.rowOf(key, stop)
+  const raw = row?.[key]
+  return (
+    row !== null &&
+    Object.hasOwn(row, key) &&
+    !stop.leaving &&
+    chart.entered &&
+    !chart.hidden.includes(key) &&
+    numberOf(raw) === null &&
+    rangeOf(raw) === null
+  )
+}
+
 /** The stops among `stops` where `key` has a row, which its bars stand at. */
 function rowStops(
   chart: Pick<CartesianChartValue, 'rowOf'>,
@@ -856,6 +894,20 @@ function rowStops(
   key: string,
 ) {
   return stops.filter((stop) => chart.rowOf(key, stop) !== null)
+}
+
+/** Whether `key`'s bar at `stop` steps back: another stop is lit, or another series is emphasised. */
+function barDimmed(
+  chart: CartesianChartValue,
+  bar: Pick<BarFrameValue, 'lights'>,
+  spotlit: number | null,
+  stop: CartesianStop,
+  key: string,
+) {
+  return (
+    (bar.lights === 'stop' && spotlit !== null && spotlit !== stop.index) ||
+    (chart.emphasis !== null && chart.emphasis !== key)
+  )
 }
 
 /** How long the bars of the stop at `index` wait in a cascade's entrance; none otherwise. */
@@ -870,6 +922,9 @@ function cascadeDelay(
 
 export {
   bandOf,
+  barDimmed,
+  barFrom,
+  isMissing,
   cascadeDelay,
   isOutermost,
   rowStops,

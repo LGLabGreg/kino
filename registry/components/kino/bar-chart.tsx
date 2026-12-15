@@ -13,8 +13,11 @@ import {
 import {
   bandOf,
   barAcross,
+  barDimmed,
+  barFrom,
   barClip,
   cascadeDelay,
+  isMissing,
   isOutermost,
   rowStops,
   stackedPlace,
@@ -30,9 +33,6 @@ import {
   missingMark,
   NO_TUCK,
   outsideRoom,
-  PLACEHOLDER_COUNT,
-  placeholderClip,
-  placeholderValues,
   RIBBON_TUCK,
   ribbonEnds,
   type RibbonLayout,
@@ -1087,9 +1087,7 @@ function Bar(props: BarProps) {
   const images = [pattern, gradient].filter(Boolean).join(', ')
   const live = chart.frame.live
   // A stop lit steps the others back, unless the pointer lights a series across every stop.
-  const dimmed = (stop: CartesianStop) =>
-    (bar.lights === 'stop' && spotlit !== null && spotlit !== stop.index) ||
-    (chart.emphasis !== null && chart.emphasis !== dataKey)
+  const dimmed = (stop: CartesianStop) => barDimmed(chart, bar, spotlit, stop, dataKey)
   return (
     <>
       <div
@@ -1126,24 +1124,11 @@ function Bar(props: BarProps) {
                     ? negativeColor
                     : undefined)
               const clip = barClip(chart, place, isOutermost(chart, bar, stop, dataKey))
-              const at = Math.min(stop.index, PLACEHOLDER_COUNT - 1)
-              // A bar that arrives grows out of the placeholder in its place, or up from zero; a
-              // bridge's, up from where it starts.
+              // A bridge's bar grows up from where it starts.
               const start = bridge ? place.from : zero
-              const from = bar.fromPlaceholder
-                ? placeholderClip(chart, at, placeholderValues(PLACEHOLDER_COUNT)[at]!)
-                : barClip(chart, { band: place.band, from: start, to: start }, true)
-              const missing =
-                // A row without the key has none of the series here, so nothing marks it.
-                row !== null &&
-                Object.hasOwn(row, dataKey) &&
-                !stop.leaving &&
-                chart.entered &&
-                !chart.hidden.includes(dataKey) &&
-                value === null &&
-                range === null &&
-                // A bridge's total with no value stands at the running total.
-                !bridge?.isTotal(stop)
+              const from = barFrom(chart, bar, stop, place.band, start)
+              // A bridge's total with no value stands at the running total.
+              const missing = isMissing(chart, stop, dataKey) && !bridge?.isTotal(stop)
               const delay = cascadeDelay(bar, stop.index)
               return (
                 <BarShape

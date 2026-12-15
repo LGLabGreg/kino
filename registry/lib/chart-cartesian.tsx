@@ -743,17 +743,19 @@ function useCartesianChart(
     valueOf,
     nearOf,
     seriesText,
-    // Along categories or numbers every stop is a row of the chart's.
+    // Along categories or numbers every stop is a row of the chart's. A row that leaves a
+    // series' key out has none of it at this stop, as a pace has only on the day still coming
+    // in: no line in the tooltip or the table. Null is a missing value.
     seriesNear: (stop, key) => {
       if (!timeline) {
-        // A row that leaves a series' key out has none of it at this stop, as a pace has only
-        // on the day still coming in: no line in the tooltip or the table. Null is a missing value.
         const row = rowOf(key, stop)
         if (row !== null && !Object.hasOwn(row, key)) return null
         return { text: seriesText(stop, key), at: null }
       }
       const read = readNear(key, stop)
       if (!read) return null
+      if (read.near.key === stop.key && read.row && !Object.hasOwn(read.row, key))
+        return null
       return read.near.key === stop.key
         ? { text: seriesText(stop, key), at: null }
         : {
