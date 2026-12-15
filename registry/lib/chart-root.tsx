@@ -656,6 +656,20 @@ const stepBackLayerClassName =
   'transition-[filter] duration-(--motion-layout-duration) ease-(--motion-layout-fade-easing) not-forced-colors:data-dim:[filter:saturate(calc(1-var(--mark-step,1)*(1-var(--chart-step-back))))]'
 
 /**
+ * The layer of lit copies over a layer that steps back, above it: it fades
+ * on `layout` as the marks come back, and is hidden while `data-off`.
+ */
+const litLayerClassName =
+  'z-11 transition-opacity duration-(--motion-layout-duration) ease-(--motion-layout-fade-easing) data-off:opacity-0'
+
+/** The last `value` that wasn't null, so a lit layer keeps its copies while it fades. */
+function useHeld<T>(value: T | null): T | null {
+  const [held, setHeld] = useState<T | null>(value)
+  if (value !== null && value !== held) setHeld(value)
+  return value ?? held
+}
+
+/**
  * The chart's frame: an optional legend above and below, an axis on each
  * side of the plot, and the plot. Every part takes its own area, and the
  * plot's layers share one.
@@ -2208,6 +2222,8 @@ export {
   isMeasured,
   formatterOf,
   labelOnClassName,
+  litLayerClassName,
+  useHeld,
   type MoveRole,
   type MoveRun,
   patternImage,

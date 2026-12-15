@@ -47,12 +47,14 @@ import {
   type ChartRootState,
   type ChartRootValue,
   labelOnClassName,
+  litLayerClassName,
   type PlotPoint,
   plotLayerClassName,
   seriesColor,
   stepBackLayerClassName,
   useChartRoot,
   useChartRootValue,
+  useHeld,
 } from '@/registry/lib/chart-root'
 import {
   type ChartStatus,
@@ -342,21 +344,21 @@ function useStepLegend() {
 }
 
 /**
- * The `<figure>` of a chart of cells, on the root's frame: its reader, the
- * focus by the cells' places for `activeIndex`, the axes' names, the cells'
- * context and its placeholder. With `scrolls`, it scrolls sideways once a
- * column would be narrower than a cell can be pointed at, as a year of weeks
- * does, rather than squeeze them.
+ * The `<figure>` of a chart on the grid reader, on the root's frame: its
+ * reader, the focus by the cells' places for `activeIndex`, and the axes'
+ * names. At `most` px wide, room either side centres the plot, and a chart
+ * that `scrolls` scrolls sideways once the plot would be narrower than that
+ * many px, as a year of weeks does, rather than squeeze it. The chart's own marks and their context go in `children`.
  */
-function CellsChartFrame({
+function GridChartFrame({
   chart,
   reader,
-  cells,
+  slot,
   axes,
+  most,
   scrolls,
   description,
   empty,
-  placeholder,
   className,
   style,
   children,
@@ -364,13 +366,16 @@ function CellsChartFrame({
 }: Omit<ComponentProps<'figure'>, 'ref'> & {
   chart: CellsChart
   reader: ChartReader
-  cells: CellsContextValue
+  /** Each part's `data-slot` prefix: `heatmap-chart`. */
+  slot: string
   /** The names along the top or bottom, and down the sides. */
   axes: { x: CellAxis; y: CellAxis }
-  scrolls: boolean
+  /** The plot's most width in px, or null for none. */
+  most: number | null
+  /** The plot's least width in px, below which it scrolls sideways, or null for a chart that never scrolls. */
+  scrolls: number | null
   description?: string
   empty?: ReactNode
-  placeholder: ReactNode
   ref?: Ref<HTMLElement>
 }) {
   const { state, status } = chart
@@ -385,9 +390,8 @@ function CellsChartFrame({
   // It scrolls only while it shows its cells, so a note in their place stays in view. It takes
   // the opposite direction to the page, so it opens at its end, the latest column, from the
   // first paint, and stays there as it narrows; its parts take the page's direction again.
-  const least = gridAcross(cells.shape, cells.columns, cells.rows) * LEAST_COLUMN
-  const most = mostWidth(cells.shape, cells.columns, cells.rows)
-  const scroller = scrolls && (status === 'ready' || status === 'hidden')
+  const least = scrolls
+  const scroller = least !== null && (status === 'ready' || status === 'hidden')
   // Whether it overflows: until it is measured, it is taken to, so the axes that hold still
   // hide what passes under them from the first paint.
   const [fits, setFits] = useState(false)
@@ -411,7 +415,7 @@ function CellsChartFrame({
     <ChartFrame
       root={root}
       focus={focusProps}
-      slot={cells.slot}
+      slot={slot}
       description={description}
       empty={empty}
       measuring={false}
@@ -443,15 +447,45 @@ function CellsChartFrame({
       {...props}
     >
       <ChartAxesContext value={cellAxes(chart, axes)}>
-        <CellsContext value={cells}>
-          <IndexActive items={reader.items} active={chart.activeProps} toldRef={toldRef}>
-            {children}
-            {placeholder}
-          </IndexActive>
-        </CellsContext>
+        <IndexActive items={reader.items} active={chart.activeProps} toldRef={toldRef}>
+          {children}
+        </IndexActive>
       </ChartAxesContext>
       {scroller && <ScrollCorners direction={state.direction} />}
     </ChartFrame>
+  )
+}
+
+/**
+ * The `<figure>` of a chart of cells: the grid's frame, its plot as wide as
+ * its cells' shape lets it be, with the cells' context and its placeholder.
+ */
+function CellsChartFrame({
+  cells,
+  scrolls,
+  placeholder,
+  children,
+  ...props
+}: Omit<ComponentProps<typeof GridChartFrame>, 'slot' | 'most' | 'scrolls'> & {
+  cells: CellsContextValue
+  /** Whether it scrolls sideways once its cells would be narrower than their least. */
+  scrolls: boolean
+  placeholder: ReactNode
+}) {
+  return (
+    <GridChartFrame
+      slot={cells.slot}
+      most={mostWidth(cells.shape, cells.columns, cells.rows)}
+      scrolls={
+        scrolls ? gridAcross(cells.shape, cells.columns, cells.rows) * LEAST_COLUMN : null
+      }
+      {...props}
+    >
+      <CellsContext value={cells}>
+        {children}
+        {placeholder}
+      </CellsContext>
+    </GridChartFrame>
   )
 }
 
@@ -693,14 +727,7 @@ function CellGridCells({
   const { spotlit } = useChartActive()
   const lit = spotlit === null ? undefined : grid.cells[spotlit]
   // The last cell lit and the last step brought forward, kept while their copies fade.
-  const [held, setHeld] = useState<{ lit: string | null; step: number | null }>({
-    lit: null,
-    step: null,
-  })
-  if (lit && lit.key !== held.lit) setHeld({ ...held, lit: lit.key })
-  if (grid.emphasis !== null && grid.emphasis !== held.step) {
-    setHeld({ ...held, step: grid.emphasis })
-  }
+  const held = { lit: useHeld(lit?.key ?? null), step: useHeld(grid.emphasis) }
   if (status === 'empty') return null
   const brought =
     held.step === null
@@ -736,7 +763,8 @@ function CellGridCells({
               className={cn(
                 plotLayerClassName,
                 stepBackLayerClassName,
-                'z-11 transition-opacity duration-(--motion-layout-duration) ease-(--motion-layout-fade-easing) starting:opacity-0 data-off:opacity-0',
+                litLayerClassName,
+                'starting:opacity-0',
               )}
               style={
                 {
@@ -763,10 +791,7 @@ function CellGridCells({
         data-slot={`${grid.slot}-lit`}
         data-off={grid.emphasis === null ? '' : undefined}
         aria-hidden
-        className={cn(
-          plotLayerClassName,
-          'z-11 transition-opacity duration-(--motion-layout-duration) ease-(--motion-layout-fade-easing) data-off:opacity-0',
-        )}
+        className={cn(plotLayerClassName, litLayerClassName)}
         style={{
           ...cellLayerVariables(grid.slot),
           ...labelRoomVariables(labels),
@@ -1339,7 +1364,9 @@ export {
   CellsChartFrame,
   type CellsContextValue,
   CellStepLegend,
+  GridChartFrame,
   laidOutCells,
+  type LaidOutCell,
   lineNames,
   StepLegendContext,
   type StepLegendContextValue,
