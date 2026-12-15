@@ -1,5 +1,6 @@
 'use client'
 
+import { type QueueState, startable as startableKeys } from '@/registry/lib/queue'
 import { settle } from '@/registry/lib/settle'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
@@ -76,15 +77,24 @@ function uploadOf(
   return uploading ? { status: 'queued', loaded: 0 } : undefined
 }
 
+/** Where a file stands in the upload queue: waiting its turn, going up, or neither. */
+function queueStateOf(status: UploadStatus | undefined): QueueState {
+  if (status === 'queued') return 'waiting'
+  if (status === 'uploading') return 'running'
+  return undefined
+}
+
 /** The files that start uploading now: the first that wait, up to `concurrency` uploading at once. */
 function startable(
   files: readonly File[],
   uploads: ReadonlyMap<File, Upload>,
   concurrency: number,
 ): File[] {
-  const running = files.filter((file) => uploads.get(file)?.status === 'uploading').length
-  const room = Math.max(0, concurrency - running)
-  return files.filter((file) => uploads.get(file)?.status === 'queued').slice(0, room)
+  return startableKeys(
+    files,
+    (file) => queueStateOf(uploads.get(file)?.status),
+    concurrency,
+  )
 }
 
 interface UploadSummary {
