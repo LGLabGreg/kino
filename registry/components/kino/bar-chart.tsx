@@ -105,9 +105,9 @@ import {
   tooltipQuietClassName,
   useBefore,
   useChartMoves,
-  useSize,
 } from '@/registry/lib/chart-root'
 import type { BandGaps } from '@/registry/lib/chart-scale'
+import { useSize } from '@/registry/lib/element-size'
 import {
   type ComponentProps,
   createContext,

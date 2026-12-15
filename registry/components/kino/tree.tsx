@@ -18,7 +18,7 @@ import {
   menuIndicatorSlot,
   MenuTick,
 } from '@/registry/lib/list-rows'
-import { mergeRefs } from '@/registry/lib/refs'
+import { markMounted, mergeRefs } from '@/registry/lib/refs'
 import { collapseClassName, followPanelContent } from '@/registry/lib/resize'
 import {
   TreeGroup as TreeGroupPrimitive,
@@ -37,6 +37,7 @@ import {
   type ReactNode,
   use,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
 } from 'react'
@@ -85,7 +86,7 @@ function Tree<Mode extends TreeMode = 'single'>({
 }) {
   const treeRef = useRef<HTMLDivElement>(null)
   const layerRef = useRef<HTMLSpanElement>(null)
-  const rootRef = useMemo(() => mergeRefs(treeRef, ref), [ref])
+  const rootRef = useMemo(() => mergeRefs(treeRef, ref, markMounted), [ref])
 
   useEffect(() => {
     const tree = treeRef.current
@@ -235,6 +236,25 @@ function TreeGroup({
 }) {
   const ref = useRef<HTMLDivElement>(null)
 
+  // A branch drawn open with its tree, such as in a dialog that opens, shows open with no move.
+  useLayoutEffect(() => {
+    const group = ref.current?.parentElement
+    const tree = group?.closest<HTMLElement>('[role=tree]')
+    if (!group || !tree || 'mounted' in tree.dataset) return
+    group.dataset.treeFirst = ''
+    // Held until ui-sdk has let go of its starting style, and a frame more for that to be drawn.
+    let settled = false
+    const wait = () => {
+      if (settled) delete group.dataset.treeFirst
+      else {
+        settled = !group.hasAttribute('data-starting-style')
+        frame = requestAnimationFrame(wait)
+      }
+    }
+    let frame = requestAnimationFrame(wait)
+    return () => cancelAnimationFrame(frame)
+  }, [])
+
   // Items that come or go while it is open move it on the same transition.
   useEffect(() => {
     const content = ref.current
@@ -249,6 +269,7 @@ function TreeGroup({
       className={cn(
         collapseClassName,
         'overflow-y-clip [--collapse-height:var(--tree-group-height)]',
+        'data-tree-first:transition-none data-tree-first:*:transition-none',
       )}
       {...props}
     >

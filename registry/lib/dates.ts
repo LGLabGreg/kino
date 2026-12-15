@@ -112,6 +112,12 @@ export function addYears(value: string, count: number): string {
   return plain.addYears(value, count)
 }
 
+/** The quarter a `yyyy-mm` month falls in, 1 to 4, and whether the month starts it. */
+export function quarterOf(month: string): { quarter: number; first: boolean } {
+  const { month: number } = monthParts(month)
+  return { quarter: Math.floor((number - 1) / 3) + 1, first: (number - 1) % 3 === 0 }
+}
+
 /** The first day of a `yyyy-mm` month. */
 export function firstOfMonth(month: string): string {
   monthParts(month)
@@ -506,6 +512,12 @@ export function yearLabel(year: number, locale?: string): string {
     year: 'numeric',
     numberingSystem: 'latn',
   })
+}
+
+/** A quarter as an axis names it: Q1 2027, with the year as `locale` writes it. */
+export function quarterLabel(month: string, locale?: string): string {
+  const { year } = monthParts(month)
+  return `Q${quarterOf(month).quarter} ${yearLabel(year, locale)}`
 }
 
 /** A month's short or long name on its own, as a picker of months shows it: Nov, or November. */

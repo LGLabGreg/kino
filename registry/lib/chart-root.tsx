@@ -29,6 +29,7 @@ import {
 } from '@/registry/lib/chart-state'
 import { useControllable } from '@/registry/lib/controllable'
 import { CutTooltip } from '@/registry/lib/cut'
+import { useSize } from '@/registry/lib/element-size'
 import {
   GlideContent,
   tooltipBoxClassName,
@@ -768,27 +769,6 @@ function useResizing(root: RefObject<HTMLElement | null>, widthOnly: boolean) {
       resizing.stop()
     }
   }, [root, widthOnly])
-}
-
-/** An element's size in px, kept up to date. */
-function useSize(ref: RefObject<HTMLElement | null>) {
-  const [size, setSize] = useState({ width: 0, height: 0 })
-  useLayoutEffect(() => {
-    const element = ref.current
-    if (!element) return
-    const { width, height } = element.getBoundingClientRect()
-    setSize({ width, height })
-    const observer = new ResizeObserver(([entry]) => {
-      if (!entry) return
-      const { width, height } = entry.contentRect
-      setSize((was) =>
-        was.width === width && was.height === height ? was : { width, height },
-      )
-    })
-    observer.observe(element)
-    return () => observer.disconnect()
-  }, [ref])
-  return size
 }
 
 /**
@@ -2249,5 +2229,4 @@ export {
   useFromRest,
   useLeaving,
   usePointsMove,
-  useSize,
 }
