@@ -1,7 +1,6 @@
 'use client'
 
 import { AnimatedNumber } from '@/registry/components/kino/animated-number'
-import { Badge } from '@/registry/components/kino/badge'
 import { Bar, BarChart, type BarChartProps } from '@/registry/components/kino/bar-chart'
 import {
   Card,
@@ -17,14 +16,18 @@ import {
   SkeletonText,
 } from '@/registry/components/kino/skeleton'
 import { Sparkline, type SparklineProps } from '@/registry/components/kino/sparkline'
-import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
+import {
+  ChangeBadge,
+  type ChangeDirection,
+  type ChangeTone,
+} from '@/registry/lib/change-badge'
 import type { ChartDatum } from '@/registry/lib/chart-math'
 import { swatchClassName } from '@/registry/lib/chart-root'
 import { kpi as kpiPrimitive } from '@/registry/lib/kpi-agent'
 import { LivePulse } from '@/registry/lib/live'
 import { numberFormatter } from '@/registry/lib/number-format'
 import { placeholderFillClassName } from '@/registry/lib/placeholder'
-import { Swap, SwapText } from '@/registry/lib/swap'
+import { SwapText } from '@/registry/lib/swap'
 import {
   slidingFillClassName,
   slidingFillStyle,
@@ -80,10 +83,10 @@ type KpiBetter = 'higher' | 'lower' | 'neither'
 type KpiChangeKind = 'percent' | 'amount' | 'points'
 
 /** Which way the value moved: up, down, not at all, or none to tell, with nothing before it. */
-type KpiDirection = 'up' | 'down' | 'flat' | 'none'
+type KpiDirection = ChangeDirection
 
 /** Whether a move or a state is good news, worth a look, bad news, or neither. */
-type KpiTone = 'positive' | 'warning' | 'negative' | 'neutral'
+type KpiTone = ChangeTone
 
 interface KpiMessages {
   up: string
@@ -545,22 +548,6 @@ function KpiValue({
   )
 }
 
-/** The arrow's turn from pointing up and on: no change points on, down points down and on. */
-/** Mirrored in right to left, the arrow turns the other way to still point down or on. */
-const ARROW_TURN: Record<KpiDirection, string> = {
-  up: 'rotate-0',
-  flat: 'rotate-45 rtl:-rotate-45',
-  down: 'rotate-90 rtl:-rotate-90',
-  none: 'rotate-45 rtl:-rotate-45',
-}
-
-const BADGE_OF: Record<KpiTone, 'success' | 'warning' | 'destructive' | 'secondary'> = {
-  positive: 'success',
-  warning: 'warning',
-  negative: 'destructive',
-  neutral: 'secondary',
-}
-
 /**
  * The change since the period before, as a badge: an arrow that turns to
  * the new direction and the size of the change, rolling, in green when it is
@@ -605,35 +592,14 @@ function KpiChange({
         placeholder={<Skeleton className='h-5 w-14 rounded-(--control-radius-xs)' />}
         className='shrink-0'
       >
-        <Badge variant={BADGE_OF[tone]} className='gap-0.5 ps-1'>
-          <IconPlaceholder
-            lucide='ArrowUpRightIcon'
-            tabler='IconArrowUpRight'
-            hugeicons='ArrowUpRight01Icon'
-            phosphor='ArrowUpRightIcon'
-            remixicon='RiArrowRightUpLine'
-            aria-hidden
-            className={cn(
-              // Up and on is up and to the reading end, so right to left mirrors it.
-              'transition-[rotate] duration-(--motion-morph-duration) ease-(--motion-morph-easing) motion-reduce:transition-none rtl:-scale-x-100',
-              ARROW_TURN[direction],
-            )}
-          />
-          {/* With nothing before, the badge's own word says it: "New". */}
-          {direction !== 'none' && (
-            <span className='sr-only'>{messages[direction]} </span>
-          )}
-          {/* From a number to "New" and back, the words crossfade and the badge's width glides. */}
-          <ChangeMagnitudeContext value={{ magnitude, kind }}>
-            <Swap>
-              {magnitude === null ? (
-                <span key='none'>{messages.none}</span>
-              ) : (
-                <ChangeMagnitude key='amount' />
-              )}
-            </Swap>
-          </ChangeMagnitudeContext>
-        </Badge>
+        <ChangeBadge
+          direction={direction}
+          tone={tone}
+          words={direction === 'none' ? '' : messages[direction]}
+          size={magnitude}
+          renderSize={(size) => <ChangeMagnitude size={size} kind={kind} />}
+          none={messages.none}
+        />
       </SkeletonContent>
       {children ? (
         <span className='text-muted-foreground min-w-0'> {children}</span>
@@ -642,19 +608,15 @@ function KpiChange({
   )
 }
 
-const ChangeMagnitudeContext = createContext<{
-  magnitude: number | null
+/** The change's size, in its kind's format. */
+function ChangeMagnitude({
+  size: magnitude,
+  kind,
+}: {
+  size: number
   kind: KpiChangeKind
-}>({ magnitude: null, kind: 'percent' })
-
-/**
- * The change's size. It takes no props, so the Swap around it sees the same
- * content as the number changes, and the number rolls instead.
- */
-function ChangeMagnitude() {
-  const { magnitude, kind } = use(ChangeMagnitudeContext)
+}) {
   const { locale, format } = useKpi()
-  if (magnitude === null) return null
   if (kind === 'points') return <PointsNumber size={magnitude} />
   return (
     <AnimatedNumber

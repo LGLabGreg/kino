@@ -38,7 +38,7 @@ import {
 import { numberFormatter } from '@/registry/lib/number-format'
 import { POPUP_COLLISION_PADDING } from '@/registry/lib/popup'
 import { reducesMotion } from '@/registry/lib/reduce-motion'
-import { markMounted, mergeRefs } from '@/registry/lib/refs'
+import { markMounted, mergeRefs, useEntered } from '@/registry/lib/refs'
 import { FOLLOWS_TRANSITION, holdResizing } from '@/registry/lib/resize'
 import { revealBehavior, revealBy } from '@/registry/lib/scroll'
 import { Swap } from '@/registry/lib/swap'
@@ -724,31 +724,6 @@ const UNMEASURED = { width: 240, height: 240 }
 /** A layer of the plot: the size of the plot, and the box its insets are measured in. */
 const plotLayerClassName =
   'pointer-events-none relative min-h-0 min-w-0 [grid-area:plot] [container-type:size]'
-
-/**
- * Whether the chart has come into view, so its entrance plays then and not on
- * a page that loads with it out of sight. `skip` is there at once.
- */
-function useEntered(ref: { current: Element | null }, skip: boolean) {
-  const [entered, setEntered] = useState(skip)
-  useEffect(() => {
-    const element = ref.current
-    if (entered || !element) return
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          // A frame after it is first painted, so the bars rise from the baseline.
-          requestAnimationFrame(() => setEntered(true))
-          observer.disconnect()
-        }
-      },
-      { threshold: 0.3 },
-    )
-    observer.observe(element)
-    return () => observer.disconnect()
-  }, [entered, ref])
-  return entered
-}
 
 /**
  * Marks `root` with `data-resizing` while it changes size after it is
@@ -2255,7 +2230,6 @@ export {
   useChartMoves,
   useChartRoot,
   useChartRootValue,
-  useEntered,
   useFromRest,
   useLeaving,
   usePointsMove,

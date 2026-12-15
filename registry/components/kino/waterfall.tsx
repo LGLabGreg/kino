@@ -27,7 +27,6 @@ import {
   formatterOf,
   seriesColor,
   swatchStyle,
-  useEntered,
 } from '@/registry/lib/chart-root'
 import { linearScale, tickCountFor } from '@/registry/lib/chart-scale'
 import { useControllable } from '@/registry/lib/controllable'
@@ -52,7 +51,7 @@ import {
   placeholderBreatheClassName,
   placeholderFillClassName,
 } from '@/registry/lib/placeholder'
-import { markMounted, mergeRefs } from '@/registry/lib/refs'
+import { markMounted, mergeRefs, useEntered } from '@/registry/lib/refs'
 import { Roll } from '@/registry/lib/roll'
 import type { OptionsOf } from '@ui-sdk/core'
 import {
