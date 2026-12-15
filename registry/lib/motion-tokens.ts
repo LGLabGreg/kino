@@ -84,3 +84,135 @@ export const pressScales = {
 export const FEEL_NAMES = Object.keys(feels) as FeelName[]
 
 export const DEFAULT_FEEL: FeelName = 'crisp'
+
+/** The control points of CSS's easing keywords, as `cubic-bezier()` takes them. */
+const KEYWORD_CURVES = new Map<string, readonly [number, number, number, number]>([
+  ['ease', [0.25, 0.1, 0.25, 1]],
+  ['ease-in', [0.42, 0, 1, 1]],
+  ['ease-out', [0, 0, 0.58, 1]],
+  ['ease-in-out', [0.42, 0, 0.58, 1]],
+])
+
+/** The numbers inside a CSS function's brackets, split at commas: `steps(4, jump-end)` is `['4', 'jump-end']`. */
+function cssArguments(value: string): string[] {
+  return value
+    .slice(value.indexOf('(') + 1, value.lastIndexOf(')'))
+    .split(',')
+    .map((item) => item.trim())
+}
+
+/** `cubic-bezier(x1, y1, x2, y2)` as a function of time: x is solved for `t`, then y read there. */
+function cubicBezier(x1: number, y1: number, x2: number, y2: number) {
+  const along = (a: number, b: number, s: number) =>
+    3 * a * s * (1 - s) ** 2 + 3 * b * s * s * (1 - s) + s ** 3
+  return (t: number) => {
+    let low = 0
+    let high = 1
+    let s = t
+    for (let step = 0; step < 24; step++) {
+      const x = along(x1, x2, s)
+      if (Math.abs(x - t) < 1e-6) break
+      if (x < t) low = s
+      else high = s
+      s = (low + high) / 2
+    }
+    return along(y1, y2, s)
+  }
+}
+
+/** `steps(count, position)` as a function of time. */
+function stepsCurve(count: number, position: string) {
+  const jumps =
+    position === 'jump-none' ? count - 1 : position === 'jump-both' ? count + 1 : count
+  const first =
+    position === 'jump-start' || position === 'start' || position === 'jump-both'
+  return (t: number) => {
+    if (t >= 1) return 1
+    const step = Math.floor(t * count) + (first ? 1 : 0)
+    return Math.min(1, Math.max(0, step / Math.max(1, jumps)))
+  }
+}
+
+/**
+ * `linear(…)` as a function of time, as CSS Easing 2 reads it: each stop is
+ * an output with up to two input percentages; the first input is 0% and the
+ * last 100% when left out, an input below one before it is raised to it, and
+ * stops with no input share the space between those that have one.
+ */
+function linearCurve(value: string) {
+  const stops: { output: number; input: number | null }[] = []
+  for (const item of cssArguments(value)) {
+    const [output, ...inputs] = item.split(/\s+/)
+    const number = Number(output)
+    if (!Number.isFinite(number)) continue
+    if (inputs.length === 0) stops.push({ output: number, input: null })
+    for (const input of inputs)
+      stops.push({ output: number, input: Number.parseFloat(input) / 100 })
+  }
+  if (stops.length === 0) return (t: number) => t
+  const first = stops[0]
+  const last = stops.at(-1)
+  if (first && first.input === null) first.input = 0
+  if (last && last.input === null) last.input = 1
+  let highest = 0
+  for (const stop of stops) {
+    if (stop.input === null) continue
+    highest = Math.max(highest, stop.input)
+    stop.input = highest
+  }
+  for (let index = 0; index < stops.length; index++) {
+    if (stops[index]?.input !== null) continue
+    const before = index - 1
+    let after = index
+    while (stops[after]?.input === null) after++
+    const from = stops[before]?.input ?? 0
+    const to = stops[after]?.input ?? 1
+    for (let gap = index; gap < after; gap++) {
+      const stop = stops[gap]
+      if (stop) stop.input = from + ((to - from) * (gap - before)) / (after - before)
+    }
+  }
+  const inputs = stops.map((stop) => stop.input ?? 0)
+  const outputs = stops.map((stop) => stop.output)
+  return (t: number) => {
+    if (t <= (inputs[0] ?? 0)) return outputs[0] ?? 0
+    for (let index = 1; index < inputs.length; index++) {
+      const to = inputs[index] ?? 1
+      if (t > to) continue
+      const from = inputs[index - 1] ?? 0
+      const low = outputs[index - 1] ?? 0
+      const high = outputs[index] ?? 1
+      return to > from ? low + ((high - low) * (t - from)) / (to - from) : high
+    }
+    return outputs.at(-1) ?? 1
+  }
+}
+
+const easings = new Map<string, (t: number) => number>()
+
+/**
+ * Any CSS easing, such as a role's `linear(…)` from the feel, a keyword or a
+ * `cubic-bezier()`, as a function from time to progress, time from 0 to 1;
+ * progress may pass 1 where the easing overshoots. An easing it can't read
+ * runs straight.
+ */
+export function easingOf(css: string): (t: number) => number {
+  const value = css.trim()
+  const known = easings.get(value)
+  if (known) return known
+  const keyword = KEYWORD_CURVES.get(value)
+  const numbers = () => cssArguments(value).map(Number)
+  let curve: (t: number) => number = (t) => t
+  if (keyword) curve = cubicBezier(...keyword)
+  else if (value.startsWith('linear(')) curve = linearCurve(value)
+  else if (value.startsWith('cubic-bezier(')) {
+    const [x1 = 0, y1 = 0, x2 = 1, y2 = 1] = numbers()
+    curve = cubicBezier(x1, y1, x2, y2)
+  } else if (value.startsWith('steps(')) {
+    const [count = '1', position = 'jump-end'] = cssArguments(value)
+    curve = stepsCurve(Math.max(1, Number.parseInt(count, 10) || 1), position)
+  } else if (value === 'step-start') curve = stepsCurve(1, 'jump-start')
+  else if (value === 'step-end') curve = stepsCurve(1, 'jump-end')
+  easings.set(value, curve)
+  return curve
+}

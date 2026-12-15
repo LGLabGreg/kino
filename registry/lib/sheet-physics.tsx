@@ -1,15 +1,12 @@
 'use client'
 
 import {
-  DEFAULT_FEEL,
-  FEEL_NAMES,
-  type FeelName,
   feels,
   type MotionRole,
   type MotionSpring,
   springOf,
 } from '@/registry/lib/motion-tokens'
-import { reducesMotion, watchReducedMotion } from '@/registry/lib/reduce-motion'
+import { feelAt, reducesMotion, watchReducedMotion } from '@/registry/lib/reduce-motion'
 import type { SheetPhysics } from '@ui-sdk/react/drawer'
 import { useMemo, useSyncExternalStore } from 'react'
 
@@ -37,14 +34,6 @@ function sheetPhysicsOf(
     // A flick keeps ui-sdk's small overshoot only where the feel bounces.
     momentumDampingRatio: dampingRatio,
   }
-}
-
-/** The feel set on `element` or above it, or on the page. */
-function feelAt(element: Element | null): FeelName {
-  const feel = (element ?? document.documentElement)
-    .closest('[data-feel]')
-    ?.getAttribute('data-feel')
-  return FEEL_NAMES.find((name) => name === feel) ?? DEFAULT_FEEL
 }
 
 let settingsChanged = 0

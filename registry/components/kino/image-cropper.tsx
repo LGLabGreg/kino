@@ -9,6 +9,7 @@ import { Spinner, useSpinner } from '@/registry/components/kino/spinner'
 import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
 import { announce } from '@/registry/lib/announce'
 import { insetsOf, translateOf } from '@/registry/lib/highlight'
+import { easingOf } from '@/registry/lib/motion-tokens'
 import { mergeRefs } from '@/registry/lib/refs'
 import {
   FOLLOWS_TRANSITION,
@@ -361,39 +362,6 @@ function turnCover(
   return cover
 }
 
-const curves = new Map<string, (time: number) => number>()
-
-/** An easing, any CSS easing, as a function from time to progress, both from 0 to 1, as the browser reads it once and remembers. */
-function easingCurve(easing: string): (time: number) => number {
-  const known = curves.get(easing)
-  if (known) return known
-  // The probe never plays: it only reads progress at moments of a span of 1.
-  const duration = 1
-  const SAMPLES = 200
-  let curve: (time: number) => number
-  try {
-    const probe = new Animation(
-      new KeyframeEffect(null, null, { duration, easing, fill: 'both' }),
-      document.timeline,
-    )
-    const table = Array.from({ length: SAMPLES + 1 }, (_, step) => {
-      probe.currentTime = (step / SAMPLES) * duration
-      return Number(probe.effect?.getComputedTiming().progress ?? step / SAMPLES)
-    })
-    curve = (time) => {
-      const at = Math.min(SAMPLES, Math.max(0, time * SAMPLES))
-      const below = Math.floor(at)
-      const low = table[below] ?? 0
-      const high = table[Math.min(SAMPLES, below + 1)] ?? low
-      return low + (high - low) * (at - below)
-    }
-  } catch {
-    curve = (time) => time
-  }
-  curves.set(easing, curve)
-  return curve
-}
-
 /** The hole a clip of insets leaves in a box of `box`. */
 function holeOf(clip: string, box: Size): Rect | null {
   const insets = insetsOf(clip)
@@ -479,7 +447,7 @@ function coverTurn(
       // holds too. Before the turn has a start, both read 0: it is asked again then.
       delay: Number(turn.currentTime ?? 0) - Number(transition.currentTime ?? 0),
       duration,
-      curve: easingCurve(easing),
+      curve: easingOf(easing),
     }
   }
   const clocks = {
