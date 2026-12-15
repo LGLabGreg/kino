@@ -53,6 +53,9 @@ type PopoverOpenChangeDetails = Parameters<
   NonNullable<ComponentProps<typeof PopoverPrimitive>['onOpenChange']>
 >[1]
 
+/* Whether the content is laid out as a panel, which its header and body pad for. */
+const PanelContext = createContext(false)
+
 /* Tells the popover where its trigger is, to read the motion preference there. */
 const TriggerContext = createContext<((element: HTMLElement | null) => void) | null>(null)
 
@@ -154,7 +157,8 @@ function PopoverBox({
  * false, for a popup that brings its own. `className` goes to the content
  * inside the box, which is `--popover-width` wide (18rem); every other prop
  * goes to ui-sdk's content. Content taller than the space left on screen
- * scrolls.
+ * scrolls. With `layout='panel'`, it holds a header, a body that scrolls on
+ * its own and a footer, each padded to the box's edges.
  */
 function PopoverContent({
   className,
@@ -166,6 +170,7 @@ function PopoverContent({
   motion = 'grow',
   backdrop = true,
   anchor,
+  layout = 'stack',
   ref,
   ...props
 }: Omit<ComponentProps<typeof PopoverContentPrimitive>, 'className' | 'children'> & {
@@ -173,7 +178,10 @@ function PopoverContent({
   children?: ReactNode
   motion?: PopoverMotion
   backdrop?: boolean
+  layout?: 'stack' | 'panel'
 }) {
+  const panel = layout === 'panel'
+  const inside = cn(panel && 'min-h-0 gap-0 p-0', className)
   const [element, setElement] = useState<HTMLDivElement | null>(null)
   const own = useMemo(() => mergeRefs(ref, setElement), [ref])
   const { settled } = usePopupClose(element)
@@ -204,20 +212,20 @@ function PopoverContent({
           <>
             <PopupCardSurface />
             <GlideContent>
-              <PopoverScroller shown='glide' className={className}>
+              <PopoverScroller shown='glide' className={inside}>
                 <OwnFields>
                   <HeldAsItCloses open={open} settled={settled}>
-                    {children}
+                    <PanelContext value={panel}>{children}</PanelContext>
                   </HeldAsItCloses>
                 </OwnFields>
               </PopoverScroller>
             </GlideContent>
           </>
         ) : (
-          <PopoverBox presentation={presentation} className={className}>
+          <PopoverBox presentation={presentation} className={inside}>
             <OwnFields>
               <HeldAsItCloses open={open} settled={settled}>
-                {children}
+                <PanelContext value={panel}>{children}</PanelContext>
               </HeldAsItCloses>
             </OwnFields>
           </PopoverBox>
@@ -313,11 +321,16 @@ function PopoverHeader({
   render,
   ...props
 }: Omit<PartProps<'div'>, 'className'> & { className?: string }) {
+  const panel = use(PanelContext)
   return renderElement(
     'div',
     {
       'data-slot': 'popover-header',
-      className: cn('flex flex-col gap-1', className),
+      className: cn(
+        'flex flex-col gap-1',
+        panel && 'shrink-0 px-(--popover-edge) pt-(--popover-edge)',
+        className,
+      ),
       ...props,
     },
     render,
@@ -354,12 +367,13 @@ function PopoverDescription({
 
 /**
  * What scrolls between a header and a footer, for a popover laid out as a
- * panel: give `PopoverContent` `min-h-0 gap-0 p-0`, and a height if it
- * should keep one. `className` goes to its content. While it scrolls it
- * takes focus, so the keyboard can scroll it, as a region named by the
- * title.
+ * panel (`layout='panel'`, with a height on `PopoverContent` if it should
+ * keep one), where it pads to the box's sides and bottom. `className` goes
+ * to its content. While it scrolls it takes focus, so the keyboard can
+ * scroll it, as a region named by the title.
  */
 function PopoverBody({ className, children, ref, ...props }: ComponentProps<'div'>) {
+  const panel = use(PanelContext)
   const scrollerRef = useRef<HTMLDivElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
   const region = useScrollRegion(scrollerRef, contentRef)
@@ -373,7 +387,14 @@ function PopoverBody({ className, children, ref, ...props }: ComponentProps<'div
         className='scrollbar-thin min-h-0 flex-1 overflow-y-auto overscroll-contain focus-visible:outline-hidden'
         {...props}
       >
-        <div ref={contentRef} className={cn('flex flex-col', className)}>
+        <div
+          ref={contentRef}
+          className={cn(
+            'flex flex-col',
+            panel && 'px-(--popover-edge) pb-(--popover-edge)',
+            className,
+          )}
+        >
           {children}
         </div>
       </div>

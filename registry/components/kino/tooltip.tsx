@@ -222,6 +222,8 @@ function TooltipRoot({
       {...props}
       open={(openProp ?? ownOpen) && !disabled}
       onOpenChange={(open, details) => {
+        // ui-sdk still asks to open a disabled one on focus, which `open` above keeps closed: refused here, it stays closed by its own word.
+        if (open && disabled) details.cancel()
         onOpenChange?.(open, details)
         if (!details.canceled) setOwnOpen(open)
       }}

@@ -48,6 +48,7 @@ import {
 } from '@tanstack/react-table'
 import {
   type ReactNode,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -197,6 +198,18 @@ export interface TableSelectionProps {
   onValueChange: (value: string[], details: { event?: Event }) => void
 }
 
+/**
+ * A rule for which rows show that no column holds, such as a Needs you or a
+ * Mine toggle, on top of the search and the filter. Its owner shows its own
+ * control for it.
+ */
+export interface TableRowFilter<Row> {
+  /** Whether a row shows. */
+  test: (row: Row) => boolean
+  /** Turns it off, as the empty state's Reset does. */
+  clear: () => void
+}
+
 export interface UseTableDataOptions<Row> {
   rows: readonly Row[]
   /** The language its text sorts in. The visitor's own by default. */
@@ -258,6 +271,13 @@ export interface UseTableDataOptions<Row> {
   defaultExpanded?: string[]
   onExpandedChange?: (expanded: string[]) => void
 
+  /**
+   * Your own filter on top of the search and the filter, or null while it is
+   * off. Keep it the same between renders while what its test reads stays the
+   * same: the rows are filtered again whenever it changes. With `manual`, you
+   * filter your own rows, and the table only counts it as a filter.
+   */
+  rowFilter?: TableRowFilter<Row> | null
   /** How long the search waits after the last keystroke, in ms: 0 by default, 300 with `manual`. */
   searchWait?: number
   messages?: Partial<TableMessages>
@@ -566,7 +586,9 @@ function useTableData<Row extends object>(options: UseTableDataOptions<Row>) {
   useEffect(() => () => clearTimeout(pendingSearch.current), [])
 
   const filter = view.filter
-  const filterActive = filter.items.length > 0
+  const rowFilter = options.rowFilter ?? null
+  const rowFiltered = rowFilter !== null
+  const filterActive = filter.items.length > 0 || rowFiltered
   const today = useToday()
   const weekStart = tableWeekStart(locale)
 
@@ -625,16 +647,33 @@ function useTableData<Row extends object>(options: UseTableDataOptions<Row>) {
     }
   }, [columns, kindList, locale])
   // A row's value in each column, as the filter reads it.
-  const readers = new Map(columns.map((column) => [column.id, column.value]))
-  const reader =
-    (row: Row) =>
-    (field: string): FilterValue => {
-      const got = readers.get(field)?.(row)
-      return isEmpty(got) ? undefined : got
-    }
-  const testFor = (on: Filter): RowTest => ({
-    test: (row) => matches(on, reader(row as Row), { today, weekStart, locale }),
-  })
+  const readers = useMemo(
+    () => new Map(columns.map((column) => [column.id, column.value])),
+    [columns],
+  )
+  /** A row matching `on`, and the owner's row filter while it is on. */
+  const testFor = useCallback(
+    (on: Filter): RowTest => {
+      const reader =
+        (row: Row) =>
+        (field: string): FilterValue => {
+          const got = readers.get(field)?.(row)
+          return isEmpty(got) ? undefined : got
+        }
+      return {
+        test: (row) =>
+          (on.items.length === 0 ||
+            matches(on, reader(row as Row), { today, weekStart, locale })) &&
+          (rowFilter === null || rowFilter.test(row as Row)),
+      }
+    },
+    [readers, rowFilter, today, weekStart, locale],
+  )
+  // A new value only when what it tests changes, since TanStack filters the rows again on each new one.
+  const columnFilters = useMemo(
+    () => (filterActive ? [{ id: FILTER_COLUMN, value: testFor(filter) }] : []),
+    [filterActive, filter, testFor],
+  )
 
   const pageSize = view.pageSize && view.pageSize > 0 ? view.pageSize : undefined
   const table = useTable({
@@ -672,7 +711,7 @@ function useTableData<Row extends object>(options: UseTableDataOptions<Row>) {
         desc: direction === 'descending',
       })),
       globalFilter: view.search,
-      columnFilters: filterActive ? [{ id: FILTER_COLUMN, value: testFor(filter) }] : [],
+      columnFilters,
       rowSelection: Object.fromEntries(selected.map((id) => [id, true as const])),
       columnVisibility: Object.fromEntries(view.hiddenColumns.map((id) => [id, false])),
       expanded: Object.fromEntries(expanded.map((id) => [id, true])) as ExpandedState,
@@ -726,7 +765,7 @@ function useTableData<Row extends object>(options: UseTableDataOptions<Row>) {
   // While the search or a filter narrows the rows, a row whose sub-rows match opens to show them.
   const narrowed = view.search !== '' || filterActive
   // Rows a person closed while this search held them open stay closed until the search changes.
-  const narrowKey = narrowed ? JSON.stringify([view.search, filter]) : ''
+  const narrowKey = narrowed ? JSON.stringify([view.search, filter, rowFiltered]) : ''
   const [closed, setClosed] = useState<{ key: string; ids: readonly string[] }>({
     key: '',
     ids: EMPTY,
@@ -792,6 +831,12 @@ function useTableData<Row extends object>(options: UseTableDataOptions<Row>) {
   // they are shown: at once in the browser, once the next rows arrive from a
   // server. The Search field reads out its own count while it holds text.
   const [counting, setCounting] = useState<{ from: readonly Row[] } | null>(null)
+  // The owner's row filter turning on or off is a filter change too.
+  const [rowFilteredWas, setRowFilteredWas] = useState(rowFiltered)
+  if (rowFilteredWas !== rowFiltered) {
+    setRowFilteredWas(rowFiltered)
+    setCounting({ from: data })
+  }
   if (counting !== null && (!manual || counting.from !== data)) {
     setCounting(null)
     announce(messages.matched(rowCount))
@@ -820,6 +865,14 @@ function useTableData<Row extends object>(options: UseTableDataOptions<Row>) {
       searchWait,
     )
   }
+
+  // The row filter turning on or off starts from the first page, as a new search or filter does.
+  const rowFilteredRef = useRef(rowFiltered)
+  useEffect(() => {
+    if (rowFilteredRef.current === rowFiltered) return
+    rowFilteredRef.current = rowFiltered
+    if (view.page !== 1) changeViewRef.current({ page: 1 })
+  })
 
   const setFilter = (next: Filter) => {
     changeView({ filter: next, page: 1 })
@@ -852,13 +905,13 @@ function useTableData<Row extends object>(options: UseTableDataOptions<Row>) {
     const column = columns.find((each) => each.id === id)
     if (!column?.value) return []
     if (manual) return [...(column.options ?? [])]
-    // The rows the search leaves, matching the filter with this column's own conditions left out.
+    // The rows the search and the row filter leave, matching the filter with this column's own conditions left out.
     const rest = withoutField(filter, id)
     const searched = searchedModel?.flatRows ?? EMPTY
     const test = testFor(rest)
     const byValue = new Map<string, number>()
     for (const row of searched) {
-      if (rest.items.length > 0 && !test.test(row.original)) continue
+      if ((rest.items.length > 0 || rowFiltered) && !test.test(row.original)) continue
       const value = column.value(row.original as Row)
       if (isEmpty(value)) continue
       const key = String(value)
@@ -880,12 +933,12 @@ function useTableData<Row extends object>(options: UseTableDataOptions<Row>) {
       .map((value) => ({ value, label: value, count: byValue.get(value) ?? 0 }))
   }
 
-  // How many rows a filter would leave, the search applied: a row whose sub-rows match counts, as the table keeps it.
+  // How many rows a filter would leave, the search and the row filter applied: a row whose sub-rows match counts, as the table keeps it.
   type Counted = { original: unknown; subRows: readonly Counted[] }
   const countFor = (on: Filter): number | undefined => {
     if (manual) return undefined
     const rows: readonly Counted[] = searchedModel?.rows ?? EMPTY
-    if (on.items.length === 0) return rows.length
+    if (on.items.length === 0 && !rowFiltered) return rows.length
     const test = testFor(on)
     const passes = (row: Counted): boolean =>
       test.test(row.original) || (Boolean(subRows) && row.subRows.some(passes))
@@ -967,25 +1020,28 @@ function useTableData<Row extends object>(options: UseTableDataOptions<Row>) {
     setFilter,
     /** The values a column offers, each with how many rows it would leave. */
     facets,
-    /** How many rows `filter` would leave, the search applied, or undefined while the rows are filtered elsewhere (`manual`). Only reads. */
+    /** How many rows `filter` would leave, the search and the row filter applied, or undefined while the rows are filtered elsewhere (`manual`). Only reads. */
     countFor,
     /** The columns as a filter builder sees them, worked out when read. */
     get fields() {
       return tableFields(columns, columnDefs.kinds, facets)
     },
-    /** Whether the search or the filter leaves rows out. */
+    /** Whether the search, the filter or the row filter leaves rows out. */
     filtered: view.search !== '' || filterActive,
+    /** Whether the owner's row filter is on. */
+    rowFiltered,
     /** Takes every condition out of the filter, keeping its join and the search. */
     clearFilter: () => {
       changeView({ filter: { join: filter.join, items: [] }, page: 1 })
       setCounting({ from: data })
     },
-    /** Clears the search and the filter. */
+    /** Clears the search and the filter, and turns the row filter off. */
     reset: () => {
       clearTimeout(pendingSearch.current)
       setDraft({ text: '', from: view.search })
       changeView({ search: '', filter: { join: filter.join, items: [] }, page: 1 })
       setCounting({ from: data })
+      rowFilter?.clear()
     },
 
     page,

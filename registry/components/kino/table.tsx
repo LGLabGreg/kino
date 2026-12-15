@@ -747,13 +747,22 @@ function TableResizeHandle({
       // 24px across the column's edge: a resizable table gives every column 12px of room beside it.
       // Its divider shows in the band, so the table reads as one that drags, except on the
       // table's end edge, where it shows under its own pointer; it darkens under the pointer and,
-      // dragged, runs the band's height, with a guide down the body's rows.
+      // dragged, runs the band's height, with a guide down the body's rows. Each line is the whole pixel
+      // just past the column's padding edge, its border where it has one, never half a pixel either side.
       className:
-        'absolute inset-y-0 -end-3 z-10 w-6 cursor-col-resize touch-none rounded-(--control-radius-xs) after:absolute after:inset-y-2 after:start-1/2 after:w-px after:-translate-x-1/2 after:bg-border after:transition-[opacity,background-color] after:duration-(--motion-press-duration) after:ease-(--motion-press-fade-easing) [:last-child>&:not(:hover):not(:focus-visible):not([data-dragging])]:after:opacity-0 group-hover/head:after:bg-muted-foreground before:pointer-events-none before:absolute before:top-full before:start-1/2 before:h-(--table-body-height,100vh) before:w-px before:-translate-x-1/2 before:bg-primary/35 before:opacity-0 before:transition-opacity before:duration-(--motion-press-duration) before:ease-(--motion-press-fade-easing) focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset focus-visible:outline-hidden data-dragging:after:inset-y-0 data-dragging:after:bg-primary data-dragging:before:opacity-100 forced-colors:after:bg-[CanvasText] forced-colors:before:bg-[CanvasText] rtl:after:translate-x-1/2 rtl:before:translate-x-1/2',
+        'absolute inset-y-0 -end-3 z-10 w-6 cursor-col-resize touch-none rounded-(--control-radius-xs) after:absolute after:inset-y-2 after:start-1/2 after:w-px after:bg-border after:transition-[opacity,background-color] after:duration-(--motion-press-duration) after:ease-(--motion-press-fade-easing) [:last-child>&:not(:hover):not(:focus-visible):not([data-dragging])]:after:opacity-0 group-hover/head:after:bg-muted-foreground before:pointer-events-none before:absolute before:top-full before:start-1/2 before:h-(--table-body-height,100vh) before:w-px before:bg-primary/35 before:opacity-0 before:transition-opacity before:duration-(--motion-press-duration) before:ease-(--motion-press-fade-easing) focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset focus-visible:outline-hidden data-dragging:after:inset-y-0 data-dragging:after:bg-primary data-dragging:before:opacity-100 forced-colors:after:bg-[CanvasText] forced-colors:before:bg-[CanvasText]',
     },
     'span',
   )
 }
+
+/**
+ * How far a sort button's padding and border reach past its label on each
+ * side, as `--table-sort-overhang`: set on an element around the button,
+ * such as its head, what sits beside the button reads it to stay clear.
+ */
+const tableSortOverhangClassName =
+  '[--table-sort-overhang:calc(var(--control-padding)*0.8+1px)]'
 
 /** A head's label as a button, with the arrow that says which way the column is sorted. */
 function TableSortButton({
@@ -816,9 +825,10 @@ function TableSortButton({
           tabIndex={tabIndex}
           // Its sides' padding and border sit outside the column, so the label lines up with the cells.
           className={cn(
-            'group/sort text-muted-foreground -mx-[calc(var(--control-padding)*0.8+1px)] max-w-none data-sorted:text-foreground',
+            tableSortOverhangClassName,
+            'group/sort text-muted-foreground -mx-(--table-sort-overhang) max-w-none data-sorted:text-foreground',
             // In a column narrowed below its label, the label truncates.
-            'group-data-resizable/table:max-w-[calc(100%+var(--control-padding)*1.6+2px)]',
+            'group-data-resizable/table:max-w-[calc(100%+var(--table-sort-overhang)*2)]',
           )}
           onClick={(event) => onSort({ shiftKey: event.shiftKey })}
         >
@@ -1115,6 +1125,7 @@ export {
   TableRow,
   TableSkeleton,
   TableSortButton,
+  tableSortOverhangClassName,
   clearOfPinned,
   visibleRowsOf,
 }

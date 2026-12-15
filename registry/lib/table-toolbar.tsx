@@ -84,8 +84,9 @@ function TableSearch<Row extends object>({
 > & { table: TableData<Row> }) {
   const refs = useMemo(() => mergeRefs(table.searchRef, ref), [table.searchRef, ref])
   // The room it widens into: the rest of its line, so nothing beside it wraps.
+  // At a phone's width its line is its own, so it fills it at rest and ends where the controls under it do.
   return (
-    <search className='flex min-w-0 grow basis-(--search-field-width,15rem) @max-md/table-toolbar:basis-full'>
+    <search className='flex min-w-0 grow basis-(--search-field-width,15rem) @max-md/table-toolbar:basis-full @max-md/table-toolbar:[--search-field-width:100%]'>
       <SearchField
         variant='widen'
         aria-label={placeholder}

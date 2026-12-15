@@ -18,7 +18,7 @@ import { CutTooltip } from '@/registry/lib/cut'
 import { useLocale } from '@/registry/lib/dates'
 import { FieldValues } from '@/registry/lib/field-control'
 import { useFlow } from '@/registry/lib/flow'
-import { formatFileSize } from '@/registry/lib/number-format'
+import { formatFileSize, listFormatter } from '@/registry/lib/number-format'
 import { useObjectUrl } from '@/registry/lib/object-url'
 import { markMounted, mergeRefs } from '@/registry/lib/refs'
 import { transitionsSettled } from '@/registry/lib/resize'
@@ -124,7 +124,7 @@ function typeNames(accept: FileRules['accept']): string[] {
 function typesText(accept: FileRules['accept'], locale?: string) {
   const names = typeNames(accept)
   if (names.length === 0) return ''
-  return new Intl.ListFormat(locale, { type: 'disjunction' }).format(names)
+  return listFormatter(locale, { type: 'disjunction' }).format(names)
 }
 
 function capitalize(text: string) {

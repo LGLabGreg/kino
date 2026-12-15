@@ -359,14 +359,15 @@ function NotificationShell({
           // A header, a body that scrolls and a footer. The popover is always
           // `--notification-center-height` tall, so the other tab never resizes it;
           // the sheet follows what it holds.
-          className='min-h-0 w-(--notification-center-width,24rem) gap-0 p-0 group-data-[presentation=popover]/popup:h-(--notification-center-height,32rem) group-data-[presentation=popover]/popup:max-h-[calc(var(--popup-available-height)-2px)]'
+          layout='panel'
+          className='w-(--notification-center-width,24rem) group-data-[presentation=popover]/popup:h-(--notification-center-height,32rem) group-data-[presentation=popover]/popup:max-h-[calc(var(--popup-available-height)-2px)]'
         >
           <Tabs
             value={tab}
             onValueChange={(next) => setTab(next as NotificationTab)}
             className='contents'
           >
-            <PopoverHeader className='shrink-0 gap-3 px-(--popover-edge) pt-(--popover-edge) pb-2 group-data-[presentation=sheet]/popup:pb-5'>
+            <PopoverHeader className='gap-3 pb-2 group-data-[presentation=sheet]/popup:pb-5'>
               <div className='flex min-h-(--control-height-sm) items-center gap-2'>
                 <PopoverTitle className='min-w-0 flex-1 text-base wrap-break-word'>
                   {title}
