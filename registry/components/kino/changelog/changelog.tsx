@@ -3,6 +3,7 @@
 import {
   ReleaseChanges,
   ReleaseDate,
+  filtersReleases,
   ReleaseFilter,
   type ReleaseFilterOptions,
   ReleaseLinkButton,
@@ -48,11 +49,12 @@ interface ChangelogProps
   extends
     Omit<ComponentProps<'section'>, 'title' | 'children' | 'defaultValue' | 'onChange'>,
     ReleaseFilterOptions {
-  title: ReactNode
+  /** Left out where the page around it already titles it, such as a docs page: everything then sits at its start, with no eyebrow or description. */
+  title?: ReactNode
   description?: ReactNode
   /** A few words above the title that name the topic. */
   eyebrow?: ReactNode
-  /** The title's level: `h2` under the page's `h1`. Each release is a level under it. */
+  /** The level of the heading the releases sit under, the title's or the page's: `h2` under the page's `h1`. Each release is a level under it. */
   heading?: SectionHeadingLevel
   /** How a visitor hears of the next release: a `ChangelogSubscribe`. */
   subscribe?: ReactNode
@@ -107,7 +109,7 @@ function Changelog({
     <section
       ref={ref}
       data-slot='changelog'
-      aria-labelledby={titleId}
+      aria-labelledby={title ? titleId : undefined}
       className={cn(
         '@container/changelog relative flex min-h-full w-full min-w-0 flex-col bg-background',
         linkLandingClassName,
@@ -116,25 +118,41 @@ function Changelog({
       {...props}
     >
       <div className={cn(sectionColumnClassName, 'flex flex-col gap-12')}>
-        <div className='flex min-w-0 flex-col items-center gap-8'>
-          <SectionHeading
-            id={titleId}
-            eyebrow={eyebrow}
-            title={title}
-            description={description}
-            heading={heading}
-          />
-          {subscribe ? (
-            <div className='flex w-full max-w-md min-w-0 justify-center'>{subscribe}</div>
-          ) : null}
-          <ReleaseFilter
-            tags={filter.tags}
-            tag={filter.tag}
-            onPick={filter.pick}
-            controls={listId}
-          />
-        </div>
-        <div className='flex w-full max-w-5xl min-w-0 flex-col gap-10 self-center'>
+        {title || subscribe || filtersReleases(filter.tags) ? (
+          <div
+            className={cn(
+              'flex min-w-0 flex-col items-center gap-8',
+              !title && 'items-start',
+            )}
+          >
+            {title ? (
+              <SectionHeading
+                id={titleId}
+                eyebrow={eyebrow}
+                title={title}
+                description={description}
+                heading={heading}
+              />
+            ) : null}
+            {subscribe ? (
+              <div className='flex w-full max-w-md min-w-0 justify-center'>
+                {subscribe}
+              </div>
+            ) : null}
+            <ReleaseFilter
+              tags={filter.tags}
+              tag={filter.tag}
+              onPick={filter.pick}
+              controls={listId}
+            />
+          </div>
+        ) : null}
+        <div
+          className={cn(
+            'flex w-full max-w-5xl min-w-0 flex-col gap-10 self-center',
+            !title && 'self-start',
+          )}
+        >
           <div
             ref={frame}
             className='overflow-clip transition-[height] duration-(--motion-layout-duration) ease-(--motion-layout-easing) [overflow-clip-margin:0.5rem] motion-reduce:transition-none'

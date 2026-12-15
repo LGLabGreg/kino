@@ -164,7 +164,7 @@ function ReleaseFilter({
   controls?: string
   className?: string
 }) {
-  if (tags.length < 2) return null
+  if (!filtersReleases(tags)) return null
   return (
     <SegmentedControl
       aria-label='Show releases for'
@@ -261,6 +261,11 @@ function ReleaseLinkButton({
       className={cn('text-muted-foreground hover:text-foreground', className)}
     />
   )
+}
+
+/** Whether the tags give the filter a choice, which takes two. */
+function filtersReleases(tags: readonly ChangelogTag[]) {
+  return tags.length >= 2
 }
 
 /** The order each kind is listed in, and its word. */
@@ -457,6 +462,7 @@ export {
   ChangelogSubscribe,
   type ChangelogTag,
   changesByKind,
+  filtersReleases,
   ReleaseChanges,
   type ReleaseChange,
   releaseCount,
