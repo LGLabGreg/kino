@@ -10,7 +10,6 @@ import {
 import {
   listIndicatorClassName,
   menuIndicatorSlot,
-  menuGutterClassName,
   menuLabelClassName,
   menuNoticeClassName,
   menuRowVariants,
@@ -84,7 +83,7 @@ const listboxVariants = cva(
   },
 )
 
-/** The list inside the box: 4px around the rows in a menu's gutter, none in `slots`. */
+/** The list inside the box: 4px around the rows, as in a menu, none in `slots`. */
 const listVariants = cva(
   'group/menu flex min-w-0 flex-col focus-visible:outline-hidden',
   {
@@ -92,7 +91,7 @@ const listVariants = cva(
       variant: {
         // The 4px around the rows is the highlight's margin, as in a menu, so it
         // stays the same at every density.
-        default: cn('p-1', menuGutterClassName),
+        default: 'p-1',
         // Positioned, so layers the part around it lays over the rows sit on them.
         slots: 'relative',
       },
@@ -102,7 +101,7 @@ const listVariants = cva(
 )
 
 /**
- * An option's look. `default` is the Select's row: a tick in its gutter, the
+ * An option's look. `default` is the Select's row: a tick at its end, the
  * Tree's tint when picked, picked rows next to each other joined into one
  * block, and muted text a step darker on the tint so it keeps 4.5:1.
  * `slots` is a time's row: one `--control-height` apart, each 1px in from its
@@ -232,7 +231,7 @@ function Listbox<Value = string, Multiple extends boolean | undefined = false>({
 }
 
 /**
- * An option: the Select's row, with its tick in the gutter before what it
+ * An option: the Select's row, with its tick at its end, after what it
  * shows. `label` is what typing its name matches, when its content isn't
  * plain text.
  */
@@ -257,6 +256,7 @@ function ListboxItem<Value = string>({
       )}
       {...props}
     >
+      {children}
       {/* Picked shows by more than its tint: the Select's tick, in a slot kept for it. */}
       {variant === 'default' && (
         <span data-menu-indicator='' className={menuIndicatorSlot}>
@@ -265,7 +265,6 @@ function ListboxItem<Value = string>({
           </ListboxItemIndicatorPrimitive>
         </span>
       )}
-      {children}
     </ListboxItemPrimitive>
   )
 }

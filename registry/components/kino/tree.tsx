@@ -206,7 +206,7 @@ function TreeItemLabel({
           {/* Picked shows by more than its tint: the Select's tick, in a slot kept
               for it, so the label never narrows. It stays mounted, and takes the
               Select's leaving look while unpicked. */}
-          <span aria-hidden className={cn(menuIndicatorSlot, 'ms-auto')}>
+          <span aria-hidden className={menuIndicatorSlot}>
             <span
               data-ending-style={state.selected ? undefined : ''}
               className={menuIndicatorClassName}

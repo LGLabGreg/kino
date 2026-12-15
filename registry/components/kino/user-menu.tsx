@@ -118,10 +118,7 @@ function UserMenuWorkspaces<Value extends string = string>({
 }) {
   return (
     <MenuRadioGroup<Value> data-user-menu-workspaces='' {...props}>
-      {label === null ? null : (
-        // At the start, over the logos, as the theme's heading is: not past a tick's gutter, since its rows have none.
-        <MenuGroupLabel className='ps-(--control-padding)'>{label}</MenuGroupLabel>
-      )}
+      {label === null ? null : <MenuGroupLabel>{label}</MenuGroupLabel>}
       {children}
     </MenuRadioGroup>
   )

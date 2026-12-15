@@ -603,7 +603,7 @@ function renderComboboxItem(item: ListItem<unknown>) {
 }
 
 /**
- * A row: the menus' own, with the tick first, as on the Select. Its text is
+ * A row: the menus' own, with the tick at its end, as on the Select. Its text is
  * what the input shows once picked, or `label` where it holds more than
  * text; put it in a `ComboboxItemText` to mark what matched.
  */
@@ -641,6 +641,7 @@ function ComboboxItem<Value = string>({
       )}
       {...props}
     >
+      {children}
       {indicator ? (
         <span data-menu-indicator='' className={menuIndicatorSlot}>
           <ComboboxItemIndicatorPrimitive keepMounted className={listIndicatorClassName}>
@@ -648,7 +649,6 @@ function ComboboxItem<Value = string>({
           </ComboboxItemIndicatorPrimitive>
         </span>
       ) : null}
-      {children}
     </ComboboxItemPrimitive>
   )
 }
@@ -823,9 +823,7 @@ function ComboboxCreate({
     >
       {(state) => (
         <>
-          <span data-menu-indicator='' className={menuIndicatorSlot}>
-            <CreateRowIcon />
-          </span>
+          <CreateRowIcon />
           <span className='min-w-0'>
             {typeof children === 'function'
               ? children(state)

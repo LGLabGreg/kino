@@ -8,7 +8,6 @@ import {
   listIndicatorClassName,
   MenuHighlight,
   menuIndicatorSlot,
-  menuGutterClassName,
   menuLabelClassName,
   menuRowVariants,
   menuSeparatorClassName,
@@ -256,16 +255,10 @@ function triggerReach({
   return Math.round(Math.max(0, Math.min(wanted, room)))
 }
 
-/** Where a row's or a trigger's content starts on screen: past its tick and gap, or past its border and padding. */
+/** Where a row's or a trigger's content starts on screen: past its border and padding. */
 function contentStart(row: HTMLElement, rtl: boolean) {
   const style = getComputedStyle(row)
   const box = row.getBoundingClientRect()
-  const tick = row.querySelector(':scope > [data-menu-indicator]')
-  if (tick) {
-    const at = tick.getBoundingClientRect()
-    const gap = parseFloat(style.columnGap) || 0
-    return rtl ? at.left - gap : at.right + gap
-  }
   return rtl
     ? box.right - parseFloat(style.borderRightWidth) - parseFloat(style.paddingRight)
     : box.left + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft)
@@ -274,15 +267,14 @@ function contentStart(row: HTMLElement, rtl: boolean) {
 /**
  * The `inset()` sides, in pixels, that show the trigger inside the list's
  * box: inside the trigger's 1px border, so its outline still shows on the
- * first frame, and past the tick's tip, which sits 5px inside its start (the
- * right in right to left).
+ * first frame.
  */
-function triggerInset(box: Edges, trigger: Edges, rtl: boolean): Edges {
+function triggerInset(box: Edges, trigger: Edges): Edges {
   return {
     top: trigger.top - box.top + 1,
-    right: box.right - trigger.right + (rtl ? 6 : 1),
+    right: box.right - trigger.right + 1,
     bottom: box.bottom - trigger.bottom + 1,
-    left: trigger.left - box.left + (rtl ? 1 : 6),
+    left: trigger.left - box.left + 1,
   }
 }
 
@@ -338,7 +330,7 @@ function trackTrigger(content: HTMLElement, box: HTMLElement, trigger: HTMLEleme
     if (reach !== current) content.style.setProperty('--select-reach', `${reach}px`)
     // Read once the reach is written, which the box takes at once.
     const shown = box.getBoundingClientRect()
-    const { top, right, bottom, left } = triggerInset(shown, at, rtl)
+    const { top, right, bottom, left } = triggerInset(shown, at)
     box.style.setProperty(
       '--select-trigger-box',
       `inset(${top}px ${right}px ${bottom}px ${left}px round max(0px, calc(var(--control-radius-capped) - 1px)))`,
@@ -398,6 +390,11 @@ const selectUnfoldClassName =
 const selectRowsClassName =
   'group-data-over-trigger/popup:transition-none group-data-over-trigger/popup:group-data-starting-style/popup:opacity-100'
 
+// Over the trigger the picked row's tick sits where the trigger's chevron
+// was, so it starts cleared and scales in as the box unfolds, as on a pick.
+const selectTickClassName =
+  'group-data-over-trigger/popup:group-data-starting-style/popup:opacity-0 motion-safe:group-data-over-trigger/popup:group-data-starting-style/popup:scale-95'
+
 /**
  * The list. Over the trigger by default, with the picked row on the
  * trigger's value; `side`, `align` and the offsets apply when it opens under
@@ -450,8 +447,8 @@ function SelectContent({
             presentation === 'sheet'
               ? popupSheetPanelClassName
               : cn(
-                  // Over the trigger, it starts a tick's width before the
-                  // trigger, so its rows' text lines up with the value.
+                  // Over the trigger, it reaches past the trigger's start as
+                  // far as it takes for its rows' text to line up with the value.
                   'relative overflow-hidden rounded-(--list-radius) group-data-over-trigger/popup:-ms-(--select-reach,0px)',
                   popupSurfaceClassName,
                   popupGrowBoxClassName,
@@ -467,7 +464,6 @@ function SelectContent({
                 // The 4px around the rows is the highlight's margin, not a
                 // surface's padding, so it stays the same at every density.
                 'group/menu relative flex flex-col p-1',
-                menuGutterClassName,
                 presentation === 'sheet' ? null : popupPlacedContentClassName,
                 selectRowsClassName,
                 className,
@@ -501,8 +497,8 @@ function SelectGroupLabel({
 }
 
 /**
- * A row: the menus' own, with the tick first, as on macOS, so the text lines
- * up with the trigger's value. Its text is what the trigger shows, or
+ * A row: the menus' own, with the tick at its end, so the text lines up
+ * with the trigger's value. Its text is what the trigger shows, or
  * `label` where it holds more than text. Put an icon in a `SelectItemIcon`
  * before the text, and the trigger's `SelectValueIcon` shows it.
  */
@@ -520,12 +516,15 @@ function SelectItem({
       className={cn(menuRowVariants(), 'group/menu-row', className)}
       {...props}
     >
+      {children}
       <span data-menu-indicator='' className={menuIndicatorSlot}>
-        <SelectItemIndicatorPrimitive keepMounted className={listIndicatorClassName}>
+        <SelectItemIndicatorPrimitive
+          keepMounted
+          className={cn(listIndicatorClassName, selectTickClassName)}
+        >
           <MenuTick />
         </SelectItemIndicatorPrimitive>
       </span>
-      {children}
     </SelectItemPrimitive>
   )
 }

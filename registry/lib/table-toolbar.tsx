@@ -32,6 +32,7 @@ import {
   sameRange,
 } from '@/registry/lib/filter'
 import { focusAfterLeaving } from '@/registry/lib/flow'
+import { RowShortcut } from '@/registry/lib/list-rows'
 import { numberFormatter } from '@/registry/lib/number-format'
 import { mergeRefs } from '@/registry/lib/refs'
 import { followHeight } from '@/registry/lib/resize'
@@ -163,11 +164,11 @@ function TableOptionsFilter<Row extends object>({
               >
                 {option.label}
                 {count === undefined ? null : (
-                  <span className='text-muted-foreground ms-auto ps-4 text-xs tabular-nums'>
+                  <RowShortcut>
                     {/* For an agent, which reads the row's text; a screen reader hears its aria-label. */}
                     <span className='sr-only'>, </span>
                     {count}
-                  </span>
+                  </RowShortcut>
                 )}
               </MenuCheckboxItem>
             )
