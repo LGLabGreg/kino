@@ -363,19 +363,32 @@ function takeOver(ghost: HTMLElement, running: readonly Running[]): Taken[] {
 }
 
 /**
- * Shows `item` where it was a moment ago, `top` px down the viewport, and
- * lets its own `translate` transition, on `layout`, carry it to where it now
- * rests: one element whose place changed, such as a chat's box that leaves
- * the middle of an empty thread for its foot. Nothing moves under half a
- * pixel.
+ * Shows each item where it was seen a moment ago, `was`, a spot in the
+ * viewport, and lets its own `translate` transition, on `layout`, carry it
+ * to where it now rests: elements whose place changed, such as a chat's box
+ * that leaves the middle of an empty thread for its foot, or spans put
+ * somewhere new. An axis `was` leaves out doesn't glide, and a glide cut
+ * short goes on from where it had got to. Every box is read before any is
+ * written, so many glide for one layout. Nothing moves under half a pixel.
  */
-export function glideFrom(item: HTMLElement, top: number) {
-  const moved = top - item.getBoundingClientRect().top
-  if (Math.abs(moved) < 0.5) return
-  withoutTransition(item, () => {
-    item.style.translate = `0 ${moved}px`
+export function glideFrom(moves: readonly (readonly [HTMLElement, Partial<Spot>])[]) {
+  const starts = moves.flatMap(([item, was]) => {
+    const box = item.getBoundingClientRect()
+    const moving = translateOf(getComputedStyle(item).translate)
+    const x = was.x === undefined ? 0 : was.x - box.left + moving[0]
+    const y = was.y === undefined ? 0 : was.y - box.top + moving[1]
+    return Math.abs(x) < 0.5 && Math.abs(y) < 0.5 ? [] : [[item, x, y] as const]
   })
-  item.style.removeProperty('translate')
+  if (!starts.length) return
+  const items = starts.map(([item]) => item)
+  withoutTransition(
+    items,
+    () => {
+      for (const [item, x, y] of starts) item.style.translate = `${x}px ${y}px`
+    },
+    { properties: ['translate'] },
+  )
+  for (const item of items) item.style.removeProperty('translate')
 }
 
 /**
