@@ -112,8 +112,9 @@ import {
  * value axis. A part says it with a static `declare` of its props.
  */
 interface ChartPartDeclaration {
-  series?: { key: string; mark: ChartMark }
-  /** The series' own rows, on an x of times, read in place of the chart's: each with the chart's `index` and the series' key. */
+  /** The series it draws, and as what: most parts draw one, and a mark that shows where its series is heading draws that too. */
+  series?: readonly { key: string; mark: ChartMark }[]
+  /** Its series' own rows, on an x of times, read in place of the chart's: each with the chart's `index` and its series' keys. */
   rows?: readonly ChartDatum[]
   forecast?: ChartForecast
   /** Values the axes must reach: `'x'`, or a value axis's id. */
@@ -141,7 +142,7 @@ type ChartRoomState = Pick<
  */
 function cartesianSignature(declaration: ChartPartDeclaration) {
   const { series, forecast, references, room } = declaration
-  if (!series && !forecast && !references?.length && !room) return ''
+  if (!series?.length && !forecast && !references?.length && !room) return ''
   return JSON.stringify([
     series ?? null,
     forecast ?? null,
@@ -168,9 +169,11 @@ function cartesianParts(
 ): Omit<CartesianParts, keyof ChartParts<ChartPartDeclaration>> {
   const marks = new Map<string, ChartMark>()
   const own = new Map<string, readonly ChartDatum[]>()
-  for (const { series, rows } of declarations) {
-    if (series) marks.set(series.key, series.mark)
-    if (series && rows) own.set(series.key, rows)
+  for (const { series = [], rows } of declarations) {
+    for (const { key, mark } of series) {
+      marks.set(key, mark)
+      if (rows) own.set(key, rows)
+    }
   }
   return {
     marks,
@@ -179,7 +182,12 @@ function cartesianParts(
     references: declarations.flatMap((part) => part.references ?? []),
     rooms: declarations.flatMap((part) =>
       part.room
-        ? [{ room: part.room, series: part.rows ? (part.series?.key ?? null) : null }]
+        ? [
+            {
+              room: part.room,
+              series: part.rows ? (part.series?.[0]?.key ?? null) : null,
+            },
+          ]
         : [],
     ),
   }

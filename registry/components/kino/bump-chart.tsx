@@ -547,7 +547,7 @@ function Bump({ dots = true, ...props }: BumpProps) {
 }
 
 Bump.declare = ({ dataKey }: BumpProps): ChartPartDeclaration => ({
-  series: { key: dataKey, mark: 'line' },
+  series: [{ key: dataKey, mark: 'line' }],
 })
 
 /**

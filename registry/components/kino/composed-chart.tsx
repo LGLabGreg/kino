@@ -328,7 +328,7 @@ function Points(props: PointsProps) {
 }
 
 Points.declare = ({ dataKey, data }: PointsProps): ChartPartDeclaration => ({
-  series: { key: dataKey, mark: 'point' },
+  series: [{ key: dataKey, mark: 'point' }],
   ...(data === undefined ? {} : { rows: data }),
 })
 

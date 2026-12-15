@@ -7,6 +7,7 @@ import {
   type BarPlace,
   BarPlaceholder,
   BarShape,
+  cascadeDelay,
   labelFits,
   labelPlace,
   missingMark,
@@ -116,6 +117,8 @@ interface FunnelContextValue {
   entrance: NonNullable<FunnelChartProps['entrance']>
   /** How far through the cascade each step's bars start. */
   cascade: readonly number[]
+  /** The share of `draw` a cascade's bars start over, as CSS: its variable, with its default. */
+  cascadeSpan: string
   barGap: number
 }
 
@@ -246,7 +249,16 @@ function FunnelChart(props: FunnelChartProps) {
 
   return (
     <FunnelContext
-      value={{ steps, drop, phase, fromPlaceholder, entrance, cascade, barGap }}
+      value={{
+        steps,
+        drop,
+        phase,
+        fromPlaceholder,
+        entrance,
+        cascade,
+        cascadeSpan: 'var(--funnel-chart-cascade, 0.8)',
+        barGap,
+      }}
     >
       <CartesianChartFrame
         chart={cartesian}
@@ -577,7 +589,7 @@ Funnel.declare = ({
   label = 'rate',
   rate = 'first',
 }: FunnelProps): ChartPartDeclaration => ({
-  series: { key: dataKey, mark: 'bar' },
+  series: [{ key: dataKey, mark: 'bar' }],
   ...(label === 'none'
     ? {}
     : {
@@ -620,13 +632,6 @@ function funnelRoom(
       labelText(step, label, rate, write, (share) => writeRate.format(share)),
     ),
   )
-}
-
-/** How long the bars of the step at `index` wait in a cascade's entrance; none otherwise. */
-function cascadeDelay(funnel: FunnelContextValue, index: number) {
-  return funnel.entrance === 'cascade' && funnel.phase === 'entering'
-    ? `calc(var(--motion-draw-duration) * var(--funnel-chart-cascade, 0.8) * ${funnel.cascade[index] ?? 0})`
-    : undefined
 }
 
 /**

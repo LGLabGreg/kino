@@ -1,7 +1,6 @@
 'use client'
 
 import {
-  barBand,
   barKind,
   barMarks,
   type BarReading,
@@ -12,8 +11,13 @@ import {
   runningTotals,
 } from '@/registry/lib/chart-bar-marks'
 import {
+  bandOf,
   barAcross,
   barClip,
+  cascadeDelay,
+  isOutermost,
+  rowStops,
+  stackedPlace,
   BarFrameContext,
   type BarFrameValue,
   BarLabel,
@@ -425,25 +429,6 @@ function pointAcross(
         along: 1 - point.y,
       }
     : { across: point.y, along: point.x }
-}
-
-/** The part of a category's band the bar of `key` at `stop` takes, beside the chart's other stacks. */
-function bandOf(
-  chart: CartesianChartValue,
-  bar: BarFrameValue,
-  stop: CartesianStop,
-  key: string,
-) {
-  return barBand(
-    stop.band,
-    key,
-    chart.series.filter((k) => bar.model.markOf(k) === 'bar'),
-    chart.hidden,
-    chart.stack,
-    bar.model.stackOf,
-    bar.barGap,
-    (k) => chart.rowOf(k, stop) !== null,
-  )
 }
 
 /**
@@ -988,10 +973,8 @@ function BridgeTooltipContent({
 }
 
 /**
- * Where the bar of `key` at `stop` stands: in its slot of the band
- * side by side, or across the band stacked, beside the chart's other stacks.
- * A hidden series, a missing value, a bar that hasn't risen yet and a
- * category that leaves all stand at zero.
+ * Where the bar of `key` at `stop` stands: a bridge's step from the running
+ * total before it, any other bar as `stackedPlace` places it.
  */
 function barPlace(
   chart: CartesianChartValue,
@@ -1000,50 +983,19 @@ function barPlace(
   key: string,
   bridge: BridgeValue | null,
 ): BarPlace {
+  if (!bridge) return stackedPlace(chart, bar, stop, key)
   const { model } = bar
   const band = bandOf(chart, bar, stop, key)
   const { scale, baseline: zero } = model.valueAxisOf(key)
-  if (bridge) {
-    // A step folds into where it starts: the running total before it.
-    const span = stop.leaving ? bridge.left(stop.key) : model.spans[key]?.[stop.index]
-    const start = span
-      ? scale.place(span[0])
-      : stop.leaving
-        ? zero
-        : scale.place(bridge.runs[stop.index] ?? 0)
-    if (!span || stop.leaving || !chart.entered) return { band, from: start, to: start }
-    return { band, from: start, to: scale.place(span[1]) }
-  }
-  const span = stop.leaving ? null : model.spans[key]?.[stop.index]
-  if (!span || !chart.entered) return { band, from: zero, to: zero }
-  return { band, from: scale.place(span[0]), to: scale.place(span[1]) }
-}
-
-/** Whether the bar of `key` is the last of its stack on its side of zero, which takes the round end. */
-function isOutermost(
-  chart: CartesianChartValue,
-  bar: BarFrameValue,
-  stop: CartesianStop,
-  key: string,
-) {
-  if (!addsUp(chart.stack)) return true
-  const { spans, stackOf } = bar.model
-  const own = spans[key]?.[stop.index]
-  if (!own || rangeOf(chart.valueOf(key, stop))) return true
-  const positive = own[1] >= own[0]
-  const shown = chart.series.filter(
-    (k) => !chart.hidden.includes(k) && stackOf(k) === stackOf(key),
-  )
-  const after = shown.slice(shown.indexOf(key) + 1)
-  return !after.some((k) => {
-    const span = spans[k]?.[stop.index]
-    return (
-      span &&
-      !rangeOf(chart.valueOf(k, stop)) &&
-      span[1] !== span[0] &&
-      span[1] >= span[0] === positive
-    )
-  })
+  // A step folds into where it starts: the running total before it.
+  const span = stop.leaving ? bridge.left(stop.key) : model.spans[key]?.[stop.index]
+  const start = span
+    ? scale.place(span[0])
+    : stop.leaving
+      ? zero
+      : scale.place(bridge.runs[stop.index] ?? 0)
+  if (!span || stop.leaving || !chart.entered) return { band, from: start, to: start }
+  return { band, from: start, to: scale.place(span[1]) }
 }
 
 /** What a bar's label says it reads: its value, its range, or a change with its sign; nothing for none. */
@@ -1244,15 +1196,6 @@ function liveBand(place: BarPlace, live: ChartLive | null): BarPlace {
   }
 }
 
-/** The stops among `stops` where `key` has a row, which its bars stand at. */
-function rowStops(
-  chart: Pick<CartesianChartValue, 'rowOf'>,
-  stops: readonly CartesianStop[],
-  key: string,
-) {
-  return stops.filter((stop) => chart.rowOf(key, stop) !== null)
-}
-
 /** Where a bar's label sits, or null for none: `true` puts it past the bar's end. */
 function labelPosition(label: BarProps['label']): BarLabelPosition | null {
   return label === true ? 'outside' : label || null
@@ -1266,7 +1209,7 @@ Bar.declare = ({
   label = false,
   labelFormat,
 }: BarProps): ChartPartDeclaration => ({
-  series: { key: dataKey, mark: 'bar' },
+  series: [{ key: dataKey, mark: 'bar' }],
   ...(data === undefined ? {} : { rows: data }),
   ...(labelPosition(label) === 'outside'
     ? {
@@ -1285,13 +1228,6 @@ Bar.declare = ({
       }
     : {}),
 })
-
-/** How long the bars of the stop at `index` wait in a cascade's entrance; none otherwise. */
-function cascadeDelay(bar: BarFrameValue, index: number) {
-  return bar.entrance === 'cascade' && bar.phase === 'entering'
-    ? `calc(var(--motion-draw-duration) * ${bar.cascadeSpan} * ${bar.cascade[index] ?? 0})`
-    : undefined
-}
 
 /**
  * Each bar's value, written past its end, just inside it, or in its middle.

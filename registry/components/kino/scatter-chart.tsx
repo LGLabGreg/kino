@@ -450,7 +450,7 @@ function ScatterTooltipContent({
 }
 
 Scatter.declare = ({ dataKey }: ScatterProps): ChartPartDeclaration => ({
-  series: { key: dataKey, mark: 'point' },
+  series: [{ key: dataKey, mark: 'point' }],
 })
 
 /**

@@ -1,9 +1,11 @@
 'use client'
 
-import type { BarMarkKind } from '@/registry/lib/chart-bar-marks'
+import { barBand, type BarMarkKind } from '@/registry/lib/chart-bar-marks'
 import type { EntrancePhase } from '@/registry/lib/chart-base'
+import type { CartesianChartValue, CartesianStop } from '@/registry/lib/chart-cartesian'
 import type { CartesianModel } from '@/registry/lib/chart-frame'
 import {
+  addsUp,
   type ChartOrientation,
   numberOf,
   physicalStart,
@@ -191,6 +193,7 @@ const BarShape = memo(function BarShape({
   forced = forcedSeriesColor(slot),
   track,
   missing,
+  mask,
 }: {
   clip: string
   from: string
@@ -204,13 +207,19 @@ const BarShape = memo(function BarShape({
   forced?: string
   track: string | undefined
   missing: CSSProperties | undefined
+  /** A pattern the bar and its track are cut to, as a CSS `mask`, laid on the plot so it lines up across bars; dropped under forced colours. */
+  mask?: string
 }) {
+  const masked = mask && '[mask:var(--bar-mask)] forced-colors:[mask:none]'
   return (
     <>
       {track && (
         <div
-          className='bg-foreground/6 dark:bg-foreground/10 absolute inset-0 duration-(--motion-layout-duration) ease-(--motion-layout-easing) [clip-path:var(--bar-clip)] transition-none group-data-mounted/chart:transition-[clip-path] motion-reduce:group-data-mounted/chart:transition-none forced-colors:bg-[GrayText]!'
-          style={{ '--bar-clip': track } as CSSProperties}
+          className={cn(
+            'bg-foreground/6 dark:bg-foreground/10 absolute inset-0 duration-(--motion-layout-duration) ease-(--motion-layout-easing) [clip-path:var(--bar-clip)] transition-none group-data-mounted/chart:transition-[clip-path] motion-reduce:group-data-mounted/chart:transition-none forced-colors:bg-[GrayText]!',
+            masked,
+          )}
+          style={{ '--bar-clip': track, '--bar-mask': mask } as CSSProperties}
         />
       )}
       <div
@@ -220,10 +229,12 @@ const BarShape = memo(function BarShape({
           'absolute inset-0 bg-(--mark-ink) transition-none group-data-mounted/chart:transition-[background-color,clip-path] duration-(--motion-layout-duration) ease-[var(--motion-layout-fade-easing),var(--motion-layout-easing)] [clip-path:var(--bar-clip)] group-data-mounted/chart:starting:[clip-path:var(--bar-from)] data-entering:duration-(--motion-draw-duration) data-entering:ease-[var(--motion-draw-fade-easing),var(--motion-draw-easing)] motion-reduce:group-data-mounted/chart:transition-[background-color] motion-reduce:ease-(--motion-layout-fade-easing)',
           stepBackInkClassName,
           forced,
+          masked,
         )}
         style={
           {
             '--mark-color': color,
+            '--bar-mask': mask,
             '--bar-from': from,
             // A variable, not `clipPath`, so the class's starting shape isn't overruled by an inline style.
             '--bar-clip': clip,
@@ -772,7 +783,97 @@ function stackSeriesAt(
   return ribbon?.series ?? null
 }
 
+/* What a series' bars are placed and timed by, which every mark drawn as bars reads. */
+
+/** The part of a category's band the bar of `key` at `stop` takes, beside the chart's other stacks. */
+function bandOf(
+  chart: CartesianChartValue,
+  bar: BarFrameValue,
+  stop: CartesianStop,
+  key: string,
+) {
+  return barBand(
+    stop.band,
+    key,
+    chart.series.filter((k) => bar.model.markOf(k) === 'bar'),
+    chart.hidden,
+    chart.stack,
+    bar.model.stackOf,
+    bar.barGap,
+    (k) => chart.rowOf(k, stop) !== null,
+  )
+}
+
+/**
+ * Where the bar of `key` at `stop` stands, in its slot of the band side by
+ * side or across it stacked. A hidden series, a missing value, a bar that
+ * hasn't risen yet and a category that leaves all stand at zero.
+ */
+function stackedPlace(
+  chart: CartesianChartValue,
+  bar: BarFrameValue,
+  stop: CartesianStop,
+  key: string,
+): BarPlace {
+  const band = bandOf(chart, bar, stop, key)
+  const { scale, baseline: zero } = bar.model.valueAxisOf(key)
+  const span = stop.leaving ? null : bar.model.spans[key]?.[stop.index]
+  if (!span || !chart.entered) return { band, from: zero, to: zero }
+  return { band, from: scale.place(span[0]), to: scale.place(span[1]) }
+}
+
+/** Whether the bar of `key` is the last of its stack on its side of zero, which takes the round end. */
+function isOutermost(
+  chart: CartesianChartValue,
+  bar: BarFrameValue,
+  stop: CartesianStop,
+  key: string,
+) {
+  if (!addsUp(chart.stack)) return true
+  const { spans, stackOf } = bar.model
+  const own = spans[key]?.[stop.index]
+  if (!own || rangeOf(chart.valueOf(key, stop))) return true
+  const positive = own[1] >= own[0]
+  const shown = chart.series.filter(
+    (k) => !chart.hidden.includes(k) && stackOf(k) === stackOf(key),
+  )
+  const after = shown.slice(shown.indexOf(key) + 1)
+  return !after.some((k) => {
+    const span = spans[k]?.[stop.index]
+    return (
+      span &&
+      !rangeOf(chart.valueOf(k, stop)) &&
+      span[1] !== span[0] &&
+      span[1] >= span[0] === positive
+    )
+  })
+}
+
+/** The stops among `stops` where `key` has a row, which its bars stand at. */
+function rowStops(
+  chart: Pick<CartesianChartValue, 'rowOf'>,
+  stops: readonly CartesianStop[],
+  key: string,
+) {
+  return stops.filter((stop) => chart.rowOf(key, stop) !== null)
+}
+
+/** How long the bars of the stop at `index` wait in a cascade's entrance; none otherwise. */
+function cascadeDelay(
+  bar: Pick<BarFrameValue, 'entrance' | 'phase' | 'cascade' | 'cascadeSpan'>,
+  index: number,
+) {
+  return bar.entrance === 'cascade' && bar.phase === 'entering'
+    ? `calc(var(--motion-draw-duration) * ${bar.cascadeSpan} * ${bar.cascade[index] ?? 0})`
+    : undefined
+}
+
 export {
+  bandOf,
+  cascadeDelay,
+  isOutermost,
+  rowStops,
+  stackedPlace,
   barAcross,
   barClip,
   BarFrameContext,

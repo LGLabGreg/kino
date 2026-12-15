@@ -151,7 +151,7 @@ function Area(props: AreaProps) {
 }
 
 Area.declare = ({ dataKey, data }: AreaProps): ChartPartDeclaration => ({
-  series: { key: dataKey, mark: 'area' },
+  series: [{ key: dataKey, mark: 'area' }],
   ...(data === undefined ? {} : { rows: data }),
 })
 

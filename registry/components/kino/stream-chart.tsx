@@ -555,7 +555,7 @@ function StreamLayer({ dataKey, className, style, ...props }: StreamLayerProps) 
 StreamLayer.declare = ({
   dataKey,
 }: Pick<StreamLayerProps, 'dataKey'>): ChartPartDeclaration => ({
-  series: { key: dataKey, mark: 'area' },
+  series: [{ key: dataKey, mark: 'area' }],
 })
 
 /** Keeps `element` in `map` under `key` while it is mounted. */
