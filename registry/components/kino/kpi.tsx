@@ -802,8 +802,8 @@ function KpiTrend({
       className={cn('h-16', className)}
       {...props}
     >
-      {/* Under the plot, so it never covers the number it explains. */}
-      {children ?? <ChartTooltip side='bottom' />}
+      {/* Under the plot, so it never covers the number it explains. `null` draws none. */}
+      {children === undefined ? <ChartTooltip side='bottom' /> : children}
     </Sparkline>
   )
 }
