@@ -395,16 +395,21 @@ function ValueAxis({
   }
   const { scale, previous } = frame
   const layer = useRef<HTMLSpanElement>(null)
-  // Beside another value axis, one that holds a single series is titled with it and its key, so
-  // which axis reads which series never rests on colour.
+  // Beside another value axis over the same part of the plot, one that holds a single series is
+  // titled with it and its key, so which axis reads which series never rests on colour. Axes in
+  // bands apart read apart by where they draw.
   const onAxis = chart.series.filter((key) => chartFrame.axisOf(key) === axis)
+  const band = chartFrame.y[axis]?.scale.band
+  const shared =
+    band !== undefined &&
+    Object.entries(chartFrame.y).some(
+      ([name, other]) =>
+        name !== axis && other.scale.band[0] < band[1] && band[0] < other.scale.band[1],
+    )
   // An axis whose series are all hidden reads nothing, so its ticks fade until one shows again.
   const reads = axis === 'x' || onAxis.some((key) => !chart.hidden.includes(key))
   const ticks = status === 'ready' && reads ? all : []
-  const keyed =
-    axis !== 'x' && Object.keys(chartFrame.y).length > 1 && onAxis.length === 1
-      ? onAxis[0]
-      : undefined
+  const keyed = axis !== 'x' && shared && onAxis.length === 1 ? onAxis[0] : undefined
   const title = label ?? frame.label ?? (keyed && (chart.config[keyed]?.label ?? keyed))
   // A mark is one value, so it reads as exactly as the tooltip writes it, never shortened.
   const writeMark = formatterOf(
@@ -535,7 +540,7 @@ function ValueAxis({
               >
                 <span
                   className={cn(
-                    'bg-foreground absolute forced-colors:bg-[CanvasText]',
+                    'bg-muted-foreground/50 absolute forced-colors:bg-[GrayText]',
                     side === 'start' && 'end-0 top-0 h-px w-1.5',
                     side === 'end' && 'start-0 top-0 h-px w-1.5',
                     side === 'bottom' && 'top-0 left-0 h-1 w-px',
@@ -548,7 +553,7 @@ function ValueAxis({
                     scale.place(mark.value),
                     scale.place(mark.value),
                     direction,
-                    'text-foreground',
+                    'text-muted-foreground',
                   )}
                 >
                   {mark.text}

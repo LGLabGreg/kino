@@ -65,8 +65,8 @@ function ChangeBadge({
 }: {
   direction: ChangeDirection
   tone: ChangeTone
-  /** The direction in words, read before the size: "Up". Unused with no size, where `none` says it. */
-  words: string
+  /** The direction in words, read before the size: "Up". Unused with no size, where `none` says it, and left out where the badge is hidden and its words are said elsewhere. */
+  words?: string
   /** How big the change is, never negative; null with nothing to compare with. */
   size: number | null
   /** Draws the size, rolling: an AnimatedNumber with its format. */
@@ -89,7 +89,7 @@ function ChangeBadge({
           ARROW_TURN[direction],
         )}
       />
-      {size !== null && <span className='sr-only'>{words} </span>}
+      {size !== null && words !== undefined && <span className='sr-only'>{words} </span>}
       {/* From a number to "New" and back, the words crossfade and the badge's width glides. */}
       <SizeContext value={{ size, render: renderSize }}>
         <Swap>

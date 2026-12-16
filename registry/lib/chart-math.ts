@@ -211,10 +211,15 @@ export function stacksOf(keys: readonly string[], stackOf: (key: string) => stri
   return [...new Set(keys.map(stackOf))]
 }
 
-/** The lowest and highest value any span reaches, always taking in zero, where bars start. */
+/**
+ * The lowest and highest value any span reaches, `[0, 0]` with none. A bar
+ * that runs from zero takes zero in through its span; a range, such as a
+ * day's low to its high, reaches only its ends, so an axis that doesn't keep
+ * zero fits it.
+ */
 export function spanExtent(spans: Record<string, readonly (Span | null)[]>): Span {
-  let low = 0
-  let high = 0
+  let low = Infinity
+  let high = -Infinity
   for (const series of Object.values(spans)) {
     for (const span of series) {
       if (!span) continue
@@ -222,7 +227,7 @@ export function spanExtent(spans: Record<string, readonly (Span | null)[]>): Spa
       high = Math.max(high, span[0], span[1])
     }
   }
-  return [low, high]
+  return low > high ? [0, 0] : [low, high]
 }
 
 /**
