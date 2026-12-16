@@ -834,7 +834,11 @@ function SwapText({ text, className }: { text: string; className?: string }) {
       <span
         ref={prefixRef}
         aria-hidden={split || undefined}
-        className={cn('overflow-hidden text-ellipsis', split ? 'shrink-0' : 'min-w-0')}
+        // Empty, it would give the line its baseline at its bottom and push the text down.
+        className={cn(
+          'overflow-hidden text-ellipsis empty:hidden',
+          split ? 'shrink-0' : 'min-w-0',
+        )}
       >
         {view.prefix}
       </span>
