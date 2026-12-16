@@ -19,6 +19,8 @@ import {
   localeTag,
   rootPick,
   rowsShown,
+  seriesName,
+  type SeriesNear,
   SeriesWordsContext,
   type SeriesWordsInput,
   useChartActive,
@@ -57,7 +59,10 @@ import {
   type ChartMark,
   type ChartOrientation,
   type ChartStack,
+  hasSeries,
   numberOf,
+  partValues,
+  seriesValue,
 } from '@/registry/lib/chart-math'
 import {
   ChartFrame as RootFrame,
@@ -112,8 +117,14 @@ import {
  * value axis. A part says it with a static `declare` of its props.
  */
 interface ChartPartDeclaration {
-  /** The series it draws, and as what: most parts draw one, and a mark that shows where its series is heading draws that too. */
-  series?: readonly { key: string; mark: ChartMark }[]
+  /**
+   * The series it draws, and as what: most parts draw one, and a mark that
+   * shows where its series is heading draws that too. A series made of
+   * several values at each stop, such as a price's open, high, low and
+   * close, names their keys in `parts`, in the order its mark reads them;
+   * each part's label is in the chart's `config` under its key.
+   */
+  series?: readonly { key: string; mark: ChartMark; parts?: readonly string[] }[]
   /** Its series' own rows, on an x of times, read in place of the chart's: each with the chart's `index` and its series' keys. */
   rows?: readonly ChartDatum[]
   forecast?: ChartForecast
@@ -157,6 +168,8 @@ interface CartesianParts extends ChartParts<ChartPartDeclaration> {
   marks: ReadonlyMap<string, ChartMark>
   /** The rows of each series that brings its own, by its key. */
   own: ReadonlyMap<string, readonly ChartDatum[]>
+  /** The keys of the parts of each series made of several values at a stop, by its key. */
+  seriesParts: Readonly<Record<string, readonly string[]>>
   forecasts: readonly ChartForecast[]
   references: readonly ChartReference[]
   /** The room each part keeps, with the series whose rows it is worked out from, or null for the chart's. */
@@ -169,15 +182,18 @@ function cartesianParts(
 ): Omit<CartesianParts, keyof ChartParts<ChartPartDeclaration>> {
   const marks = new Map<string, ChartMark>()
   const own = new Map<string, readonly ChartDatum[]>()
+  const seriesParts: Record<string, readonly string[]> = {}
   for (const { series = [], rows } of declarations) {
-    for (const { key, mark } of series) {
+    for (const { key, mark, parts } of series) {
       marks.set(key, mark)
       if (rows) own.set(key, rows)
+      if (parts) seriesParts[key] = parts
     }
   }
   return {
     marks,
     own,
+    seriesParts,
     forecasts: declarations.flatMap((part) => (part.forecast ? [part.forecast] : [])),
     references: declarations.flatMap((part) => part.references ?? []),
     rooms: declarations.flatMap((part) =>
@@ -323,8 +339,24 @@ interface CartesianValue {
   inset: number
   /** The row a series is drawn from at a stop: its own, or the chart's for a series with none; null where it has none. */
   rowOf: (series: string, stop: ChartItem) => ChartDatum | null
-  /** A series' value at a stop: a number, a `[from, to]` range, or no value, as where it has no row. */
+  /**
+   * A series' value at a stop: a number, a `[from, to]` range, or no value,
+   * as where it has no row. A series made of parts spans from the lowest
+   * part there to the highest (`seriesValue`).
+   */
   valueOf: (series: string, stop: ChartItem) => unknown
+  /**
+   * Each part's value at a stop of a series made of parts, the only way a
+   * mark reads them: a part its row leaves out isn't there, and one that
+   * isn't a number is null. Undefined for any other series, and where the
+   * series has no row or its row leaves every part out.
+   */
+  partsOf: (
+    series: string,
+    stop: ChartItem,
+  ) => Readonly<Record<string, number | null>> | undefined
+  /** The parts of a series made of them, in order, each named by its label in the config. */
+  partNames: SeriesWordsInput['partNames']
   /** How a series' value at a stop is written in the tooltip, the data table and what is read out. */
   seriesText: (stop: ChartItem, series: string) => string
   /**
@@ -501,7 +533,27 @@ function useCartesianChart(
   const timeZone = useTimeZone(props.timeZone)
   // The week starts on the same day on the server and on the first paint in the browser.
   const firstDay = weekStart(useLocale(localeTag(props.locale)))
-  const state = useChartRoot(props, { entrance: options.entrance, heightFromData: false })
+  const parts = useCartesianParts(props.children)
+  // A part's key in the config names it, and is no series of the root's.
+  const partKeys = new Set(Object.values(parts.seriesParts).flat())
+  for (const key of partKeys) {
+    if (parts.marks.has(key)) {
+      throw new Error(
+        `The key \`${key}\` is a part of a series and a series of its own: give each its own key.`,
+      )
+    }
+  }
+  const seriesConfig =
+    partKeys.size === 0
+      ? config
+      : Object.fromEntries(Object.entries(config).filter(([key]) => !partKeys.has(key)))
+  const state = useChartRoot(
+    partKeys.size === 0 ? props : { ...props, config: seriesConfig },
+    {
+      entrance: options.entrance,
+      heightFromData: false,
+    },
+  )
   const { moves, plotSize, hidden, series } = state
   const load = useChartLoad(props)
   const loaded = load.placeholder || load.failed ? NO_ROWS : data
@@ -509,7 +561,6 @@ function useCartesianChart(
     ? rowsShown(loaded, options.seriesOfRow, hidden)
     : loaded
   const shown = series.filter((key) => !hidden.includes(key))
-  const parts = useCartesianParts(props.children)
   const keyOf = times
     ? (row: ChartDatum) => timeKey(row[index])
     : (options.keyOf ?? ((row: ChartDatum) => String(row[index])))
@@ -539,7 +590,7 @@ function useCartesianChart(
       waiting ? rows : (clock.datasets.get(key) ?? NO_ROWS),
     ]),
   )
-  checkSeries(config, parts.marks, options.kinds[0].mark)
+  checkSeries(seriesConfig, parts.marks, options.kinds[0].mark)
   const numbersAlong = options.x !== undefined
   // A value given for an x of categories or times marks the value axis.
   const references = parts.references.map((ref) =>
@@ -568,7 +619,8 @@ function useCartesianChart(
   const model = cartesianModel({
     rows: drawn,
     own,
-    config,
+    parts: parts.seriesParts,
+    config: seriesConfig,
     hidden,
     kinds: options.kinds,
     stack: options.stack,
@@ -708,9 +760,38 @@ function useCartesianChart(
   const byKey = new Map(stops.map((stop) => [stop.key, stop]))
   const rowOf = (key: string, stop: ChartItem): ChartDatum | null =>
     Object.hasOwn(own, key) ? (byKey.get(stop.key)?.own[key] ?? null) : stop.datum
-  const valueOf = (key: string, stop: ChartItem) => rowOf(key, stop)?.[key]
+  const partsIn = (key: string) =>
+    Object.hasOwn(parts.seriesParts, key) ? parts.seriesParts[key] : undefined
+  const valueOf = (key: string, stop: ChartItem) => {
+    const row = rowOf(key, stop)
+    return row ? seriesValue(row, key, partsIn(key)) : undefined
+  }
+  const partsOf = (key: string, stop: ChartItem) => {
+    const keys = partsIn(key)
+    const row = rowOf(key, stop)
+    return keys && row && hasSeries(row, key, keys) ? partValues(row, keys) : undefined
+  }
+  const partNames = (key: string) =>
+    (partsIn(key) ?? []).map((part) => ({ key: part, name: seriesName(config, part) }))
   const seriesText = (stop: ChartItem, key: string) =>
     writeDatum(valueOf(key, stop), writerOf(key), messages.noValue)
+  // A series' words from its row: its value, or each part the row has, a missing one as no value.
+  const nearWords = (
+    row: ChartDatum | null,
+    key: string,
+    at: string | null,
+  ): SeriesNear => {
+    const write = (value: unknown) => writeDatum(value, writerOf(key), messages.noValue)
+    const keys = partsIn(key)
+    if (!keys) return { text: write(row?.[key]), at }
+    const values = row ? keys.filter((part) => Object.hasOwn(row, part)) : []
+    // A row with none of the parts has no value of the series, as a plain series' missing one.
+    if (values.length === 0) return { text: messages.noValue, at }
+    return {
+      parts: Object.fromEntries(values.map((part) => [part, write(row?.[part])])),
+      at,
+    }
+  }
   // On an x of times, the row a series reads at a stop in words: its row there, or its own
   // nearest (`nearestRow`) with the stop that row is at; null with none near.
   const chartGap = datasets.get(CHART_ROWS)?.gap ?? null
@@ -741,6 +822,8 @@ function useCartesianChart(
     inset: options.inset ?? 0,
     rowOf,
     valueOf,
+    partsOf,
+    partNames,
     nearOf,
     seriesText,
     // Along categories or numbers every stop is a row of the chart's. A row that leaves a
@@ -749,21 +832,26 @@ function useCartesianChart(
     seriesNear: (stop, key) => {
       if (!timeline) {
         const row = rowOf(key, stop)
-        if (row !== null && !Object.hasOwn(row, key)) return null
-        return { text: seriesText(stop, key), at: null }
+        if (row !== null && !hasSeries(row, key, partsIn(key))) return null
+        return nearWords(row, key, null)
       }
       const read = readNear(key, stop)
       if (!read) return null
-      if (read.near.key === stop.key && read.row && !Object.hasOwn(read.row, key))
+      if (
+        read.near.key === stop.key &&
+        read.row &&
+        !hasSeries(read.row, key, partsIn(key))
+      )
         return null
-      return read.near.key === stop.key
-        ? { text: seriesText(stop, key), at: null }
-        : {
-            text: writeDatum(read.row?.[key], writerOf(key), messages.noValue),
-            at: nameText(read.near.value),
-          }
+      return nearWords(
+        read.row,
+        key,
+        read.near.key === stop.key ? null : nameText(read.near.value),
+      )
     },
     seriesChange: (stop, before, key) => {
+      // A span from a series' lowest part to its highest has no one value to change.
+      if (partsIn(key)) return null
       const written = frame.y[frame.axisOf(key)]?.format ?? format
       if (typeof written === 'object' && written.style === 'percent') return null
       if (!timeline) return changeSince(valueOf(key, stop), valueOf(key, before))
@@ -880,6 +968,7 @@ function cartesianWords(
     stops: chart.browsed,
     seriesText: chart.seriesText,
     seriesNear: chart.seriesNear,
+    partNames: chart.partNames,
     seriesChange: chart.seriesChange,
     stopText: chart.stopText,
     ordered: chart.ordered,

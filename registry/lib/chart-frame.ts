@@ -6,6 +6,7 @@ import {
   type ChartStack,
   numberOf,
   type SeriesValueOf,
+  seriesValue,
   type Span,
   type XYValue,
 } from '@/registry/lib/chart-math'
@@ -138,6 +139,8 @@ interface CartesianInput {
   rows: readonly ChartDatum[]
   /** The rows of each series that brings its own, by its key, on an x of times: drawn from them in place of `rows`. */
   own: Readonly<Record<string, readonly ChartDatum[]>>
+  /** The keys each series made of several values at a stop reads, by its key (`seriesValue`): its value is their span. */
+  parts: Readonly<Record<string, readonly string[]>>
   config: ChartConfig
   hidden: readonly string[]
   /** The kinds of mark the chart draws, its own first: a series that names no mark is drawn as that. */
@@ -231,8 +234,11 @@ function cartesianModel(input: CartesianInput): CartesianModel {
   const { rows } = input
   // A series with rows of its own has values at its own times only, so it stacks with nothing.
   const hasOwn = (key: string) => Object.hasOwn(input.own, key)
+  // A series made of parts spans from its lowest to its highest, which stacks with nothing.
+  const partsOf = (key: string) =>
+    Object.hasOwn(input.parts, key) ? input.parts[key] : undefined
   const stacks = (key: string) =>
-    (kindOf.get(markOf(key))?.stacks ?? false) && !hasOwn(key)
+    (kindOf.get(markOf(key))?.stacks ?? false) && !hasOwn(key) && !partsOf(key)
   if (stack === 'expand') {
     // Shares of a whole and raw values can't share one axis.
     const stacked = new Set(series.filter(stacks).map(axisOf))
@@ -241,7 +247,9 @@ function cartesianModel(input: CartesianInput): CartesianModel {
       throw new Error(
         hasOwn(raw)
           ? `The series \`${raw}\` brings rows of its own, which stack with nothing, on the axis \`${axisOf(raw)}\` that the chart stacks as shares of 100%. Give it an \`axis\` of its own in the config.`
-          : `The series \`${raw}\` is drawn as \`${markOf(raw)}\`, which doesn't stack, on the axis \`${axisOf(raw)}\` that the chart stacks as shares of 100%. Give it an \`axis\` of its own in the config.`,
+          : partsOf(raw)
+            ? `The series \`${raw}\` is made of several values at each stop, which stack with nothing, on the axis \`${axisOf(raw)}\` that the chart stacks as shares of 100%. Give it an \`axis\` of its own in the config.`
+            : `The series \`${raw}\` is drawn as \`${markOf(raw)}\`, which doesn't stack, on the axis \`${axisOf(raw)}\` that the chart stacks as shares of 100%. Give it an \`axis\` of its own in the config.`,
       )
     }
   }
@@ -259,7 +267,10 @@ function cartesianModel(input: CartesianInput): CartesianModel {
   const rowOf = joined
     ? joined.rowOf
     : (_key: string, index: number) => rows[index] ?? null
-  const valueOf: SeriesValueOf = (key, index) => rowOf(key, index)?.[key]
+  const valueOf: SeriesValueOf = (key, index) => {
+    const row = rowOf(key, index)
+    return row ? seriesValue(row, key, partsOf(key)) : undefined
+  }
   const shown = series.filter((key) => !hidden.includes(key))
   const axes = [...new Set([VALUE_AXIS, ...series.map(axisOf)])]
 
@@ -324,7 +335,7 @@ function cartesianModel(input: CartesianInput): CartesianModel {
     (stack === 'expand' ||
       !shown
         .filter((key) => axisOf(key) === axis)
-        .every((key) => allWhole(input.own[key] ?? rows, [key])))
+        .every((key) => allWhole(input.own[key] ?? rows, partsOf(key) ?? [key])))
   const ownAxis = fit(VALUE_AXIS)
   const others = axes.filter((axis) => axis !== VALUE_AXIS)
   const fitted = new Map(others.map((axis) => [axis, fit(axis)]))

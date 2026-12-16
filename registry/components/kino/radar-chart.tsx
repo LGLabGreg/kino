@@ -362,6 +362,7 @@ function RadarChart(props: RadarChartProps) {
     seriesText,
     // Every axis holds a row of each series.
     seriesNear: (stop, key) => ({ text: seriesText(stop, key), at: null }),
+    partNames: () => [],
     // Its axes don't run in order, so a value has no change since the one before.
     seriesChange: () => null,
     stopText: (stop) => stopText(stop.value),

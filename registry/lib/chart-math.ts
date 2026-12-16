@@ -74,6 +74,49 @@ export function rangeOf(value: unknown): Span | null {
   return from === null || to === null ? null : [from, to]
 }
 
+/**
+ * The values in `row` of a series made of `parts`, such as a price's open,
+ * high, low and close, under the keys the row gives: a part it leaves out
+ * isn't there, and one that isn't a number is null, a missing value.
+ */
+export function partValues(
+  row: ChartDatum,
+  parts: readonly string[],
+): Readonly<Record<string, number | null>> {
+  return Object.fromEntries(
+    parts
+      .filter((part) => Object.hasOwn(row, part))
+      .map((part) => [part, numberOf(row[part])]),
+  )
+}
+
+/**
+ * A series' value in `row`: what is under its key, or for a series made of
+ * `parts`, the span from the lowest of its parts to the highest. Undefined
+ * where the row leaves every part out, and null where no part there is a
+ * number.
+ */
+export function seriesValue(
+  row: ChartDatum,
+  key: string,
+  parts: readonly string[] | undefined,
+): unknown {
+  if (!parts) return row[key]
+  const values = Object.values(partValues(row, parts))
+  if (values.length === 0) return undefined
+  const numbers = values.filter((value) => value !== null)
+  return numbers.length === 0 ? null : [Math.min(...numbers), Math.max(...numbers)]
+}
+
+/** Whether `row` has a series at all, under its key or any of its `parts`: a series a row leaves out has nothing there. */
+export function hasSeries(
+  row: ChartDatum,
+  key: string,
+  parts: readonly string[] | undefined,
+): boolean {
+  return (parts ?? [key]).some((part) => Object.hasOwn(row, part))
+}
+
 /** A series' value at a stop, by its place: what the spans of a cartesian chart read, never its rows. */
 export type SeriesValueOf = (series: string, index: number) => unknown
 

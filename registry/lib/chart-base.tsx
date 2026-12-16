@@ -924,6 +924,14 @@ function IndexActive({
 
 /* Words: what a chart whose every stop holds a value per series says. */
 
+/**
+ * A series' value near a stop, as words: one value, or for a series made of
+ * parts, the text of each part its row has, by the part's key.
+ */
+type SeriesNear =
+  | { text: string; at: string | null }
+  | { parts: Readonly<Record<string, string>>; at: string | null }
+
 /** What a chart whose every stop holds a value per series reads its words from. */
 interface SeriesWordsInput {
   /** The stops still in the data, in order. */
@@ -935,10 +943,9 @@ interface SeriesWordsInput {
    * own time as the axis writes a stop; null leaves the series out there.
    * The data table writes only a row exactly at the stop.
    */
-  seriesNear: (
-    item: ChartItem,
-    series: string,
-  ) => { text: string; at: string | null } | null
+  seriesNear: (item: ChartItem, series: string) => SeriesNear | null
+  /** The parts of a series made of several values at a stop, in order, each with its name; none for any other series. */
+  partNames: (series: string) => readonly { key: string; name: string }[]
   /** How much a series' value changed since `before`, as a share of it, or null. */
   seriesChange: (item: ChartItem, before: ChartItem, series: string) => number | null
   /** How a stop is named. */
@@ -994,6 +1001,16 @@ interface ChartWords {
   table: ChartTable
 }
 
+/** The parts of a series its row has at a stop, in order, each with its name and text. */
+function partsShown(
+  names: readonly { key: string; name: string }[],
+  parts: Readonly<Record<string, string>>,
+) {
+  return names.flatMap((part) =>
+    Object.hasOwn(parts, part.key) ? [{ ...part, text: parts[part.key]! }] : [],
+  )
+}
+
 /** A stop's name as every chart reads it out: with ", selected" when it is picked. */
 function pickedName(name: string, picked: boolean, messages: ChartMessages): string {
   return picked ? `${name}, ${messages.selected}` : name
@@ -1029,6 +1046,7 @@ function seriesWords(
       const before = input.ordered && at > 0 ? stops[at - 1] : undefined
       const keys =
         input.alone !== null && shown.includes(input.alone) ? [input.alone] : shown
+      let withParts = false
       const values = keys.flatMap((key) => {
         const near = input.seriesNear(item, key)
         if (!near) return []
@@ -1038,27 +1056,58 @@ function seriesWords(
             ? ''
             : `, ${messages.change(change, percent(locale).format(Math.abs(change)))}`
         const when = near.at === null ? '' : ` (${near.at})`
+        if ('text' in near)
+          return [
+            `${seriesName(config, key)}${when} ${near.text}${projected(key, item)}${said}`,
+          ]
+        // A series made of parts reads as its name, a colon, then its parts, as a list would.
+        withParts = true
+        const parts = partsShown(input.partNames(key), near.parts)
+          .map((part) => `${part.name} ${part.text}`)
+          .join(', ')
         return [
-          `${seriesName(config, key)}${when} ${near.text}${projected(key, item)}${said}`,
+          `${seriesName(config, key)}${when}: ${parts}${projected(key, item)}${said}`,
         ]
       })
-      return values.length === 0 ? name : `${name}: ${values.join(', ')}`
+      // Series apart from one another with semicolons once a series' parts use the commas.
+      return values.length === 0
+        ? name
+        : `${name}: ${values.join(withParts ? '; ' : ', ')}`
     },
     tooltip: (item) => <ChartTooltipContent index={item.index} />,
     table: {
       header: messages.category,
-      columns: own ? [own.name] : shown.map((key) => seriesName(config, key)),
+      // A series made of parts takes a column for each, named with the series beside others.
+      columns: own
+        ? [own.name]
+        : shown.flatMap((key) => {
+            const parts = input.partNames(key)
+            if (parts.length === 0) return [seriesName(config, key)]
+            return parts.map((part) =>
+              shown.length === 1 ? part.name : `${seriesName(config, key)} ${part.name}`,
+            )
+          }),
       rows: stops.map((stop) => ({
         key: stop.key,
         name: input.stopText(stop),
         // Only a row exactly at the stop: the table never shows a value from beside it.
         cells: own
           ? [stop.datum === null ? '' : own.text(stop)]
-          : shown.map((key) =>
-              input.seriesNear(stop, key)?.at === null
-                ? `${input.seriesText(stop, key)}${projected(key, stop)}`
-                : '',
-            ),
+          : shown.flatMap((key) => {
+              const near = input.seriesNear(stop, key)
+              const exact = near?.at === null ? near : null
+              const parts = input.partNames(key)
+              if (parts.length === 0) {
+                return [
+                  exact ? `${input.seriesText(stop, key)}${projected(key, stop)}` : '',
+                ]
+              }
+              return parts.map((part) =>
+                exact && 'parts' in exact && Object.hasOwn(exact.parts, part.key)
+                  ? `${exact.parts[part.key]}${projected(key, stop)}`
+                  : '',
+              )
+            }),
       })),
       footer: [],
     },
@@ -1177,7 +1226,7 @@ function ChartTooltipSeries() {
         const near = words.seriesNear(item, key)
         if (!near) return null
         const marker = markerOf(key)
-        return (
+        const row = (
           // The series brought forward reads in full colour; the rest stay as they are, legible.
           <div
             key={key}
@@ -1212,10 +1261,27 @@ function ChartTooltipSeries() {
               />
             )}
             {/* A value with a unit reads in its own order whatever the page's direction. */}
-            <span dir='auto' className={tooltipRowValueClassName}>
-              {near.text}
-            </span>
+            {'text' in near && (
+              <span dir='auto' className={tooltipRowValueClassName}>
+                {near.text}
+              </span>
+            )}
           </div>
+        )
+        if ('text' in near) return row
+        // A series made of parts names itself, then gives each part it has a row, under its name.
+        return (
+          <Fragment key={key}>
+            {row}
+            {partsShown(words.partNames(key), near.parts).map((part) => (
+              <ChartTooltipRow
+                key={part.key}
+                label={part.name}
+                value={part.text}
+                data-lit={emphasis === key ? '' : undefined}
+              />
+            ))}
+          </Fragment>
         )
       })}
       {sum !== null && (
@@ -1461,6 +1527,7 @@ export {
   rowsShown,
   seriesName,
   seriesWords,
+  type SeriesNear,
   type SeriesWordsInput,
   SeriesWordsContext,
   shareColor,
