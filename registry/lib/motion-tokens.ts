@@ -37,6 +37,18 @@ export function springOf({ visualDuration, bounce }: MotionSpring) {
   return { period: visualDuration * 1.2, dampingRatio: Math.max(1 - bounce, 0.05) }
 }
 
+/**
+ * When one of a row of marks that draw one after another starts, and for how
+ * long, as CSS: `along` is 0 for the first and 1 for the last, which starts
+ * at 40% of `draw`, so every mark lands within one `draw`.
+ */
+export function drawStagger(along: number) {
+  return {
+    delay: `calc(var(--motion-draw-duration) * ${0.4 * along})`,
+    span: `calc(var(--motion-draw-duration) * ${1 - 0.4 * along})`,
+  }
+}
+
 export type Feel = Record<MotionRole, MotionSpring>
 
 export const feels = {
