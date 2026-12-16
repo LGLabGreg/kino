@@ -29,13 +29,16 @@ const ARROW_TURN: Record<ChangeDirection, string> = {
   none: 'rotate-45 rtl:-rotate-45',
 }
 
-const BADGE_OF: Record<ChangeTone, 'success' | 'warning' | 'destructive' | 'secondary'> =
-  {
-    positive: 'success',
-    warning: 'warning',
-    negative: 'destructive',
-    neutral: 'secondary',
-  }
+/** The Badge variant that shows each tone. */
+const toneBadgeVariant: Record<
+  ChangeTone,
+  'success' | 'warning' | 'destructive' | 'secondary'
+> = {
+  positive: 'success',
+  warning: 'warning',
+  negative: 'destructive',
+  neutral: 'secondary',
+}
 
 const SizeContext = createContext<{
   size: number | null
@@ -48,7 +51,8 @@ const SizeContext = createContext<{
  */
 function ChangeSize() {
   const { size, render } = use(SizeContext)
-  return size === null ? null : render(size)
+  // Isolated, so right to left keeps the number before its word: "8.0 pts".
+  return size === null ? null : <bdi>{render(size)}</bdi>
 }
 
 function ChangeBadge({
@@ -71,7 +75,7 @@ function ChangeBadge({
   none: ReactNode
 }) {
   return (
-    <Badge variant={BADGE_OF[tone]} className='gap-0.5 ps-1'>
+    <Badge variant={toneBadgeVariant[tone]} className='gap-0.5 ps-1'>
       <IconPlaceholder
         lucide='ArrowUpRightIcon'
         tabler='IconArrowUpRight'
@@ -96,4 +100,4 @@ function ChangeBadge({
   )
 }
 
-export { ChangeBadge, type ChangeDirection, type ChangeTone }
+export { ChangeBadge, type ChangeDirection, type ChangeTone, toneBadgeVariant }

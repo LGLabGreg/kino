@@ -18,6 +18,7 @@ import {
   ListChartFrame,
   type ListChartStop,
   useListChart,
+  noMarker,
 } from '@/registry/lib/chart-list'
 import { listReader, type ListStop } from '@/registry/lib/chart-list-reader'
 import {
@@ -458,6 +459,7 @@ function RadarChart(props: RadarChartProps) {
       <ChartPartsContext value={parts}>
         <SeriesWordsContext value={words}>
           <ListChartFrame
+            markerOf={noMarker}
             chart={chart}
             reader={reader}
             ref={ref}

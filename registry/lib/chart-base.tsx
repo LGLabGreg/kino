@@ -40,6 +40,7 @@ import {
   type DomainEnd,
   type LinearScale,
   scaleSignature,
+  type tickLadder,
   type TimeScale,
 } from '@/registry/lib/chart-scale'
 import {
@@ -290,6 +291,47 @@ function useTicks(
     ...written.map((tick) => ({ ...tick, leaving: false })),
     ...leaving.map((tick) => ({ ...tick, leaving: true })),
   ].toSorted((a, b) => a.value - b.value)
+}
+
+/**
+ * The ticks that show at each length of a short axis, `line` the way its
+ * ticks stack, by container queries, so they are right from the first
+ * paint. The range stays the one the chart's tick count rounds to. A tick
+ * leaving keeps what `before`, the ladder it left, showed, so one never
+ * shown never shows as it goes; one the ladder hides fades as it slides.
+ */
+function TickSteps({
+  id,
+  ladder,
+  before,
+  line,
+}: {
+  id: string
+  ladder: ReturnType<typeof tickLadder>
+  before: ReturnType<typeof tickLadder>
+  line: 'x' | 'y'
+}) {
+  const size = line === 'y' ? 'height' : 'width'
+  const gone = before.ticks.filter((tick) => !ladder.ticks.includes(tick))
+  const rules = [
+    ...ladder.steps.map((step) => [step, ladder.ticks] as const),
+    ...before.steps.map((step) => [step, gone] as const),
+  ].flatMap(([{ from, to, shown }, ticks]) => {
+    const hidden = ticks
+      .filter((tick) => !shown.includes(tick))
+      .map((tick) => `[data-ticks='${id}'] [data-tick='${tick}']`)
+    if (hidden.length === 0) return []
+    const query = [
+      from > 0 && `(${size} >= ${from}px)`,
+      to !== null && `(${size} < ${to}px)`,
+    ]
+      .filter(Boolean)
+      .join(' and ')
+    return [`@container ${query} { ${hidden.join(',')} { opacity: 0 } }`]
+  })
+  if (rules.length === 0) return null
+  // oxlint-disable-next-line react/no-danger -- the rules are worked out from the chart's own ticks
+  return <style dangerouslySetInnerHTML={{ __html: rules.join(' ') }} />
 }
 
 function tickKey(tick: { value: number }) {
@@ -922,6 +964,21 @@ interface SeriesWordsInput {
   own: { name: string; text: (item: ChartItem) => string } | null
 }
 
+/** A value axis's ticks' format from the chart's own: shortened to 1.5K, never rounded to 2K, so a whole-number format's ticks still differ. */
+function shortFormat(format: ChartFormat | undefined): ChartFormat {
+  if (typeof format === 'function') return format
+  return {
+    ...format,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: Math.max(1, format?.maximumFractionDigits ?? 1),
+    notation: 'compact',
+  }
+}
+
+/** The mark for a missing value, a short dashed line where the value would start, which a width sets. */
+const missingMarkClassName =
+  'border-muted-foreground/60 border-t-2 border-dashed forced-colors:border-[GrayText]'
+
 /** Anything under a series' key as `write` writes a number: a number, a `[from, to]` range, or `noValue` for none. */
 function writeDatum(value: unknown, write: (value: number) => string, noValue: string) {
   const range = rangeOf(value)
@@ -1394,6 +1451,7 @@ export {
   IndexActive,
   isForecast,
   localeTag,
+  missingMarkClassName,
   numberAxis,
   pickedName,
   plotFraction,
@@ -1409,10 +1467,12 @@ export {
   ShareTooltipContent,
   type ShareTooltipRow,
   shareValue,
+  shortFormat,
   slideLine,
   slideTo,
   stickTo,
   TICK_SPACING,
+  TickSteps,
   tickMove,
   timeAxis,
   tellIndex,

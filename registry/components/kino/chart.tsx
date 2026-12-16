@@ -13,9 +13,11 @@ import {
   ChartTooltipTotal,
   numberAxis,
   plotOffset,
+  shortFormat,
   slideLine,
   stickTo,
   TICK_SPACING,
+  TickSteps,
   tickMove,
   timeAxis,
   useChartAxes,
@@ -171,47 +173,6 @@ const tickSpacing = {
   y: TICK_SPACING.upright,
   x: TICK_SPACING.across,
 } as const
-
-/**
- * The ticks that show at each length of a short axis, `line` the way its
- * ticks stack, by container queries, so they are right from the first
- * paint. The range stays the one the chart's tick count rounds to. A tick
- * leaving keeps what `before`, the ladder it left, showed, so one never
- * shown never shows as it goes; one the ladder hides fades as it slides.
- */
-function TickSteps({
-  id,
-  ladder,
-  before,
-  line,
-}: {
-  id: string
-  ladder: ReturnType<typeof tickLadder>
-  before: ReturnType<typeof tickLadder>
-  line: 'x' | 'y'
-}) {
-  const size = line === 'y' ? 'height' : 'width'
-  const gone = before.ticks.filter((tick) => !ladder.ticks.includes(tick))
-  const rules = [
-    ...ladder.steps.map((step) => [step, ladder.ticks] as const),
-    ...before.steps.map((step) => [step, gone] as const),
-  ].flatMap(([{ from, to, shown }, ticks]) => {
-    const hidden = ticks
-      .filter((tick) => !shown.includes(tick))
-      .map((tick) => `[data-ticks='${id}'] [data-tick='${tick}']`)
-    if (hidden.length === 0) return []
-    const query = [
-      from > 0 && `(${size} >= ${from}px)`,
-      to !== null && `(${size} < ${to}px)`,
-    ]
-      .filter(Boolean)
-      .join(' and ')
-    return [`@container ${query} { ${hidden.join(',')} { opacity: 0 } }`]
-  })
-  if (rules.length === 0) return null
-  // oxlint-disable-next-line react/no-danger -- the rules are worked out from the chart's own ticks
-  return <style dangerouslySetInnerHTML={{ __html: rules.join(' ') }} />
-}
 
 interface AxisProps extends Omit<ComponentProps<'div'>, 'children'> {
   /** How the values on a value axis are written; the chart's `format`, shortened, by default. */
@@ -392,17 +353,7 @@ function ValueAxis({
   const write = formatterOf(
     locale,
     format ??
-      (axes.percent && axis === VALUE_AXIS
-        ? { style: 'percent' }
-        : typeof own === 'function'
-          ? own
-          : // Shortened to 1.5K, never rounded to 2K: a whole-number format's ticks still differ.
-            {
-              ...own,
-              minimumFractionDigits: 0,
-              maximumFractionDigits: Math.max(1, own?.maximumFractionDigits ?? 1),
-              notation: 'compact',
-            }),
+      (axes.percent && axis === VALUE_AXIS ? { style: 'percent' } : shortFormat(own)),
   )
   const all = useTicks(frame?.scale ?? null, ladder?.ticks, write)
   if (!frame || !ladder) {
@@ -1542,11 +1493,12 @@ function ChartTooltip({
         ? children({ index: item.index, category: item })
         : browse.tooltip(target)
   const point = target === null ? null : browse.anchor(target)
+  const showing = target !== null && (item !== null || content != null)
   return (
     <GlideGroupMemory>
       <TooltipPrimitive
         controller={tooltip}
-        open={open}
+        open={open && showing}
         onOpenChange={(next, details) => {
           if (next) return
           // The plot clears it when the pointer leaves or focus goes, so only Escape and a press
@@ -1567,26 +1519,29 @@ function ChartTooltip({
           setFocus(null)
         }}
       >
-        {target !== null && (item !== null || content != null) && (
-          <ChartTooltipPopup
-            // A new side starts the popup afresh there, rather than sliding it across the marks.
-            key={point?.side}
-            point={point}
-            side={
-              side ??
-              (point?.side === 'inline-start'
-                ? 'start'
-                : point?.side === 'inline-end'
-                  ? 'end'
-                  : point?.side)
-            }
-            align={align}
-            className={className}
-            {...props}
-          >
+        {/* Always in the page, since the plot's trigger points at it from the start. An agent reads
+            the values from the chart's table, so the bridge leaves the tooltip out. */}
+        <ChartTooltipPopup
+          data-agent-hidden
+          // A new side starts the popup afresh there, rather than sliding it across the marks.
+          key={point?.side}
+          point={point}
+          side={
+            side ??
+            (point?.side === 'inline-start'
+              ? 'start'
+              : point?.side === 'inline-end'
+                ? 'end'
+                : point?.side)
+          }
+          align={align}
+          className={className}
+          {...props}
+        >
+          {showing ? (
             <ChartTooltipTotal value={total}>{content}</ChartTooltipTotal>
-          </ChartTooltipPopup>
-        )}
+          ) : null}
+        </ChartTooltipPopup>
       </TooltipPrimitive>
     </GlideGroupMemory>
   )

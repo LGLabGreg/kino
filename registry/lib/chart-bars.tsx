@@ -1,7 +1,7 @@
 'use client'
 
 import { barBand, type BarMarkKind } from '@/registry/lib/chart-bar-marks'
-import type { EntrancePhase } from '@/registry/lib/chart-base'
+import { type EntrancePhase, missingMarkClassName } from '@/registry/lib/chart-base'
 import type { CartesianChartValue, CartesianStop } from '@/registry/lib/chart-cartesian'
 import type { CartesianModel } from '@/registry/lib/chart-frame'
 import {
@@ -250,7 +250,12 @@ const BarShape = memo(function BarShape({
       />
       {missing && (
         <div className='absolute' style={missing}>
-          <div className='border-muted-foreground/60 mx-auto max-w-(--bar-chart-max-thickness,4rem) border-t-2 border-dashed forced-colors:border-[GrayText]' />
+          <div
+            className={cn(
+              'mx-auto max-w-(--bar-chart-max-thickness,4rem)',
+              missingMarkClassName,
+            )}
+          />
         </div>
       )}
     </>

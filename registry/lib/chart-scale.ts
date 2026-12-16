@@ -255,8 +255,8 @@ interface TickStep {
 
 /**
  * The ticks an axis draws, and which show at each of its lengths: `scale`'s
- * `ticksFor` the count of `spacing` px the axis holds, never fewer than two,
- * which d3 rounds to its nearest round step. A short axis shows coarser
+ * `ticksFor` each count, never fewer than two, from the length on which the
+ * ticks d3 rounds it to stand `spacing` px apart. A short axis shows coarser
  * round steps, such as 0, 5 and 10 in place of every 2, with the same range.
  * Container queries read the steps, so they are right from the first paint,
  * before the axis is measured. One step alone when the length changes none.
@@ -269,7 +269,7 @@ function tickLadder(
   for (let count = 2; ; count += 1) {
     const shown = scale.ticksFor(count)
     const last = steps.at(-1)
-    const from = count === 2 ? 0 : count * spacing
+    const from = last ? Math.max(last.from, lengthFor(scale, shown, spacing)) : 0
     if (!last || !sameTicks(last.shown, shown)) {
       if (last) last.to = from
       steps.push({ from, to: null, shown })
@@ -280,6 +280,22 @@ function tickLadder(
     (a, b) => a - b,
   )
   return { ticks, steps }
+}
+
+/**
+ * The shortest axis on which `shown` stands `spacing` px apart at its
+ * closest. d3 may round a count to more ticks than it asks for, so the count
+ * alone says too little.
+ */
+function lengthFor(
+  scale: LinearScale,
+  shown: readonly number[],
+  spacing: number,
+): number {
+  const [low, high] = scale.domain
+  const gap = Math.min(...shown.slice(1).map((tick, at) => Math.abs(tick - shown[at]!)))
+  if (!Number.isFinite(gap) || gap === 0) return 0
+  return Math.ceil((spacing * Math.abs(high - low)) / gap - 1e-6)
 }
 
 function sameTicks(a: readonly number[], b: readonly number[]) {

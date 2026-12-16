@@ -20,7 +20,7 @@ import {
   CellGridPlaceholder,
   CellGridSizer,
 } from '@/registry/lib/chart-cells'
-import { ListChartFrame } from '@/registry/lib/chart-list'
+import { ListChartFrame, noMarker } from '@/registry/lib/chart-list'
 import { listReader, type ListStop } from '@/registry/lib/chart-list-reader'
 import { type ChartDatum, gridCellAt } from '@/registry/lib/chart-math'
 import {
@@ -310,6 +310,7 @@ function WaffleChart(props: WaffleChartProps) {
   return (
     <WaffleContext value={{ rows, columns, squares, stops, entered }}>
       <ListChartFrame
+        markerOf={noMarker}
         chart={{
           state,
           status,

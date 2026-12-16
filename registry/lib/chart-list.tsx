@@ -131,6 +131,11 @@ function useListChart(
   }
 }
 
+/** A list chart whose marks have no shape of their own: its legend swatches stay plain. */
+function noMarker() {
+  return null
+}
+
 function stopKey(stop: { key: string }) {
   return stop.key
 }
@@ -147,11 +152,14 @@ function ListChartFrame({
   empty,
   measuring,
   placeholder,
+  markerOf,
   children,
   ...props
 }: Omit<ComponentProps<'figure'>, 'ref'> & {
   chart: ListChartRoot
   reader: ChartReader
+  /** The shape a series' marks take, which its legend swatch takes, or null for a plain swatch. */
+  markerOf: (key: string) => string | null
   slot: string
   description?: string
   empty?: ReactNode
@@ -168,7 +176,7 @@ function ListChartFrame({
     ...chart.state,
     status: chart.status,
     reader,
-    markerOf: () => null,
+    markerOf,
     ...rootPick(chart.pick, 'x', reader.holds),
   }
   const { focusProps, toldRef } = useIndexFocus(reader.items, chart.activeProps)
@@ -196,5 +204,6 @@ export {
   ListChartFrame,
   type ListChartRoot,
   type ListChartStop,
+  noMarker,
   useListChart,
 }

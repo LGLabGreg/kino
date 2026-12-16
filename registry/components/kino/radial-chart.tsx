@@ -15,6 +15,7 @@ import {
   ListChartFrame,
   type ListChartStop,
   useListChart,
+  noMarker,
 } from '@/registry/lib/chart-list'
 import { listReader } from '@/registry/lib/chart-list-reader'
 import {
@@ -601,6 +602,7 @@ function RadialChart(props: RadialChartProps) {
       }}
     >
       <ListChartFrame
+        markerOf={noMarker}
         chart={chart}
         reader={reader}
         ref={ref}

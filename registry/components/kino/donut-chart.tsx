@@ -19,6 +19,7 @@ import {
   ListChartFrame,
   type ListChartStop,
   useListChart,
+  noMarker,
 } from '@/registry/lib/chart-list'
 import { listReader, type ListStop } from '@/registry/lib/chart-list-reader'
 import type { ChartPattern } from '@/registry/lib/chart-math'
@@ -380,6 +381,7 @@ function DonutChart(props: DonutChartProps) {
     >
       <ChartPartsContext value={parts}>
         <ListChartFrame
+          markerOf={noMarker}
           chart={chart}
           reader={reader}
           ref={ref}
