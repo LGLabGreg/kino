@@ -52,16 +52,13 @@ function useTurns(
   useEffect(() => {
     turnRef.current = turn
   })
+  const shown = useShown(ref)
   useEffect(() => {
     const element = ref.current
-    if (!element || !running) return
-    let seen = false
+    if (!element || !running || !shown) return
     // The wait is `layout`'s, so a slower feel lengthens it too.
     let clock: Animation | undefined
     const schedule = () => {
-      clock?.cancel()
-      clock = undefined
-      if (!seen || document.hidden) return
       const wait = roleDuration(element, 'layout') * every
       if (!(wait > 0)) return
       const next = element.animate([], { duration: wait, id: FOLLOWS_TRANSITION })
@@ -76,18 +73,34 @@ function useTurns(
         () => {},
       )
     }
-    const sight = new IntersectionObserver(([entry]) => {
-      seen = entry?.isIntersecting ?? false
-      schedule()
-    })
-    sight.observe(element)
-    document.addEventListener('visibilitychange', schedule)
-    return () => {
-      clock?.cancel()
-      sight.disconnect()
-      document.removeEventListener('visibilitychange', schedule)
-    }
-  }, [ref, running, every])
+    schedule()
+    return () => clock?.cancel()
+  }, [ref, running, shown, every])
 }
 
-export { useHold, useTurns }
+/**
+ * Whether an element is in view and its page is shown, so what runs on its
+ * own, such as a loop or a canvas, stops while nobody can see it.
+ */
+function useShown(ref: RefObject<Element | null>): boolean {
+  const [inView, setInView] = useState(false)
+  const [pageShown, setPageShown] = useState(true)
+  useEffect(() => {
+    const element = ref.current
+    if (!element) return
+    const sight = new IntersectionObserver(([entry]) =>
+      setInView(entry?.isIntersecting ?? false),
+    )
+    sight.observe(element)
+    const onVisibility = () => setPageShown(!document.hidden)
+    onVisibility()
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      sight.disconnect()
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
+  }, [ref])
+  return inView && pageShown
+}
+
+export { useHold, useShown, useTurns }
