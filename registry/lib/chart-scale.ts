@@ -41,6 +41,12 @@ interface LinearScale {
   kind: 'linear'
   /** The values at the axis's two ends. */
   domain: Span
+  /**
+   * The stretch of the plot's length the domain is drawn in, as fractions of
+   * it from its start: `[0, 1]`, the whole of it, unless it shares the plot
+   * with another axis in a band of its own (`inBand`).
+   */
+  band: Span
   /** The values a tick and a grid line mark, lowest first. */
   ticks: readonly number[]
   /**
@@ -49,9 +55,9 @@ interface LinearScale {
    * it was made with, or more.
    */
   ticksFor: (count: number) => readonly number[]
-  /** Where `value` sits, from 0 at the axis's start to 1 at its end, held inside them. */
+  /** Where `value` sits, from 0 at the plot's start to 1 at its end, held inside the band. */
   place: (value: number) => number
-  /** The value at `fraction` of the axis, past its ends too. */
+  /** The value at `fraction` of the plot, past the band's ends too. */
   valueAt: (fraction: number) => number
 }
 
@@ -185,11 +191,47 @@ function linearOver(
   return {
     kind: 'linear',
     domain,
+    band: FULL_BAND,
     ticks: marked,
     ticksFor,
     place: (value) =>
       high === low ? 0 : Math.min(1, Math.max(0, (value - low) / (high - low))),
     valueAt: (fraction) => low + fraction * (high - low),
+  }
+}
+
+/** The whole of the plot's length, where an axis draws unless it is given a band. */
+const FULL_BAND: Span = [0, 1]
+
+/** Whether `band` is the whole of the plot's length. */
+function fullBand(band: Span): boolean {
+  return band[0] === 0 && band[1] === 1
+}
+
+/**
+ * `scale` drawn in `band` of the plot's length, fractions of it from its
+ * start, in place of the whole of it: its domain, its ticks and what it
+ * places all stay inside the band. Throws, naming `axis`, on a band whose
+ * ends are outside 0 to 1 or the wrong way round.
+ */
+function inBand(
+  scale: LinearScale,
+  band: readonly [number, number],
+  axis: string,
+): LinearScale {
+  const [start, end] = band
+  if (!(start >= 0 && end <= 1 && start < end)) {
+    throw new Error(
+      `The value axis \`${axis}\` has the band [${start}, ${end}]: give two fractions of the plot from 0 to 1, the lower first.`,
+    )
+  }
+  if (fullBand([start, end])) return scale
+  const size = end - start
+  return {
+    ...scale,
+    band: [start, end],
+    place: (value) => start + scale.place(value) * size,
+    valueAt: (fraction) => scale.valueAt((fraction - start) / size),
   }
 }
 
@@ -258,6 +300,7 @@ interface TickStep {
  * `ticksFor` each count, never fewer than two, from the length on which the
  * ticks d3 rounds it to stand `spacing` px apart. A short axis shows coarser
  * round steps, such as 0, 5 and 10 in place of every 2, with the same range.
+ * The lengths are the plot's, of which an axis in a band steps on its share.
  * Container queries read the steps, so they are right from the first paint,
  * before the axis is measured. One step alone when the length changes none.
  */
@@ -283,9 +326,9 @@ function tickLadder(
 }
 
 /**
- * The shortest axis on which `shown` stands `spacing` px apart at its
- * closest. d3 may round a count to more ticks than it asks for, so the count
- * alone says too little.
+ * The shortest plot on which `shown` stands `spacing` px apart at its
+ * closest, along `scale`'s band of it. d3 may round a count to more ticks
+ * than it asks for, so the count alone says too little.
  */
 function lengthFor(
   scale: LinearScale,
@@ -295,7 +338,8 @@ function lengthFor(
   const [low, high] = scale.domain
   const gap = Math.min(...shown.slice(1).map((tick, at) => Math.abs(tick - shown[at]!)))
   if (!Number.isFinite(gap) || gap === 0) return 0
-  return Math.ceil((spacing * Math.abs(high - low)) / gap - 1e-6)
+  const size = scale.band[1] - scale.band[0]
+  return Math.ceil((spacing * Math.abs(high - low)) / (gap * size) - 1e-6)
 }
 
 function sameTicks(a: readonly number[], b: readonly number[]) {
@@ -693,6 +737,89 @@ function labelsLength(
 }
 
 /**
+ * The plot length, in px, below which each of `ticks` must hide its label
+ * so that it stays clear of the label of each of `marks`, all values on
+ * `scale`, along a plot that keeps `inset` px clear inside each end. Each
+ * label is `labels.tick(value)` or `labels.mark(value)` px long along the
+ * axis, and two stand `labels.gap` px apart or more: centred on their
+ * values up the axis, and held inside the plot along it, as `axisLabel`
+ * places them. A tick a mark sits on hides at every length (Infinity); with
+ * no marks, none hides.
+ */
+function markClearance(
+  scale: LinearScale,
+  ticks: readonly number[],
+  marks: readonly number[],
+  labels: {
+    tick: (value: number) => number
+    mark: (value: number) => number
+    gap: number
+    held: boolean
+  },
+  inset: number,
+): ReadonlyMap<number, number> {
+  const out = new Map<number, number>()
+  for (const tick of ticks) {
+    let below = 0
+    for (const mark of marks) {
+      const pair = [
+        { place: scale.place(tick), width: labels.tick(tick) },
+        { place: scale.place(mark), width: labels.mark(mark) },
+      ]
+      below = Math.max(
+        below,
+        labels.held
+          ? heldLength(pair, labels.gap, inset)
+          : centredLength(pair, labels.gap, inset),
+      )
+    }
+    if (below > 0) out.set(tick, below)
+  }
+  return out
+}
+
+type PlacedLabel = { place: number; width: number }
+
+/** A label's box, centred on `centre` of `length` but held from passing its far end (`heldAt`). */
+function heldBox(centre: number, width: number, length: number): Span {
+  const start = Math.min(centre * length - width / 2, length - width)
+  return [start, start + width]
+}
+
+/** The least plot length, in px, at which two labels centred on their places stand `gap` px apart. */
+function centredLength([a, b]: readonly PlacedLabel[], gap: number, inset: number) {
+  const apart = Math.abs(a!.place - b!.place)
+  if (apart === 0) return Number.POSITIVE_INFINITY
+  return ((a!.width + b!.width) / 2 + gap) / apart + inset * 2
+}
+
+/**
+ * The least plot length, in px, at which two labels centred on their
+ * places, each held inside the plot's ends, stand `gap` px apart, from
+ * there up to 20,000 px; Infinity when none does.
+ */
+function heldLength(pair: readonly PlacedLabel[], gap: number, inset: number) {
+  const [a, b] = pair.toSorted((one, other) => one.place - other.place)
+  const box = (label: PlacedLabel, length: number) =>
+    heldBox(
+      length > 0 ? (inset + label.place * Math.max(0, length - inset * 2)) / length : 0,
+      label.width,
+      length,
+    )
+  const apart = (length: number) =>
+    a!.place !== b!.place && !labelsMeet(box(a!, length), box(b!, length), gap)
+  let high = 20_000
+  if (!apart(high)) return Number.POSITIVE_INFINITY
+  let low = 0
+  while (high - low > 1) {
+    const middle = Math.floor((low + high) / 2)
+    if (apart(middle)) high = middle
+    else low = middle
+  }
+  return high
+}
+
+/**
  * The least length, in px, an axis needs for labels `widths` px wide,
  * centred on `places`, fractions of it in order that may run past its ends,
  * to stand `gap` px apart or more: those of a window scrolling past.
@@ -857,7 +984,7 @@ function indexAt(at: number, centres: readonly number[]): number | null {
 /** What tells two scales apart, so what follows a scale moves only when it changes. */
 function scaleSignature(scale: ChartScale): string {
   if (scale.kind === 'linear')
-    return `linear|${scale.domain.join()}|${scale.ticks.join()}`
+    return `linear|${scale.domain.join()}|${scale.band.join()}|${scale.ticks.join()}`
   if (scale.kind === 'time')
     return `time|${scale.timeZone}|${scale.domain.join()}|${scale.ticks.join()}`
   return `${scale.kind}|${scale.keys.join('\u0000')}`
@@ -876,11 +1003,15 @@ export {
   type DomainEnd,
   extentWith,
   extentWithRoom,
+  FULL_BAND,
+  fullBand,
+  inBand,
   indexAt,
   linearOver,
   linearScale,
   type LinearScale,
   type LinearScaleOptions,
+  markClearance,
   numberExtent,
   pointAt,
   pointScale,

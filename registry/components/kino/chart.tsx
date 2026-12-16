@@ -37,6 +37,7 @@ import {
   labelsMeet,
   type ChartSummary,
   physicalStart,
+  type ReadingDirection,
   summaryOf,
 } from '@/registry/lib/chart-math'
 import {
@@ -52,7 +53,12 @@ import {
   SeriesKey,
   useChartRootValue,
 } from '@/registry/lib/chart-root'
-import { bandCentre, tickLadder, timeLadder } from '@/registry/lib/chart-scale'
+import {
+  bandCentre,
+  markClearance,
+  tickLadder,
+  timeLadder,
+} from '@/registry/lib/chart-scale'
 import { type ChartTarget, sameTarget } from '@/registry/lib/chart-state'
 import { timeTickLabel } from '@/registry/lib/dates'
 import { GlideGroupMemory } from '@/registry/lib/glide'
@@ -148,7 +154,7 @@ function GridLines({
             data-leaving={leaving ? '' : undefined}
             data-tick={tick}
             // The line at the axis's start sits on the plot's edge, unless the chart keeps an inset.
-            data-edge={tick === scale.domain[0] && !axes.inset ? '' : undefined}
+            data-edge={scale.place(tick) === 0 && !axes.inset ? '' : undefined}
             className={cn(
               'border-border border-dashed data-edge:opacity-0 forced-colors:border-[GrayText]',
               tickMove,
@@ -194,16 +200,19 @@ function ChartYAxis({
   axis = VALUE_AXIS,
   format,
   categoryFormat,
+  marks,
   ...props
 }: AxisProps & {
   side?: 'start' | 'end'
   /** The value axis it shows, by the id series name in the config; the chart's own by default. */
   axis?: string
+  /** On a value axis, values it marks in its gutter. */
+  marks?: readonly ChartAxisMark[]
 }) {
   const { names } = useChartAxes()
   if (names.y === null)
-    return <ValueAxis side={side} format={format} axis={axis} {...props} />
-  categoriesOnly('ChartYAxis', axis)
+    return <ValueAxis side={side} format={format} axis={axis} marks={marks} {...props} />
+  categoriesOnly('ChartYAxis', axis, marks)
   // A grid of cells names its rows down the side, and lying bars their categories.
   return (
     <CategoryAxis
@@ -215,12 +224,22 @@ function ChartYAxis({
   )
 }
 
-/** Throws for a value axis named on an axis that shows something else, which would show none of it. */
-function categoriesOnly(part: string, axis: ChartAxis) {
-  if (axis === VALUE_AXIS) return
-  throw new Error(
-    `\`${part}\` shows no value axis here, so it can't show \`${axis}\`. Name it on the axis the values run along.`,
-  )
+/** Throws for a value axis, or values to mark, given to an axis that shows something else, which would show none of it. */
+function categoriesOnly(
+  part: string,
+  axis: ChartAxis,
+  marks: readonly ChartAxisMark[] | undefined,
+) {
+  if (axis !== VALUE_AXIS) {
+    throw new Error(
+      `\`${part}\` shows no value axis here, so it can't show \`${axis}\`. Name it on the axis the values run along.`,
+    )
+  }
+  if (marks?.length) {
+    throw new Error(
+      `\`${part}\` shows no values here, so it can't mark any. Give \`marks\` to the axis the values run along.`,
+    )
+  }
 }
 
 /**
@@ -233,17 +252,20 @@ function ChartXAxis({
   axis = VALUE_AXIS,
   format,
   categoryFormat,
+  marks,
   ...props
 }: AxisProps & {
   side?: 'top' | 'bottom'
   /** On lying bars, the value axis it shows, by the id series name in the config; the chart's own by default. */
   axis?: string
+  /** On an axis of values, values it marks in its gutter. */
+  marks?: readonly ChartAxisMark[]
 }) {
   const { names, frame } = useChartAxes()
   const along = frame?.x.scale.kind
-  if (along === 'time' || along === 'linear' || names.x !== null) {
-    categoriesOnly('ChartXAxis', axis)
-  }
+  // A scatter's x is values of its own, which marks may mark.
+  if (along === 'linear') categoriesOnly('ChartXAxis', axis, undefined)
+  else if (along === 'time' || names.x !== null) categoriesOnly('ChartXAxis', axis, marks)
   if (along === 'time') {
     if (names.x === null) throw new Error('`TimeAxis` names the times along x.')
     return (
@@ -257,9 +279,9 @@ function ChartXAxis({
     )
   }
   if (along === 'linear')
-    return <ValueAxis side={side} format={format} axis='x' {...props} />
+    return <ValueAxis side={side} format={format} axis='x' marks={marks} {...props} />
   if (names.x === null)
-    return <ValueAxis side={side} format={format} axis={axis} {...props} />
+    return <ValueAxis side={side} format={format} axis={axis} marks={marks} {...props} />
   // A grid of cells names its columns along it, and upright bars their categories.
   return (
     <CategoryAxis
@@ -332,17 +354,27 @@ function AxisFrame({
   )
 }
 
+/** A value an axis marks in its gutter, such as the highest and lowest of a range. */
+interface ChartAxisMark {
+  value: number
+}
+
 function ValueAxis({
   side,
   format,
   axis = VALUE_AXIS,
+  marks = NO_MARKS,
   label,
   className,
   ...props
-}: AxisProps & { side: AxisSide; axis?: ChartAxis }) {
+}: AxisProps & {
+  side: AxisSide
+  axis?: ChartAxis
+  marks?: readonly ChartAxisMark[]
+}) {
   const chart = useChartRootValue()
   const axes = useChartAxes()
-  const { markerOf, locale, status, direction } = chart
+  const { markerOf, locale, status, direction, textWidth } = chart
   const id = useId()
   const chartFrame = framed(axes, 'ValueAxis')
   const frame = numberAxis({ frame: chartFrame }, axis)
@@ -374,7 +406,44 @@ function ValueAxis({
       ? onAxis[0]
       : undefined
   const title = label ?? frame.label ?? (keyed && (chart.config[keyed]?.label ?? keyed))
-  const texts = ticks.flatMap((tick) => (tick.leaving ? [] : [tick.text]))
+  // A mark is one value, so it reads as exactly as the tooltip writes it, never shortened.
+  const writeMark = formatterOf(
+    locale,
+    format ?? (axes.percent && axis === VALUE_AXIS ? { style: 'percent' } : own),
+  )
+  const [low, high] = scale.domain
+  const marked = marks.flatMap((mark, at) =>
+    mark.value >= Math.min(low, high) && mark.value <= Math.max(low, high)
+      ? [{ at, value: mark.value, text: writeMark(mark.value) }]
+      : [],
+  )
+  const texts = [
+    ...ticks.flatMap((tick) => (tick.leaving ? [] : [tick.text])),
+    ...marked.map((mark) => mark.text),
+  ]
+  const line = across ? 'y' : 'x'
+  // A tick's label hides while a mark's would meet it: one line of text and a gap apart up the
+  // axis, and a gap between their held boxes along it.
+  const markText = new Map(marked.map((mark) => [mark.value, mark.text]))
+  const clearance = markClearance(
+    scale,
+    ladder.ticks,
+    marked.map((mark) => mark.value),
+    across
+      ? {
+          tick: () => MARK_LINE,
+          mark: () => MARK_LINE,
+          gap: MARK_GAP_UPRIGHT,
+          held: false,
+        }
+      : {
+          tick: (tick) => textWidth(write(tick)),
+          mark: (mark) => textWidth(markText.get(mark) ?? ''),
+          gap: MARK_GAP_ACROSS,
+          held: true,
+        },
+    axes.inset,
+  )
   return (
     <AxisFrame
       side={side}
@@ -421,9 +490,12 @@ function ValueAxis({
             <TickSteps
               id={id}
               ladder={ladder}
-              before={tickLadder(previous, tickSpacing[across ? 'y' : 'x'])}
-              line={across ? 'y' : 'x'}
+              before={tickLadder(previous, tickSpacing[line])}
+              line={line}
             />
+          )}
+          {status === 'ready' && (
+            <MarkClearance id={id} clearance={clearance} line={line} />
           )}
           {ticks.map(({ value: tick, text, leaving }) => (
             <span
@@ -439,31 +511,133 @@ function ValueAxis({
               )}
             >
               <span
-                className={cn(
-                  'absolute whitespace-nowrap',
-                  side === 'start' && 'end-2 top-0 -translate-y-1/2',
-                  side === 'end' && 'start-2 top-0 -translate-y-1/2',
-                  // Under or over the plot, centred on the slide's physical left edge, but the
-                  // last value goes no further than the plot's edge, so it stays inside the chart:
-                  // it centres too when a chart's inset leaves it the room.
-                  side === 'bottom' && 'top-0 left-0',
-                  side === 'top' && 'bottom-0 left-0',
-                  !across &&
-                    (tick !== scale.domain[1]
-                      ? '-translate-x-1/2'
-                      : direction === 'rtl'
-                        ? 'translate-x-[max(-50%,calc(-1*var(--chart-inset,0px)))]'
-                        : 'translate-x-[min(-50%,calc(var(--chart-inset,0px)-100%))]'),
-                )}
+                {...axisLabel(side, scale.place(tick), previous.place(tick), direction)}
               >
                 {text}
               </span>
             </span>
           ))}
+          {status === 'ready' &&
+            marked.map((mark) => (
+              <span
+                // A mark keeps its place in `marks`, so a new value glides to where it goes.
+                // oxlint-disable-next-line react/no-array-index-key -- marks are told apart by their place in the list
+                key={mark.at}
+                data-mark={mark.value}
+                data-leaving={reads ? undefined : ''}
+                className={cn(tickMove, slideLine[line])}
+                style={axisSlide(
+                  line,
+                  scale.place(mark.value),
+                  scale.place(mark.value),
+                  direction,
+                )}
+              >
+                <span
+                  className={cn(
+                    'bg-foreground absolute forced-colors:bg-[CanvasText]',
+                    side === 'start' && 'end-0 top-0 h-px w-1.5',
+                    side === 'end' && 'start-0 top-0 h-px w-1.5',
+                    side === 'bottom' && 'top-0 left-0 h-1 w-px',
+                    side === 'top' && 'bottom-0 left-0 h-1 w-px',
+                  )}
+                />
+                <span
+                  {...axisLabel(
+                    side,
+                    scale.place(mark.value),
+                    scale.place(mark.value),
+                    direction,
+                    'text-foreground',
+                  )}
+                >
+                  {mark.text}
+                </span>
+              </span>
+            ))}
         </span>
       </div>
     </AxisFrame>
   )
+}
+
+const NO_MARKS: readonly ChartAxisMark[] = []
+
+/** A line of an axis's text, and the least room, in px, between a tick's label and a mark's: up the axis, and along it. */
+const MARK_LINE = 16
+const MARK_GAP_UPRIGHT = 4
+const MARK_GAP_ACROSS = 8
+
+/**
+ * A value axis's label, a tick's or a mark's, on the line `axisSlide` puts
+ * at `place` from `from`: beside the plot centred on it, or under or over
+ * the plot centred on it but held from passing the plot's far edge, so a
+ * label at the end stops there rather than hanging out of the chart. The hold slides
+ * with the line, on the same role.
+ */
+function axisLabel(
+  side: AxisSide,
+  place: number,
+  from: number,
+  direction: ReadingDirection,
+  className?: string,
+): { className: string; style?: CSSProperties } {
+  const base = cn('absolute whitespace-nowrap', className)
+  if (side === 'start') return { className: cn(base, 'end-2 top-0 -translate-y-1/2') }
+  if (side === 'end') return { className: cn(base, 'start-2 top-0 -translate-y-1/2') }
+  return {
+    className: cn(
+      base,
+      labelHold,
+      side === 'bottom' ? 'top-0 left-0' : 'bottom-0 left-0',
+    ),
+    style: {
+      '--hold-to': heldAt(place, direction),
+      '--hold-from': heldAt(from, direction),
+    } as CSSProperties,
+  }
+}
+
+/**
+ * The `translate` that centres a label on its line at `place` but keeps it
+ * from passing the plot's far edge, out of the chart. At the start it stays
+ * centred, under its gridline, over the axis's gutter.
+ */
+function heldAt(place: number, direction: ReadingDirection) {
+  const at = plotOffset(direction === 'rtl' ? 1 - place : place, 'cqw')
+  return direction === 'rtl'
+    ? `max(-50%, calc(-1 * ${at})) 0`
+    : `min(-50%, calc(100cqw - ${at} - 100%)) 0`
+}
+
+/** A label's hold, moving with `tickMove`'s slide on `layout`; under reduced motion it moves at once. */
+const labelHold =
+  '[translate:var(--hold-to)] transition-none group-data-mounted/chart:transition-[translate] duration-(--motion-layout-duration) ease-(--motion-layout-easing) group-data-mounted/chart:starting:[translate:var(--hold-from)] motion-reduce:group-data-mounted/chart:transition-none'
+
+/**
+ * Hides each tick's label while the plot is shorter than `clearance` says,
+ * where a mark's would meet it, by container queries, so it is right from
+ * the first paint.
+ */
+function MarkClearance({
+  id,
+  clearance,
+  line,
+}: {
+  id: string
+  clearance: ReadonlyMap<number, number>
+  line: 'x' | 'y'
+}) {
+  const size = line === 'y' ? 'height' : 'width'
+  const rules = [...clearance].map(([tick, below]) => {
+    const selector = `[data-ticks='${id}'] [data-tick='${tick}'] { opacity: 0 }`
+    return Number.isFinite(below)
+      ? `@container (${size} < ${below}px) { ${selector} }`
+      : selector
+  })
+  if (rules.length === 0) return null
+  // oxlint-disable-next-line react/no-danger -- the rules are worked out from the chart's own ticks and marks
+  return <style dangerouslySetInnerHTML={{ __html: rules.join(' ') }} />
 }
 
 /** The least room between two tick labels on an axis of times, in px. */
@@ -1591,6 +1765,7 @@ export {
   type ChartTooltipItem,
   ChartTooltipRow,
   ChartTooltipSeries,
+  type ChartAxisMark,
   ChartXAxis,
   ChartYAxis,
 }

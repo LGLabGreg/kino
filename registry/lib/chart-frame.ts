@@ -20,6 +20,9 @@ import {
   type DomainEnd,
   extentWith,
   extentWithRoom,
+  FULL_BAND,
+  fullBand,
+  inBand,
   linearScale,
   type LinearScale,
   numberExtent,
@@ -97,9 +100,18 @@ interface ValueAxisOptions {
   /**
    * On an axis other than the chart's own, its ticks on the own axis's
    * gridlines, with the zeros lined up (`alignScales`); on by default. Off
-   * fits it to its series alone.
+   * fits it to its series alone, as an axis in a band of its own always is,
+   * or any while the own axis is in one.
    */
   align?: boolean
+  /**
+   * The stretch of the plot's length it draws in, as fractions from the
+   * value axis's start (0, the bottom of upright bars) to its end, such as
+   * a price over its volume: `[0, 1]`, the whole plot, by default. It fits
+   * what it shows inside it as it would the whole plot, and its ticks step
+   * on its length. Bands that overlap draw over each other.
+   */
+  band?: readonly [number, number]
 }
 
 /** What runs along the x axis: the rows' categories in order, a number of each row's, or a time. */
@@ -319,8 +331,10 @@ function cartesianModel(input: CartesianInput): CartesianModel {
       extent,
       input.references.filter((ref) => ref.axis === axis).map((ref) => ref.value),
     )
-    if (axis === VALUE_AXIS)
-      extent = extentWithRoom(extent, input.room.px, input.room.length)
+    if (axis === VALUE_AXIS) {
+      const [start, end] = options.band ?? FULL_BAND
+      extent = extentWithRoom(extent, input.room.px, input.room.length * (end - start))
+    }
     const scale = linearScale(extent, {
       domain: options.domain,
       tickCount: options.tickCount,
@@ -347,10 +361,16 @@ function cartesianModel(input: CartesianInput): CartesianModel {
   // every axis lines up again with it held, so they all share its gridlines.
   // An axis lines up only with what shows: one whose series are all hidden, or any while the own
   // axis shows nothing, keeps its own fit.
+  // Zeros lined up across bands at different heights mean nothing, so an axis lines up only
+  // while it and the own axis both span the whole plot.
   const showing = (axis: string) => shown.some((key) => axisOf(key) === axis)
-  const aligned = showing(VALUE_AXIS)
-    ? others.filter((axis) => (optionsOf(axis).align ?? true) && showing(axis))
-    : []
+  const whole = (axis: string) => fullBand(optionsOf(axis).band ?? FULL_BAND)
+  const aligned =
+    showing(VALUE_AXIS) && whole(VALUE_AXIS)
+      ? others.filter(
+          (axis) => (optionsOf(axis).align ?? true) && whole(axis) && showing(axis),
+        )
+      : []
   for (const hold of [false, true]) {
     for (const axis of aligned) {
       const second = fitted.get(axis)!
@@ -374,6 +394,9 @@ function cartesianModel(input: CartesianInput): CartesianModel {
       scales.value = out.primary
       scales[axis] = out.second
     }
+  }
+  for (const axis of axes) {
+    scales[axis] = inBand(scales[axis]!, optionsOf(axis).band ?? FULL_BAND, axis)
   }
   const value = scales.value
   const baselines: CartesianModel['baselines'] = {

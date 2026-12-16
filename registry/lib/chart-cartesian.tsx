@@ -262,7 +262,7 @@ const cartesianChartKeys = [
 /** A value axis other than the chart's own: how it fits what its series reach, and how it writes and titles its values. */
 interface NamedValueAxis extends Pick<
   ValueAxisOptions,
-  'domain' | 'tickCount' | 'zero' | 'align' | 'allowDecimals'
+  'domain' | 'tickCount' | 'zero' | 'align' | 'allowDecimals' | 'band'
 > {
   /** How its values are written, on the axis, in the tooltip, the table and what is read out; the chart's `format` by default. */
   format?: ChartFormat
@@ -304,7 +304,7 @@ interface CartesianChartOptions {
     label?: string
   }
   /** The chart's own value axis, beside the root's `domain`, `tickCount`, `tickValues` and `allowDecimals`. */
-  y?: Pick<ValueAxisOptions, 'nice' | 'zero' | 'base'> & { label?: string }
+  y?: Pick<ValueAxisOptions, 'nice' | 'zero' | 'base' | 'band'> & { label?: string }
   /** Every other value axis a series names, by its id: how it fits, writes and titles its values. */
   axes?: Readonly<Record<string, NamedValueAxis>>
   /** Gaps between the bands of categories, when its bars stand in them. */
