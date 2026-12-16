@@ -12,7 +12,9 @@ import {
  * Whether something that changes on its own, such as a marquee's drift or a
  * logo that swaps, may change now: it holds while a mouse is over it, while
  * a finger or a pen presses it (there is no hover), and while anything
- * inside has focus, so nothing moves while someone reads by keyboard.
+ * inside has focus a person can see, so nothing moves while someone reads
+ * by keyboard: focus left behind by a press, or put back after a popup
+ * closes, holds nothing once the pointer has gone.
  *
  *   const hold = useHold()
  *   <div {...hold.handlers}>…</div>
@@ -29,7 +31,10 @@ function useHold() {
       event.pointerType !== 'mouse' && setHovered(false),
     onPointerCancel: () => setHovered(false),
     onPointerLeave: () => setHovered(false),
-    onFocus: () => setFocused(true),
+    onFocus: (event: FocusEvent) =>
+      setFocused(
+        event.target instanceof Element && event.target.matches(':focus-visible'),
+      ),
     onBlur: (event: FocusEvent) => {
       if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false)
     },

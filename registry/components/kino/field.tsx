@@ -121,7 +121,7 @@ function firstProblem(
 
 /**
  * Whether `name` takes a list in `form`, whatever it holds now: several
- * controls send under it (radios aside, which send one), or one that sends
+ * controls send under it (radios and submit buttons aside, of which one sends), or one that sends
  * several, such as a multiple select or a control's list of values.
  */
 function takesMany(form: HTMLFormElement, name: string) {
@@ -134,7 +134,12 @@ function takesMany(form: HTMLFormElement, name: string) {
     )
   )
     return true
-  return controls.filter((control) => !control.matches('input[type=radio]')).length > 1
+  return (
+    controls.filter(
+      (control) =>
+        !control.matches('input[type=radio], button:not([type=button], [type=reset])'),
+    ).length > 1
+  )
 }
 
 /**
@@ -241,7 +246,11 @@ function Form({
     if (!onFormSubmit || event.defaultPrevented) return
     event.preventDefault()
     if (saving.current) return
-    const values = formValues(event.currentTarget)
+    // With the button that sent it, as a native submit sends its name and value.
+    const values = formValues(
+      event.currentTarget,
+      new FormData(event.currentTarget, submitter),
+    )
     saving.current = true
     setRefused(null)
     setStatus('saving')

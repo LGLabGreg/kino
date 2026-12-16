@@ -370,7 +370,10 @@ function PopoverDescription({
  * panel (`layout='panel'`, with a height on `PopoverContent` if it should
  * keep one), where it pads to the box's sides and bottom. `className` goes
  * to its content. While it scrolls it takes focus, so the keyboard can
- * scroll it, as a region named by the title.
+ * scroll it, as a region named by the title. A scroller clips what pokes past
+ * its edge, so it reaches a ring's width (3px) up into the header's padding
+ * and keeps that much above its content: a focused field on its first row
+ * keeps its whole ring, and nothing moves.
  */
 function PopoverBody({ className, children, ref, ...props }: ComponentProps<'div'>) {
   const panel = use(PanelContext)
@@ -384,7 +387,7 @@ function PopoverBody({ className, children, ref, ...props }: ComponentProps<'div
         ref={own}
         data-slot='popover-body'
         {...region}
-        className='scrollbar-thin min-h-0 flex-1 overflow-y-auto overscroll-contain focus-visible:outline-hidden'
+        className='scrollbar-thin -mt-0.75 min-h-0 flex-1 overflow-y-auto overscroll-contain pt-0.75 focus-visible:outline-hidden'
         {...props}
       >
         <div
@@ -459,6 +462,7 @@ export {
   PopoverHeader,
   PopoverTitle,
   PopoverTrigger,
+  OwnFields,
   usePopoverContent,
 }
 export type { PopoverMotion, PopoverOpenChangeDetails }

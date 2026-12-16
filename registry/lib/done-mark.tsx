@@ -2,7 +2,9 @@
 
 import { CheckboxMark } from '@/registry/components/kino/checkbox'
 import { IconTile } from '@/registry/components/kino/icon-tile'
-import { useEffect, useRef } from 'react'
+import { type ComponentProps, useEffect, useRef } from 'react'
+
+import { cn } from '@/lib/utils'
 
 /**
  * A success tile with a tick, for a task done, such as a payment or a
@@ -10,21 +12,40 @@ import { useEffect, useRef } from 'react'
  * in, an `enter` later; `drawn` shows it drawn, for a surface there on load.
  */
 function DoneMark({ draw }: { draw: 'on-arrival' | 'drawn' }) {
+  return (
+    <IconTile size='lg' tone='success'>
+      <DoneTick
+        drawn={draw === 'drawn'}
+        className='size-5 [--checkbox-delay:var(--motion-enter-duration)]'
+      />
+    </IconTile>
+  )
+}
+
+/**
+ * The Checkbox's tick, drawn along its stroke once it is on the page, after
+ * `--checkbox-delay`; `drawn` shows it drawn at once. Sized by `className`.
+ */
+function DoneTick({
+  drawn = false,
+  className,
+  ...props
+}: Omit<ComponentProps<'span'>, 'children' | 'ref'> & { drawn?: boolean }) {
   const tick = useRef<HTMLSpanElement>(null)
   useEffect(() => {
     tick.current?.setAttribute('data-checked', '')
   }, [])
   return (
-    <IconTile
+    <span
+      {...props}
       ref={tick}
-      size='lg'
-      tone='success'
-      data-checked={draw === 'drawn' ? '' : undefined}
-      className='group/checkbox [--checkbox-delay:var(--motion-enter-duration)]'
+      aria-hidden
+      data-checked={drawn ? '' : undefined}
+      className={cn('group/checkbox flex', className)}
     >
-      <CheckboxMark className='size-5' />
-    </IconTile>
+      <CheckboxMark className='size-full' />
+    </span>
   )
 }
 
-export { DoneMark }
+export { DoneMark, DoneTick }
