@@ -113,8 +113,9 @@ export function plainTokens(code: string): CodeToken[][] {
 }
 
 /**
- * `plain` lines with the colours `coloured` gave them, for as much of each
- * line as hasn't changed since, so code that grows keeps its colours while
+ * `plain` lines with the colours `coloured` gave them: a line `coloured` has
+ * whole, wherever it moved, and otherwise as much of the line in its place as
+ * hasn't changed since, so code that grows or moves keeps its colours while
  * the new ones load, and only what changed shows plain.
  */
 export function holdColours(
@@ -122,7 +123,15 @@ export function holdColours(
   coloured: CodeToken[][] | undefined,
 ): CodeToken[][] {
   if (!coloured) return plain
+  // A line whose text the coloured version has whole, wherever it sat, keeps that line's colours, so a line that moves keeps them.
+  const byText = new Map<string, CodeToken[][]>()
+  for (const line of coloured) {
+    const text = line.map((token) => token.content).join('')
+    byText.set(text, [...(byText.get(text) ?? []), line])
+  }
   return plain.map((line, index) => {
+    const whole = byText.get(line.map((token) => token.content).join(''))?.shift()
+    if (whole) return whole
     const held = coloured[index]
     if (!held) return line
     const text = line.map((token) => token.content).join('')

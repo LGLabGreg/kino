@@ -155,11 +155,11 @@ function lineMarks({
           : undefined
 }
 
-// A marked line's band is its colour over the surface; its bar runs down the start edge.
+// A marked line's band: its colour over the surface. Forced colours drop the band, so it takes an outline there.
 const lineMarkClassName =
-  "relative before:pointer-events-none before:absolute before:inset-y-0 before:start-0 before:w-0.5 before:content-[''] data-[mark=added]:bg-[color-mix(in_oklab,var(--code-added)_14%,transparent)] data-[mark=added]:before:bg-(--code-added) data-[mark=highlighted]:bg-[color-mix(in_oklab,var(--primary)_9%,transparent)] data-[mark=highlighted]:before:bg-primary data-[mark=removed]:bg-[color-mix(in_oklab,var(--code-removed)_14%,transparent)] data-[mark=removed]:before:bg-(--code-removed) forced-colors:data-mark:before:bg-[CanvasText]"
+  'data-[mark=added]:bg-[color-mix(in_oklab,var(--code-added)_14%,transparent)] data-[mark=highlighted]:bg-[color-mix(in_oklab,var(--primary)_9%,transparent)] data-[mark=removed]:bg-[color-mix(in_oklab,var(--code-removed)_14%,transparent)] forced-colors:data-mark:outline forced-colors:data-mark:-outline-offset-1'
 
-const SIGNS: Record<LineMark, string> = {
+const lineSigns: Record<LineMark, string> = {
   added: '+',
   removed: '−',
   highlighted: '',
@@ -232,6 +232,12 @@ function indentOf(tokens: readonly CodeToken[]) {
   return lead.length + (lead.split('\t').length - 1)
 }
 
+// A line's number, in a gutter as wide as the block's last one, and its sign.
+const lineNumberClassName =
+  'box-content w-(--code-gutter) shrink-0 pe-4 text-end text-(--code-comment) tabular-nums select-none'
+const lineSignClassName =
+  'w-4 shrink-0 select-none data-[mark=added]:text-(--code-added) data-[mark=removed]:text-(--code-removed)'
+
 /** One line: its number, its sign when it is added or removed, and its tokens, with the words it changed marked. */
 function CodeLine({
   number,
@@ -242,6 +248,7 @@ function CodeLine({
   lineNumbers,
   signs,
   className,
+  children,
   ...props
 }: ComponentProps<'span'> & {
   /** Left out for a line the shown text doesn't number, such as a diff's removed line. */
@@ -255,6 +262,8 @@ function CodeLine({
   lineNumbers: boolean
   /** Whether the block has added or removed lines, so every line keeps a column for the sign. */
   signs: boolean
+  /** The line's text drawn by the caller in place of its tokens, such as pieces the Flow lib moves, which then sit straight in the line. It doesn't wrap. */
+  children?: ReactNode
 }) {
   const pieces =
     words && (mark === 'added' || mark === 'removed')
@@ -265,15 +274,15 @@ function CodeLine({
       data-slot='code-line'
       data-line={number}
       data-mark={mark}
-      className={cn('flex min-h-lh px-(--surface-padding)', lineMarkClassName, className)}
+      className={cn(
+        'relative flex min-h-lh px-(--surface-padding)',
+        lineMarkClassName,
+        className,
+      )}
       {...props}
     >
       {lineNumbers ? (
-        <span
-          aria-hidden
-          data-slot='code-line-number'
-          className='w-(--code-gutter) shrink-0 pe-4 text-end text-(--code-comment) tabular-nums select-none'
-        >
+        <span aria-hidden data-slot='code-line-number' className={lineNumberClassName}>
           {gutter ?? number}
         </span>
       ) : null}
@@ -281,41 +290,50 @@ function CodeLine({
         <span
           aria-hidden
           data-slot='code-line-sign'
-          className='w-4 shrink-0 select-none data-[mark=added]:text-(--code-added) data-[mark=removed]:text-(--code-removed)'
+          className={lineSignClassName}
           data-mark={mark}
         >
-          {mark ? SIGNS[mark] : ''}
+          {mark ? lineSigns[mark] : ''}
         </span>
       ) : null}
-      {/* A view that wraps its lines, such as a split diff, sets `--code-wrap` and `--code-break`, and `--code-hang: 1` to carry each line on two steps past its own indent. */}
-      <span
-        style={{ '--code-indent': `${indentOf(tokens)}ch` } as CSSProperties}
-        className='min-w-0 flex-1 [overflow-wrap:var(--code-break,normal)] [white-space:var(--code-wrap,pre)] [padding-inline-start:calc((var(--code-indent)+2ch)*var(--code-hang,0))] [text-indent:calc((var(--code-indent)+2ch)*var(--code-hang,0)*-1)]'
-      >
-        {pieces.map((token, index) => (
+      {children === undefined ? (
+        <>
+          {/* A view that wraps its lines, such as a split diff, sets `--code-wrap` and `--code-break`, and `--code-hang: 1` to carry each line on two steps past its own indent. */}
           <span
-            key={index}
-            data-mark={token.changed ? mark : undefined}
-            // A changed word takes the text colour on its band: a token's own colour, such as a string's green, falls under contrast there.
-            style={token.color && !token.changed ? { color: token.color } : undefined}
-            className={cn(
-              token.italic && 'italic',
-              token.changed && changedWordClassName,
-            )}
+            style={{ '--code-indent': `${indentOf(tokens)}ch` } as CSSProperties}
+            className='min-w-0 flex-1 [overflow-wrap:var(--code-break,normal)] [white-space:var(--code-wrap,pre)] [padding-inline-start:calc((var(--code-indent)+2ch)*var(--code-hang,0))] [text-indent:calc((var(--code-indent)+2ch)*var(--code-hang,0)*-1)]'
           >
-            {token.content}
+            {pieces.map((token, index) => (
+              <span
+                key={index}
+                data-mark={token.changed ? mark : undefined}
+                // A changed word takes the text colour on its band: a token's own colour, such as a string's green, falls under contrast there.
+                style={token.color && !token.changed ? { color: token.color } : undefined}
+                className={cn(
+                  token.italic && 'italic',
+                  token.changed && changedWordClassName,
+                )}
+              >
+                {token.content}
+              </span>
+            ))}
+            {/* A marked line says so to a screen reader, which hears no colour. */}
+            {mark ? <span className='sr-only'>{` (${mark})`}</span> : null}
           </span>
-        ))}
-        {/* A marked line says so to a screen reader, which hears no colour. */}
-        {mark ? <span className='sr-only'>{` (${mark})`}</span> : null}
-      </span>
+        </>
+      ) : (
+        <>
+          {children}
+          {mark ? <span className='sr-only'>{` (${mark})`}</span> : null}
+        </>
+      )}
     </span>
   )
 }
 
 /** The gutter's width, in characters, for numbers up to `last`. */
 function gutterWidth(last: number) {
-  return `${String(last).length + 1}ch`
+  return `${String(last).length}ch`
 }
 
 /**
@@ -510,6 +528,10 @@ const codeCardClassName =
 const codeHeaderClassName =
   'flex min-h-(--control-height-lg) min-w-0 items-center gap-2 border-b ps-(--surface-padding) pe-1.5'
 
+// A line's band fades as its mark changes, held at its end once there.
+const lineFadeClassName =
+  'transition-[background-color] duration-(--motion-layout-duration) ease-(--motion-layout-fade-easing)'
+
 /** What a code card's header names: a file with its icon, or else the language. */
 function CodeTitle({
   title,
@@ -555,8 +577,32 @@ function CodeTitle({
   )
 }
 
+/** A code card's header: its title, then what the card adds, such as counts and buttons, which take a row of their own below a phone's width so the file keeps its name. */
+function CodeHeader({
+  title,
+  language,
+  titleId,
+  children,
+  ...props
+}: Omit<ComponentProps<'div'>, 'className'> & {
+  title?: string
+  language: CodeLanguage
+  titleId?: string
+}) {
+  return (
+    <div
+      className={cn(codeHeaderClassName, '@max-sm:flex-wrap @max-sm:py-1.5')}
+      {...props}
+    >
+      <CodeTitle title={title} language={language} id={titleId} />
+      {children}
+    </div>
+  )
+}
+
 export {
   CodeFoldButton,
+  CodeHeader,
   collapses,
   CodeLine,
   CodeTitle,
@@ -568,6 +614,7 @@ export {
   CodeScroller,
   fileValue,
   gutterWidth,
+  lineFadeClassName,
   lineMarks,
   useCodeTokens,
 }

@@ -12,13 +12,13 @@ import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
 import { announce } from '@/registry/lib/announce'
 import {
   CodeFoldButton,
+  CodeHeader,
   CodeLine,
   CodeScroller,
-  CodeTitle,
   collapses,
   codeCardClassName,
-  codeHeaderClassName,
   gutterWidth,
+  lineFadeClassName,
   useCodeTokens,
 } from '@/registry/lib/code-lines'
 import { useControllable } from '@/registry/lib/controllable'
@@ -328,15 +328,10 @@ function CodeDiffHeader({
   const added = open.reduce((lines, change) => lines + change.added.length, 0)
   const removed = open.reduce((lines, change) => lines + change.removed.length, 0)
   return (
-    // Below a phone's width the buttons take a row of their own, so the file keeps its name.
-    <div
-      data-slot='diff-header'
-      className={cn(codeHeaderClassName, '@max-sm/diff:flex-wrap @max-sm/diff:py-1.5')}
-    >
-      <CodeTitle title={title} language={language} />
+    <CodeHeader data-slot='diff-header' title={title} language={language}>
       {added + removed > 0 ? <DiffCounts added={added} removed={removed} /> : null}
       {children}
-    </div>
+    </CodeHeader>
   )
 }
 
@@ -424,10 +419,6 @@ function textChangeNames(ids: readonly string[]) {
 /** A frame whose height follows the changes as they come and go, and takes each chunk's at once while after arrives. */
 const frameClassName =
   'overflow-clip transition-[height] duration-(--motion-layout-duration) ease-(--motion-layout-easing) motion-reduce:transition-none data-arriving:transition-none'
-
-// A line's band and bar fade as its change is decided, held at their end once there.
-const lineFadeClassName =
-  'transition-[background-color] duration-(--motion-layout-duration) ease-(--motion-layout-fade-easing) before:transition-[background-color] before:duration-(--motion-layout-duration) before:ease-(--motion-layout-fade-easing)'
 
 // Before that after hasn't reached: plain text in the muted colour, with no syntax colours, which would fall under contrast.
 const pendingLineClassName = 'text-muted-foreground'
