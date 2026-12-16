@@ -443,7 +443,7 @@ const stickyClassName = {
   end: 'sticky end-0 z-10 bg-inherit after:pointer-events-none after:absolute after:inset-y-0 after:start-0 after:w-px after:bg-border after:opacity-0 after:transition-opacity after:duration-(--motion-enter-duration) after:ease-(--motion-enter-easing) forced-colors:after:bg-[CanvasText] group-data-edge-end/table-scroller:after:opacity-100',
 } as const
 
-/** In the body, where a `TableHead` is a row's header. */
+/** In the body or the foot, where a `TableHead` is a row's header. */
 const InBodyContext = createContext(false)
 
 // The first and last columns sit `--table-edge` in, so they line up with
@@ -508,7 +508,7 @@ function TableBody({ className, ref, children, ...props }: ComponentProps<'tbody
   )
 }
 
-function TableFooter({ className, ...props }: ComponentProps<'tfoot'>) {
+function TableFooter({ className, children, ...props }: ComponentProps<'tfoot'>) {
   return (
     <tfoot
       data-slot='table-footer'
@@ -517,7 +517,10 @@ function TableFooter({ className, ...props }: ComponentProps<'tfoot'>) {
         className,
       )}
       {...props}
-    />
+    >
+      {/* A row's header in the foot, such as a total's name, reads as the body's do. */}
+      <InBodyContext value>{children}</InBodyContext>
+    </tfoot>
   )
 }
 
@@ -854,12 +857,15 @@ function TableSortButton({
 function TableCell({
   className,
   numeric = false,
+  quiet = false,
   sticky,
   changed,
   children,
   ...props
 }: ComponentProps<'td'> & {
   numeric?: boolean
+  /** Steps back in the muted text colour, for a value read after the row's own, such as a figure before. */
+  quiet?: boolean
   /** Keeps the cell in view at the table's start or end edge as the rest scrolls, with its head. */
   sticky?: 'start' | 'end'
   /**
@@ -877,6 +883,7 @@ function TableCell({
       className={cn(
         cellClassName,
         numeric && 'text-end tabular-nums',
+        quiet && 'text-muted-foreground',
         sticky && stickyClassName[sticky],
         changed && !sticky && 'relative',
         changedClassName,

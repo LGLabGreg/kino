@@ -296,8 +296,10 @@ function ChartStyle({
       })
       .join(' ')
   return (
+    // `hidden` keeps its rules out of the words ui-sdk's agent reads from a row the chart sits in.
     // oxlint-disable-next-line react/no-danger -- the colours are the chart's own config
     <style
+      hidden
       dangerouslySetInnerHTML={{
         __html: `[data-chart='${id}'] { ${rule('light')} } .dark [data-chart='${id}'] { ${rule('dark')} } [data-chart='${id}'][data-resizing] * { transition-property: none; }`,
       }}

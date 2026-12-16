@@ -243,12 +243,14 @@ function extentWith(extent: Span, values: readonly number[]): Span {
 /**
  * `extent` stretched so `room` px are left past each end that has values on
  * it, along an axis `length` px long, for labels that sit beyond the bars.
+ * The bars keep at least half the axis, so on a short one a label that has
+ * no room is left out rather than the bars squeezed to slivers.
  */
 function extentWithRoom(extent: Span, room: number, length: number): Span {
   const [low, high] = extent
   const ends = (high > 0 ? 1 : 0) + (low < 0 ? 1 : 0)
-  if (room <= 0 || ends === 0 || length <= room * ends) return extent
-  const grow = ((high - low) * room) / (length - room * ends)
+  if (room <= 0 || ends === 0 || length <= 0) return extent
+  const grow = ((high - low) * room) / Math.max(length - room * ends, length / 2)
   return [low < 0 ? low - grow : low, high > 0 ? high + grow : high]
 }
 

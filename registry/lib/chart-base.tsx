@@ -330,8 +330,9 @@ function TickSteps({
     return [`@container ${query} { ${hidden.join(',')} { opacity: 0 } }`]
   })
   if (rules.length === 0) return null
+  // `hidden`: ui-sdk's agent reads a row's words, a style's rules included (chart-root.tsx).
   // oxlint-disable-next-line react/no-danger -- the rules are worked out from the chart's own ticks
-  return <style dangerouslySetInnerHTML={{ __html: rules.join(' ') }} />
+  return <style hidden dangerouslySetInnerHTML={{ __html: rules.join(' ') }} />
 }
 
 function tickKey(tick: { value: number }) {

@@ -19,7 +19,8 @@ const rowPadding = 'py-[calc((var(--description-list-row)-1lh)/2)]'
 
 const descriptionListVariants = cva(
   [
-    'group/description-list @container/description-list grid w-full min-w-0 gap-x-4 text-sm',
+    // Its rows keep their height in a taller cell, such as beside a chart, rather than spread down it.
+    'group/description-list @container/description-list grid w-full min-w-0 content-start gap-x-4 text-sm',
     // The first and last rows' padding sits outside, so the text lines up with what's around it.
     '-my-[calc((var(--description-list-row)-1lh)/2)]',
   ],

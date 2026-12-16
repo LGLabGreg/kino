@@ -1137,8 +1137,9 @@ function AcrossAxisNames({ id, count }: { id: string; count: number }) {
       `@container (height < ${below}px) { ${scope} { opacity: max(1 - min(1, ${away}), (1 - min(1, mod(var(--axis-name), ${every}))) * min(1, max(0, ${away} - ${every - 1}))) } }`,
     )
   }
+  // `hidden`: ui-sdk's agent reads a row's words, a style's rules included (chart-root.tsx).
   // oxlint-disable-next-line react/no-danger -- the rules are worked out from the chart's own names
-  return <style dangerouslySetInnerHTML={{ __html: rules.join(' ') }} />
+  return <style hidden dangerouslySetInnerHTML={{ __html: rules.join(' ') }} />
 }
 
 /**
@@ -1200,8 +1201,9 @@ function UnmeasuredAxisNames({
     run = { from: width, every, held }
   }
   close(null)
+  // `hidden`: ui-sdk's agent reads a row's words, a style's rules included (chart-root.tsx).
   // oxlint-disable-next-line react/no-danger -- the rules are worked out from the chart's own names
-  return <style dangerouslySetInnerHTML={{ __html: rules.join(' ') }} />
+  return <style hidden dangerouslySetInnerHTML={{ __html: rules.join(' ') }} />
 }
 
 /** How far apart the widths `UnmeasuredAxisNames` works its names out at are, in px, and from and to where. */

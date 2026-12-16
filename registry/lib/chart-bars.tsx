@@ -398,7 +398,12 @@ function labelFits(
   if (position === 'outside') {
     // Past the end, a label may be wider than its bar, but not than its category's step.
     const step = (vertical ? width : height) / Math.max(1, chart.current.length)
-    return vertical ? step >= textWidth + 4 : thickness >= textHeight - 2
+    // Past the end, it fits between the bar and the plot's edge, which a short axis may not leave.
+    const past =
+      (place.to >= place.from ? 1 - place.to : place.to) * (vertical ? height : width)
+    return vertical
+      ? step >= textWidth + 4 && past >= textHeight
+      : thickness >= textHeight - 2 && past >= textWidth + 4
   }
   // Inside, a label and its backdrop fit the bar's thickness and its length, past the inset
   // from the end; centred, its length.
