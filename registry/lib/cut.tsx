@@ -10,7 +10,14 @@ import {
 import { overflows } from '@/registry/lib/scroll'
 import { SwapTextTitleContext } from '@/registry/lib/swap'
 import { mergeProps, type RenderProp } from '@ui-sdk/react/primitive'
-import { cloneElement, type ReactElement, useEffect, useState } from 'react'
+import {
+  cloneElement,
+  type ReactElement,
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useState,
+} from 'react'
 
 /*
  * Text cut short shows whole, one way: a label that truncates is marked
@@ -149,6 +156,30 @@ function sameLines(a: readonly string[], b: readonly string[]) {
   return a.length === b.length && a.every((line, index) => line === b[index])
 }
 
+/**
+ * Whether a block of text cut at some lines, such as with `line-clamp-4`,
+ * holds more than it shows: measured while `clamped` and as its size or
+ * `text` changes, and kept while it is open, so the button that opens it can
+ * close it again.
+ */
+function useClamped(
+  ref: RefObject<HTMLElement | null>,
+  clamped: boolean,
+  text: string,
+): boolean {
+  const [cut, setCut] = useState(false)
+  useLayoutEffect(() => {
+    const element = ref.current
+    if (!element || !clamped) return
+    const measure = () => setCut(isCut(element))
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [ref, clamped, text])
+  return cut
+}
+
 /** The cut labels' text in a tooltip, each on its own line. */
 function CutLines({ lines }: { lines: readonly string[] }) {
   return lines.map((line, index) => (
@@ -268,5 +299,6 @@ export {
   foldedAway,
   isCut,
   undescribed,
+  useClamped,
   useCut,
 }
