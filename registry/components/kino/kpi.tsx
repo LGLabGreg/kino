@@ -176,8 +176,8 @@ function kpiChange(
   previous: number | null,
   kind: KpiChangeKind,
   better: KpiBetter,
-  /** The decimals an amount is written with, from the KPI's format. */
-  amountDecimals = 2,
+  /** How the values are written, which sets the decimals an amount's change is written with. */
+  format: Intl.NumberFormatOptions | undefined,
 ) {
   const exact =
     value === null || previous === null
@@ -197,7 +197,7 @@ function kpiChange(
           ? 3
           : 2
         : kind === 'amount'
-          ? amountDecimals
+          ? amountDecimals(format)
           : // Points are written to a tenth, and to a hundredth below a tenth (pointsFormat).
             Math.abs(exact) < 0.1
             ? 2
@@ -217,6 +217,15 @@ function kpiChange(
   return { size, direction, tone }
 }
 
+/** The decimals an amount's change is written with: its format's, two more for a percentage, whose values are shares. */
+function amountDecimals(format: Intl.NumberFormatOptions | undefined) {
+  const { maximumFractionDigits = 0 } = numberFormatter(
+    undefined,
+    amountFormat(format),
+  ).resolvedOptions()
+  return format?.style === 'percent' ? maximumFractionDigits + 2 : maximumFractionDigits
+}
+
 /**
  * The change in words, as the badge says it to a screen reader: "Up 21%",
  * "Down 2.3 pts", "No change", or "New" with a zero before a share; null
@@ -231,23 +240,10 @@ function kpiChangeWords(
 ): string | null {
   const { value, previous, locale, format, better, messages } = kpi
   if (value === null || previous === null) return null
-  const { size, direction } = kpiChange(
-    value,
-    previous,
-    kind,
-    better,
-    numberFormatter(locale, amountFormat(format)).resolvedOptions().maximumFractionDigits,
-  )
+  const { size, direction } = kpiChange(value, previous, kind, better, format)
   if (direction === 'none' || size === null) return messages.none
   if (direction === 'flat') return messages.flat
-  const magnitude = Math.abs(size)
-  const written =
-    kind === 'points'
-      ? messages.points(
-          numberFormatter(locale, pointsFormat(magnitude)).format(magnitude),
-        )
-      : numberFormatter(locale, changeFormat(kind, magnitude, format)).format(magnitude)
-  return `${messages[direction]} ${written}`
+  return `${messages[direction]} ${kpiChangeSizeText(Math.abs(size), kind, { locale, format, points: messages.points })}`
 }
 
 /**
@@ -569,13 +565,7 @@ function KpiChange({
     setParts((parts) => ({ ...parts, change: kind }))
     return () => setParts((parts) => ({ ...parts, change: null }))
   }, [kind, setParts])
-  const { size, direction, tone } = kpiChange(
-    value,
-    previous,
-    kind,
-    better,
-    numberFormatter(locale, amountFormat(format)).resolvedOptions().maximumFractionDigits,
-  )
+  const { size, direction, tone } = kpiChange(value, previous, kind, better, format)
   const magnitude = size === null ? null : Math.abs(size)
   // With no value, or none before to compare with, there is no change to show.
   if ((value === null || previous === null) && !loading) return null
@@ -597,7 +587,15 @@ function KpiChange({
           tone={tone}
           words={direction === 'none' ? '' : messages[direction]}
           size={magnitude}
-          renderSize={(size) => <ChangeMagnitude size={size} kind={kind} />}
+          renderSize={(size) => (
+            <KpiChangeSize
+              size={size}
+              kind={kind}
+              format={format}
+              locale={locale}
+              points={messages.points}
+            />
+          )}
           none={messages.none}
         />
       </SkeletonContent>
@@ -608,22 +606,53 @@ function KpiChange({
   )
 }
 
-/** The change's size, in its kind's format. */
-function ChangeMagnitude({
-  size: magnitude,
+/** How a change's size is written, as `kind` measures it, and the words that carry a change in points. */
+interface KpiChangeSizeOptions {
+  /** How the values are written: an amount's change is written in it. */
+  format?: Intl.NumberFormatOptions
+  locale: Intl.LocalesArgument
+  /** A change in percentage points, already written as a number: "8.0 pts". */
+  points?: (size: string) => string
+}
+
+/** A change's size, never negative, in words as the badge writes it: "21%", "$1,200", "2.6 pts". */
+function kpiChangeSizeText(
+  size: number,
+  kind: KpiChangeKind,
+  { format, locale, points = kpiMessages.points }: KpiChangeSizeOptions,
+): string {
+  const written = numberFormatter(locale, changeFormat(kind, size, format)).format(size)
+  return kind === 'points' ? points(written) : written
+}
+
+/**
+ * A change's size, never negative, as the badge draws it: the number rolls
+ * and, for points, the word after it stays. Any change badge's size, a
+ * KPI's or a block's, draws through it.
+ */
+function KpiChangeSize({
+  size,
   kind,
-}: {
-  size: number
-  kind: KpiChangeKind
-}) {
-  const { locale, format } = useKpi()
-  if (kind === 'points') return <PointsNumber size={magnitude} />
-  return (
+  format,
+  locale,
+  points = kpiMessages.points,
+}: KpiChangeSizeOptions & { size: number; kind: KpiChangeKind }) {
+  const number = (
     <AnimatedNumber
-      value={magnitude}
+      value={size}
       locale={locale}
-      format={kind === 'amount' ? amountFormat(format) : shareFormat(magnitude)}
+      format={changeFormat(kind, size, format)}
     />
+  )
+  if (kind !== 'points') return number
+  const [before, after] = points('\u0000').split('\u0000')
+  // Isolated, so right to left keeps the number before its word: "0.01 pts".
+  return (
+    <bdi>
+      {before}
+      {number}
+      {after}
+    </bdi>
   )
 }
 
@@ -634,20 +663,6 @@ function ChangeMagnitude({
 function pointsFormat(size: number): Intl.NumberFormatOptions {
   const decimals = Math.abs(size) < 0.1 && size !== 0 ? 2 : CHANGE_DECIMALS
   return { minimumFractionDigits: decimals, maximumFractionDigits: decimals }
-}
-
-/** A change in percentage points: the number rolls, the word after it stays. */
-function PointsNumber({ size }: { size: number }) {
-  const { locale, messages } = useKpi()
-  const [before, after] = messages.points('\u0000').split('\u0000')
-  // Isolated, so right to left keeps the number before its word: "0.01 pts".
-  return (
-    <bdi>
-      {before}
-      <AnimatedNumber value={size} locale={locale} format={pointsFormat(size)} />
-      {after}
-    </bdi>
-  )
 }
 
 /**
@@ -1408,6 +1423,9 @@ function kpiValueClassName(size: KpiValueSizes = 'default') {
 export {
   bandsOf,
   changeFormat,
+  KpiChangeSize,
+  type KpiChangeSizeOptions,
+  kpiChangeSizeText,
   Kpi,
   KpiAction,
   type KpiBand,
