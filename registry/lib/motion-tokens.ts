@@ -37,6 +37,59 @@ export function springOf({ visualDuration, bounce }: MotionSpring) {
   return { period: visualDuration * 1.2, dampingRatio: Math.max(1 - bounce, 0.05) }
 }
 
+/** How far from its end, and how slow, a spring may be and count as at rest. */
+const REST_DELTA = 0.005
+const REST_SPEED = 0.01
+/** The step, in ms, at which a spring is checked for rest. */
+const REST_STEP = 50
+/** About how many ms apart the points of a `linear()` easing sit. */
+const EASING_STEP = 30
+
+/**
+ * Where a feel's spring from 0 to 1 is, and how fast it moves per second,
+ * `t` ms in, on the physical spring `springOf` gives.
+ */
+export function springAt(spring: MotionSpring, t: number) {
+  const { period, dampingRatio: zeta } = springOf(spring)
+  const omega = (2 * Math.PI) / period / 1000
+  if (zeta < 1) {
+    const decay = zeta * omega
+    const angular = omega * Math.sqrt(1 - zeta * zeta)
+    const a = decay / angular
+    const envelope = Math.exp(-decay * t)
+    const sin = Math.sin(angular * t)
+    const cos = Math.cos(angular * t)
+    return {
+      value: 1 - envelope * (a * sin + cos),
+      velocity:
+        envelope * ((decay * a + angular) * sin + (decay - a * angular) * cos) * 1000,
+    }
+  }
+  const envelope = Math.exp(-omega * t)
+  return {
+    value: 1 - envelope * (1 + omega * t),
+    velocity: envelope * omega * omega * t * 1000,
+  }
+}
+
+/** A spring as a CSS duration and `linear()` easing, from settle time to rest. */
+export function cssTiming(spring: MotionSpring) {
+  const at = (t: number) => {
+    const { value, velocity } = springAt(spring, t)
+    return Math.abs(velocity) <= REST_SPEED && Math.abs(1 - value) <= REST_DELTA
+      ? 1
+      : value
+  }
+  let duration = 0
+  while (at(duration) !== 1) duration += REST_STEP
+  const count = Math.max(Math.round(duration / EASING_STEP), 2)
+  const points = Array.from(
+    { length: count },
+    (_, i) => Math.round(at((duration * i) / (count - 1)) * 10000) / 10000,
+  )
+  return { duration: `${duration}ms`, easing: `linear(${points.join(', ')})` }
+}
+
 /**
  * When one of a row of marks that draw one after another starts, and for how
  * long, as CSS: `along` is 0 for the first and 1 for the last, which starts
