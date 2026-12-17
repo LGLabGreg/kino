@@ -98,11 +98,12 @@ function BreadcrumbItem({ className, ...props }: ComponentProps<'li'>) {
   return (
     <li
       data-slot='breadcrumb-item'
-      // The page you're on gives way first; the crumbs before it keep their names.
+      // The page you're on gives way first, or the last crumb in a trail
+      // without it; the crumbs before it keep their names.
       // Before the trail is first measured, as the page loads, every crumb gives
       // way, so a long trail never spills out of its container.
       className={cn(
-        'inline-flex shrink-0 items-center group-not-data-fitted/breadcrumb:min-w-0 group-not-data-fitted/breadcrumb:shrink group-not-data-fitted/breadcrumb:overflow-hidden data-collapsed:hidden [&:has(>[aria-current=page])]:min-w-0 [&:has(>[aria-current=page])]:shrink',
+        'inline-flex shrink-0 items-center group-not-data-fitted/breadcrumb:min-w-0 group-not-data-fitted/breadcrumb:shrink group-not-data-fitted/breadcrumb:overflow-hidden data-collapsed:hidden [&:has(>[aria-current=page])]:min-w-0 [&:has(>[aria-current=page])]:shrink group-not-has-[[aria-current=page]]/breadcrumb:last:min-w-0 group-not-has-[[aria-current=page]]/breadcrumb:last:shrink',
         className,
       )}
       {...props}
@@ -120,24 +121,49 @@ const crumbClassName =
 const crumbLinkClassName =
   'transition-colors duration-(--motion-press-duration) ease-(--motion-press-fade-easing) select-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-hidden data-glided:text-foreground forced-colors:data-glided:text-[HighlightText] forced-colors:data-glided:forced-color-adjust-none forced-colors:data-glided:**:text-[HighlightText]'
 
-/** A page on the way here. It renders an `<a>`; `render` swaps it for a router's link. */
+/**
+ * A page on the way here. It renders an `<a>`; `render` swaps it for a
+ * router's link. Its words truncate when it is the last crumb and there is no
+ * room, and show whole in a tooltip under the pointer.
+ */
 function BreadcrumbLink({
   className,
   render,
+  children,
   ...props
 }: Omit<PartProps<'a'>, 'className'> & { className?: string }) {
-  return renderElement(
-    'a',
-    mergeProps(
-      {
-        'data-slot': 'breadcrumb-link',
-        className: cn(crumbClassName, crumbLinkClassName, className),
-      },
-      props,
-    ),
-    render,
+  return (
+    <CutTooltip
+      render={renderElement(
+        'a',
+        mergeProps(
+          {
+            'data-slot': 'breadcrumb-link',
+            className: cn(crumbClassName, crumbLinkClassName, className),
+            children:
+              typeof children === 'function'
+                ? children
+                : flattenChildren(children).map((child, index) =>
+                    typeof child === 'string' ? (
+                      // oxlint-disable-next-line react/no-array-index-key -- a link's parts keep their order
+                      <span key={index} data-cut className='truncate'>
+                        {child}
+                      </span>
+                    ) : (
+                      child
+                    ),
+                  ),
+          },
+          props,
+        ),
+        render,
+      )}
+    />
   )
 }
+
+/** Pulls a trail back by its first crumb's side padding, so its words line up with the text under it. */
+const breadcrumbAlignClassName = '-ms-[calc(var(--control-padding)*0.8)]'
 
 /**
  * The page you're on: not a link, and `aria-current='page'`. A long name
@@ -491,6 +517,7 @@ export function foldedCount(trail: Trail & { readonly room: number }) {
 
 export {
   Breadcrumb,
+  breadcrumbAlignClassName,
   BreadcrumbItem,
   BreadcrumbLink,
   BreadcrumbList,
