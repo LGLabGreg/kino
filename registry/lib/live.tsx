@@ -1,6 +1,7 @@
 'use client'
 
-import type { ComponentProps } from 'react'
+import { useClientValue } from '@/registry/lib/client-value'
+import { type ComponentProps, useEffect, useState } from 'react'
 
 import { cn } from '@/lib/utils'
 
@@ -92,6 +93,29 @@ function afterPageTime(ms: number, then: () => void): () => void {
   }
 }
 
+/** How long it has taken so far, in ms, a whole second at a time while it goes on: null with no timing, and on the server while it counts. */
+function useElapsed(
+  timing: { startedAt: number; endedAt: number | null } | undefined,
+): number | null {
+  const [now, setNow] = useState(() => liveNow())
+  // The server's clock and the browser's never read the same time, so a time still counting shows once the page is hydrated.
+  const hydrated = useClientValue(() => true, false)
+  const elapsed = !timing
+    ? null
+    : timing.endedAt !== null
+      ? timing.endedAt - timing.startedAt
+      : hydrated
+        ? Math.max(now, timing.startedAt) - timing.startedAt
+        : null
+  const live = timing !== undefined && timing.endedAt === null
+  useEffect(() => {
+    if (!live || elapsed === null) return
+    // On the page's clock, at the next whole second of the time taken, so no second is skipped.
+    return afterPageTime(1000 - (elapsed % 1000), () => setNow(liveNow()))
+  }, [live, elapsed])
+  return elapsed
+}
+
 /**
  * The pulse beside something live: a dot whose ring breathes out while it
  * is live, and fades once it isn't. Sized and coloured by its parent
@@ -122,4 +146,4 @@ function LivePulse({
   )
 }
 
-export { afterPageTime, liveNow, LivePulse, liveRate }
+export { afterPageTime, liveNow, LivePulse, liveRate, useElapsed }
