@@ -10,6 +10,8 @@ import {
   type ChartPartDeclaration,
   everyStop,
   type LiveChartProps,
+  type LogNeverStacks,
+  type ValueScaleProps,
   useCartesianChart,
 } from '@/registry/lib/chart-cartesian'
 import {
@@ -36,7 +38,7 @@ import type { LineCurve } from '@/registry/lib/line-path'
  * such as last year's to compare with, is a `Line` among the areas.
  */
 
-interface AreaChartProps extends CartesianChartProps, LiveChartProps {
+interface AreaChartOwnProps extends CartesianChartProps, LiveChartProps, ValueScaleProps {
   /**
    * How the areas of one category combine: each from zero, overlapping, the
    * default; stacked on each other in the order of the config; or stacked
@@ -51,7 +53,9 @@ interface AreaChartProps extends CartesianChartProps, LiveChartProps {
   entrance?: 'rise' | 'draw' | 'none'
 }
 
-const areaChartKeys = [...cartesianChartKeys, 'stack', 'entrance']
+type AreaChartProps = AreaChartOwnProps & LogNeverStacks
+
+const areaChartKeys = [...cartesianChartKeys, 'stack', 'entrance', 'scale']
 
 /** Every series at a stop, read along x. */
 const X_BROWSE = { kind: 'x' } as const
@@ -70,6 +74,7 @@ function AreaChart(props: AreaChartProps) {
   const {
     stack = 'none',
     entrance = 'none',
+    scale,
     description,
     empty,
     className,
@@ -82,6 +87,7 @@ function AreaChart(props: AreaChartProps) {
     orientation: 'vertical',
     stack,
     entrance: entrance !== 'none',
+    y: { scale },
   })
   const { model, placeholder, phase } = made
   // An area's fill fades, so a pattern on it would fade away; its key stays solid.

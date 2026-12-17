@@ -9,6 +9,7 @@ import {
   type ChartPartDeclaration,
   everyStop,
   type LiveChartProps,
+  type ValueScaleProps,
   useCartesianChart,
 } from '@/registry/lib/chart-cartesian'
 import {
@@ -34,18 +35,18 @@ import type { LineCurve, LinePoint } from '@/registry/lib/line-path'
  * new one.
  */
 
-interface LineChartProps extends CartesianChartProps, LiveChartProps {
+interface LineChartProps extends CartesianChartProps, LiveChartProps, ValueScaleProps {
   /**
    * How the lines arrive the first time the chart comes into view: rising
    * from zero, drawn along from the reading start, or simply there, the
    * default, since a page that loads doesn't animate into place.
    */
   entrance?: 'rise' | 'draw' | 'none'
-  /** Keeps zero on the value axis, so a line's rise and fall read in proportion; off fits the axis to the data. */
+  /** Keeps zero on the value axis, so a line's rise and fall read in proportion; off fits the axis to the data. A log axis never keeps zero. */
   zero?: boolean
 }
 
-const lineChartKeys = [...cartesianChartKeys, 'entrance', 'zero']
+const lineChartKeys = [...cartesianChartKeys, 'entrance', 'zero', 'scale']
 
 /** Every series at a stop, read along x. */
 const X_BROWSE = { kind: 'x' } as const
@@ -64,6 +65,7 @@ function LineChart(props: LineChartProps) {
   const {
     entrance = 'none',
     zero = true,
+    scale,
     description,
     empty,
     className,
@@ -76,7 +78,7 @@ function LineChart(props: LineChartProps) {
     orientation: 'vertical',
     stack: 'none',
     entrance: entrance !== 'none',
-    y: { zero },
+    y: { zero, scale },
   })
   const { model, placeholder, phase } = made
   // A line has no fill to pattern, so its key in the legend and the tooltip stays solid too.

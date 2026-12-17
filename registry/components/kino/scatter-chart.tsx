@@ -23,6 +23,7 @@ import {
   everyStop,
   useCartesian,
   useCartesianChart,
+  type ValueScaleProps,
 } from '@/registry/lib/chart-cartesian'
 import {
   allWhole,
@@ -67,7 +68,8 @@ import { cn } from '@/lib/utils'
  * dimensions.
  */
 
-interface ScatterChartProps extends Omit<CategoryChartProps, 'ordered' | 'patterns'> {
+interface ScatterChartProps
+  extends Omit<CategoryChartProps, 'ordered' | 'patterns'>, ValueScaleProps {
   /** The key of each row's value along the x axis. */
   x: string
   /** The key of each row's value up the y axis. */
@@ -93,6 +95,8 @@ interface ScatterChartProps extends Omit<CategoryChartProps, 'ordered' | 'patter
   xDomain?: readonly [DomainEnd, DomainEnd]
   /** About how many ticks the x axis marks. */
   xTickCount?: number
+  /** How the x axis places values: evenly, the default, or by powers of ten, base 10, where a row at zero or below has no point. */
+  xScale?: 'linear' | 'log'
 }
 
 const scatterChartKeys = [
@@ -108,6 +112,8 @@ const scatterChartKeys = [
   'sizeFormat',
   'xDomain',
   'xTickCount',
+  'xScale',
+  'scale',
 ]
 
 /** A point's radius, in px, without a `size`. */
@@ -128,8 +134,9 @@ function bubbleRadius(value: number | null, largest: number): number {
 }
 
 /**
- * The rows that are points: those with a number for both `x` and `y`, since
- * a point needs both, in a series the config names, by `seriesOf`, so a row
+ * The rows that are points: those with a number for both `x` and `y`, above
+ * zero on an axis in `logs`, since a point needs both, in a series the
+ * config names, by `seriesOf`, so a row
  * with a mistyped series is left out rather than drawn as another's. Each
  * holds its `y` under its series' key too, where the frame reads a series'
  * values, as it does in rows that hold every series.
@@ -139,11 +146,15 @@ function scatterRows(
   x: string,
   y: string,
   seriesOf: (row: ChartDatum) => string | null = () => '',
+  logs: { x?: boolean; y?: boolean } = {},
 ): readonly ChartDatum[] {
+  const placed = (value: unknown, log = false) => {
+    const number = numberOf(value)
+    return number !== null && (!log || number > 0)
+  }
   return data.flatMap((row) => {
     const series = seriesOf(row)
-    if (numberOf(row[x]) === null || numberOf(row[y]) === null || series === null)
-      return []
+    if (!placed(row[x], logs.x) || !placed(row[y], logs.y) || series === null) return []
     return [{ ...row, [series]: row[y] }]
   })
 }
@@ -220,6 +231,8 @@ function ScatterChart(props: ScatterChartProps) {
     sizeFormat,
     xDomain,
     xTickCount,
+    xScale,
+    scale,
     allowDecimals,
     locale,
     description,
@@ -233,8 +246,11 @@ function ScatterChart(props: ScatterChartProps) {
   const seriesOfRow = (row: ChartDatum) => pointSeries(row, seriesKey, keys) ?? ''
   const rows = useMemo(
     () =>
-      scatterRows(data, x, y, (row) => pointSeries(row, seriesKey, Object.keys(config))),
-    [data, x, y, seriesKey, config],
+      scatterRows(data, x, y, (row) => pointSeries(row, seriesKey, Object.keys(config)), {
+        x: xScale === 'log',
+        y: scale === 'log',
+      }),
+    [data, x, y, seriesKey, config, xScale, scale],
   )
   // Sizes count every row, the hidden series too, so hiding one never resizes the rest.
   const largest = size ? Math.max(0, ...rows.map((row) => numberOf(row[size]) ?? 0)) : 0
@@ -263,8 +279,9 @@ function ScatterChart(props: ScatterChartProps) {
         allowDecimals: !allWhole(rows, [x]),
         format: xFormat,
         label: xLabel,
+        scale: xScale,
       },
-      y: { zero: false, label: yLabel },
+      y: { zero: false, label: yLabel, scale },
     },
   )
   const { model, placeholder } = made

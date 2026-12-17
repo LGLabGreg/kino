@@ -20,7 +20,9 @@ import {
   type ChartPartDeclaration,
   everyStop,
   type LiveChartProps,
+  type LogNeverStacks,
   type NamedValueAxis,
+  type ValueScaleProps,
   useCartesian,
   useCartesianChart,
 } from '@/registry/lib/chart-cartesian'
@@ -75,7 +77,8 @@ type ComposedSeries = Omit<ChartSeries, 'mark' | 'stack'> &
 /** Every key is a series the chart draws, in the order written, which is also the order they stack in. */
 type ComposedChartConfig = Record<string, ComposedSeries>
 
-interface ComposedChartProps extends Omit<CartesianChartProps, 'config'>, LiveChartProps {
+interface ComposedChartOwnProps
+  extends Omit<CartesianChartProps, 'config'>, LiveChartProps, ValueScaleProps {
   config: ComposedChartConfig
   /**
    * Every value axis besides the chart's own, by the id its series name in
@@ -102,8 +105,11 @@ interface ComposedChartProps extends Omit<CartesianChartProps, 'config'>, LiveCh
   barGap?: number
 }
 
+type ComposedChartProps = ComposedChartOwnProps & LogNeverStacks
+
 const composedChartKeys = [
   ...cartesianChartKeys,
+  'scale',
   'axes',
   'stack',
   'entrance',
@@ -130,6 +136,7 @@ function ComposedChart(props: ComposedChartProps) {
     entrance = 'none',
     categoryGap,
     barGap = 0.12,
+    scale,
     description,
     empty,
     className,
@@ -153,6 +160,7 @@ function ComposedChart(props: ComposedChartProps) {
         : undefined,
     gaps,
     axes,
+    y: { scale },
   })
   const { chart, model, placeholder, fromPlaceholder, phase } = cartesian
   const stops = chart.current

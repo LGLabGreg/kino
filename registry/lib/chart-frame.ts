@@ -1,4 +1,5 @@
 import {
+  addsUp,
   allWhole,
   type ChartConfig,
   type ChartDatum,
@@ -23,9 +24,12 @@ import {
   FULL_BAND,
   fullBand,
   inBand,
+  isNumberScale,
   linearScale,
-  type LinearScale,
+  logScale,
+  type NumberScale,
   numberExtent,
+  onLogScale,
   pointScale,
   timeScale,
   type TimeScaleOptions,
@@ -77,7 +81,7 @@ interface MarkKind {
     spans: SeriesSpans,
     shown: readonly string[],
     index: number,
-    scale: LinearScale,
+    scale: NumberScale,
   ) => number | null
 }
 
@@ -93,8 +97,15 @@ interface ValueAxisOptions {
   allowDecimals?: boolean
   /** Round the ends left to fit out to the next tick. */
   nice?: boolean
-  /** Keep zero in the range, so marks read in proportion. */
+  /** Keep zero in the range, so marks read in proportion; a log axis never does. */
   zero?: boolean
+  /**
+   * Evenly, or by powers of ten, base 10, for values that span several,
+   * such as response times: `'linear'` by default. On `'log'`, a value of
+   * zero or below is no value, the axis never stacks, and bars and areas
+   * grow from its lowest end.
+   */
+  scale?: 'linear' | 'log'
   /** The value marks grow from, held inside the range; zero by default. */
   base?: number
   /**
@@ -137,6 +148,8 @@ type CartesianX =
       tickCount?: number
       /** Ticks between whole numbers; by default, only where a value isn't whole. */
       allowDecimals?: boolean
+      /** Evenly, or by powers of ten, where a value of zero or below is no value: `'linear'` by default. */
+      scale?: 'linear' | 'log'
     }
 
 /** A value a reference line or area marks, which its axis reaches. */
@@ -179,7 +192,7 @@ interface CartesianModel {
   /** The row `key` is drawn from at stop `index`: its own, or the chart's for a series with none; null where it has none. */
   rowOf: (key: string, index: number) => ChartDatum | null
   /** Each value axis's scale, by its id; the chart's own, `value`, always. */
-  y: Readonly<Record<string, LinearScale>> & { value: LinearScale }
+  y: Readonly<Record<string, NumberScale>> & { value: NumberScale }
   /** Where marks grow from on each value axis, as a fraction of it. */
   baselines: Readonly<Record<string, number>> & { value: number }
   /** The band the row at `index` stands in along x: its category's, or centred on its time; none along numbers, where rows are points. */
@@ -191,7 +204,7 @@ interface CartesianModel {
   /** Whether a series adds to its category's total: a mark that stacks, read against the chart's own value axis, with no rows of its own. */
   totals: (key: string) => boolean
   /** The scale of the value axis a series is read against, and where its marks grow from on it, as a fraction of it. */
-  valueAxisOf: (key: string) => { scale: LinearScale; baseline: number }
+  valueAxisOf: (key: string) => { scale: NumberScale; baseline: number }
   /** The stack a series stacks in, which only its own kind of mark on its axis shares; one with rows of its own stacks alone. */
   stackOf: (key: string) => string
   /** Each series' span in every row, a hidden one where it would sit. */
@@ -279,9 +292,23 @@ function cartesianModel(input: CartesianInput): CartesianModel {
   const rowOf = joined
     ? joined.rowOf
     : (_key: string, index: number) => rows[index] ?? null
+  const optionsOf = (axis: string): ValueAxisOptions =>
+    axis === VALUE_AXIS ? y : (input.axes?.[axis] ?? {})
+  const logOn = (axis: string) => optionsOf(axis).scale === 'log'
+  if (addsUp(stack)) {
+    const stacked = series.find((key) => stacks(key) && logOn(axisOf(key)))
+    if (stacked !== undefined) {
+      throw new Error(
+        `The series \`${stacked}\` stacks on the axis \`${axisOf(stacked)}\`, whose scale is \`'log'\`: a log axis never stacks, since the gaps between its marks don't add up. Leave out \`stack\`, or give the axis \`scale='linear'\`.`,
+      )
+    }
+  }
+  // On a log axis, a value of zero or below has no place, so it is no value rather than one clamped to the axis's end.
   const valueOf: SeriesValueOf = (key, index) => {
     const row = rowOf(key, index)
-    return row ? seriesValue(row, key, partsOf(key)) : undefined
+    if (!row) return undefined
+    const value = seriesValue(row, key, partsOf(key))
+    return logOn(axisOf(key)) ? onLogScale(value) : value
   }
   const shown = series.filter((key) => !hidden.includes(key))
   const axes = [...new Set([VALUE_AXIS, ...series.map(axisOf)])]
@@ -318,10 +345,9 @@ function cartesianModel(input: CartesianInput): CartesianModel {
       extents.set(group.axis, [...(extents.get(group.axis) ?? []), out.extent])
   }
 
-  const optionsOf = (axis: string): ValueAxisOptions =>
-    axis === VALUE_AXIS ? y : (input.axes?.[axis] ?? {})
-  const fit = (axis: string): { scale: LinearScale; extent: Span } => {
+  const fit = (axis: string): { scale: NumberScale; extent: Span } => {
     const options = optionsOf(axis)
+    if (logOn(axis)) return fitLog(axis)
     const reached = extents.get(axis) ?? []
     let extent: Span = reached.length
       ? [Math.min(...reached.map((e) => e[0])), Math.max(...reached.map((e) => e[1]))]
@@ -344,6 +370,33 @@ function cartesianModel(input: CartesianInput): CartesianModel {
     })
     return { scale, extent }
   }
+  // A log axis fits the values above zero its shown series reach, and the room for labels in powers of ten.
+  const fitLog = (axis: string): { scale: NumberScale; extent: Span } => {
+    const options = optionsOf(axis)
+    const reached = [
+      ...shown
+        .filter((key) => axisOf(key) === axis)
+        .flatMap((key) => (spans[key] ?? []).flatMap((span) => span ?? [])),
+      ...input.references.filter((ref) => ref.axis === axis).map((ref) => ref.value),
+    ].filter((value) => value > 0)
+    let extent: Span | null = reached.length
+      ? [Math.min(...reached), Math.max(...reached)]
+      : null
+    // Marks grow from its lowest end, so labels beyond them need room past the highest only.
+    if (extent && axis === VALUE_AXIS && input.room.px > 0 && input.room.length > 0) {
+      const [start, end] = options.band ?? FULL_BAND
+      const length = input.room.length * (end - start)
+      const [low, high] = [Math.log10(extent[0]), Math.log10(extent[1])]
+      const [, top] = extentWithRoom([0, high - low], input.room.px, length)
+      extent = [extent[0], 10 ** (low + top)]
+    }
+    const scale = logScale(extent, {
+      domain: options.domain,
+      tickCount: options.tickCount,
+      tickValues: options.tickValues,
+    })
+    return { scale, extent: scale.domain }
+  }
   const allowDecimalsOn = (axis: string) =>
     optionsOf(axis).allowDecimals ??
     (stack === 'expand' ||
@@ -353,7 +406,7 @@ function cartesianModel(input: CartesianInput): CartesianModel {
   const ownAxis = fit(VALUE_AXIS)
   const others = axes.filter((axis) => axis !== VALUE_AXIS)
   const fitted = new Map(others.map((axis) => [axis, fit(axis)]))
-  const scales: Record<string, LinearScale> & { value: LinearScale } = {
+  const scales: Record<string, NumberScale> & { value: NumberScale } = {
     ...Object.fromEntries(others.map((axis) => [axis, fitted.get(axis)!.scale])),
     value: ownAxis.scale,
   }
@@ -365,10 +418,15 @@ function cartesianModel(input: CartesianInput): CartesianModel {
   // while it and the own axis both span the whole plot.
   const showing = (axis: string) => shown.some((key) => axisOf(key) === axis)
   const whole = (axis: string) => fullBand(optionsOf(axis).band ?? FULL_BAND)
+  // Log axes have no even steps to share.
   const aligned =
-    showing(VALUE_AXIS) && whole(VALUE_AXIS)
+    showing(VALUE_AXIS) && whole(VALUE_AXIS) && !logOn(VALUE_AXIS)
       ? others.filter(
-          (axis) => (optionsOf(axis).align ?? true) && whole(axis) && showing(axis),
+          (axis) =>
+            (optionsOf(axis).align ?? true) &&
+            whole(axis) &&
+            showing(axis) &&
+            !logOn(axis),
         )
       : []
   for (const hold of [false, true]) {
@@ -409,7 +467,14 @@ function cartesianModel(input: CartesianInput): CartesianModel {
     value: baselineOf(value, y.base),
   }
 
-  const xValues = x.kind === 'number' ? input.rows.map((row) => numberOf(row[x.key])) : []
+  // Along a log x, a value of zero or below has no place either.
+  const xValues =
+    x.kind === 'number'
+      ? input.rows.map((row) => {
+          const value = numberOf(row[x.key])
+          return x.scale === 'log' && value !== null && value <= 0 ? null : value
+        })
+      : []
   const bars = series.filter((key) => markOf(key) === 'bar')
   const times = joined?.stops.map((stop) => stop.time) ?? []
   const xScale =
@@ -440,7 +505,7 @@ function cartesianModel(input: CartesianInput): CartesianModel {
     rowOf,
     bandOf: (index) => {
       if (xScale.kind === 'time') return xScale.bandOf(times[index] ?? 0)
-      return xScale.kind === 'linear' ? NO_BAND : xScale.bandAt(index)
+      return isNumberScale(xScale) ? NO_BAND : xScale.bandAt(index)
     },
     y: scales,
     baselines,
@@ -471,7 +536,7 @@ function cartesianModel(input: CartesianInput): CartesianModel {
     },
     point: (index) => {
       const x = xValues[index]
-      if (xScale.kind !== 'linear' || x === undefined || x === null) return null
+      if (!isNumberScale(xScale) || x === undefined || x === null) return null
       let top: { value: number; place: number } | null = null
       for (const key of shown) {
         const span = spans[key]?.[index]
@@ -505,18 +570,25 @@ function xScaleOf(
     return hasBars ? bandScale(x.keys, x.gaps) : pointScale(x.keys)
   if (x.kind === 'time') throw new Error('An x of times has a scale of its own.')
   const numbers = values.filter((value) => value !== null)
+  const references = input.references
+    .filter((ref) => ref.axis === 'x')
+    .map((ref) => ref.value)
+  if (x.scale === 'log') {
+    const reached = [...numbers, ...references].filter((value) => value > 0)
+    return logScale(
+      reached.length ? [Math.min(...reached), Math.max(...reached)] : null,
+      {
+        domain: x.domain,
+        tickCount: x.tickCount,
+      },
+    )
+  }
   const tickCount = x.tickCount ?? 5
-  return linearScale(
-    extentWith(
-      numberExtent(numbers),
-      input.references.filter((ref) => ref.axis === 'x').map((ref) => ref.value),
-    ),
-    {
-      domain: x.domain,
-      tickCount,
-      allowDecimals: x.allowDecimals ?? !numbers.every(Number.isInteger),
-    },
-  )
+  return linearScale(extentWith(numberExtent(numbers), references), {
+    domain: x.domain,
+    tickCount,
+    allowDecimals: x.allowDecimals ?? !numbers.every(Number.isInteger),
+  })
 }
 
 /** The band of a row on an x of numbers, which places it by its value instead. */

@@ -55,6 +55,9 @@ import {
 } from '@/registry/lib/chart-root'
 import {
   bandCentre,
+  isNumberScale,
+  lineLadder,
+  type NumberScale,
   markClearance,
   tickLadder,
   timeLadder,
@@ -109,12 +112,18 @@ function ChartGrid({ className, ...props }: Omit<ComponentProps<'div'>, 'childre
       className={cn(plotLayerClassName, 'z-0 overflow-visible', className)}
       {...props}
     >
+      <FaintLines axis={VALUE_AXIS} line={axes.orientation === 'vertical' ? 'y' : 'x'} />
       <GridLines
         layer={valueLayer}
         axis={VALUE_AXIS}
         line={axes.orientation === 'vertical' ? 'y' : 'x'}
       />
-      {frame.x.scale.kind === 'linear' && <GridLines layer={xLayer} axis='x' line='x' />}
+      {isNumberScale(frame.x.scale) && (
+        <>
+          <FaintLines axis='x' line='x' />
+          <GridLines layer={xLayer} axis='x' line='x' />
+        </>
+      )}
     </div>
   )
 }
@@ -167,6 +176,52 @@ function GridLines({
     </div>
   )
 }
+
+/**
+ * The grid's faint lines with no label (`lines`), such as a log axis's 2s and
+ * 5s, which keep a short axis readable once it labels only its powers of ten.
+ * In their own layer, so the ticks' rules never reach them.
+ */
+function FaintLines({ axis, line }: { axis: ChartAxis; line: 'x' | 'y' }) {
+  const { status, direction } = useChartRootValue()
+  const axes = useChartAxes()
+  const frame = numberAxis({ frame: framed(axes, 'ChartGrid') }, axis)
+  const ladder = frame && lineLadder(frame.scale, FAINT_LINE_SPACING)
+  const lines = useTicks(frame?.scale ?? null, ladder?.ticks ?? NO_LINES)
+  const id = useId()
+  if (!frame || !ladder || status !== 'ready' || lines.length === 0) return null
+  const { scale, previous } = frame
+  return (
+    <div data-ticks={id} className='absolute inset-0 [container-type:size]'>
+      <TickSteps
+        id={id}
+        ladder={ladder}
+        before={lineLadder(previous, FAINT_LINE_SPACING)}
+        line={line}
+      />
+      {lines.map(({ value, leaving }) => (
+        <div
+          key={value}
+          data-leaving={leaving ? '' : undefined}
+          data-tick={value}
+          data-edge={scale.place(value) === 0 && !axes.inset ? '' : undefined}
+          className={cn(
+            'border-border/50 border-dashed data-edge:opacity-0 forced-colors:border-[GrayText]',
+            tickMove,
+            slideLine[line],
+            line === 'y' ? 'border-t' : 'border-l',
+          )}
+          style={axisSlide(line, scale.place(value), previous.place(value), direction)}
+        />
+      ))}
+    </div>
+  )
+}
+
+const NO_LINES: readonly number[] = []
+
+/** How far apart the grid's faint lines stand at least, closer than labelled ticks, since they carry no words. */
+const FAINT_LINE_SPACING = 8
 
 /** The chart's scales, for a part that reads them, which throws on a chart that has none, such as the Heatmap. */
 function framed(axes: ChartAxesValue, part: string): ChartFrame {
@@ -262,9 +317,9 @@ function ChartXAxis({
   marks?: readonly ChartAxisMark[]
 }) {
   const { names, frame } = useChartAxes()
-  const along = frame?.x.scale.kind
+  const along = frame && (isNumberScale(frame.x.scale) ? 'number' : frame.x.scale.kind)
   // A scatter's x is values of its own, which marks may mark.
-  if (along === 'linear') categoriesOnly('ChartXAxis', axis, undefined)
+  if (along === 'number') categoriesOnly('ChartXAxis', axis, undefined)
   else if (along === 'time' || names.x !== null) categoriesOnly('ChartXAxis', axis, marks)
   if (along === 'time') {
     if (names.x === null) throw new Error('`TimeAxis` names the times along x.')
@@ -278,7 +333,7 @@ function ChartXAxis({
       />
     )
   }
-  if (along === 'linear')
+  if (along === 'number')
     return <ValueAxis side={side} format={format} axis='x' marks={marks} {...props} />
   if (names.x === null)
     return <ValueAxis side={side} format={format} axis={axis} marks={marks} {...props} />
@@ -385,7 +440,9 @@ function ValueAxis({
   const write = formatterOf(
     locale,
     format ??
-      (axes.percent && axis === VALUE_AXIS ? { style: 'percent' } : shortFormat(own)),
+      (axes.percent && axis === VALUE_AXIS
+        ? { style: 'percent' }
+        : shortFormat(own, ladder?.ticks)),
   )
   const all = useTicks(frame?.scale ?? null, ladder?.ticks, write)
   if (!frame || !ladder) {
@@ -1207,9 +1264,14 @@ function referenceValue(
   axes: ChartAxesValue,
   value: number | ChartSummary | undefined,
   axis: ChartAxis,
+  scale: NumberScale,
 ) {
-  if (value === undefined || typeof value === 'number') return value ?? null
-  return summaryOf(axes.summaryValues(axis), value)
+  const marked =
+    value === undefined || typeof value === 'number'
+      ? (value ?? null)
+      : summaryOf(axes.summaryValues(axis), value)
+  // A log axis holds no value at zero or below, so a reference there marks nothing.
+  return scale.kind === 'log' && marked !== null && !(marked > 0) ? null : marked
 }
 
 /** The axis a reference's values are on: the chart's own value axis unless it names another. */
@@ -1224,7 +1286,7 @@ function referenceOn(axis: ChartAxis | undefined): ChartAxis {
 function referenceAxis(axes: ChartAxesValue, part: string, given: ChartAxis | undefined) {
   const chartFrame = framed(axes, part)
   const axis = referenceOn(given)
-  const onX = axis === 'x' && chartFrame.x.scale.kind === 'linear'
+  const onX = axis === 'x' && isNumberScale(chartFrame.x.scale)
   const id = onX ? 'x' : axis === 'x' ? VALUE_AXIS : axis
   const frame = numberAxis({ frame: chartFrame }, id)
   if (!frame) {
@@ -1339,7 +1401,7 @@ function ChartReferenceLine(props: ChartReferenceLineProps) {
     previous,
     live: frameLive,
   } = referenceAxis(axes, 'ChartReferenceLine', axis)
-  const marked = referenceValue(axes, value, id)
+  const marked = referenceValue(axes, value, id, scale)
   // Which way the line runs: a value on an x axis, or a category along one, makes a line
   // down the plot, whose label sits above it.
   const along =

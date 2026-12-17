@@ -1355,6 +1355,7 @@ function KpiHistory({
 }: Omit<
   BarChartProps,
   | 'data'
+  | 'scale'
   | 'index'
   | 'config'
   | 'stack'

@@ -74,7 +74,7 @@ import {
   formatterOf,
   useChartRoot,
 } from '@/registry/lib/chart-root'
-import type { BandGaps } from '@/registry/lib/chart-scale'
+import { type BandGaps, isNumberScale, onLogScale } from '@/registry/lib/chart-scale'
 import type { ChartStatus, ChartTable } from '@/registry/lib/chart-state'
 import {
   onOneDay,
@@ -250,6 +250,24 @@ interface LiveChartProps {
   paused?: boolean
 }
 
+/** The props of a chart on the cartesian frame whose own value axis can run by powers of ten. */
+interface ValueScaleProps {
+  /**
+   * How the value axis places values: evenly, the default, or by powers of
+   * ten, base 10, for values that span several, such as response times. On
+   * `'log'`, a value of zero or below is no value, and bars and areas grow
+   * from the axis's lowest end.
+   */
+  scale?: 'linear' | 'log'
+}
+
+/**
+ * A log value axis never stacks, since the gaps between its marks don't add
+ * up: beside `scale='log'`, a chart's `stack` takes neither `'stacked'` nor
+ * `'expand'`.
+ */
+type LogNeverStacks = { scale?: 'linear' } | { scale: 'log'; stack?: 'none' | 'overlap' }
+
 /** The props of a chart on the cartesian frame that aren't its `<figure>`'s. */
 const cartesianChartKeys = [
   'indexType',
@@ -262,7 +280,7 @@ const cartesianChartKeys = [
 /** A value axis other than the chart's own: how it fits what its series reach, and how it writes and titles its values. */
 interface NamedValueAxis extends Pick<
   ValueAxisOptions,
-  'domain' | 'tickCount' | 'zero' | 'align' | 'allowDecimals' | 'band'
+  'domain' | 'tickCount' | 'zero' | 'align' | 'allowDecimals' | 'band' | 'scale'
 > {
   /** How its values are written, on the axis, in the tooltip, the table and what is read out; the chart's `format` by default. */
   format?: ChartFormat
@@ -304,7 +322,9 @@ interface CartesianChartOptions {
     label?: string
   }
   /** The chart's own value axis, beside the root's `domain`, `tickCount`, `tickValues` and `allowDecimals`. */
-  y?: Pick<ValueAxisOptions, 'nice' | 'zero' | 'base' | 'band'> & { label?: string }
+  y?: Pick<ValueAxisOptions, 'nice' | 'zero' | 'base' | 'band' | 'scale'> & {
+    label?: string
+  }
   /** Every other value axis a series names, by its id: how it fits, writes and titles its values. */
   axes?: Readonly<Record<string, NamedValueAxis>>
   /** Gaps between the bands of categories, when its bars stand in them. */
@@ -762,14 +782,22 @@ function useCartesianChart(
     Object.hasOwn(own, key) ? (byKey.get(stop.key)?.own[key] ?? null) : stop.datum
   const partsIn = (key: string) =>
     Object.hasOwn(parts.seriesParts, key) ? parts.seriesParts[key] : undefined
+  // A value of zero or below on a log axis is no value, in the tooltip, the table and the words too.
+  // A series of parts with one at zero or below is no value as a whole, as the frame draws it.
+  const logAxis = (key: string) => model.y[model.axisOf(key)]?.kind === 'log'
+  const read = (key: string, value: unknown) => (logAxis(key) ? onLogScale(value) : value)
+  const held = (key: string, row: ChartDatum | null) =>
+    row !== null && read(key, seriesValue(row, key, partsIn(key))) !== undefined
   const valueOf = (key: string, stop: ChartItem) => {
     const row = rowOf(key, stop)
-    return row ? seriesValue(row, key, partsIn(key)) : undefined
+    return row ? read(key, seriesValue(row, key, partsIn(key))) : undefined
   }
   const partsOf = (key: string, stop: ChartItem) => {
     const keys = partsIn(key)
     const row = rowOf(key, stop)
-    return keys && row && hasSeries(row, key, keys) ? partValues(row, keys) : undefined
+    return keys && row && hasSeries(row, key, keys) && (!logAxis(key) || held(key, row))
+      ? partValues(row, keys)
+      : undefined
   }
   const partNames = (key: string) =>
     (partsIn(key) ?? []).map((part) => ({ key: part, name: seriesName(config, part) }))
@@ -783,12 +811,16 @@ function useCartesianChart(
   ): SeriesNear => {
     const write = (value: unknown) => writeDatum(value, writerOf(key), messages.noValue)
     const keys = partsIn(key)
-    if (!keys) return { text: write(row?.[key]), at }
+    if (!keys) return { text: write(read(key, row?.[key])), at }
     const values = row ? keys.filter((part) => Object.hasOwn(row, part)) : []
     // A row with none of the parts has no value of the series, as a plain series' missing one.
-    if (values.length === 0) return { text: messages.noValue, at }
+    if (values.length === 0 || (logAxis(key) && !held(key, row))) {
+      return { text: messages.noValue, at }
+    }
     return {
-      parts: Object.fromEntries(values.map((part) => [part, write(row?.[part])])),
+      parts: Object.fromEntries(
+        values.map((part) => [part, write(read(key, row?.[part]))]),
+      ),
       at,
     }
   }
@@ -856,8 +888,10 @@ function useCartesianChart(
       if (typeof written === 'object' && written.style === 'percent') return null
       if (!timeline) return changeSince(valueOf(key, stop), valueOf(key, before))
       // A series compares its own rows: the one it reads here, and the one before that.
-      const read = readNear(key, stop)
-      return read ? changeSince(read.row?.[key], read.before?.[key]) : null
+      const near = readNear(key, stop)
+      return near
+        ? changeSince(read(key, near.row?.[key]), read(key, near.before?.[key]))
+        : null
     },
     stopText: (stop) => nameText(stop.value),
     selected: pick.picked,
@@ -906,7 +940,7 @@ function cartesianAxes(
     format: nameText,
     keepInside: true,
   }
-  const numbersAlong = frame.x.scale.kind === 'linear'
+  const numbersAlong = isNumberScale(frame.x.scale)
   return {
     frame,
     orientation,
@@ -1129,9 +1163,11 @@ export {
   datasetsOf,
   everyStop,
   type LiveChartProps,
+  type LogNeverStacks,
   type NamedValueAxis,
   stopUnits,
   useCartesian,
   useCartesianChart,
   useCartesianParts,
+  type ValueScaleProps,
 }

@@ -55,6 +55,12 @@ interface LinearScale {
    * it was made with, or more.
    */
   ticksFor: (count: number) => readonly number[]
+  /**
+   * Where the grid draws a faint line with no label, so a short axis that
+   * keeps only its coarser ticks still reads: a log axis's 1, 2 and 5 steps,
+   * and none on a linear one, whose grid stays at its ticks.
+   */
+  lines: readonly number[]
   /** Where `value` sits, from 0 at the plot's start to 1 at its end, held inside the band. */
   place: (value: number) => number
   /** The value at `fraction` of the plot, past the band's ends too. */
@@ -116,7 +122,24 @@ interface TimeScale {
   window: number | null
 }
 
-type ChartScale = LinearScale | CategoryScale | TimeScale
+/**
+ * Numbers along an axis by their powers of ten, base 10, so each power
+ * takes the same length: a value that spans several, such as response
+ * times. It places only values above zero; zero and below sit at its start.
+ */
+interface LogScale extends Omit<LinearScale, 'kind'> {
+  kind: 'log'
+}
+
+/** Numbers along an axis, evenly or by powers of ten: what a value axis and a numeric x are. */
+type NumberScale = LinearScale | LogScale
+
+type ChartScale = NumberScale | CategoryScale | TimeScale
+
+/** Whether `scale` places numbers, evenly or by powers of ten, rather than categories or times. */
+function isNumberScale(scale: ChartScale): scale is NumberScale {
+  return scale.kind === 'linear' || scale.kind === 'log'
+}
 
 interface LinearScaleOptions {
   domain?: readonly [DomainEnd, DomainEnd]
@@ -190,6 +213,7 @@ function linearOver(
   const [low, high] = domain
   return {
     kind: 'linear',
+    lines: [],
     domain,
     band: FULL_BAND,
     ticks: marked,
@@ -198,6 +222,138 @@ function linearOver(
       high === low ? 0 : Math.min(1, Math.max(0, (value - low) / (high - low))),
     valueAt: (fraction) => low + fraction * (high - low),
   }
+}
+
+/** The steps a log axis's ticks and ends fall on, within each power of ten. */
+const LOG_STEPS = [1, 2, 5] as const
+
+/** `step` times ten to `power`, as written: 0.1 × 2 is 0.2, not 0.20000000000000004. */
+function logStep(step: number, power: number): number {
+  return Number((step * 10 ** power).toPrecision(12))
+}
+
+/** The 1, 2 and 5 of each power of ten from `low` to `high`, both above zero, lowest first. */
+function logStepsIn(low: number, high: number): number[] {
+  const out: number[] = []
+  for (
+    let power = Math.floor(Math.log10(low)) - 1;
+    power <= Math.ceil(Math.log10(high));
+    power += 1
+  ) {
+    for (const step of LOG_STEPS) {
+      const value = logStep(step, power)
+      if (value >= low * (1 - 1e-9) && value <= high * (1 + 1e-9)) out.push(value)
+    }
+  }
+  return out
+}
+
+/** The highest 1, 2 or 5 of a power of ten at or below `value`, above zero. */
+function logStepBelow(value: number): number {
+  const power = Math.floor(Math.log10(value))
+  const steps = [...LOG_STEPS, 10].map((step) => logStep(step, power))
+  return steps.findLast((step) => step <= value * (1 + 1e-9)) ?? steps[0]!
+}
+
+/** The lowest 1, 2 or 5 of a power of ten at or above `value`, above zero. */
+function logStepAbove(value: number): number {
+  const power = Math.floor(Math.log10(value))
+  const steps = [...LOG_STEPS, 10].map((step) => logStep(step, power))
+  return steps.find((step) => step >= value * (1 - 1e-9)) ?? steps.at(-1)!
+}
+
+/**
+ * The ticks of a log axis from `domain[0]` to `domain[1]`, both above zero,
+ * with room for about `room`: the 1, 2 and 5 of each power of ten where they
+ * fit, else only the powers of ten, every second, third or more of them
+ * where even those don't. Where it spans no two powers, its two ends, with
+ * the power between them where there is room.
+ */
+function logTicks(domain: Span, room: number): readonly number[] {
+  const [low, high] = [Math.min(...domain), Math.max(...domain)]
+  const most = Math.max(2, room)
+  const steps = logStepsIn(low, high)
+  if (steps.length <= most) return steps
+  const powers = steps.filter(
+    (value) => logStep(1, Math.round(Math.log10(value))) === value,
+  )
+  if (powers.length < 2) {
+    const ends = [...new Set([low, ...powers, high])]
+    return ends.length <= most ? ends : [low, high]
+  }
+  // Every so many powers, counted from 10⁰, so axes that span the same powers thin out alike.
+  for (let every = 1; ; every += 1) {
+    const kept = powers.filter((value) => Math.round(Math.log10(value)) % every === 0)
+    if (kept.length <= most && kept.length >= 2) return kept
+    if (kept.length < 2) return [powers[0]!, powers.at(-1)!]
+  }
+}
+
+interface LogScaleOptions {
+  domain?: readonly [DomainEnd, DomainEnd]
+  /** About how many ticks to mark, at most; every 1, 2 and 5 that fits by default, as the axis's length allows. */
+  tickCount?: number
+  /** The ticks to mark, in place of the 1, 2 and 5 of each power; the ends left to fit reach them. */
+  tickValues?: readonly number[]
+}
+
+/**
+ * The scale of a log value axis that shows `extent`, the lowest and highest
+ * of its values above zero, or null with none. An end left to fit the data
+ * rounds out to the nearest 1, 2 or 5 of a power of ten past it, so 0.6 to
+ * 580 shows 0.5 to 1,000; values all the same show from the step below to
+ * the step above; with none, 1 to 10. Throws on an end given at zero or
+ * below, which a log axis can't show.
+ */
+function logScale(
+  extent: Span | null,
+  { domain = ['auto', 'auto'], tickCount, tickValues }: LogScaleOptions = {},
+): LogScale {
+  for (const end of domain) {
+    if (end !== 'auto' && !(end > 0)) {
+      throw new Error(
+        `A log axis shows only values above zero, so it can't end at ${end}: give an end above zero, or \`'auto'\`.`,
+      )
+    }
+  }
+  const marked = tickValues?.filter((tick) => tick > 0) ?? []
+  const reach: Span | null = marked.length
+    ? extentWith(extent ?? [marked[0]!, marked[0]!], marked)
+    : extent
+  // The lowest value stands above the floor, so a bar there, which grows from the floor, has a length.
+  const low =
+    domain[0] === 'auto' ? (reach ? logStepBelow(reach[0] * (1 - 1e-6)) : 1) : domain[0]
+  let high = domain[1] === 'auto' ? (reach ? logStepAbove(reach[1]) : 10) : domain[1]
+  // One value alone sits between steps either side, never on the plot's edge.
+  const alone = reach !== null && reach[0] === reach[1] && high === reach[1]
+  if ((domain[1] === 'auto' && alone) || low === high)
+    high = logStepAbove(high * (1 + 1e-6))
+  const [from, to] = [Math.log10(low), Math.log10(high)]
+  const ticksFor = (count: number) =>
+    marked.length
+      ? marked
+          .filter((tick) => tick >= Math.min(low, high) && tick <= Math.max(low, high))
+          .toSorted((a, b) => a - b)
+      : logTicks([low, high], count)
+  return {
+    kind: 'log',
+    domain: [low, high],
+    band: FULL_BAND,
+    ticks: ticksFor(tickCount ?? Infinity),
+    ticksFor: (count) => ticksFor(Math.min(count, tickCount ?? Infinity)),
+    lines: marked.length ? [] : logStepsIn(low, high),
+    place: (value) =>
+      value > 0 ? Math.min(1, Math.max(0, (Math.log10(value) - from) / (to - from))) : 0,
+    valueAt: (fraction) => 10 ** (from + fraction * (to - from)),
+  }
+}
+
+/** A value on a log axis: a number above zero, or a range whose ends both are; anything else is no value. */
+function onLogScale(value: unknown): unknown {
+  if (typeof value === 'number') return value > 0 ? value : undefined
+  if (Array.isArray(value))
+    return value.every((end) => typeof end !== 'number' || end > 0) ? value : undefined
+  return value
 }
 
 /** The whole of the plot's length, where an axis draws unless it is given a band. */
@@ -214,11 +370,11 @@ function fullBand(band: Span): boolean {
  * places all stay inside the band. Throws, naming `axis`, on a band whose
  * ends are outside 0 to 1 or the wrong way round.
  */
-function inBand(
-  scale: LinearScale,
+function inBand<Scale extends NumberScale>(
+  scale: Scale,
   band: readonly [number, number],
   axis: string,
-): LinearScale {
+): Scale {
   const [start, end] = band
   if (!(start >= 0 && end <= 1 && start < end)) {
     throw new Error(
@@ -274,7 +430,7 @@ function numberExtent(values: readonly number[]): Span {
  * by default, held inside the axis's ends, so bars stand on the lower end of
  * a range above zero.
  */
-function baselineOf(scale: LinearScale, base = 0): number {
+function baselineOf(scale: NumberScale, base = 0): number {
   const [low, high] = scale.domain
   return scale.place(Math.min(Math.max(low, high), Math.max(Math.min(low, high), base)))
 }
@@ -307,7 +463,7 @@ interface TickStep {
  * before the axis is measured. One step alone when the length changes none.
  */
 function tickLadder(
-  scale: LinearScale,
+  scale: NumberScale,
   spacing: number,
 ): { ticks: readonly number[]; steps: readonly TickStep[] } {
   const steps: TickStep[] = []
@@ -333,15 +489,30 @@ function tickLadder(
  * than it asks for, so the count alone says too little.
  */
 function lengthFor(
-  scale: LinearScale,
+  scale: NumberScale,
   shown: readonly number[],
   spacing: number,
 ): number {
-  const [low, high] = scale.domain
-  const gap = Math.min(...shown.slice(1).map((tick, at) => Math.abs(tick - shown[at]!)))
+  const places = shown.map((tick) => scale.place(tick))
+  const gap = Math.min(
+    ...places.slice(1).map((place, at) => Math.abs(place - places[at]!)),
+  )
   if (!Number.isFinite(gap) || gap === 0) return 0
-  const size = scale.band[1] - scale.band[0]
-  return Math.ceil((spacing * Math.abs(high - low)) / (gap * size) - 1e-6)
+  return Math.ceil(spacing / gap - 1e-6)
+}
+
+/** The grid's faint lines (`lines`), and the lengths on which they stand `spacing` px apart, the only ones they show on. */
+function lineLadder(scale: NumberScale, spacing: number): ReturnType<typeof tickLadder> {
+  const shown = scale.lines
+  if (shown.length === 0) return { ticks: shown, steps: [] }
+  const from = lengthFor(scale, shown, spacing)
+  return {
+    ticks: shown,
+    steps: [
+      { from: 0, to: from, shown: [] },
+      { from, to: null, shown },
+    ],
+  }
 }
 
 function sameTicks(a: readonly number[], b: readonly number[]) {
@@ -456,12 +627,13 @@ const ALIGN_THINNING = [2, 5, 10, 20, 50, 100] as const
  */
 function alignScales(
   primary: {
-    scale: LinearScale
+    scale: NumberScale
     extent: Span
     domain?: readonly [DomainEnd, DomainEnd]
   },
   second: AlignInput,
 ): { primary: LinearScale; second: LinearScale } | null {
+  if (primary.scale.kind !== 'linear') return null
   const { ticks: marked } = primary.scale
   const [first, last] = [marked[0], marked.at(-1)]
   if (first === undefined || last === undefined || marked.length < 2) return null
@@ -749,7 +921,7 @@ function labelsLength(
  * no marks, none hides.
  */
 function markClearance(
-  scale: LinearScale,
+  scale: NumberScale,
   ticks: readonly number[],
   marks: readonly number[],
   labels: {
@@ -985,8 +1157,8 @@ function indexAt(at: number, centres: readonly number[]): number | null {
 
 /** What tells two scales apart, so what follows a scale moves only when it changes. */
 function scaleSignature(scale: ChartScale): string {
-  if (scale.kind === 'linear')
-    return `linear|${scale.domain.join()}|${scale.band.join()}|${scale.ticks.join()}`
+  if (isNumberScale(scale))
+    return `${scale.kind}|${scale.domain.join()}|${scale.band.join()}|${scale.ticks.join()}`
   if (scale.kind === 'time')
     return `time|${scale.timeZone}|${scale.domain.join()}|${scale.ticks.join()}`
   return `${scale.kind}|${scale.keys.join('\u0000')}`
@@ -1005,16 +1177,24 @@ export {
   type DomainEnd,
   extentWith,
   extentWithRoom,
+  lineLadder,
   FULL_BAND,
   fullBand,
   inBand,
   indexAt,
+  isNumberScale,
   linearOver,
   linearScale,
   type LinearScale,
   type LinearScaleOptions,
+  logScale,
+  type LogScale,
+  type LogScaleOptions,
+  logTicks,
   markClearance,
   numberExtent,
+  type NumberScale,
+  onLogScale,
   pointAt,
   pointScale,
   scaleSignature,

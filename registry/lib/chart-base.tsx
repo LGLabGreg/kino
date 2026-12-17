@@ -41,7 +41,8 @@ import {
   type Band,
   type ChartScale,
   type DomainEnd,
-  type LinearScale,
+  isNumberScale,
+  type NumberScale,
   scaleSignature,
   type tickLadder,
   type TimeScale,
@@ -111,7 +112,7 @@ interface FrameAxis<Scale extends ChartScale> {
 interface ChartFrame {
   x: FrameAxis<ChartScale>
   /** Each value axis, by its id: the chart's own, `value`, always. */
-  y: Readonly<Record<string, FrameAxis<LinearScale>>> & { value: FrameAxis<LinearScale> }
+  y: Readonly<Record<string, FrameAxis<NumberScale>>> & { value: FrameAxis<NumberScale> }
   /** Where marks grow from on each value axis, as a fraction of it. */
   baselines: Readonly<Record<string, number>> & { value: number }
   /** The id of the value axis a series is read against. */
@@ -159,12 +160,12 @@ interface ChartAxisName {
 function numberAxis(
   chart: { frame: ChartFrame },
   axis: ChartAxis,
-): FrameAxis<LinearScale> | null {
+): FrameAxis<NumberScale> | null {
   if (axis !== 'x') return chart.frame.y[axis] ?? null
   const { scale, previous, format, label } = chart.frame.x
-  if (scale.kind !== 'linear') return null
+  if (!isNumberScale(scale)) return null
   // A new x of numbers slides from where the same range put it.
-  return { scale, previous: previous.kind === 'linear' ? previous : scale, format, label }
+  return { scale, previous: isNumberScale(previous) ? previous : scale, format, label }
 }
 
 /** The frame's x axis when it runs along times, such as a year of days on a line chart; none otherwise. */
@@ -976,15 +977,32 @@ interface SeriesWordsInput {
   own: { name: string; text: (item: ChartItem) => string } | null
 }
 
-/** A value axis's ticks' format from the chart's own: shortened to 1.5K, never rounded to 2K, so a whole-number format's ticks still differ. */
-function shortFormat(format: ChartFormat | undefined): ChartFormat {
+/** A value axis's ticks' format from the chart's own: shortened to 1.5K, never rounded to 2K, so a whole-number format's ticks still differ, with every digit `ticks` need after the point, so 0.02 and 0.05 do too. */
+function shortFormat(
+  format: ChartFormat | undefined,
+  ticks: readonly number[] = [],
+): ChartFormat {
   if (typeof format === 'function') return format
+  // Compact notation shortens only from a thousand, so below it a tick keeps every digit it has.
+  const needed = Math.max(
+    0,
+    ...ticks.filter((tick) => Math.abs(tick) < 1_000).map(fractionDigits),
+  )
   return {
     ...format,
     minimumFractionDigits: 0,
-    maximumFractionDigits: Math.max(1, format?.maximumFractionDigits ?? 1),
+    maximumFractionDigits: Math.max(1, format?.maximumFractionDigits ?? 1, needed),
     notation: 'compact',
   }
+}
+
+/** How many digits `value` has after the point, read past floating-point noise. */
+function fractionDigits(value: number) {
+  const exact = Number(value.toPrecision(12))
+  let digits = 0
+  while (digits < 15 && Math.round(exact * 10 ** digits) / 10 ** digits !== exact)
+    digits += 1
+  return digits
 }
 
 /** The mark for a missing value, a short dashed line where the value would start, which a width sets. */

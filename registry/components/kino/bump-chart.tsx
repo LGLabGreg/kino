@@ -49,7 +49,7 @@ import {
   type MoveRun,
   useChartMoves,
 } from '@/registry/lib/chart-root'
-import type { LinearScale } from '@/registry/lib/chart-scale'
+import type { NumberScale } from '@/registry/lib/chart-scale'
 import { CutTooltip } from '@/registry/lib/cut'
 import { heightAt, type LinePoint } from '@/registry/lib/line-path'
 import { numberFormatter } from '@/registry/lib/number-format'
@@ -264,7 +264,7 @@ function nearestLine(
 }
 
 /** Where a row sits, as a fraction of the plot from its top: its middle. */
-function rowOf(place: number, scale: LinearScale) {
+function rowOf(place: number, scale: NumberScale) {
   return 1 - scale.place(place)
 }
 

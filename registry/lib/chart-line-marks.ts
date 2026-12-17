@@ -1,6 +1,6 @@
 import type { MarkKind, SeriesSpans } from '@/registry/lib/chart-frame'
 import { numberOf, type SeriesValueOf, type Span } from '@/registry/lib/chart-math'
-import { type Band, bandCentre, type LinearScale } from '@/registry/lib/chart-scale'
+import { type Band, bandCentre, type NumberScale } from '@/registry/lib/chart-scale'
 import type { LinePoint } from '@/registry/lib/line-path'
 
 /*
@@ -58,7 +58,7 @@ function highestPlace(
   spans: SeriesSpans,
   shown: readonly string[],
   index: number,
-  scale: LinearScale,
+  scale: NumberScale,
 ): number | null {
   let far: number | null = null
   for (const key of shown) {
@@ -80,7 +80,7 @@ function highestPlace(
 function seriesPoints(
   categories: readonly { key: string; index: number; band: Band }[],
   spans: readonly (Span | null)[],
-  scale: LinearScale,
+  scale: NumberScale,
   baseline: number,
   flat: boolean,
   withBase: boolean,

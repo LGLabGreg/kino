@@ -59,6 +59,8 @@ import {
   CartesianChartFrame,
   cartesianChartKeys,
   type CartesianChartProps,
+  type LogNeverStacks,
+  type ValueScaleProps,
   type CartesianChartValue,
   cartesianSignature,
   type CartesianStop,
@@ -128,7 +130,7 @@ import { cn } from '@/lib/utils'
  * after it, joined by thin lines, with totals standing on the axis.
  */
 
-interface BarChartProps extends CartesianChartProps {
+interface BarChartOwnProps extends CartesianChartProps, ValueScaleProps {
   /**
    * Bars that stand on the axis, or a bridge: how a start becomes an end,
    * such as revenue to profit. A bridge's one series holds signed changes,
@@ -184,8 +186,14 @@ interface BarChartProps extends CartesianChartProps {
   describe?: { name: string; text: (datum: ChartDatum) => string }
 }
 
+/** A bridge's running totals add up, so it never stands on a log axis either. */
+type BarChartProps = BarChartOwnProps &
+  LogNeverStacks &
+  ({ scale?: 'linear' } | { layout?: 'bars' })
+
 const barChartKeys = [
   ...cartesianChartKeys,
+  'scale',
   'layout',
   'totals',
   'orientation',
@@ -222,6 +230,7 @@ function BarChart(props: BarChartProps) {
     categoryGap,
     barGap = 0.12,
     describe,
+    scale,
     description,
     empty,
     className,
@@ -236,6 +245,11 @@ function BarChart(props: BarChartProps) {
   if (isTotal && props.cascadeFrom !== undefined && props.cascadeFrom !== 'start') {
     throw new Error(
       'A bridge builds from its first step, as it reads: leave out `cascadeFrom`.',
+    )
+  }
+  if (isTotal && scale === 'log') {
+    throw new Error(
+      "A bridge's running totals add up, which a log axis can't show: leave out `scale='log'`.",
     )
   }
   if (ribbons) ribbonsAllowed(stack, props)
@@ -261,6 +275,7 @@ function BarChart(props: BarChartProps) {
           ? { variable: '--bar-chart-cascade', fallback: cascadeFallback }
           : undefined,
       gaps,
+      y: { scale },
     },
   )
   const { chart, model, placeholder, fromPlaceholder, phase } = cartesian
