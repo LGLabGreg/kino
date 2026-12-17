@@ -19,6 +19,8 @@ import {
   type ChartItem,
   type ChartMessages,
   type ChartMoves,
+  type ChartReader,
+  type ChartRootProps,
   type ChartRootState,
   type ChartRootValue,
   forcedSeriesColor,
@@ -31,6 +33,7 @@ import {
   useChartFocus,
   useChartGroup,
   useChartMoves,
+  useChartRoot,
   useChartRootValue,
   useLeaving,
 } from '@/registry/lib/chart-root'
@@ -52,6 +55,7 @@ import {
   targetKey,
 } from '@/registry/lib/chart-state'
 import { useControllable } from '@/registry/lib/controllable'
+import { mergeRefs } from '@/registry/lib/refs'
 import {
   Children,
   type ComponentProps,
@@ -1480,6 +1484,86 @@ function rowsShown(
   return rows.filter((row) => !hidden.includes(seriesOf(row)))
 }
 
+/** The reader of a chart with nothing to browse or hold, such as a meter that reads itself. */
+const stillReader: ChartReader = {
+  holds: () => false,
+  lights: () => null,
+  item: () => null,
+  items: [],
+  browse: null,
+}
+
+/**
+ * A chart with nothing to browse, such as a meter that a screen reader and an
+ * agent read as it is: its load, its life and a root that holds nothing.
+ * `messages` carries the item's own words beside the chart's: those `words`
+ * names come back over its defaults, and the rest go to the chart, over
+ * `chartMessages`. `rows` counts what the data draws once it has loaded.
+ */
+function useStillChart<Words extends object>(
+  props: Omit<ChartRootProps, 'config' | 'messages'> & {
+    loading?: boolean
+    messages?: Partial<Words & ChartMessages>
+  },
+  {
+    data,
+    rows,
+    words: defaults,
+    chartMessages,
+  }: {
+    data: unknown
+    rows: number
+    words: Words
+    chartMessages?: Partial<ChartMessages>
+  },
+) {
+  const words = { ...defaults }
+  const messages: Partial<ChartMessages> = { ...chartMessages }
+  for (const [key, message] of Object.entries(props.messages ?? {})) {
+    if (message === undefined) continue
+    Object.assign(key in defaults ? words : messages, { [key]: message })
+  }
+  const state = useChartRoot(
+    { ...props, config: {}, messages },
+    { entrance: false, heightFromData: true },
+  )
+  const load = useChartLoad(props)
+  const drawn = load.placeholder || load.failed ? 0 : rows
+  const { status, fromPlaceholder } = useChartLife(
+    { data, loading: props.loading },
+    state,
+    load,
+    { rows: drawn, shown: 1, drawn },
+    { entrance: false, cascade: null },
+  )
+  const pick = useChartPick({}, [])
+  const root: ChartRootValue = {
+    ...state,
+    status,
+    reader: stillReader,
+    markerOf: () => null,
+    ...rootPick(pick, 'node', stillReader.holds),
+  }
+  const { focusProps } = useIndexFocus(stillReader.items, {})
+  return { root, focusProps, load, status, fromPlaceholder, words }
+}
+
+/** A still chart's plot, in the frame's plot area, which the root focuses when a retry brings it back. */
+function StillPlot({ className, children }: { className?: string; children: ReactNode }) {
+  const { plot } = useChartRootValue()
+  const ref = useMemo(() => mergeRefs<HTMLElement>(plot), [plot])
+  return (
+    <div
+      ref={ref}
+      tabIndex={-1}
+      data-chart-plot=''
+      className={cn('min-w-0 [grid-area:plot] focus-visible:outline-hidden', className)}
+    >
+      {children}
+    </div>
+  )
+}
+
 export {
   type ActiveIndexProps,
   type AxisNames,
@@ -1532,6 +1616,8 @@ export {
   type SeriesWordsInput,
   SeriesWordsContext,
   shareColor,
+  StillPlot,
+  stillReader,
   ShareTooltipContent,
   type ShareTooltipRow,
   shareValue,
@@ -1556,6 +1642,7 @@ export {
   useLeavingItems,
   usePreviousScales,
   useRegistry,
+  useStillChart,
   useTicks,
   withLeaving,
 }
