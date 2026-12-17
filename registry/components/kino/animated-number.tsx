@@ -158,11 +158,11 @@ function RollingNumber({
           <>
             {/* The digits read left to right in every language; the parts around them follow the locale. An agent reads the row's text, where every digit of each reel would show. */}
             <span aria-hidden data-agent-hidden dir={direction} className='select-none'>
-              {/* Only the number rolls, so the words around it keep their letters joined. */}
-              <Swap roll align='end'>
+              {/* Only the number rolls, so the words around it keep their letters joined. A sign or prefix that leaves stays on the number's start edge while its box narrows, never pushed out past it. */}
+              <Swap roll align='start'>
                 {sign}
               </Swap>
-              <Swap roll align='end'>
+              <Swap roll align='start'>
                 {keepSpaces(prefix)}
               </Swap>
               <Roll value={number} tail={tail} trend={seen.trend} spin={spin} />

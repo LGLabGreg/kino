@@ -1181,8 +1181,8 @@ function ChartTooltipContent({
         {children === undefined ? <ChartTooltipSeries /> : children}
       </TooltipStopContext>
       {note ? (
-        // In line with the series' names, past their swatches.
-        <div className='text-background/75 ps-4 forced-colors:text-[CanvasText]'>
+        // In line with the series' names, past their swatches, or with the stop's name when there are no rows.
+        <div className='text-background/75 forced-colors:text-[CanvasText] [[data-tooltip-row]~&]:ps-4'>
           {note}
         </div>
       ) : null}
@@ -1236,6 +1236,7 @@ function ChartTooltipSeries() {
           <div
             key={key}
             data-lit={emphasis === key ? '' : undefined}
+            data-tooltip-row=''
             className={tooltipRowClassName}
           >
             {/* A series drawn in a shape of its own, such as a line or points, keys it by that shape, as the legend does. */}
@@ -1316,7 +1317,7 @@ function ChartTooltipRow({
   color?: string
 }) {
   return (
-    <div className={cn(tooltipRowClassName, className)} {...props}>
+    <div data-tooltip-row='' className={cn(tooltipRowClassName, className)} {...props}>
       <span
         aria-hidden
         className={

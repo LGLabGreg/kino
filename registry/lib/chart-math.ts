@@ -481,10 +481,13 @@ export function namePitch(names: readonly { centre: number }[]): number {
 
 /**
  * The names a category axis `length` px long shows, as `skipped` indexes, and
- * the room each has, in px: every few in a long run, each `minLength` px or
- * more apart, and none that would meet the lit name or the last one shown, as
- * a name kept inside the axis at either end can. Each name has its centre, a
- * share of the axis, and its width in px; the lit one shows whole.
+ * the room each has, in px: every few in a long run, at one stride from the
+ * first name throughout, each `minLength` px or more apart, and none that
+ * would meet the lit name. The stride grows until no name on it meets the
+ * one before, as a name kept inside the axis at either end can, so a pinned
+ * end never leaves an uneven gap, with each name cut to the first stride's
+ * room. Each name has its centre, a share of the
+ * axis, and its width in px; the lit one shows whole.
  */
 export function axisNames(
   names: readonly { centre: number; width: number }[],
@@ -493,24 +496,31 @@ export function axisNames(
 ): { every: number; room: number; skipped: Set<number> } {
   const pitch = namePitch(names) * length
   // Less a hair, so a name that fits exactly isn't pushed to the next step by the float's last digits.
-  const every = pitch <= 0 ? 1 : Math.max(1, Math.ceil(minLength / pitch - 1e-9))
+  let every = pitch <= 0 ? 1 : Math.max(1, Math.ceil(minLength / pitch - 1e-9))
+  // Each name has the room of the first stride, even when a pinned end widens it: a cut name as
+  // wide as a wider stride's room would meet the next one again, however far the stride grows.
   const room = names.length === 0 ? 0 : Math.max(0, pitch * every - gap)
+  const boxAt = (index: number, room: number) => {
+    const name = names[index]!
+    return labelBox(name.centre, Math.min(name.width, room), length)
+  }
+  // The stride doesn't follow the lit name, so the names stay put while the pointer moves.
+  const stepMeets = (step: number) => {
+    for (let index = step; index < names.length; index += step)
+      if (labelsMeet(boxAt(index, room), boxAt(index - step, room))) return true
+    return false
+  }
+  while (every < names.length && stepMeets(every)) every += 1
   const skipped = new Set<number>()
   const litName = lit === null ? undefined : names[lit]
   const litBox = litName ? labelBox(litName.centre, litName.width, length) : null
-  let last: Span | null = null
-  names.forEach((name, index) => {
+  names.forEach((_, index) => {
     if (index === lit) return
-    const box = labelBox(name.centre, Math.min(name.width, room), length)
     if (
       index % every !== 0 ||
-      (litBox !== null && labelsMeet(box, litBox)) ||
-      (last !== null && labelsMeet(box, last))
-    ) {
+      (litBox !== null && labelsMeet(boxAt(index, room), litBox))
+    )
       skipped.add(index)
-      return
-    }
-    last = box
   })
   return { every, room, skipped }
 }

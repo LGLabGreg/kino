@@ -1164,7 +1164,7 @@ function UnmeasuredAxisNames({
 }) {
   const scope = `[data-axis='${id}'] [data-name]`
   const rules: string[] = []
-  let run: { from: number; every: number; held: string } | null = null
+  let run: { from: number; every: number } | null = null
   const close = (to: number | null) => {
     if (!run) return
     const query = [
@@ -1173,12 +1173,11 @@ function UnmeasuredAxisNames({
     ]
       .filter(Boolean)
       .join(' and ')
-    // Every few show, by their place in `--axis-name`, but those held back. A long run's
-    // names show whole, as once measured; a few are cut short if they must.
+    // Every few show, by their place in `--axis-name`. A long run's names show whole, as once measured; a few are cut short if they must.
     const room = cut
       ? `; max-width: calc(100cqw * ${run.every * namePitch(names)} - ${gap}px)`
       : ''
-    const body = `${scope} { opacity: calc(1 - min(1, mod(var(--axis-name), ${run.every})))${room} }${run.held ? ` ${scope}:is(${run.held}) { opacity: 0 }` : ''}`
+    const body = `${scope} { opacity: calc(1 - min(1, mod(var(--axis-name), ${run.every})))${room} }`
     rules.push(query ? `@container ${query} { ${body} }` : body)
   }
   for (
@@ -1187,18 +1186,10 @@ function UnmeasuredAxisNames({
     width += NAMES_SAMPLE
   ) {
     // Each run of widths is laid out at its middle.
-    const { every, skipped } = axisNames(names, width + NAMES_SAMPLE / 2, {
-      minLength,
-      gap,
-    })
-    // The names on the step that step aside for a neighbour.
-    const held = [...skipped]
-      .filter((index) => index % every === 0)
-      .map((index) => `[data-name='${index}']`)
-      .join(',')
-    if (run && run.every === every && run.held === held) continue
+    const { every } = axisNames(names, width + NAMES_SAMPLE / 2, { minLength, gap })
+    if (run && run.every === every) continue
     close(width)
-    run = { from: width, every, held }
+    run = { from: width, every }
   }
   close(null)
   // `hidden`: ui-sdk's agent reads a row's words, a style's rules included (chart-root.tsx).
@@ -1244,7 +1235,6 @@ function referenceAxis(axes: ChartAxesValue, part: string, given: ChartAxis | un
   return { id, onX, live: chartFrame.live, ...frame }
 }
 
-/** A reference's name, which crossfades as it changes while the line slides. */
 /**
  * A label on a line across the page: centred on it, but held inside the
  * plot, so a line near either edge keeps its whole label in view. It slides
@@ -1255,17 +1245,21 @@ const lineLabelAcross =
 
 // A label at the end of a line across the categories sits above the plot, in the
 // room `LabelRoom` keeps there, where it never covers the first category's bar.
-// `'end-above'` sets it above a line across the values too, at its end.
+// `'start-above'` and `'end-above'` set it above a line across the values too, at that end.
 const labelAbove = 'bottom-full mb-1'
 
-/** Where a line across the values sets its label: on the line at its start or end, or above it at its end. */
-function labelOnLine(position: ChartReferenceLabelPosition) {
-  return position === 'end-above'
-    ? cn('end-0', labelAbove)
-    : cn('top-0 -translate-y-1/2', position === 'end' ? 'end-0' : 'start-0')
+/** Whether a label sits above its line, in the room `LabelRoom` keeps, rather than on it. */
+function isAbove(position: ChartReferenceLabelPosition) {
+  return position === 'start-above' || position === 'end-above'
 }
 
-/** Where a line down the plot sets its label: above the plot, or at its foot. Its end is above the plot already. */
+/** Where a line across the values sets its label: on the line or above it, at its start or end. */
+function labelOnLine(position: ChartReferenceLabelPosition) {
+  const end = position === 'end' || position === 'end-above' ? 'end-0' : 'start-0'
+  return isAbove(position) ? cn(end, labelAbove) : cn('top-0 -translate-y-1/2', end)
+}
+
+/** Where a line down the plot sets its label: above the plot, or at its foot for `'start'`. Its end is above the plot already. */
 function labelOnDownLine(position: ChartReferenceLabelPosition, across: string) {
   return cn(across, position === 'start' ? 'bottom-0' : labelAbove)
 }
@@ -1314,14 +1308,15 @@ type ChartReferenceLineProps = Omit<ComponentProps<'div'>, 'children'> & {
   axis?: ChartAxis
   label?: ReactNode | ((value: number) => ReactNode)
   /**
-   * Where the label sits: on the line at its `'start'` or `'end'`, or
-   * `'end-above'`, above the line at its end, never on it. A line down the
-   * plot sets an end label above the plot either way.
+   * Where the label sits: on the line at its `'start'` or `'end'`, or above
+   * the line at that end, never on it, with `'start-above'` or `'end-above'`,
+   * such as where a series passes under the line late in the range. A line
+   * down the plot sets every label but `'start'` above the plot.
    */
   labelPosition?: ChartReferenceLabelPosition
 }
 
-type ChartReferenceLabelPosition = 'start' | 'end' | 'end-above'
+type ChartReferenceLabelPosition = 'start' | 'end' | 'start-above' | 'end-above'
 
 function ChartReferenceLine(props: ChartReferenceLineProps) {
   const {
@@ -1359,7 +1354,7 @@ function ChartReferenceLine(props: ChartReferenceLineProps) {
   // a line across the values keeps it too, so a line at the top of the range has room for it.
   const room =
     label !== undefined &&
-    (labelPosition === 'end-above' || (labelPosition === 'end' && along === 'x')) ? (
+    (isAbove(labelPosition) || (labelPosition === 'end' && along === 'x')) ? (
       <LabelRoom />
     ) : null
   if (status !== 'ready') return room
