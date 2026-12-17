@@ -26,3 +26,12 @@ export function typedHref(text: string): string | null {
   const email = !scheme && !domain && /^[^/@:]+@[^/@]+\.[a-z]{2,}$/i.test(typed)
   return safeHref(domain ? `https://${typed}` : email ? `mailto:${typed}` : typed)
 }
+
+/** An address as people read it: no scheme, no `www.` and no trailing slash, `github.com/rmoreno`. */
+export function addressOf(href: string): string {
+  return href
+    .trim()
+    .replace(/^[a-z][a-z\d+.-]*:\/\//i, '')
+    .replace(/^www\./i, '')
+    .replace(/\/+$/, '')
+}
