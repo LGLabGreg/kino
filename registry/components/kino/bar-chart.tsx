@@ -22,6 +22,7 @@ import {
   rowStops,
   stackedPlace,
   BarFrameContext,
+  BarLiveLayer,
   type BarFrameValue,
   BarLabel,
   type BarLabelPosition,
@@ -30,6 +31,7 @@ import {
   BarShape,
   labelFits,
   labelPlace,
+  liveBand,
   missingMark,
   NO_TUCK,
   outsideRoom,
@@ -69,11 +71,6 @@ import {
   useCartesianChart,
 } from '@/registry/lib/chart-cartesian'
 import { type CartesianModel, markLayer, VALUE_AXIS } from '@/registry/lib/chart-frame'
-import {
-  type ChartLive,
-  ChartLiveLayer,
-  LIVE_SPAN,
-} from '@/registry/lib/chart-live-clock'
 import {
   addsUp,
   cascadeAt,
@@ -1099,56 +1096,48 @@ function Bar(props: BarProps) {
         style={style}
         {...rest}
       >
-        <ChartLiveLayer live={live} direction={chart.direction} reach='plot'>
-          <div
-            className={
-              live
-                ? 'absolute inset-y-0 start-0 w-[300%] [container-type:size]'
-                : 'contents'
-            }
-          >
-            {/* A live plot's rows that leave have scrolled out already, so only the rows still in it draw.
+        <BarLiveLayer live={live} direction={chart.direction}>
+          {/* A live plot's rows that leave have scrolled out already, so only the rows still in it draw.
               A bar stands only where its series has a row. */}
-            {rowStops(chart, live ? chart.current : chart.stops, dataKey).map((stop) => {
-              const place = liveBand(barPlace(chart, bar, stop, dataKey, bridge), live)
-              const row = chart.rowOf(dataKey, stop)
-              const raw = row?.[dataKey]
-              const value = numberOf(raw)
-              const range = rangeOf(raw)
-              const below = range ? range[1] < range[0] : value !== null && value < 0
-              const own =
-                (row && color?.(row, stop.index)) ??
-                (bridge
-                  ? bridgeTone(bridge, stop, value)
-                  : below && negativeColor
-                    ? negativeColor
-                    : undefined)
-              const clip = barClip(chart, place, isOutermost(chart, bar, stop, dataKey))
-              // A bridge's bar grows up from where it starts.
-              const start = bridge ? place.from : zero
-              const from = barFrom(chart, bar, stop, place.band, start)
-              // A bridge's total with no value stands at the running total.
-              const missing = isMissing(chart, stop, dataKey) && !bridge?.isTotal(stop)
-              const delay = cascadeDelay(bar, stop.index)
-              return (
-                <BarShape
-                  key={stop.key}
-                  clip={clip}
-                  from={from}
-                  dim={dimmed(stop)}
-                  entering={bar.phase === 'entering'}
-                  delay={delay}
-                  color={own ?? seriesColor(dataKey)}
-                  images={images}
-                  slot={slot}
-                  track={track ? trackClip(chart, place.band) : undefined}
-                  // A bridge's missing change sits at the running total, which carries on past it.
-                  missing={missing ? missingMark(chart, place.band, start) : undefined}
-                />
-              )
-            })}
-          </div>
-        </ChartLiveLayer>
+          {rowStops(chart, live ? chart.current : chart.stops, dataKey).map((stop) => {
+            const place = liveBand(barPlace(chart, bar, stop, dataKey, bridge), live)
+            const row = chart.rowOf(dataKey, stop)
+            const raw = row?.[dataKey]
+            const value = numberOf(raw)
+            const range = rangeOf(raw)
+            const below = range ? range[1] < range[0] : value !== null && value < 0
+            const own =
+              (row && color?.(row, stop.index)) ??
+              (bridge
+                ? bridgeTone(bridge, stop, value)
+                : below && negativeColor
+                  ? negativeColor
+                  : undefined)
+            const clip = barClip(chart, place, isOutermost(chart, bar, stop, dataKey))
+            // A bridge's bar grows up from where it starts.
+            const start = bridge ? place.from : zero
+            const from = barFrom(chart, bar, stop, place.band, start)
+            // A bridge's total with no value stands at the running total.
+            const missing = isMissing(chart, stop, dataKey) && !bridge?.isTotal(stop)
+            const delay = cascadeDelay(bar, stop.index)
+            return (
+              <BarShape
+                key={stop.key}
+                clip={clip}
+                from={from}
+                dim={dimmed(stop)}
+                entering={bar.phase === 'entering'}
+                delay={delay}
+                color={own ?? seriesColor(dataKey)}
+                images={images}
+                slot={slot}
+                track={track ? trackClip(chart, place.band) : undefined}
+                // A bridge's missing change sits at the running total, which carries on past it.
+                missing={missing ? missingMark(chart, place.band, start) : undefined}
+              />
+            )
+          })}
+        </BarLiveLayer>
       </div>
       {/* A live chart's bars scroll past too fast to read a label on each. */}
       {position && chart.status === 'ready' && !live && (
@@ -1165,20 +1154,6 @@ function Bar(props: BarProps) {
       )}
     </>
   )
-}
-
-/**
- * A bar's place in its layer: on a live chart, a box `LIVE_SPAN` plots wide
- * from the plot's reading start, so a bar past the plot's end, which the
- * clock will bring into view, isn't clipped away.
- */
-function liveBand(place: BarPlace, live: ChartLive | null): BarPlace {
-  if (!live) return place
-  const { start, size } = place.band
-  return {
-    ...place,
-    band: { start: start / LIVE_SPAN, size: size / LIVE_SPAN },
-  }
 }
 
 /** Where a bar's label sits, or null for none: `true` puts it past the bar's end. */

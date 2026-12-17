@@ -5,6 +5,11 @@ import { type EntrancePhase, missingMarkClassName } from '@/registry/lib/chart-b
 import type { CartesianChartValue, CartesianStop } from '@/registry/lib/chart-cartesian'
 import type { CartesianModel } from '@/registry/lib/chart-frame'
 import {
+  type ChartLive,
+  ChartLiveLayer,
+  LIVE_SPAN,
+} from '@/registry/lib/chart-live-clock'
+import {
   addsUp,
   type ChartOrientation,
   numberOf,
@@ -85,6 +90,47 @@ interface BarPlace {
   band: Band
   from: number
   to: number
+}
+
+/**
+ * A bar's place in its layer: on a live chart, a box `LIVE_SPAN` plots wide
+ * from the plot's reading start, so a bar past the plot's end, which the
+ * clock will bring into view, isn't clipped away.
+ */
+function liveBand(place: BarPlace, live: ChartLive | null): BarPlace {
+  if (!live) return place
+  const { start, size } = place.band
+  return {
+    ...place,
+    band: { start: start / LIVE_SPAN, size: size / LIVE_SPAN },
+  }
+}
+
+/**
+ * The layer a series' bars move in: on a live chart, the clock's layer with a
+ * box `LIVE_SPAN` plots wide inside it, which `liveBand`'s places are
+ * fractions of; otherwise the bars, as they are.
+ */
+function BarLiveLayer({
+  live,
+  direction,
+  children,
+}: {
+  live: ChartLive | null
+  direction: ReadingDirection
+  children: ReactNode
+}) {
+  if (!live) return children
+  return (
+    <ChartLiveLayer live={live} direction={direction} reach='plot'>
+      <div
+        className='absolute inset-y-0 start-0 [container-type:size]'
+        style={{ width: `${LIVE_SPAN * 100}%` }}
+      >
+        {children}
+      </div>
+    </ChartLiveLayer>
+  )
 }
 
 /** The bar's shape as a clip, rounded at the end its value reaches. */
@@ -932,6 +978,7 @@ function cascadeDelay(
 
 export {
   bandOf,
+  BarLiveLayer,
   barDimmed,
   barFrom,
   isMissing,
@@ -954,6 +1001,7 @@ export {
   farSide,
   labelFits,
   labelPlace,
+  liveBand,
   missingMark,
   outsideRoom,
   PLACEHOLDER_COUNT,
