@@ -54,13 +54,55 @@ function liveNow(): number {
   }
   // An animation's time moves only when a frame is drawn, and a hidden page draws none, so the
   // clock runs on from the last frame at its own rate.
-  const sinceFrame =
-    performance.now() - Number(document.timeline.currentTime ?? performance.now())
-  return (
+  const timeline = document.timeline.currentTime
+  pace = paceOf(pace, timeline === null ? null : Number(timeline), performance.now())
+  const read =
     now.epoch +
     Number(now.animation.currentTime ?? 0) +
-    Math.max(0, sinceFrame) * now.animation.playbackRate
-  )
+    sinceFrame(pace, timeline === null ? null : Number(timeline), performance.now()) *
+      now.animation.playbackRate
+  // Between frames of a slowed page the time since the frame is only an estimate: never let a
+  // frame take the clock back past what it has already read.
+  last = read < last && last - read < 1000 ? last : read
+  return last
+}
+
+/** The clock's last reading, so it never steps back. */
+let last = 0
+
+/**
+ * How fast the page's time runs against `performance.now()`'s clock: 1,
+ * unless a script slows the page's animations (CDP's
+ * `Animation.setPlaybackRate`), which sets the page's time behind for good.
+ * Measured from frames at least 250ms apart; `seen` is the last frame's
+ * page time and when it was first read.
+ */
+type Pace = {
+  rate: number
+  from: { time: number; at: number }
+  seen: { time: number; at: number }
+}
+
+const startPace: Pace = { rate: 1, from: { time: 0, at: 0 }, seen: { time: 0, at: 0 } }
+let pace = startPace
+
+/** The page's pace after a reading of its time (`null` on an inactive timeline) at `now`. */
+function paceOf(previous: Pace, time: number | null, now: number): Pace {
+  if (time === null || time === previous.seen.time) return previous
+  const seen = { time, at: now }
+  if (now - previous.from.at < 250) return { ...previous, seen }
+  const measured = (time - previous.from.time) / (now - previous.from.at)
+  // A frame's time is up to a frame late against `now`, so a rate near 1 is 1.
+  const rate = Math.abs(measured - 1) < 0.1 ? 1 : measured
+  return { rate, from: seen, seen }
+}
+
+/** Page time since the last frame, at a reading of the page's time at `now`. */
+function sinceFrame(paced: Pace, time: number | null, now: number): number {
+  if (time === null) return 0
+  // At full speed the page's time is `performance.now()`'s, so this is exact.
+  if (paced.rate === 1) return Math.max(0, now - time)
+  return Math.max(0, (now - paced.seen.at) * paced.rate)
 }
 
 /** How fast the page's clock runs: 1, or slower where the page is slowed. */
@@ -146,4 +188,13 @@ function LivePulse({
   )
 }
 
-export { afterPageTime, liveNow, LivePulse, liveRate, useElapsed }
+export {
+  afterPageTime,
+  liveNow,
+  LivePulse,
+  liveRate,
+  paceOf,
+  sinceFrame,
+  startPace,
+  useElapsed,
+}

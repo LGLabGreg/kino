@@ -1323,6 +1323,8 @@ interface TextDiffMarkdownProps {
   label?: string
   /** The level a `#` heading takes on the page, as the Markdown's. */
   headingLevel?: 1 | 2 | 3 | 4 | 5 | 6
+  /** The text's size, as the Markdown's. */
+  size?: ComponentProps<typeof Markdown>['size']
   className?: string
 }
 
@@ -2193,6 +2195,7 @@ function MarkdownTextDiff({
   complete = true,
   label = 'Changes',
   headingLevel,
+  size,
   className,
 }: TextDiffMarkdownProps) {
   const parts = useMemo(
@@ -2219,6 +2222,7 @@ function MarkdownTextDiff({
             marks={part.marks}
             streaming={index === parts.length - 1 && !complete}
             headingLevel={headingLevel}
+            size={size}
             className={className}
           >
             {part.source}

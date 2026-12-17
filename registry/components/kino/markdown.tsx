@@ -42,6 +42,7 @@ import {
 } from '@/registry/lib/prose'
 import { safeHref } from '@/registry/lib/safe-href'
 import { languageName } from '@/registry/lib/syntax'
+import { cva, type VariantProps } from 'class-variance-authority'
 import {
   type ComponentProps,
   createContext,
@@ -572,24 +573,26 @@ function Markdown({
   spans = NO_SPANS,
   renderers,
   headingLevel = 1,
+  size,
   className,
   ...props
-}: Omit<ComponentProps<'div'>, 'children'> & {
-  /** The Markdown source. */
-  children: string
-  /** The text is still being written: what is cut at its end is closed. */
-  streaming?: boolean
-  /** The text was stopped before its end: what is cut there stays closed, as while it streamed. */
-  stopped?: boolean
-  /** Keep each mark's `content` the same node, or an element with the same props, so a new chunk renders only the block being written. */
-  marks?: readonly MarkdownMark[]
-  /** Ranges of the source whose words are drawn with a class, such as a change's words. Fenced code keeps its own look. */
-  spans?: readonly MarkdownSpan[]
-  /** Draws fenced code by its language, in place of the Code block: `{ mermaid: (code) => <Diagram source={code} /> }`. Made once, outside the component or in `useMemo`, since a new object renders every code block again. */
-  renderers?: Record<string, MarkdownCodeRenderer>
-  /** The level a `#` heading takes on the page, so a reply's headings sit under the page's own; deeper ones follow, up to `h6`. */
-  headingLevel?: 1 | 2 | 3 | 4 | 5 | 6
-}) {
+}: Omit<ComponentProps<'div'>, 'children'> &
+  VariantProps<typeof markdownVariants> & {
+    /** The Markdown source. */
+    children: string
+    /** The text is still being written: what is cut at its end is closed. */
+    streaming?: boolean
+    /** The text was stopped before its end: what is cut there stays closed, as while it streamed. */
+    stopped?: boolean
+    /** Keep each mark's `content` the same node, or an element with the same props, so a new chunk renders only the block being written. */
+    marks?: readonly MarkdownMark[]
+    /** Ranges of the source whose words are drawn with a class, such as a change's words. Fenced code keeps its own look. */
+    spans?: readonly MarkdownSpan[]
+    /** Draws fenced code by its language, in place of the Code block: `{ mermaid: (code) => <Diagram source={code} /> }`. Made once, outside the component or in `useMemo`, since a new object renders every code block again. */
+    renderers?: Record<string, MarkdownCodeRenderer>
+    /** The level a `#` heading takes on the page, so a reply's headings sit under the page's own; deeper ones follow, up to `h6`. */
+    headingLevel?: 1 | 2 | 3 | 4 | 5 | 6
+  }) {
   // Parsed while rendering, from the last parse, so only the block being written is parsed again.
   const cut = streaming || stopped
   const [parsed, setParsed] = useState<Parsed>(() => ({
@@ -624,7 +627,7 @@ function Markdown({
           <div
             data-slot='markdown'
             data-streaming={streaming ? '' : undefined}
-            className={cn(proseClassName, className)}
+            className={cn(markdownVariants({ size }), className)}
             {...props}
           >
             {doc.blocks.map((block, index) => (
@@ -636,6 +639,12 @@ function Markdown({
     </RenderContext>
   )
 }
+
+// 15px on 24px lines reads a step over the 14px around it, as a reply or a report does.
+const markdownVariants = cva(proseClassName, {
+  variants: { size: { default: '', lg: 'text-[0.9375rem]' } },
+  defaultVariants: { size: 'default' },
+})
 
 export { Markdown }
 
