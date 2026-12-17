@@ -48,7 +48,7 @@ function useHold() {
  * that runs: the next turn of something that changes on its own.
  */
 function useTurns(
-  ref: RefObject<HTMLElement | null>,
+  ref: RefObject<Element | null>,
   running: boolean,
   every: number,
   turn: () => void,
