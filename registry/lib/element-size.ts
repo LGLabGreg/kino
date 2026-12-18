@@ -11,7 +11,10 @@ export function useSize(ref: RefObject<HTMLElement | null>) {
     setSize({ width, height })
     const observer = new ResizeObserver(([entry]) => {
       if (!entry) return
-      const { width, height } = entry.contentRect
+      // The border box, as measured at first: `contentRect` leaves out padding.
+      const box = entry.borderBoxSize?.[0]
+      const width = box ? box.inlineSize : entry.contentRect.width
+      const height = box ? box.blockSize : entry.contentRect.height
       setSize((was) =>
         was.width === width && was.height === height ? was : { width, height },
       )
