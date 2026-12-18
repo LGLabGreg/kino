@@ -10,6 +10,7 @@ import {
   numberOf,
   rangeOf,
   type ReadingDirection,
+  type Span,
   type XYValue,
 } from '@/registry/lib/chart-math'
 import {
@@ -1583,6 +1584,15 @@ function StillPlot({ className, children }: { className?: string; children: Reac
   )
 }
 
+/** A tick's text centred on it, but the ends' kept inside the track. */
+function tickAlignClassName(value: number, domain: Span, direction: ReadingDirection) {
+  const atLeft = direction === 'rtl' ? value === domain[1] : value === domain[0]
+  const atRight = direction === 'rtl' ? value === domain[0] : value === domain[1]
+  if (atLeft) return ''
+  if (atRight) return '-translate-x-full'
+  return '-translate-x-1/2'
+}
+
 export {
   type ActiveIndexProps,
   type AxisNames,
@@ -1645,6 +1655,7 @@ export {
   slideTo,
   stickTo,
   TICK_SPACING,
+  tickAlignClassName,
   TickSteps,
   tickMove,
   timeAxis,
