@@ -729,7 +729,9 @@ function TimeAxis({
   const own = format ?? frame?.format
   const zone = frame?.scale.timeZone ?? 'UTC'
   const write =
-    typeof own === 'function' ? own : (time: number) => timeTickLabel(time, locale, zone)
+    typeof own === 'function'
+      ? own
+      : (time: number) => timeTickLabel(time, locale, zone, frame?.scale.boundaryAt(time))
   const tickWidth = (tick: number) => textWidth(write(tick))
   const ladder = frame && timeLadder(frame.scale, tickWidth, TIME_TICK_GAP)
   const all = useTicks(frame?.scale ?? null, ladder?.ticks, write)

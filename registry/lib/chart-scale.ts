@@ -1,5 +1,7 @@
 import { labelBox, labelsMeet, type Span } from '@/registry/lib/chart-math'
 import {
+  boundaryBetween,
+  boundaryOf,
   timeIntervals,
   timeTicks,
   type TimeUnit,
@@ -7,7 +9,7 @@ import {
   unitLength,
   type Weekday,
 } from '@/registry/lib/dates'
-import { nice, ticks } from 'd3-array'
+import { bisectLeft, bisectRight, nice, ticks } from 'd3-array'
 
 /*
  * A chart's scales: where a value sits along an axis, as a fraction of its
@@ -85,8 +87,9 @@ interface CategoryScale {
 }
 
 /**
- * Times along an axis, as instants in ms, each where it falls, so a missing
- * date stays a gap. Its ticks fall on the calendar of `timeZone`'s clock.
+ * Times along an axis, as instants in ms: each where it falls, so a missing
+ * date stays a gap, or each row in a slot of its own, so a time with no row
+ * takes no room. Its ticks fall on the calendar of `timeZone`'s clock.
  */
 interface TimeScale {
   kind: 'time'
@@ -115,11 +118,22 @@ interface TimeScale {
   /** The band a mark at `time` stands in, centred on it: as wide as bars on the closest two times allow, or none for points. */
   bandOf: (time: number) => Band
   /**
+   * The coarsest calendar boundary the axis crosses at `time`, which its
+   * label names: where it falls (`boundaryOf`), or, at a row of an axis of
+   * rows, since the row before it, so Mon 2 Feb after Fri 30 Jan is a month.
+   */
+  boundaryAt: (time: number) => TimeUnit
+  /**
    * The time the axis shows of a longer stretch it scrolls along, such as a
    * live chart's, in ms, its domain at one moment and its ticks running on
    * past both ends; null for an axis that shows all of its times.
    */
   window: number | null
+  /**
+   * The times that each stand in a slot of their own, on an axis of rows,
+   * which place everything along it; null on an axis of time.
+   */
+  rows: readonly number[] | null
 }
 
 /**
@@ -836,6 +850,11 @@ interface TimeScaleOptions {
    * that scrolls, such as a live chart's. Its steps suit the window.
    */
   window?: { from: number; length: number; through: number } | null
+  /**
+   * How the times stand: where each falls, or one equal slot per time, so a
+   * time with no row takes no room. Slots don't scroll, so not on a window.
+   */
+  spacing?: 'time' | 'rows'
 }
 
 /**
@@ -846,8 +865,12 @@ interface TimeScaleOptions {
  */
 function timeScale(
   times: readonly number[],
-  { timeZone, firstDay = 1, bands, window = null }: TimeScaleOptions,
+  { timeZone, firstDay = 1, bands, window = null, spacing = 'time' }: TimeScaleOptions,
 ): TimeScale {
+  if (spacing === 'rows' && window)
+    throw new Error('Slots don’t scroll: a window needs time spacing.')
+  if (spacing === 'rows' && times.length > 0)
+    return rowScale(times, { timeZone, firstDay, bands })
   const unit = timeUnitOf(times, timeZone)
   const spread = spreadOf(times, bands, unitLength(unit), window !== null)
   const domain: Span = window ? [window.from, window.from + window.length] : spread.domain
@@ -890,7 +913,83 @@ function timeScale(
     place,
     valueAt: (fraction) => low + fraction * span,
     bandOf: (time) => ({ start: place(time) - size / 2, size }),
+    boundaryAt: (time) => boundaryOf(time, timeZone),
     window: window?.length ?? null,
+    rows: null,
+  }
+}
+
+/**
+ * The scale of `times`, each in a slot of its own, evenly spaced, so a time
+ * with no row (a weekend, a night) takes no room: a time between two rows
+ * sits between their slots, in proportion to its time between theirs, and
+ * one before the first or after the last as far as the step at that end.
+ * Each tick moves to the first row at or after it, once.
+ */
+function rowScale(
+  times: readonly number[],
+  { timeZone, firstDay = 1, bands }: Omit<TimeScaleOptions, 'window' | 'spacing'>,
+): TimeScale {
+  const unit = timeUnitOf(times, timeZone)
+  const last = times.length - 1
+  // The time from the row at `at` to the next, or at either end the end's own: one row alone
+  // stands a unit from its neighbours, as on an axis of time.
+  const step = (at: number) => {
+    if (last === 0) return unitLength(unit)
+    const from = Math.min(Math.max(at, 0), last - 1)
+    return times[from + 1]! - times[from]!
+  }
+  const slotOf = (time: number) => {
+    if (time <= times[0]!) return (time - times[0]!) / step(0)
+    if (time >= times[last]!) return last + (time - times[last]!) / step(last - 1)
+    const at = bisectRight(times, time) - 1
+    return at + (time - times[at]!) / step(at)
+  }
+  const timeOf = (slot: number) => {
+    const at = Math.min(Math.max(Math.floor(slot), 0), Math.max(last - 1, 0))
+    return times[at]! + (slot - at) * step(at)
+  }
+  const slots = times.map((_, at) => at)
+  const spread = spreadOf(
+    slots,
+    bands && { gaps: bands.gaps, times: bands.times.map(slotOf) },
+    1,
+    false,
+  )
+  const [low, high] = spread.domain
+  const span = high - low
+  const domain: Span = [timeOf(low), timeOf(high)]
+  const tickSets = timeIntervals(domain[1] - domain[0])
+    .filter((interval) => unitLength(interval.unit) * interval.step >= unitLength(unit))
+    .map((interval) => [
+      ...new Set(
+        timeTicks(domain, interval, timeZone, firstDay).flatMap((tick) => {
+          const row = times[bisectLeft(times, tick)]
+          return row === undefined ? [] : [row]
+        }),
+      ),
+    ])
+    .filter((set) => set.length > 0)
+  const place = (time: number) =>
+    span === 0 ? 0.5 : Math.min(1, Math.max(0, (slotOf(time) - low) / span))
+  return {
+    kind: 'time',
+    domain,
+    timeZone,
+    unit,
+    ticks: [...new Set(tickSets.flat())].toSorted((a, b) => a - b),
+    tickSets,
+    place,
+    valueAt: (fraction) => timeOf(low + fraction * span),
+    bandOf: (time) => ({ start: place(time) - spread.size / 2, size: spread.size }),
+    boundaryAt: (time) => {
+      const at = bisectLeft(times, time)
+      return at > 0 && times[at] === time
+        ? boundaryBetween(times[at - 1]!, time, timeZone)
+        : boundaryOf(time, timeZone)
+    },
+    window: null,
+    rows: times,
   }
 }
 
@@ -1174,7 +1273,7 @@ function scaleSignature(scale: ChartScale): string {
   if (isNumberScale(scale))
     return `${scale.kind}|${scale.domain.join()}|${scale.band.join()}|${scale.ticks.join()}`
   if (scale.kind === 'time')
-    return `time|${scale.timeZone}|${scale.domain.join()}|${scale.ticks.join()}`
+    return `time|${scale.timeZone}|${scale.domain.join()}|${scale.ticks.join()}|${scale.rows?.join() ?? ''}`
   return `${scale.kind}|${scale.keys.join('\u0000')}`
 }
 

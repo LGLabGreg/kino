@@ -221,7 +221,8 @@ function useCartesianParts(children: ReactNode): CartesianParts {
 interface CartesianChartProps extends CategoryChartProps {
   /**
    * What `index` holds: categories, laid out evenly in the data's order, or
-   * times, each where it falls, so a missing date stays a gap. A time is a
+   * times, each where it falls, so a missing date stays a gap unless
+   * `spacing` is `'rows'`. A time is a
    * `yyyy-mm-dd` date, a `yyyy-mm` month or a `yyyy-mm-ddTHH:mm[:ss]` date
    * and time, each the same everywhere, or an instant: an ISO string with
    * `Z` or an offset, a `Date`, or milliseconds. Rows come in time order.
@@ -234,6 +235,13 @@ interface CartesianChartProps extends CategoryChartProps {
    * with no zone are written as they are.
    */
   timeZone?: string
+  /**
+   * How rows stand along an x of times: where their times fall, so a time
+   * with no row leaves a gap (`'time'`), or one equal slot per row, so
+   * weekends, holidays and nights with no row take no room (`'rows'`), as
+   * finance charts space trading days. Not with a `window`.
+   */
+  spacing?: 'time' | 'rows'
 }
 
 /** The props of a chart on the cartesian frame whose x of times can show a window of them, still or live. */
@@ -272,6 +280,7 @@ type LogNeverStacks = { scale?: 'linear' } | { scale: 'log'; stack?: 'none' | 'o
 const cartesianChartKeys = [
   'indexType',
   'timeZone',
+  'spacing',
   'window',
   'live',
   'paused',
@@ -537,6 +546,14 @@ function useCartesianChart(
   if (props.window !== undefined && !times) {
     throw new Error('A `window` is a stretch of time: give `indexType="time"` too.')
   }
+  if (props.spacing !== undefined && !times) {
+    throw new Error('A `spacing` spaces times: give `indexType="time"` too.')
+  }
+  if (props.spacing === 'rows' && props.window !== undefined) {
+    throw new Error(
+      'A `window` scrolls through time, and `spacing="rows"` gives rows slots with no time between them: give one or the other.',
+    )
+  }
   if (props.live && props.window === undefined) {
     throw new Error(
       'A live chart scrolls through a `window` of time: give one, in ms, such as `window={60_000}`.',
@@ -654,6 +671,7 @@ function useCartesianChart(
             firstDay,
             gaps: options.gaps,
             window: clock.scaleWindow,
+            spacing: props.spacing,
           }
         : { kind: 'category', keys: drawn.map(keyOf), gaps: options.gaps },
     y: { domain, tickCount, tickValues, allowDecimals, ...options.y },

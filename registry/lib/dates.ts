@@ -1876,7 +1876,7 @@ export function timeTicks(
 }
 
 /** The coarsest unit `time` falls on the boundary of, on `timeZone`'s wall clock, weeks aside. */
-function boundaryOf(time: number, timeZone: string): TimeUnit {
+export function boundaryOf(time: number, timeZone: string): TimeUnit {
   const { month, day, hour, minute, second } = wallFields(time, timeZone)
   if (time % SECOND_MS !== 0 || second !== 0) return 'second'
   if (minute !== 0) return 'minute'
@@ -1885,6 +1885,23 @@ function boundaryOf(time: number, timeZone: string): TimeUnit {
   if (day !== 1) return 'day'
   if (month !== 1) return 'month'
   return 'year'
+}
+
+/**
+ * The coarsest unit whose boundary `timeZone`'s wall clock crosses after
+ * `after` and by `time`, weeks aside: Mon 2 Feb after Fri 30 Jan crosses a
+ * month. The time after the one before it on an axis of rows says what
+ * changed at it, as `boundaryOf` does on an axis of time.
+ */
+export function boundaryBetween(after: number, time: number, timeZone: string): TimeUnit {
+  const before = wallFields(after, timeZone)
+  const at = wallFields(time, timeZone)
+  if (at.year !== before.year) return 'year'
+  if (at.month !== before.month) return 'month'
+  if (at.day !== before.day) return 'day'
+  if (at.hour !== before.hour) return 'hour'
+  if (at.minute !== before.minute) return 'minute'
+  return 'second'
 }
 
 /**
@@ -1943,14 +1960,15 @@ const TICK_FORMATS: Record<Exclude<TimeUnit, 'week'>, Intl.DateTimeFormatOptions
  * A tick's label, as short as the boundary it falls on lets it be, as d3's
  * multi-scale format writes it: 14:05:30, 14:05, 14:00, 17 Nov, Dec, 2027.
  * Each tick says only what changed at it, so the months after a year's
- * tick read Feb, Mar, and the tick at midnight names its day.
+ * tick read Feb, Mar, and the tick at midnight names its day. `unit` is
+ * that boundary, when the axis knows it better, as an axis of rows does.
  */
 export function timeTickLabel(
   time: number,
   locale: Intl.LocalesArgument,
   timeZone: string,
+  unit: TimeUnit = boundaryOf(time, timeZone),
 ): string {
-  const unit = boundaryOf(time, timeZone)
   return formatInstant(
     time,
     locale,

@@ -35,6 +35,7 @@ import {
   type TimeScaleOptions,
 } from '@/registry/lib/chart-scale'
 import { isoInstant, readTime, type Weekday } from '@/registry/lib/dates'
+import { bisectLeft } from 'd3-array'
 
 /*
  * The cartesian frame: an x axis, one or more value axes and the marks
@@ -139,6 +140,8 @@ type CartesianX =
       gaps?: BandGaps
       /** The stretch of time the plot shows, when it shows less than its rows, as a live chart does: see `timeScale`. */
       window?: TimeScaleOptions['window']
+      /** How the rows stand along it: see `timeScale`. */
+      spacing?: TimeScaleOptions['spacing']
     }
   | {
       kind: 'number'
@@ -494,6 +497,7 @@ function cartesianModel(input: CartesianInput): CartesianModel {
                 }
               : null,
           window: x.window,
+          spacing: x.spacing,
         })
       : xScaleOf(input, xValues, bars.length > 0)
 
@@ -708,13 +712,7 @@ function nearestRow(
   gaps: { own: number | null; chart: number | null },
 ): number | null {
   // The first row at `time` or after it.
-  let low = 0
-  let high = times.length
-  while (low < high) {
-    const middle = (low + high) >> 1
-    if (times[middle]! < time) low = middle + 1
-    else high = middle
-  }
+  const low = bisectLeft(times, time)
   if (times[low] === time) return low
   const known = [gaps.own, gaps.chart].filter((gap) => gap !== null)
   if (known.length === 0) return null
