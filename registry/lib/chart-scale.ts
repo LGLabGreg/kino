@@ -188,17 +188,28 @@ function linearScale(
     }
   }
   if (tickValues?.length) {
-    return linearOver(
-      [low, high],
-      [...tickValues]
-        .filter((tick) => tick >= Math.min(low, high) && tick <= Math.max(low, high))
-        .toSorted((a, b) => a - b),
-    )
+    const marked = [...tickValues]
+      .filter((tick) => tick >= Math.min(low, high) && tick <= Math.max(low, high))
+      .toSorted((a, b) => a - b)
+    return linearOver([low, high], marked, (count) => thinTicks(marked, count))
   }
   const marked = wholeTicks(low, high, tickCount, allowDecimals)
   return linearOver([low, high], marked, (count) =>
     count >= tickCount ? marked : wholeTicks(low, high, count, allowDecimals),
   )
+}
+
+/**
+ * The ticks given to an axis with room for about `count`: all of them where
+ * they fit, else every second, third or more from the first, never fewer
+ * than two, so a short axis shows fewer of them rather than crowd them.
+ */
+function thinTicks(marked: readonly number[], count: number): readonly number[] {
+  if (marked.length <= Math.max(2, count)) return marked
+  for (let every = 2; ; every += 1) {
+    const kept = marked.filter((_, at) => at % every === 0)
+    if (kept.length <= Math.max(2, count)) return kept
+  }
 }
 
 /**
@@ -331,9 +342,12 @@ function logScale(
   const [from, to] = [Math.log10(low), Math.log10(high)]
   const ticksFor = (count: number) =>
     marked.length
-      ? marked
-          .filter((tick) => tick >= Math.min(low, high) && tick <= Math.max(low, high))
-          .toSorted((a, b) => a - b)
+      ? thinTicks(
+          marked
+            .filter((tick) => tick >= Math.min(low, high) && tick <= Math.max(low, high))
+            .toSorted((a, b) => a - b),
+          count,
+        )
       : logTicks([low, high], count)
   return {
     kind: 'log',
@@ -1201,6 +1215,7 @@ export {
   labelsLength,
   spreadAlong,
   tickCountFor,
+  thinTicks,
   tickLadder,
   type TickStep,
   timeLadder,
