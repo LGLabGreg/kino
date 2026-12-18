@@ -236,21 +236,21 @@ function PopoverContent({
 }
 
 /**
- * Starts the popup's own field scope: ui-sdk (0.1.0-beta.25) hands a Field
+ * Starts the popup's own field scope: ui-sdk (0.1.0-beta.26) hands a Field
  * around the trigger to the controls inside the popup too, so its label
  * named the Emoji picker's search "Message". A field of no name of its own
- * lays out nothing, and its controls take their own names.
+ * lays out nothing, and its controls take their own names. https://github.com/vercel-labs/ui/issues/2382
  */
 function OwnFields({ children }: { children: ReactNode }) {
   return <FieldPrimitive className='contents'>{children}</FieldPrimitive>
 }
 
 /**
- * Places a popup again at once, for a new anchor. ui-sdk (0.1.0-beta.25)
+ * Places a popup again at once, for a new anchor. ui-sdk (0.1.0-beta.26)
  * places it again when its side or offsets change, not its anchor: it waits
  * for a change on the page outside the popup, or for its check every 500ms,
  * so a tour's card sat still for up to half a second after Next. An
- * attribute on its parent, set and taken off in one go, is such a change.
+ * attribute on its parent, set and taken off in one go, is such a change. https://github.com/vercel-labs/ui/issues/2383
  */
 function placeAgain(popup: HTMLElement) {
   const parent = popup.parentElement

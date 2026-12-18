@@ -290,22 +290,10 @@ function triggerInset(box: Edges, trigger: Edges): Edges {
  * the React Compiler can drop side effects written inside one.
  */
 function trackTrigger(content: HTMLElement, box: HTMLElement, trigger: HTMLElement) {
-  // ui-sdk forgets where it lined the list up as the close starts and lines
-  // the row just picked up on the trigger again, in 0.1.0-beta.25, so the
-  // list would jump while it fades: it keeps the place it had, and nothing
-  // is measured again until it has gone.
-  let closingAt: string | null = null
-  const stay = () => {
-    if (!content.hasAttribute('data-ending-style')) {
-      closingAt = null
-      return false
-    }
-    closingAt ??= content.style.inset
-    if (content.style.inset !== closingAt) content.style.inset = closingAt
-    return true
-  }
   const write = () => {
-    if (stay()) return
+    // While it closes the row just picked turns selected, and nothing is
+    // measured again until it has gone, so the list fades where it was.
+    if (content.hasAttribute('data-ending-style')) return
     const placed = content.getBoundingClientRect()
     if (!placed.width) return
     const at = trigger.getBoundingClientRect()
