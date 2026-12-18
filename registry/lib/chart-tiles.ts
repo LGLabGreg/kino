@@ -1,4 +1,9 @@
-import type { ChartConfig, ChartDatum, ReadingDirection } from '@/registry/lib/chart-math'
+import {
+  type ChartConfig,
+  chartColor,
+  type ChartDatum,
+  type ReadingDirection,
+} from '@/registry/lib/chart-math'
 import { hierarchy, type HierarchyNode, pack, partition, treemap } from 'd3-hierarchy'
 
 /*
@@ -401,7 +406,7 @@ function centreOf(box: TileBox): TileBox {
  * variable's.
  */
 function topColor(series: readonly string[], config: ChartConfig, top: string) {
-  const ramp = `var(--chart-${(Math.max(0, series.indexOf(top)) % 5) + 1})`
+  const ramp = chartColor(Math.max(0, series.indexOf(top)))
   return config[top] ? `var(--color-${top}, ${ramp})` : ramp
 }
 

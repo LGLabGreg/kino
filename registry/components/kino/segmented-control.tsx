@@ -137,8 +137,9 @@ function SegmentedControl<Value extends string>({
                * Its end and bottom come from the segment's own size, as the Tabs' pill's do.
                */}
               <SegmentedControlIndicator
-                // Whatever the row holds is copied here, so nothing in the copy may take focus.
+                // Whatever the row holds is copied here, so nothing in the copy may take focus, or be read twice.
                 inert
+                aria-hidden
                 className='group/pill-key pointer-events-none absolute inset-0 z-10 [--pill-window-height:var(--segmented-control-indicator-height,100%)] [--pill-window-left:var(--segmented-control-indicator-left,0px)] [--pill-window-top:var(--segmented-control-indicator-top,0px)] [--pill-window-width:var(--segmented-control-indicator-width,0px)] group-data-disabled/segmented-control:opacity-50'
               >
                 <span className={cn(pillEdgeWindowClassName, pillEdgeClassName)} />

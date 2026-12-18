@@ -9,6 +9,7 @@ import {
   stillChart,
 } from '@/registry/lib/chart-agent'
 import {
+  chartColor,
   type ChartConfig,
   type ChartDatum,
   type ChartPattern,
@@ -290,8 +291,7 @@ function ChartStyle({
     series
       .map((key, slot) => {
         const entry = config[key]
-        const color =
-          entry?.theme?.[theme] ?? entry?.color ?? `var(--chart-${(slot % 5) + 1})`
+        const color = entry?.theme?.[theme] ?? entry?.color ?? chartColor(slot)
         return `--color-${key}: ${color};`
       })
       .join(' ')
