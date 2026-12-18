@@ -17,8 +17,9 @@ import { cn } from '@/lib/utils'
 const badgeVariants = cva(
   // As tall as a line of small body text at every density, so a row with a badge is as tall
   // as one without; only its sides follow the density. A change of variant, such as a status
-  // that moves on, crossfades on `press`, as the chips do.
-  "inline-flex h-5 max-w-full min-w-5 shrink-0 items-center justify-center gap-1 overflow-hidden rounded-(--control-radius-xs) border px-[calc(var(--control-padding)*0.6)] text-xs leading-none font-medium whitespace-nowrap tabular-nums transition-[color,background-color,border-color,box-shadow] duration-(--motion-press-duration) ease-(--motion-press-fade-easing) focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-hidden [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3",
+  // that moves on, crossfades on `press`, as the chips do. Its side padding is `--badge-padding`,
+  // so a badge that takes a plain label's place can reach out by it and keep its words where they were.
+  "[--badge-padding:calc(var(--control-padding)*0.6)] inline-flex h-5 max-w-full min-w-5 shrink-0 items-center justify-center gap-1 overflow-hidden rounded-(--control-radius-xs) border px-(--badge-padding) text-xs leading-none font-medium whitespace-nowrap tabular-nums transition-[color,background-color,border-color,box-shadow] duration-(--motion-press-duration) ease-(--motion-press-fade-easing) focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-hidden [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3",
   {
     variants: {
       // Each variant names its own border colour, as the Button's do, so the
