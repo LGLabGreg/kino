@@ -297,25 +297,6 @@ export function plotPoint(
 }
 
 /**
- * The step along the value axis a key asks for: -1 toward its end, 1 back
- * toward its start, or null for a key that steps the stops: Up and Down on
- * an upright chart, the arrows along reading order on a lying one.
- */
-export function valueStep(
-  key: string,
-  orientation: ChartOrientation,
-  direction: ReadingDirection,
-): -1 | 1 | null {
-  const [toEnd, back] =
-    orientation === 'vertical'
-      ? ['ArrowUp', 'ArrowDown']
-      : direction === 'rtl'
-        ? ['ArrowLeft', 'ArrowRight']
-        : ['ArrowRight', 'ArrowLeft']
-  return key === toEnd ? -1 : key === back ? 1 : null
-}
-
-/**
  * The step from `index` that a key asks for along the categories, or null
  * for a key that isn't one of the chart's. The keys follow the WAI-ARIA
  * slider, whose value is `sliderValue`: Up and the arrow pointing along
