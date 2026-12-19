@@ -3,7 +3,7 @@ import { focusLost, reachable } from '@/registry/lib/focus-lost'
 import { useAriaKeyshortcuts, useShortcut } from '@/registry/lib/keys'
 import { markMounted, mergeRefs } from '@/registry/lib/refs'
 import { narrowerThan, useNarrowerThan } from '@/registry/lib/roomy'
-import { type Ref, useId, useMemo, useState } from 'react'
+import { type Ref, useCallback, useId, useMemo, useState } from 'react'
 
 /*
  * A panel docked at one edge of a box, beside the page, which it pushes
@@ -67,14 +67,20 @@ function useDock({
   if (!sheet && sheetOpen) setSheetOpen(false)
   const id = useId()
 
-  const toggle = () => {
+  const toggle = useCallback(() => {
     if (sheet) setSheetOpen(!sheetOpen)
     else setOpen(!open)
-  }
+  }, [sheet, sheetOpen, open, setOpen])
 
   useShortcut(shortcut, toggle, box)
 
-  return { open, setOpen, sheet, sheetOpen, setSheetOpen, toggle, id, shortcut }
+  // The same object until something in it changes: a provider hands it to
+  // everything inside, and a new one on its own mount, when `box` arrives,
+  // would send the whole page back through React before it hydrates.
+  return useMemo(
+    () => ({ open, setOpen, sheet, sheetOpen, setSheetOpen, toggle, id, shortcut }),
+    [open, setOpen, sheet, sheetOpen, toggle, id, shortcut],
+  )
 }
 
 /**

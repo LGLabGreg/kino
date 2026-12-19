@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 
 /**
  * Whether `details` is a change its handler called off, after `cancel()`:
@@ -20,6 +20,8 @@ export function isCanceled(details: unknown): boolean {
  * don't. Setting it tells `onChange` with whatever follows the value, such as
  * ui-sdk's change details, and keeps it here only when it isn't theirs and
  * `onChange` didn't cancel it. Setting the value it already has does nothing.
+ * The setter stays the same until the value or `onChange` changes, so a
+ * context that holds it doesn't change when its provider renders again.
  */
 export function useControllable<T, Rest extends unknown[] = []>(
   value: T | undefined,
@@ -29,12 +31,13 @@ export function useControllable<T, Rest extends unknown[] = []>(
   const [own, setOwn] = useState(initial)
   const controlled = value !== undefined
   const current = controlled ? value : own
-  return [
-    current,
+  const set = useCallback(
     (next: T, ...rest: Rest) => {
       if (Object.is(next, current)) return
       onChange?.(next, ...rest)
       if (!controlled && !isCanceled(rest[0])) setOwn(next)
     },
-  ] as const
+    [current, controlled, onChange],
+  )
+  return [current, set] as const
 }
