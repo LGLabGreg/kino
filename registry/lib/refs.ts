@@ -29,34 +29,54 @@ export function mergeRefs<T>(...refs: (Ref<T> | undefined)[]): RefCallback<T> {
 
 const marked = new WeakSet<HTMLElement>()
 let hiding: ResizeObserver | undefined
+const waiting = new Set<HTMLElement>()
+let frame = 0
+
+/**
+ * Sets each element's mark to whether it is drawn: every element read first,
+ * then every mark written, since a read after a write styles the whole
+ * document again, and a page that mounts hundreds of parts at once spent
+ * seconds doing so.
+ */
+function writeMarks(nodes: Iterable<HTMLElement>) {
+  const shown = [...nodes].map((node) => [node, node.checkVisibility()] as const)
+  for (const [node, drawn] of shown) {
+    // Written only when it changes: a write of the same value is still a mutation, which a flow reads as a change inside its row.
+    if (drawn === 'mounted' in node.dataset) continue
+    if (drawn) node.dataset.mounted = ''
+    else delete node.dataset.mounted
+  }
+}
 
 /**
  * Marks an element as mounted a frame after it first paints, so `data-mounted:`
  * can hold back entrances that would otherwise play on page load. The mark is
  * off while the element is under `display: none` and back once it is drawn
  * again, since an element shown again takes its starting style anew: a Text
- * diff in a tab faded in every word each time the tab opened.
+ * diff in a tab faded in every word each time the tab opened. Every element
+ * that mounts in a frame is marked in one pass.
  */
 export function markMounted(node: HTMLElement | null) {
   if (!node) return undefined
   hiding ??= new ResizeObserver((entries) => {
-    for (const { target } of entries) {
-      if (!(target instanceof HTMLElement) || !marked.has(target)) continue
-      // Written only when it changes: a write of the same value is still a mutation, which a flow reads as a change inside its row.
-      const shown = target.checkVisibility()
-      if (shown === 'mounted' in target.dataset) continue
-      if (shown) target.dataset.mounted = ''
-      else delete target.dataset.mounted
-    }
+    writeMarks(
+      entries.flatMap(({ target }) =>
+        target instanceof HTMLElement && marked.has(target) ? [target] : [],
+      ),
+    )
   })
   const observer = hiding
   observer.observe(node)
-  const frame = requestAnimationFrame(() => {
-    marked.add(node)
-    if (node.checkVisibility()) node.dataset.mounted = ''
+  waiting.add(node)
+  frame ||= requestAnimationFrame(() => {
+    frame = 0
+    const nodes = [...waiting]
+    waiting.clear()
+    for (const each of nodes) marked.add(each)
+    writeMarks(nodes)
   })
   return () => {
-    cancelAnimationFrame(frame)
+    waiting.delete(node)
     observer.unobserve(node)
     marked.delete(node)
   }

@@ -142,8 +142,9 @@ function useCut(
       attributes: true,
       attributeFilter: ['data-cut'],
     })
+    // The observer reports each label once it is laid out, which measures
+    // them: measured here, every label on a page forced a layout as it mounted.
     watch()
-    measure()
     return () => {
       sizes.disconnect()
       changes.disconnect()

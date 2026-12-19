@@ -560,13 +560,17 @@ export function createHighlight(
     if (event.target === layer && event.propertyName === 'opacity') send('faded', null)
   }
 
-  let layerSize = [layer.offsetWidth, layer.offsetHeight]
+  // Read first when the observer below reports the layer, once the page is
+  // laid out: read here, every group on a page forced a layout as it mounted.
+  let layerSize: readonly [number, number] | null = null
   // A layer that changes size mid-glide (rows that leave shorten their table
   // at once) would move the edges its insets are measured from: the glide
   // goes on from where it is drawn, kept there against the new size.
   const resized = () => {
     const [width, height] = [layer.offsetWidth, layer.offsetHeight]
-    const [wider, taller] = [width - layerSize[0]!, height - layerSize[1]!]
+    const [wider, taller] = layerSize
+      ? [width - layerSize[0], height - layerSize[1]]
+      : [0, 0]
     layerSize = [width, height]
     return [wider, taller] as const
   }

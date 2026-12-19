@@ -773,7 +773,7 @@ function useHeaderFit(ref: RefObject<HTMLElement | null>) {
         })
       header.toggleAttribute('data-crowded', !fits)
     }
-    measure()
+    // Measured on the observer's first report, once the row is laid out.
     const observer = new ResizeObserver(measure)
     for (const each of [row, start, nav, actions]) if (each) observer.observe(each)
     return () => observer.disconnect()
