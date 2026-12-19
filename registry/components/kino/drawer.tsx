@@ -61,6 +61,8 @@ type DrawerVariant = 'default' | 'recede'
 
 const DrawerContext = createContext<{
   snaps: boolean
+  /** A drawer beside the page (`modal={false}`), which neither dims nor blocks it. */
+  beside?: boolean
   trigger?: RefObject<HTMLElement | null>
   content?: RefObject<HTMLElement | null>
   onDrag?: (dragging: boolean) => void
@@ -97,7 +99,15 @@ function Drawer({
   const physics = useSheetPhysics(open && !dragging ? 'enter' : 'exit', at)
   const snaps = (props.snapPoints?.length ?? 0) > 1
   return (
-    <DrawerContext value={{ snaps, trigger, content, onDrag: setDragging }}>
+    <DrawerContext
+      value={{
+        snaps,
+        beside: props.modal === false,
+        trigger,
+        content,
+        onDrag: setDragging,
+      }}
+    >
       <DrawerPrimitive
         open={open}
         onOpenChange={setOpen}
@@ -235,7 +245,7 @@ function DrawerContent<Payload = unknown>({
   showCloseButton?: boolean
   variant?: DrawerVariant
 }) {
-  const { content, onDrag } = use(DrawerContext)
+  const { content, onDrag, beside } = use(DrawerContext)
   const below = use(PanelBelowContext)
   const own = useMemo(
     () =>
@@ -244,7 +254,7 @@ function DrawerContent<Payload = unknown>({
   )
   return (
     <>
-      <DrawerBackdrop />
+      {beside ? null : <DrawerBackdrop />}
       <DrawerContentPrimitive<Payload>
         ref={own}
         initialFocus={initialFocus}

@@ -138,8 +138,9 @@ function Command({
       className={cn(
         'group/command bg-popover text-popover-foreground relative flex min-w-0 flex-col overflow-clip rounded-(--surface-radius) text-sm ring-1 ring-foreground/10 forced-colors:outline',
         panelFooterTint,
-        // In a dialog, the dialog is the box.
+        // In a dialog or a popover, that is the box.
         'in-data-[slot=dialog-content]:rounded-none in-data-[slot=dialog-content]:bg-transparent in-data-[slot=dialog-content]:ring-0 in-data-[slot=dialog-content]:forced-colors:outline-0',
+        'in-data-[slot=popover-content]:rounded-none in-data-[slot=popover-content]:bg-transparent in-data-[slot=popover-content]:ring-0 in-data-[slot=popover-content]:forced-colors:outline-0',
         className,
       )}
       {...props}

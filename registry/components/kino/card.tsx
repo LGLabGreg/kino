@@ -191,7 +191,7 @@ function CardLink({
         className: cn(
           // Its hit area lies over the card's border box, and draws the card's hover
           // border and focus ring on it, on `press` as the choice cards do.
-          'after:absolute after:-inset-px after:z-1 after:rounded-(--surface-radius) after:border after:border-transparent after:transition-[border-color,box-shadow] after:duration-(--motion-press-duration) after:ease-(--motion-press-fade-easing) hover:after:border-muted-foreground/50 focus-visible:outline-hidden focus-visible:after:ring-3 focus-visible:after:ring-ring/50',
+          'after:absolute after:-inset-px after:z-1 after:rounded-(--surface-radius) after:border after:border-transparent after:transition-[border-color,box-shadow] after:duration-(--motion-press-duration) after:ease-(--motion-press-fade-easing) hover:after:border-muted-foreground/50 focus-visible:outline-hidden focus-visible:after:outline-hidden focus-visible:after:ring-3 focus-visible:after:ring-ring/50',
           className,
         ),
       },
