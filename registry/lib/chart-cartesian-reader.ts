@@ -11,6 +11,7 @@ import {
   sliderValue,
   stepIndex,
   stepPoint,
+  valueStep,
   type XYValue,
 } from '@/registry/lib/chart-math'
 import type { ChartPoint, ChartReader, PlotPoint } from '@/registry/lib/chart-root'
@@ -92,25 +93,6 @@ interface CartesianReaderInput {
   start: 'first' | 'last'
   series: readonly string[]
   hidden: readonly string[]
-}
-
-/**
- * The step along the value axis a key asks for: -1 toward its end, 1 back
- * toward its start, or null for a key that steps the stops: Up and Down on
- * an upright chart, the arrows along reading order on a lying one.
- */
-function valueStep(
-  key: string,
-  orientation: ChartOrientation,
-  direction: ReadingDirection,
-): -1 | 1 | null {
-  const [toEnd, back] =
-    orientation === 'vertical'
-      ? ['ArrowUp', 'ArrowDown']
-      : direction === 'rtl'
-        ? ['ArrowLeft', 'ArrowRight']
-        : ['ArrowRight', 'ArrowLeft']
-  return key === toEnd ? -1 : key === back ? 1 : null
 }
 
 /** Where a stop with no shown value sits among points, so the keys still reach it. */
