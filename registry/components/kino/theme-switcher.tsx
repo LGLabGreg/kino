@@ -547,6 +547,7 @@ function ThemeMenuRadioGroup({
   label = 'Theme',
   crossover = 'fade',
   inline = false,
+  system = true,
   className,
   ...props
 }: Omit<
@@ -560,12 +561,15 @@ function ThemeMenuRadioGroup({
   crossover?: ThemeCrossover
   /** One row, the three as icons beside the heading. */
   inline?: boolean
+  /** Offer System; `false` for light and dark alone, the pick then showing the theme the device gives. */
+  system?: boolean
 }) {
-  const { value } = useTheme()
+  const { value, resolved } = useTheme()
+  const themes = system ? THEMES : THEMES.filter((theme) => theme.value !== 'system')
   return (
     <MenuRadioGroup<Theme>
       data-theme-menu-radio-group=''
-      value={value}
+      value={system || value !== 'system' ? value : resolved}
       onValueChange={(next, details) => changeTheme(next, crossover, details)}
       className={cn(
         inline && 'flex items-center gap-3 py-0.5 ps-(--control-padding) pe-0.5',
@@ -578,12 +582,12 @@ function ThemeMenuRadioGroup({
           <MenuGroupLabel className='text-foreground min-w-0 flex-1 p-0 text-sm font-normal'>
             {label}
           </MenuGroupLabel>
-          <ThemeMenuSegments />
+          <ThemeMenuSegments themes={themes} />
         </>
       ) : (
         <>
           {label === null ? null : <MenuGroupLabel>{label}</MenuGroupLabel>}
-          {THEMES.map((theme) => (
+          {themes.map((theme) => (
             <MenuRadioItem key={theme.value} value={theme.value}>
               {theme.icon}
               {theme.label}
@@ -606,8 +610,8 @@ const segmentLayout = cn(
   'size-[calc(var(--control-height-sm)_-_2px)] min-h-6 min-w-6 px-0',
 )
 
-/** The three as icons in a track, as the Segmented control draws them, the pill on the pick. */
-function ThemeMenuSegments() {
+/** The themes as icons in a track, as the Segmented control draws them, the pill on the pick. */
+function ThemeMenuSegments({ themes }: { themes: typeof THEMES }) {
   const trackRef = useRef<HTMLSpanElement>(null)
   const pillRef = useRef<HTMLSpanElement>(null)
   const edgeRef = useRef<HTMLSpanElement>(null)
@@ -639,7 +643,7 @@ function ThemeMenuSegments() {
       data-slot='theme-menu-segments'
       className={cn(pillTrackClassName, segmentRow, 'relative isolate shrink-0')}
     >
-      {THEMES.map((theme) => (
+      {themes.map((theme) => (
         <MenuRadioItemPrimitive
           key={theme.value}
           value={theme.value}
@@ -668,7 +672,7 @@ function ThemeMenuSegments() {
         className={cn(pickClassName, pillClassName, 'z-10')}
       >
         <span className={cn(segmentRow, 'h-full')}>
-          {THEMES.map((theme) => (
+          {themes.map((theme) => (
             <span key={theme.value} className={segmentLayout}>
               {theme.icon}
             </span>
@@ -681,6 +685,6 @@ function ThemeMenuSegments() {
 
 export { ThemeMenuRadioGroup, ThemeSegmentedControl, ThemeToggle }
 
-export { crossoverCss, resolveTheme, THEMES as themeOptions, useTheme }
+export { changeTheme, crossoverCss, resolveTheme, THEMES as themeOptions, useTheme }
 
 export type { Theme, ThemeCrossover, ThemeIcon }

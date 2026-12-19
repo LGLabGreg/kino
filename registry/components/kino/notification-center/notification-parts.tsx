@@ -526,8 +526,11 @@ function NotificationList({
           <span ref={layerRef} aria-hidden className={rowHighlightClassName} />
         </div>
       </div>
-      {/* Over the list's place, so the rows leaving don't push it: it rises in once they've gone. */}
-      <Empty show={items.length === 0} className='absolute inset-0 [--empty-wait:1]'>
+      {/* Over the list's place, so the rows leaving don't push it: it rises in once they've gone, at the top, where the rows were. */}
+      <Empty
+        show={items.length === 0}
+        className='absolute inset-0 justify-start [--empty-wait:1]'
+      >
         <EmptyHeader>
           <EmptyMedia variant='icon'>
             <IconPlaceholder

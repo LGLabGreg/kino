@@ -131,9 +131,10 @@ function UserMenuWorkspace({
   children,
   label = typeof children === 'string' ? children : undefined,
   closeOnSelect = true,
+  className,
   ...props
 }: Omit<ComponentProps<typeof MenuRadioItem>, 'children'> & {
-  /** Its logo, sized to the row's icons. */
+  /** Its logo, as tall as a small control (`--control-height-sm`). */
   logo?: ReactNode
   /** Read after the name, such as "Team plan". */
   description?: ReactNode
@@ -142,6 +143,8 @@ function UserMenuWorkspace({
   return (
     <MenuRadioItem
       data-user-menu-workspace=''
+      // Its logo is as tall as a row, so the row adds room around it, as a row with a picture does.
+      className={cn('gap-3 py-1.5', className)}
       label={label}
       closeOnSelect={closeOnSelect}
       {...props}
@@ -168,18 +171,30 @@ function UserMenuTheme({
   label = 'Theme',
   inline = true,
   crossover = 'fade',
+  system = true,
 }: {
   /** Names the choice: beside the icons, or for a screen reader. */
   label?: string
-  /** One row of icons; `false` for three rows with their names. */
+  /** One row of icons; `false` for a row each with its name. */
   inline?: boolean
   /** How the page crosses over to the new theme. */
   crossover?: ThemeCrossover
+  /** Offer System; `false` for light and dark alone. */
+  system?: boolean
 }) {
   if (!inline) {
-    return <ThemeMenuRadioGroup label={null} aria-label={label} crossover={crossover} />
+    return (
+      <ThemeMenuRadioGroup
+        label={null}
+        aria-label={label}
+        crossover={crossover}
+        system={system}
+      />
+    )
   }
-  return <ThemeMenuRadioGroup inline label={label} crossover={crossover} />
+  return (
+    <ThemeMenuRadioGroup inline label={label} crossover={crossover} system={system} />
+  )
 }
 
 function UserMenuGroup(props: ComponentProps<typeof MenuGroup>) {

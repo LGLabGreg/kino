@@ -11,10 +11,12 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarMenuSkeleton,
   SidebarProvider,
   type SidebarSide,
   SidebarTrigger,
 } from '@/registry/components/kino/sidebar'
+import { Skeleton, SkeletonText } from '@/registry/components/kino/skeleton'
 import {
   Tooltip,
   TooltipContent,
@@ -363,7 +365,8 @@ function AppShellSearch({
             ref={keysRef}
             onClick={() => setOpen(true)}
             className={cn(
-              'text-muted-foreground hidden w-56 justify-start @4xl/sidebar-provider:inline-flex',
+              // The shortcut sits in the end slot, the button's last child, pushed to the field's end.
+              'text-muted-foreground hidden w-56 justify-start @4xl/sidebar-provider:inline-flex [&>:last-child]:ms-auto',
               className,
             )}
           >
@@ -376,11 +379,16 @@ function AppShellSearch({
               aria-hidden
               data-icon='inline-start'
             />
-            <span data-cut className='min-w-0 flex-1 truncate text-start'>
+            <span data-cut className='min-w-0 truncate text-start'>
               {label}
             </span>
             {shortcut ? (
-              <KbdGroup aria-hidden keys={shortcut} className='pointer-coarse:hidden' />
+              <KbdGroup
+                aria-hidden
+                keys={shortcut}
+                data-icon='inline-end'
+                className='pointer-coarse:hidden'
+              />
             ) : null}
           </Button>
         }
@@ -441,6 +449,21 @@ interface AppShellWorkspace {
   logo: ReactNode
 }
 
+/** What a workspace's or a person's row ends with: it opens a menu. */
+function Chevrons() {
+  return (
+    <IconPlaceholder
+      lucide='ChevronsUpDownIcon'
+      tabler='IconSelector'
+      hugeicons='UnfoldMoreIcon'
+      phosphor='CaretUpDownIcon'
+      remixicon='RiExpandUpDownLine'
+      aria-hidden
+      className='text-muted-foreground ms-auto self-center'
+    />
+  )
+}
+
 /**
  * The workspace you are in, and a press away, the others. In the sidebar's
  * header it is a large row, the logo alone in the rail; in a top bar a small
@@ -473,17 +496,6 @@ function AppShellWorkspaces({
   )
   const current =
     workspaces.find((workspace) => workspace.value === value) ?? workspaces[0]
-  const chevrons = (
-    <IconPlaceholder
-      lucide='ChevronsUpDownIcon'
-      tabler='IconSelector'
-      hugeicons='UnfoldMoreIcon'
-      phosphor='CaretUpDownIcon'
-      remixicon='RiExpandUpDownLine'
-      aria-hidden
-      className='text-muted-foreground ms-auto self-center'
-    />
-  )
   const menu = (
     <UserMenuContent align='start' side='bottom'>
       <UserMenuWorkspaces<string>
@@ -534,7 +546,7 @@ function AppShellWorkspaces({
               >
                 {current?.name}
               </span>
-              {chevrons}
+              <Chevrons />
             </UserMenuTrigger>
           }
         />
@@ -568,7 +580,7 @@ function AppShellWorkspaces({
               {/* Named as the header's button is, after the words it shows. */}
               <span className='sr-only'>, {label}</span>
             </span>
-            {chevrons}
+            <Chevrons />
           </UserMenuTrigger>
           {menu}
         </UserMenu>
@@ -638,20 +650,69 @@ function AppShellUser({
               ) : null}
               <span className='sr-only'>, {label}</span>
             </span>
-            <IconPlaceholder
-              lucide='ChevronsUpDownIcon'
-              tabler='IconSelector'
-              hugeicons='UnfoldMoreIcon'
-              phosphor='CaretUpDownIcon'
-              remixicon='RiExpandUpDownLine'
-              aria-hidden
-              className='text-muted-foreground ms-auto self-center'
-            />
+            <Chevrons />
           </UserMenuTrigger>
           <UserMenuContent side='top' align='start'>
             {children}
           </UserMenuContent>
         </UserMenu>
+      </SidebarMenuItem>
+    </SidebarMenu>
+  )
+}
+
+/**
+ * AppShellWorkspaces while the workspaces load, in the same place and at the
+ * same size: in the sidebar's header a large row, in a top bar a small button.
+ */
+function AppShellWorkspacesSkeleton() {
+  const inHeader = use(InHeaderContext)
+  if (inHeader) {
+    return (
+      <span
+        aria-hidden
+        className='flex h-(--control-height-sm) shrink-0 items-center gap-2 px-[calc(var(--control-padding)/2)] [&_svg]:size-4'
+      >
+        <Skeleton className='size-(--control-height-sm)' />
+        <SkeletonText className='hidden w-24 text-sm @md/app-shell-header:inline-block' />
+        <Chevrons />
+      </span>
+    )
+  }
+  return (
+    <SidebarMenu>
+      <SidebarMenuItem>
+        <SidebarMenuSkeleton>
+          <Chevrons />
+        </SidebarMenuSkeleton>
+      </SidebarMenuItem>
+    </SidebarMenu>
+  )
+}
+
+/**
+ * AppShellUser while the person loads, in the same place and at the same
+ * size: in the sidebar's footer a large row, in a top bar their avatar.
+ */
+function AppShellUserSkeleton() {
+  const inHeader = use(InHeaderContext)
+  const avatar = <Skeleton className='size-(--control-height-sm) rounded-full' />
+  if (inHeader) {
+    return (
+      <span
+        aria-hidden
+        className='flex size-(--control-height) shrink-0 items-center justify-center'
+      >
+        {avatar}
+      </span>
+    )
+  }
+  return (
+    <SidebarMenu>
+      <SidebarMenuItem>
+        <SidebarMenuSkeleton picture={avatar}>
+          <Chevrons />
+        </SidebarMenuSkeleton>
       </SidebarMenuItem>
     </SidebarMenu>
   )
@@ -709,6 +770,8 @@ export {
   AppShellSearch,
   AppShellSidebar,
   AppShellUser,
+  AppShellUserSkeleton,
   AppShellWorkspaces,
+  AppShellWorkspacesSkeleton,
 }
 export type { AppShellVariant, AppShellWorkspace }

@@ -10,6 +10,7 @@ import {
 import { Drawer, DrawerContent, DrawerTitle } from '@/registry/components/kino/drawer'
 import { KbdGroup } from '@/registry/components/kino/kbd'
 import { ScrollArea } from '@/registry/components/kino/scroll-area'
+import { Skeleton, SkeletonText } from '@/registry/components/kino/skeleton'
 import {
   Tooltip,
   TooltipContent,
@@ -738,6 +739,13 @@ function RowTooltip({ tooltip, row }: { tooltip?: ReactNode; row: ReactElement }
 const rowLabels =
   ':scope > span > span:not([data-slot]):not(:has(> span)), :scope > span > span:not([data-slot]) > span:not(.sr-only), [data-cut]'
 
+/** A large row's content: its picture glides back to the middle of the rail, where the icons above sit. */
+const largeRowContentClassName = cn(
+  'in-data-[slot=sidebar]:w-[calc(var(--sidebar-width,16rem)-1px-2*var(--control-padding)-(var(--control-height-lg)-var(--control-height-sm)))] items-center',
+  '[&>:first-child]:transition-transform [&>:first-child]:duration-(--motion-layout-duration) [&>:first-child]:ease-(--motion-layout-easing) motion-reduce:[&>:first-child]:transition-none',
+  'group-data-[state=collapsed]/sidebar:[&>:first-child]:-translate-x-[calc((var(--control-height-lg)-var(--control-height))/2)] rtl:group-data-[state=collapsed]/sidebar:[&>:first-child]:translate-x-[calc((var(--control-height-lg)-var(--control-height))/2)]',
+)
+
 /**
  * A row: a link to a page (`render={<a href='…' />}`) or a button. `isActive`
  * marks the current page, read out as such. `tooltip` names it in the rail.
@@ -777,12 +785,7 @@ function SidebarMenuButton({
         className={cn(
           rowContentClassName,
           contentWidth,
-          size === 'lg' && [
-            'in-data-[slot=sidebar]:w-[calc(var(--sidebar-width,16rem)-1px-2*var(--control-padding)-(var(--control-height-lg)-var(--control-height-sm)))] items-center',
-            // In the rail the row is as wide as an icon's: the picture glides back to its middle, where the icons above sit.
-            '[&>:first-child]:transition-transform [&>:first-child]:duration-(--motion-layout-duration) [&>:first-child]:ease-(--motion-layout-easing) motion-reduce:[&>:first-child]:transition-none',
-            'group-data-[state=collapsed]/sidebar:[&>:first-child]:-translate-x-[calc((var(--control-height-lg)-var(--control-height))/2)] rtl:group-data-[state=collapsed]/sidebar:[&>:first-child]:translate-x-[calc((var(--control-height-lg)-var(--control-height))/2)]',
-          ],
+          size === 'lg' && largeRowContentClassName,
         )}
       >
         {children}
@@ -799,6 +802,40 @@ function SidebarMenuBadge({
   ...props
 }: ComponentProps<typeof Badge>) {
   return <Badge variant={variant} className={cn('ms-auto', className)} {...props} />
+}
+
+/**
+ * A large row still loading, as tall as the row it stands in for: a picture
+ * and two lines, such as a workspace or a person whose name hasn't arrived.
+ * `picture` is a Skeleton at the picture's own shape; `children` is what the
+ * row always shows after its words, such as its chevron.
+ */
+function SidebarMenuSkeleton({
+  picture = <Skeleton className='size-(--control-height-sm)' />,
+  className,
+  children,
+  ...props
+}: ComponentProps<'div'> & {
+  /** The picture's placeholder. A square as tall as a small control by default. */
+  picture?: ReactNode
+}) {
+  return (
+    <div
+      data-sidebar-menu-skeleton=''
+      aria-hidden
+      className={cn(sidebarRowVariants({ size: 'lg' }), className)}
+      {...props}
+    >
+      <span className={cn(rowContentClassName, contentWidth, largeRowContentClassName)}>
+        {picture}
+        <span className='flex flex-col'>
+          <SkeletonText className='w-24 text-sm leading-4' />
+          <SkeletonText className='w-32 text-xs leading-4' />
+        </span>
+        {children}
+      </span>
+    </div>
+  )
 }
 
 /**
@@ -1465,6 +1502,7 @@ export {
   SidebarMenuItem,
   SidebarMenuSection,
   SidebarMenuSectionTrigger,
+  SidebarMenuSkeleton,
   SidebarMenuSub,
   SidebarMenuSubButton,
   SidebarMenuSubGroup,
