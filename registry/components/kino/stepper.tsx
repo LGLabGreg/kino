@@ -1,5 +1,6 @@
 'use client'
 
+import { buttonVariants } from '@/registry/components/kino/button'
 import { mergeRefs } from '@/registry/lib/refs'
 import {
   type StepStatus as AnyStepStatus,
@@ -9,14 +10,33 @@ import {
   StepMark,
   stepTiming,
 } from '@/registry/lib/step'
-import { Button as ButtonPrimitive } from '@ui-sdk/react/button'
-import { mergeProps, type PartProps, renderElement } from '@ui-sdk/react/primitive'
+import {
+  type PartProps,
+  type RenderProp,
+  mergeProps,
+  renderElement,
+} from '@ui-sdk/react/primitive'
+import {
+  StepperDescription as StepperDescriptionPrimitive,
+  StepperIndicator as StepperIndicatorPrimitive,
+  StepperItem as StepperItemPrimitive,
+  StepperList as StepperListPrimitive,
+  StepperNext as StepperNextPrimitive,
+  StepperPanel as StepperPanelPrimitive,
+  StepperPrevious as StepperPreviousPrimitive,
+  Stepper as StepperPrimitive,
+  StepperSeparator as StepperSeparatorPrimitive,
+  StepperTitle as StepperTitlePrimitive,
+  StepperTrigger as StepperTriggerPrimitive,
+  createStepperController,
+} from '@ui-sdk/react/stepper'
+import type { VariantProps } from 'class-variance-authority'
 import {
   type ComponentProps,
-  type CSSProperties,
   createContext,
   type ReactNode,
-  useContext,
+  use,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -26,12 +46,11 @@ import {
 
 import { cn } from '@/lib/utils'
 
-/** A Stepper's step is never skipped: a wizard's steps are each done, current or to come. */
-type StepperStatus = Exclude<AnyStepStatus, 'skipped'>
-
 /*
- * Where a person is in a flow of steps, such as a checkout or a setup: each
- * step a marker on a line, with its title beside it. The markers and lines
+ * Where a person is in a flow of steps, such as a checkout or a setup, on
+ * ui-sdk's Stepper: each step a marker on a line, with its title beside it.
+ * ui-sdk owns the steps' one tab stop and arrow keys, which steps are in
+ * reach, `aria-current`, the panels and Back and Next. The markers and lines
  * are the Timeline's: a done step's tile takes a tick that wipes in, the
  * current one is solid, an upcoming one is faint and an error takes the
  * destructive colour with a mark of its own.
@@ -46,26 +65,29 @@ type StepperStatus = Exclude<AnyStepStatus, 'skipped'>
  * and below 28rem only the current step's description shows, a size smaller.
  */
 
+/** What a step reads as: ui-sdk's done, current and upcoming, and Kino's error. */
+type StepperStatus = Exclude<AnyStepStatus, 'skipped'>
+
+/** How a step looks in place of its status: an error, or done, as the last step is once the flow is finished. */
+type StepperStatusOverride = 'complete' | 'error'
+
 type StepperOrientation = 'horizontal' | 'vertical'
 
 interface StepperContextValue {
-  value: number
-  from: number
   orientation: StepperOrientation
-  linear: boolean
-  select: (step: number) => void
+  /** Times the lines and markers of a move, once a step's status has changed. */
+  sync: () => void
 }
 
 const StepperContext = createContext<StepperContextValue | null>(null)
 
 function useStepper() {
-  const context = useContext(StepperContext)
+  const context = use(StepperContext)
   if (!context) throw new Error('Stepper parts go inside a Stepper.')
   return context
 }
 
 interface StepperItemContextValue {
-  step: number
   status: StepperStatus
   setHasTrigger: (has: boolean) => void
 }
@@ -73,67 +95,81 @@ interface StepperItemContextValue {
 const StepperItemContext = createContext<StepperItemContextValue | null>(null)
 
 function useStepperItem() {
-  const context = useContext(StepperItemContext)
+  const context = use(StepperItemContext)
   if (!context) throw new Error('A step’s parts go inside a StepperItem.')
   return context
 }
 
 /**
- * `value` is the current step, counted from 0: the steps before it are
- * complete and the ones after it upcoming, and one past the last marks every
- * step complete. `className` is for the list itself, as `<ol>`'s;
- * `containerClassName` for the box around it. Name it with `aria-label` or
+ * Where the flow stands among its steps, counted from 0: the current step's
+ * place, or one past it when that step is marked done.
+ */
+function positionOf(items: readonly HTMLElement[]) {
+  const at = items.findIndex((item) => item.hasAttribute('data-current'))
+  if (at === -1) return 0
+  return items[at]?.dataset.status === 'complete' ? at + 1 : at
+}
+
+/**
+ * The steps, counted from the `value` of each `StepperItem`: the steps before
+ * the current one are done and the ones after it upcoming. A `linear` stepper
+ * (the default) reaches the steps before the current one and the next; mark a
+ * step `completed` to let people past it. Name it with `aria-label` or
  * `aria-labelledby`.
  */
 function Stepper({
   className,
-  containerClassName,
-  value: valueProp,
-  defaultValue = 0,
-  onValueChange,
   orientation = 'horizontal',
-  linear = true,
   ref,
   ...props
-}: Omit<ComponentProps<'ol'>, 'defaultValue'> & {
-  containerClassName?: string
-  value?: number
-  defaultValue?: number
-  onValueChange?: (value: number) => void
+}: Omit<ComponentProps<typeof StepperPrimitive>, 'className'> & {
+  className?: string
   orientation?: StepperOrientation
-  /**
-   * In a linear flow a `StepperTrigger` goes back to a step already reached
-   * but not on to an upcoming one; `false` lets every step be picked.
-   */
-  linear?: boolean
 }) {
-  const [own, setOwn] = useState(defaultValue)
-  const value = valueProp ?? own
-  // The step it last moved from, so the lines and markers between the two
-  // take their turns. A move that starts while the last still runs takes no
-  // turns, so everything turns back from where it is.
-  const [move, setMove] = useState({ from: value, to: value })
-  const [busy, setBusy] = useState(false)
-  if (move.to !== value) setMove({ from: busy ? value : move.to, to: value })
-  const list = useRef<HTMLOListElement>(null)
-  useEffect(() => {
-    const element = list.current
+  const root = useRef<HTMLDivElement>(null)
+  const position = useRef<number | null>(null)
+  // A move that starts while the last still runs takes no turns, so
+  // everything turns back from where it is.
+  const running = useRef(new Map<EventTarget, Set<string>>())
+
+  const sync = useCallback(() => {
+    const element = root.current
     if (!element) return
-    const running = new Map<EventTarget, Set<string>>()
+    const items = [
+      ...element.querySelectorAll<HTMLElement>('[data-slot=stepper-item]'),
+    ].filter((item) => item.closest('[data-slot=stepper]') === element)
+    const to = positionOf(items)
+    if (to === position.current) return
+    const from = position.current === null || running.current.size ? to : position.current
+    position.current = to
+    items.forEach((item, step) => {
+      const timing = stepTiming(step, from, to)
+      item.style.setProperty('--stepper-wait', String(timing.markerWait))
+      item.style.setProperty('--stepper-line-delay', String(timing.lineDelay))
+      item.style.setProperty('--stepper-line-span', String(timing.lineSpan))
+    })
+  }, [])
+
+  useEffect(() => {
+    const element = root.current
+    if (!element) return
+    const busy = running.current
     const run = (event: TransitionEvent) => {
       if (!(event.target instanceof Element)) return
-      if (!event.target.closest('[data-slot=stepper-line],[data-slot=stepper-marker]'))
+      if (
+        !event.target.closest(
+          '[data-slot=stepper-separator],[data-slot=stepper-indicator]',
+        )
+      )
         return
-      const properties = running.get(event.target) ?? new Set<string>()
+      const properties = busy.get(event.target) ?? new Set<string>()
       properties.add(event.propertyName)
-      running.set(event.target, properties)
-      setBusy(true)
+      busy.set(event.target, properties)
     }
     const end = (event: TransitionEvent) => {
-      const properties = running.get(event.target as EventTarget)
+      const properties = busy.get(event.target as EventTarget)
       properties?.delete(event.propertyName)
-      if (properties?.size === 0) running.delete(event.target as EventTarget)
-      if (running.size === 0) setBusy(false)
+      if (properties?.size === 0) busy.delete(event.target as EventTarget)
     }
     element.addEventListener('transitionrun', run)
     element.addEventListener('transitionend', end)
@@ -145,212 +181,220 @@ function Stepper({
     }
   }, [])
 
-  const select = (step: number) => {
-    if (step === value) return
-    setOwn(step)
-    onValueChange?.(step)
-  }
-  const listRefs = useMemo(() => mergeRefs(list, ref), [ref])
+  const refs = useMemo(() => mergeRefs(root, ref), [ref])
+  const context = useMemo(() => ({ orientation, sync }), [orientation, sync])
 
   return (
-    <StepperContext.Provider
-      value={{ value, from: move.from, orientation, linear, select }}
-    >
-      <div
-        data-slot='stepper'
+    <StepperContext value={context}>
+      <StepperPrimitive
+        ref={refs}
+        orientation={orientation}
         className={cn(
+          'group/stepper [--stepper-gap:var(--control-padding)] [--stepper-marker:var(--control-height-xs)]',
           // Horizontal reads its own width, so it fills its parent's.
-          orientation === 'horizontal' && '@container/stepper w-full',
-          containerClassName,
+          orientation === 'horizontal'
+            ? '@container/stepper w-full'
+            : 'flex flex-col [--stepper-gap:var(--surface-gap)]',
+          className,
         )}
-      >
-        <ol
-          ref={listRefs}
-          data-slot='stepper-list'
-          data-orientation={orientation}
-          className={cn(
-            'group/stepper flex [--stepper-gap:var(--control-padding)] [--stepper-marker:var(--control-height-xs)]',
-            orientation === 'horizontal'
-              ? 'items-start gap-(--stepper-gap)'
-              : 'flex-col gap-(--stepper-gap) [--stepper-gap:var(--surface-gap)]',
-            className,
-          )}
-          {...props}
-        />
-      </div>
-    </StepperContext.Provider>
+        {...props}
+      />
+    </StepperContext>
   )
 }
 
-/** Its colours wait (`--stepper-wait`) and its line fills (`--stepper-line-*`) in its turn of a move, as fractions of `draw`. */
-function timingStyle(step: number, from: number, to: number) {
-  const timing = stepTiming(step, from, to)
-  return {
-    '--stepper-wait': timing.markerWait,
-    '--stepper-line-delay': timing.lineDelay,
-    '--stepper-line-span': timing.lineSpan,
-  } as CSSProperties
+/** The `<ol>` of steps. */
+function StepperList({
+  className,
+  ...props
+}: Omit<ComponentProps<typeof StepperListPrimitive>, 'className'> & {
+  className?: string
+}) {
+  const { orientation } = useStepper()
+  return (
+    <StepperListPrimitive
+      className={cn(
+        'flex gap-(--stepper-gap)',
+        orientation === 'horizontal' ? 'items-start' : 'flex-col',
+        className,
+      )}
+      {...props}
+    />
+  )
 }
 
-/**
- * One step, numbered by `step` from 0. Its status follows the Stepper's
- * `value`; `status` sets it instead, such as `error` on a step that needs
- * another look. Hold the marker and content in a `StepperTrigger` to make the
- * step one a person can go to, or put them straight in for a stepper that
- * only shows where they are.
- */
-function StepperItem({
-  className,
-  step,
-  status: statusProp,
-  style,
+/** The step's `<li>`, which carries the status its parts read and times them when it changes. */
+function StepperItemElement({
+  status,
+  sdkStatus,
+  hasTrigger,
+  setHasTrigger,
   render,
   children,
   ...props
-}: Omit<PartProps<'li'>, 'className' | 'style'> & {
-  className?: string
-  style?: CSSProperties
-  step: number
-  status?: StepperStatus
+}: ComponentProps<'li'> & {
+  status: StepperStatus
+  sdkStatus: string
+  hasTrigger: boolean
+  setHasTrigger: (has: boolean) => void
+  render?: RenderProp
 }) {
-  const { value, from, orientation } = useStepper()
-  const status: StepperStatus =
-    statusProp ?? (step < value ? 'complete' : step === value ? 'current' : 'upcoming')
-  const [hasTrigger, setHasTrigger] = useState(false)
-  const horizontal = orientation === 'horizontal'
-  const element = renderElement(
+  const { sync } = useStepper()
+  useLayoutEffect(sync, [status, sdkStatus, sync])
+  const item = useMemo(() => ({ status, setHasTrigger }), [status, setHasTrigger])
+  return renderElement(
     'li',
-    mergeProps(
-      {
-        'data-slot': 'stepper-item',
-        'data-status': status,
-        'data-passed': step < value ? '' : undefined,
-        'data-current': step === value ? '' : undefined,
-        // A trigger carries it instead, where a screen reader meets it.
-        'aria-current': step === value && !hasTrigger ? 'step' : undefined,
-        style: { ...timingStyle(step, from, value), ...style },
-        className: cn(
-          'group/step relative flex min-w-0 motion-safe:[--step-wait:calc(var(--motion-draw-duration)*var(--stepper-wait))]',
-          horizontal
-            ? 'flex-1 basis-0 flex-col items-center gap-y-1.5 text-center @2xl/stepper:flex-row @2xl/stepper:items-start @2xl/stepper:gap-x-(--control-padding) @2xl/stepper:text-start @2xl/stepper:last:flex-none'
-            : 'items-start gap-x-(--control-padding)',
-          className,
-        ),
-        children: (
-          <>
-            {children}
-            <StepperLine passed={step < value} horizontal={horizontal} />
-          </>
-        ),
-      },
-      props,
-    ),
+    mergeProps(props, {
+      'data-status': status,
+      // A trigger carries it instead, where a screen reader meets it; a
+      // finished flow's last step is done, not current.
+      'aria-current':
+        sdkStatus === 'current' && status !== 'complete' && !hasTrigger
+          ? 'step'
+          : undefined,
+      children: <StepperItemContext value={item}>{children}</StepperItemContext>,
+    }),
     render,
-  )
-  return (
-    <StepperItemContext.Provider value={{ step, status, setHasTrigger }}>
-      {element}
-    </StepperItemContext.Provider>
   )
 }
 
 /**
- * The line to the next step, 4px clear of both markers. Once its step is
- * passed it fills from the start on `draw`, in its turn of a move.
+ * One step, named by its `value`. Its status follows the Stepper's; `status`
+ * sets how it looks instead: `error` on a step that needs another look, or
+ * `complete` on the last step once the flow is finished. Hold the indicator
+ * and content in a `StepperTrigger` to make every step one a person can go
+ * to, or put them straight in for a stepper that only shows where they are.
  */
-function StepperLine({ passed, horizontal }: { passed: boolean; horizontal: boolean }) {
+function StepperItem({
+  className,
+  status,
+  disabled,
+  render,
+  ...props
+}: Omit<ComponentProps<typeof StepperItemPrimitive>, 'className' | 'render'> & {
+  className?: string
+  status?: StepperStatusOverride
+  render?: RenderProp
+}) {
+  const { orientation } = useStepper()
+  const [hasTrigger, setHasTrigger] = useState(false)
   return (
-    <span
-      aria-hidden
-      data-slot='stepper-line'
-      data-passed={passed || undefined}
+    <StepperItemPrimitive
+      // A step with no trigger only shows where the flow is, so an agent's
+      // move to it is refused rather than taken and dropped.
+      disabled={disabled || !hasTrigger}
+      render={(itemProps, state) => (
+        <StepperItemElement
+          {...itemProps}
+          status={status ?? state.status}
+          sdkStatus={state.status}
+          hasTrigger={hasTrigger}
+          setHasTrigger={setHasTrigger}
+          render={render}
+        />
+      )}
+      className={cn(
+        'group/step relative flex min-w-0 motion-safe:[--step-wait:calc(var(--motion-draw-duration)*var(--stepper-wait))]',
+        orientation === 'horizontal'
+          ? 'flex-1 basis-0 flex-col items-center gap-y-1.5 text-center @2xl/stepper:flex-row @2xl/stepper:items-start @2xl/stepper:gap-x-(--control-padding) @2xl/stepper:text-start @2xl/stepper:last:flex-none'
+          : 'items-start gap-x-(--control-padding)',
+        className,
+      )}
+      {...props}
+    />
+  )
+}
+
+/**
+ * The line to the next step, 4px clear of both markers, last in its item and
+ * left out of the last one. Once its step is done it fills from the start on
+ * `draw`, in its turn of a move.
+ */
+function StepperSeparator({
+  className,
+  ...props
+}: Omit<ComponentProps<typeof StepperSeparatorPrimitive>, 'className' | 'children'> & {
+  className?: string
+}) {
+  const { orientation } = useStepper()
+  const horizontal = orientation === 'horizontal'
+  return (
+    <StepperSeparatorPrimitive
       className={cn(
         stepLineClassName,
-        'group-last/step:hidden',
         horizontal
           ? // Under the titles, it runs from this marker's centre to the next
             // one's, across the gap between the steps; beside them, it takes
             // the room left after this title.
             'absolute start-[calc(50%+var(--stepper-marker)/2+0.25rem)] top-[calc(var(--stepper-marker)/2-0.5px)] h-px w-[calc(100%+var(--stepper-gap)-var(--stepper-marker)-0.5rem)] @2xl/stepper:relative @2xl/stepper:start-auto @2xl/stepper:top-auto @2xl/stepper:mt-[calc(var(--stepper-marker)/2-0.5px)] @2xl/stepper:w-auto @2xl/stepper:min-w-4 @2xl/stepper:flex-1'
           : 'absolute start-[calc(var(--stepper-marker)/2-0.5px)] top-[calc(var(--stepper-marker)+0.25rem)] -bottom-[calc(var(--stepper-gap)-0.25rem)] w-px',
+        className,
       )}
+      {...props}
     >
       <span
         className={cn(
           stepLineFillClassName,
           'delay-[calc(var(--motion-draw-duration)*var(--stepper-line-delay))] duration-[calc(var(--motion-draw-duration)*var(--stepper-line-span))]',
           horizontal
-            ? 'origin-left scale-x-0 rtl:origin-right [[data-passed]>&]:scale-x-100'
-            : 'origin-top scale-y-0 [[data-passed]>&]:scale-y-100',
+            ? 'origin-left scale-x-0 rtl:origin-right [[data-complete]>&]:scale-x-100 [[data-status=complete]>*>&]:scale-x-100'
+            : 'origin-top scale-y-0 [[data-complete]>&]:scale-y-100 [[data-status=complete]>*>&]:scale-y-100',
         )}
       />
-    </span>
+    </StepperSeparatorPrimitive>
   )
 }
 
 /**
- * The step's mark: its number, or the icon given as its children. A done
- * step shows the Checkbox's tick, which wipes in on `draw`, and an error a
- * cross in an octagon, so neither leans on colour alone. Decorative: the title
- * and the status a screen reader hears say what it is.
+ * The step's mark: its number, or an icon, given as its children. A done step
+ * shows the Checkbox's tick, which wipes in on `draw`, and an error a cross in
+ * an octagon, so neither leans on colour alone. Decorative: the title and the
+ * status a screen reader hears say what it is.
  */
-function StepperMarker({
+function StepperIndicator({
   className,
-  render,
   children,
   ...props
-}: Omit<PartProps<'span'>, 'className' | 'children'> & {
+}: Omit<ComponentProps<typeof StepperIndicatorPrimitive>, 'className' | 'children'> & {
   className?: string
-  children?: ReactNode
+  children: ReactNode
 }) {
-  const { step, status } = useStepperItem()
-  return renderElement(
-    'span',
-    mergeProps(
-      {
-        'data-slot': 'stepper-marker',
-        'aria-hidden': true,
-        className: cn(
-          'relative z-10 flex size-(--stepper-marker) shrink-0 items-center justify-center',
-          className,
-        ),
-        children: <StepMark status={status}>{children ?? step + 1}</StepMark>,
-      },
-      props,
-    ),
-    render,
+  const { status } = useStepperItem()
+  return (
+    <StepperIndicatorPrimitive
+      aria-hidden
+      className={cn(
+        'relative z-10 flex size-(--stepper-marker) shrink-0 items-center justify-center',
+        className,
+      )}
+      {...props}
+    >
+      <StepMark status={status}>{children}</StepMark>
+    </StepperIndicatorPrimitive>
   )
 }
 
 /**
  * Makes a step one a person can go to: a `<button>`, or a link with
- * `render={<a href='…' />}`. It picks its step
- * (`onValueChange`); in a `linear` stepper an upcoming step's trigger is
- * disabled, so it leaves the tab order.
+ * `render={<a href='…' />}`. The steps are one tab stop, with the arrow keys
+ * between them; one out of reach (upcoming in a `linear` stepper, or
+ * `disabled` on its item) stays focusable, so people hear what's ahead.
+ * Give every step a trigger, or none.
  */
 function StepperTrigger({
   className,
-  disabled,
-  onClick,
   ...props
-}: Omit<ComponentProps<typeof ButtonPrimitive>, 'className'> & {
+}: Omit<ComponentProps<typeof StepperTriggerPrimitive>, 'className'> & {
   className?: string
 }) {
-  const { value, linear, select, orientation } = useStepper()
-  const { step, setHasTrigger } = useStepperItem()
+  const { orientation } = useStepper()
+  const { setHasTrigger } = useStepperItem()
   useLayoutEffect(() => {
     setHasTrigger(true)
     return () => setHasTrigger(false)
   }, [setHasTrigger])
   return (
-    <ButtonPrimitive
-      data-slot='stepper-trigger'
-      aria-current={step === value ? 'step' : undefined}
-      disabled={disabled ?? (linear && step > value)}
-      onClick={(event, details) => {
-        onClick?.(event, details)
-        select(step)
-      }}
+    <StepperTriggerPrimitive
       className={cn(
         // Its backdrop reaches 4px past the marker and title, where it can't
         // move them, and over a line that runs under a title below its marker.
@@ -369,16 +413,14 @@ function StepperTrigger({
 function StepperContent({
   className,
   render,
-  children,
   ...props
 }: Omit<PartProps<'div'>, 'className'> & { className?: string }) {
-  const { status } = useStepperItem()
   const { orientation } = useStepper()
   return renderElement(
     'div',
     mergeProps(
       {
-        'data-slot': 'stepper-content',
+        'data-stepper-content': '',
         className: cn(
           'flex min-w-0 flex-col gap-0.5',
           orientation === 'horizontal'
@@ -386,14 +428,6 @@ function StepperContent({
             : 'py-[calc((var(--stepper-marker)-1.25rem)/2)]',
           className,
         ),
-        children: (
-          <>
-            {stepStatusText[status] ? (
-              <span className='sr-only'>{stepStatusText[status]}: </span>
-            ) : null}
-            {children}
-          </>
-        ),
       },
       props,
     ),
@@ -402,65 +436,120 @@ function StepperContent({
 }
 
 /**
- * Muted while upcoming, destructive on an error. A word too long for its
- * column is hyphenated, and breaks only where it can't be, rather than run
- * out of the box. Under the markers of a narrow horizontal stepper it is a
- * size smaller.
+ * The step's name, which its trigger takes, with its status before it for a
+ * screen reader. Muted while upcoming, destructive on an error. A word too
+ * long for its column is hyphenated, and breaks only where it can't be,
+ * rather than run out of the box. Under the markers of a narrow horizontal
+ * stepper it is a size smaller.
  */
 function StepperTitle({
   className,
-  render,
+  children,
   ...props
-}: Omit<PartProps<'div'>, 'className'> & { className?: string }) {
-  return renderElement(
-    'div',
-    mergeProps(
-      {
-        'data-slot': 'stepper-title',
-        className: cn(
-          'text-sm leading-5 font-medium wrap-break-word hyphens-auto transition-colors @max-md/stepper:group-data-[orientation=horizontal]/stepper:text-xs @max-md/stepper:group-data-[orientation=horizontal]/stepper:leading-4 duration-(--motion-morph-duration) ease-(--motion-morph-fade-easing) [transition-delay:var(--step-wait,0s)] group-data-[status=error]/step:text-destructive group-data-[status=upcoming]/step:text-muted-foreground',
-          className,
-        ),
-      },
-      props,
-    ),
-    render,
+}: Omit<ComponentProps<typeof StepperTitlePrimitive>, 'className' | 'children'> & {
+  className?: string
+  children?: ReactNode
+}) {
+  const { status } = useStepperItem()
+  return (
+    <StepperTitlePrimitive
+      className={cn(
+        'text-sm leading-5 font-medium wrap-break-word hyphens-auto transition-colors @max-md/stepper:group-data-[orientation=horizontal]/stepper:text-xs @max-md/stepper:group-data-[orientation=horizontal]/stepper:leading-4 duration-(--motion-morph-duration) ease-(--motion-morph-fade-easing) [transition-delay:var(--step-wait,0s)] group-data-[status=error]/step:text-destructive group-data-[status=upcoming]/step:text-muted-foreground',
+        className,
+      )}
+      {...props}
+    >
+      {stepStatusText[status] ? (
+        <span className='sr-only'>{stepStatusText[status]}: </span>
+      ) : null}
+      {children}
+    </StepperTitlePrimitive>
   )
 }
 
 /**
- * A line under the title: what the step asks for, or that it's optional.
- * Under the markers of a narrow horizontal stepper the columns are too narrow
- * for every one, so only the current step's shows, a size smaller, and a
- * screen reader reads the rest.
+ * A line under the title: what the step asks for, or that it's optional. Its
+ * trigger reads it as its description. Under the markers of a narrow
+ * horizontal stepper the columns are too narrow for every one, so only the
+ * current step's shows, a size smaller, and a screen reader reads the rest.
  */
 function StepperDescription({
   className,
-  render,
   ...props
-}: Omit<PartProps<'div'>, 'className'> & { className?: string }) {
-  return renderElement(
-    'div',
-    mergeProps(
-      {
-        'data-slot': 'stepper-description',
-        className: cn(
-          'text-muted-foreground text-sm leading-5 text-pretty wrap-break-word hyphens-auto @max-md/stepper:group-data-[orientation=horizontal]/stepper:text-xs @max-md/stepper:group-data-[orientation=horizontal]/stepper:leading-4 @max-md/stepper:group-data-[orientation=horizontal]/stepper:not-group-data-current/step:sr-only',
-          className,
-        ),
-      },
-      props,
-    ),
-    render,
+}: Omit<ComponentProps<typeof StepperDescriptionPrimitive>, 'className'> & {
+  className?: string
+}) {
+  return (
+    <StepperDescriptionPrimitive
+      className={cn(
+        'text-muted-foreground text-sm leading-5 text-pretty wrap-break-word hyphens-auto @max-md/stepper:group-data-[orientation=horizontal]/stepper:text-xs @max-md/stepper:group-data-[orientation=horizontal]/stepper:leading-4 @max-md/stepper:group-data-[orientation=horizontal]/stepper:not-group-data-current/step:sr-only',
+        className,
+      )}
+      {...props}
+    />
+  )
+}
+
+/** What a step asks for, in the page while its step is current; `keepMounted` keeps what was typed in it. */
+function StepperPanel({
+  className,
+  ...props
+}: Omit<ComponentProps<typeof StepperPanelPrimitive>, 'className'> & {
+  className?: string
+}) {
+  return <StepperPanelPrimitive className={cn('min-w-0', className)} {...props} />
+}
+
+type StepperStepProps<
+  T extends typeof StepperPreviousPrimitive | typeof StepperNextPrimitive,
+> = Omit<ComponentProps<T>, 'className'> & {
+  className?: string
+} & Pick<VariantProps<typeof buttonVariants>, 'variant' | 'size'>
+
+/** Goes back a step, on the Button's look; it can't be used on the first step. */
+function StepperPrevious({
+  className,
+  variant = 'ghost',
+  size,
+  ...props
+}: StepperStepProps<typeof StepperPreviousPrimitive>) {
+  return (
+    <StepperPreviousPrimitive
+      data-stepper-previous=''
+      className={cn(buttonVariants({ variant, size }), className)}
+      {...props}
+    />
+  )
+}
+
+/** Goes on a step, on the Button's look; it can't be used on the last step it can reach. */
+function StepperNext({
+  className,
+  variant = 'default',
+  size,
+  ...props
+}: StepperStepProps<typeof StepperNextPrimitive>) {
+  return (
+    <StepperNextPrimitive
+      data-stepper-next=''
+      className={cn(buttonVariants({ variant, size }), className)}
+      {...props}
+    />
   )
 }
 
 export {
+  createStepperController,
   Stepper,
   StepperContent,
   StepperDescription,
+  StepperIndicator,
   StepperItem,
-  StepperMarker,
+  StepperList,
+  StepperNext,
+  StepperPanel,
+  StepperPrevious,
+  StepperSeparator,
   StepperTitle,
   StepperTrigger,
 }
