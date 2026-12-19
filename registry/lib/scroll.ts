@@ -538,7 +538,7 @@ export function useScrollLinked(
   const toKey = JSON.stringify(to)
   useEffect(() => {
     const element = ref.current
-    if (!element || typeof ScrollTimeline === 'undefined') return
+    if (!element || !scrollTimelines()) return
     const start = JSON.parse(fromKey) as Keyframe
     const end = JSON.parse(toKey) as Keyframe
     let animation: Animation | undefined
@@ -598,12 +598,13 @@ export function useScrollLinked(
       // In scroll px, so content that grows below the element moves nothing.
       const rangeStart = `${offsets.start}px`
       const rangeEnd = `${offsets.end}px`
-      animation = element.animate(keyframes, {
+      const options: ScrollLinkedOptions = {
         timeline: timelineOf(scroller),
         rangeStart,
         rangeEnd,
         fill: 'both',
-      })
+      }
+      animation = element.animate(keyframes, options)
     }
     // At most once a frame, however many changes arrive in it.
     const schedule = () => {
@@ -651,12 +652,31 @@ export function useScrollLinked(
   }, [ref, fromKey, toKey, rangeFrom, rangeTo, pace])
 }
 
+/*
+ * Scroll timelines, typed here: TypeScript 5's DOM types, which a project from
+ * `shadcn init --template next` has, know neither them nor an animation's range.
+ */
+type ScrollTimelines = new (options: {
+  source: Element
+  axis: 'block'
+}) => AnimationTimeline
+type ScrollLinkedOptions = KeyframeAnimationOptions & {
+  rangeStart: string
+  rangeEnd: string
+}
+
+/** The browser's `ScrollTimeline`, where it has one. */
+function scrollTimelines() {
+  return (globalThis as { ScrollTimeline?: ScrollTimelines }).ScrollTimeline
+}
+
 /** One scroll timeline per scroller, shared by every move it drives. */
-const timelines = new WeakMap<Element, ScrollTimeline>()
+const timelines = new WeakMap<Element, AnimationTimeline>()
 
 function timelineOf(scroller: Element) {
   let timeline = timelines.get(scroller)
-  if (!timeline) {
+  const ScrollTimeline = scrollTimelines()
+  if (!timeline && ScrollTimeline) {
     timeline = new ScrollTimeline({ source: scroller, axis: 'block' })
     timelines.set(scroller, timeline)
   }
