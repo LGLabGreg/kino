@@ -16,7 +16,13 @@ import {
   markResizing,
   runningTransitions,
 } from '@/registry/lib/resize'
-import { trackDirClassName, trackFillClassName } from '@/registry/lib/track'
+import {
+  spanClipClassName,
+  spanGlideClassName,
+  thumbGlideClassName,
+  trackDirClassName,
+  trackFillClassName,
+} from '@/registry/lib/track'
 import type { OptionsOf, TypesOf } from '@ui-sdk/core'
 import type { ImageCrop } from '@ui-sdk/core/image'
 import {
@@ -1233,7 +1239,7 @@ function ImageCropperZoom({
         ref={controlRef}
         className={cn(
           trackDirClassName,
-          'group/thumb @container relative flex h-(--control-height-xs) min-w-0 flex-1 touch-none items-center select-none has-disabled:opacity-50',
+          'group/thumb group/track @container relative flex h-(--control-height-xs) min-w-0 flex-1 touch-none items-center select-none has-disabled:opacity-50',
         )}
       >
         <span aria-hidden className={sliderTrackClassName}>
@@ -1241,8 +1247,9 @@ function ImageCropperZoom({
             className={cn(
               trackFillClassName,
               'pointer-events-none inset-x-0',
-              'transition-[clip-path] duration-(--motion-layout-duration) ease-(--motion-layout-easing) group-data-following/thumb:duration-0 motion-reduce:transition-none',
-              '[clip-path:inset(0_calc(100%-var(--image-cropper-zoom)*1%)_0_0_round_9999px)] rtl:[clip-path:inset(0_0_0_calc(100%-var(--image-cropper-zoom)*1%)_round_9999px)]',
+              spanGlideClassName,
+              spanClipClassName,
+              '[--span-end:var(--image-cropper-zoom)] [--span-round:9999px]',
             )}
           />
         </span>
@@ -1250,7 +1257,7 @@ function ImageCropperZoom({
           aria-hidden
           className={cn(
             'pointer-events-none absolute start-0 top-1/2 flex size-6 [translate:calc(var(--track-dir)*(var(--image-cropper-zoom)*1cqw-50%))_-50%] items-center justify-center rounded-full',
-            'transition-[translate] duration-(--motion-layout-duration) ease-(--motion-layout-easing) group-data-following/thumb:duration-0 motion-reduce:transition-none',
+            thumbGlideClassName,
           )}
         >
           <span className={sliderThumbClassName} />

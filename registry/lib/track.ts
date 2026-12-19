@@ -46,6 +46,31 @@ export const trackClassName = `bg-muted ${trackBoxClassName}`
 export const thumbDotClassName =
   'block rounded-full border-2 transition-[box-shadow,scale] duration-(--motion-press-duration) ease-[var(--motion-press-fade-easing),var(--motion-press-easing)] group-active/thumb:duration-[calc(var(--motion-press-duration)*0.4)] motion-safe:group-active/thumb:scale-[calc(1_-_(1_-_var(--motion-press-scale))_*_3)] motion-safe:group-data-dragging/thumb:scale-[calc(1_-_(1_-_var(--motion-press-scale))_*_3)] group-hover/thumb:ring-ring/30 group-hover/thumb:ring-4 group-has-focus-visible/thumb:ring-ring/50 group-has-focus-visible/thumb:ring-4 forced-colors:group-has-focus-visible/thumb:outline-2 forced-colors:group-has-focus-visible/thumb:outline-[Highlight] group-focus-visible/thumb:ring-ring/50 group-focus-visible/thumb:ring-4 forced-colors:group-focus-visible/thumb:outline-2 forced-colors:group-focus-visible/thumb:outline-[Highlight]'
 
+/**
+ * Clips an element to the span from `--span-start` to `--span-end`, percents
+ * of its width from its start edge, mirrored right to left, with corners of
+ * `--span-round`: the Slider's fill between its thumbs, the Image cropper's
+ * zoom and the Image compare's before photo. A clip moves on the compositor,
+ * where a width would lay the page out again; each adds its own transition.
+ */
+export const spanClipClassName =
+  '[clip-path:inset(0_calc(100%-var(--span-end)*1%)_0_calc(var(--span-start,0)*1%)_round_var(--span-round,0px))] rtl:[clip-path:inset(0_calc(var(--span-start,0)*1%)_0_calc(100%-var(--span-end)*1%)_round_var(--span-round,0px))]'
+
+/**
+ * How what sits on a track moves to a new value, inside an element marked
+ * `group/track`: it glides on `layout` after a press, a key or a pick, and
+ * follows at once while that element has `data-following`, as during a drag.
+ * A span moves its clip; a thumb moves its `translate`, and jumps too while
+ * its control, marked `group/control`, resizes (`markResizing`), since it
+ * sits in `cqw`.
+ */
+export const spanGlideClassName =
+  'transition-[clip-path] duration-(--motion-layout-duration) ease-(--motion-layout-easing) group-data-following/track:duration-0 motion-reduce:transition-none'
+
+/** See `spanGlideClassName`. */
+export const thumbGlideClassName =
+  'transition-[translate] duration-(--motion-layout-duration) ease-(--motion-layout-easing) group-data-following/track:duration-0 group-data-resizing/control:transition-none motion-reduce:transition-none'
+
 /** In forced colours the fill takes the system highlight whatever colour a state gives it, since backgrounds go. */
 export const trackFillClassName =
   'bg-primary absolute inset-y-0 rounded-full forced-colors:bg-[Highlight]!'

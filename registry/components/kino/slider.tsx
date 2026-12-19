@@ -10,6 +10,9 @@ import {
   trackFillClassName,
   trackHeaderClassName,
   trackLabelClassName,
+  spanClipClassName,
+  spanGlideClassName,
+  thumbGlideClassName,
   trackRootClassName,
   valuePercent,
 } from '@/registry/lib/track'
@@ -157,9 +160,9 @@ const sliderFillVariants = cva(
   cn(
     trackFillClassName,
     'pointer-events-none inset-x-0',
-    'transition-[clip-path] duration-(--motion-layout-duration) ease-(--motion-layout-easing) group-data-following/slider:duration-0 motion-reduce:transition-none',
-    '[clip-path:inset(0_calc(100%-var(--slider-end)*1%)_0_calc(var(--slider-start)*1%)_round_var(--slider-fill-round,9999px))]',
-    'rtl:[clip-path:inset(0_calc(var(--slider-start)*1%)_0_calc(100%-var(--slider-end)*1%)_round_var(--slider-fill-round,9999px))]',
+    spanGlideClassName,
+    spanClipClassName,
+    '[--span-round:var(--slider-fill-round,9999px)]',
     'group-has-aria-invalid/slider:bg-destructive group-aria-invalid/slider:bg-destructive',
   ),
   {
@@ -174,8 +177,7 @@ const sliderFillVariants = cva(
 const sliderThumbTargetVariants = cva(
   cn(
     'group/thumb absolute start-0 top-1/2 flex [translate:calc(var(--track-dir)*(var(--slider-value)*1cqw-50%))_-50%] items-center justify-center rounded-full data-dragging:z-2 has-focus-visible:z-1',
-    // After a press on the track or a key, it glides on `layout`; while dragged, it follows the pointer at once.
-    'transition-[translate] duration-(--motion-layout-duration) ease-(--motion-layout-easing) group-data-following/slider:duration-0 group-data-resizing/control:transition-none motion-reduce:transition-none',
+    thumbGlideClassName,
   ),
   {
     variants: { variant: { line: 'size-6', waveform: 'h-full w-6' } },
@@ -518,15 +520,15 @@ function Slider<Value extends number | number[]>({
         style={(state) =>
           ({
             ...(typeof style === 'function' ? style(state) : style),
-            '--slider-start': range
+            '--span-start': range
               ? valuePercent([state.value].flat()[0] ?? min, min, max)
               : 0,
-            '--slider-end': valuePercent([state.value].flat().at(-1) ?? min, min, max),
+            '--span-end': valuePercent([state.value].flat().at(-1) ?? min, min, max),
           }) as CSSProperties
         }
         // ui-sdk marks a press on the track as dragging too, which still glides; only a drag follows at once.
         data-following={reveal.dragged >= 0 || undefined}
-        className={cn(trackRootClassName, 'group/slider', className)}
+        className={cn(trackRootClassName, 'group/slider group/track', className)}
         {...props}
       >
         {(state) => {

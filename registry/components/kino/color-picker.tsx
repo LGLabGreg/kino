@@ -19,7 +19,11 @@ import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
 import { choicePressHandlers } from '@/registry/lib/choice'
 import { useClientValue } from '@/registry/lib/client-value'
 import { swatchClassName } from '@/registry/lib/swatch'
-import { thumbDotClassName, trackDirClassName } from '@/registry/lib/track'
+import {
+  thumbDotClassName,
+  thumbGlideClassName,
+  trackDirClassName,
+} from '@/registry/lib/track'
 import type { ChangeDetails } from '@ui-sdk/core'
 import {
   type Color,
@@ -198,7 +202,7 @@ function ColorPicker({
         onValueCommit?.(value, details)
       }}
       className={cn(
-        'group/color-picker flex w-full min-w-0 flex-col gap-(--surface-gap)',
+        'group/track flex w-full min-w-0 flex-col gap-(--surface-gap)',
         trackDirClassName,
         className,
       )}
@@ -269,10 +273,6 @@ function areaHasGradient(
  */
 const channelThumbClassName =
   'size-5 border-white bg-(--slider-thumb) shadow-[0_0_0_1px_rgb(0_0_0/0.2),0_1px_3px_rgb(0_0_0/0.25)] forced-color-adjust-none'
-
-/** A thumb's place glides on `layout`, and follows a drag at once. */
-const thumbMoveClassName =
-  'transition-[translate] duration-(--motion-layout-duration) ease-(--motion-layout-easing) group-data-following/color-picker:duration-0 motion-reduce:transition-none'
 
 /**
  * The dot a thumb shows, centred on its point: the same as a channel
@@ -367,7 +367,7 @@ function ColorPickerAreaThumb({
       className={cn(
         // ui-sdk places it with insets, which motion.md won't let us animate: it fills the area instead.
         'group/thumb pointer-events-none absolute inset-0! [translate:calc(var(--track-dir)*var(--area-x)*100%)_calc((1-var(--area-y))*100%)] focus-visible:outline-hidden',
-        thumbMoveClassName,
+        thumbGlideClassName,
         className,
       )}
       {...props}
@@ -526,7 +526,7 @@ function ColorPickerSliderThumb({
       className={cn(
         // ui-sdk places it with an inset, which motion.md won't let us animate: it spans the track instead.
         'group/thumb pointer-events-none absolute inset-y-0! start-0! end-0! [translate:calc(var(--track-dir)*var(--color-slider-thumb-position))_0] focus-visible:outline-hidden',
-        thumbMoveClassName,
+        thumbGlideClassName,
         className,
       )}
       {...props}
