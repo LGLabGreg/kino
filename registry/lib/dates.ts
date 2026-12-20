@@ -478,16 +478,18 @@ export function monthLabel(
 }
 
 /**
- * A point of a series counted by day, week or month, as a chart writes it:
- * `long` in its tooltip (Mon 7 Dec, or December 2026 for a month), `short`
- * on its axis (7 Dec, or Dec). A week goes by its first day.
+ * A point of a series counted by hour, day, week or month, as a chart writes
+ * it: `long` in its tooltip (Mon 7 Dec, December 2026 for a month, Mon 7 Dec,
+ * 2 PM – 3 PM for an hour), `short` on its axis (7 Dec, Dec, 2 PM). A week goes by its
+ * first day, and an hour is a `yyyy-mm-ddTHH:mm` (`hourLabel`).
  */
 export function pointLabel(
   date: string,
-  unit: 'day' | 'week' | 'month',
+  unit: 'hour' | 'day' | 'week' | 'month',
   locale: string | undefined,
   width: 'long' | 'short',
 ): string {
+  if (unit === 'hour') return hourLabel(date, locale, width)
   return formatDate(
     date,
     locale,
@@ -499,6 +501,27 @@ export function pointLabel(
         ? { weekday: 'short', day: 'numeric', month: 'short' }
         : { day: 'numeric', month: 'short' },
   )
+}
+
+/**
+ * The hour a `yyyy-mm-ddTHH:mm` starts, on `locale`'s clock: `short` on a
+ * chart's axis (2 PM, 14:00), `long` with its day and the hour it runs to
+ * (Sat, Dec 19, 2 PM – 3 PM), so yesterday's hour reads apart from today's.
+ * The time is read as written, in no time zone.
+ */
+export function hourLabel(
+  at: string,
+  locale: string | undefined,
+  width: 'long' | 'short',
+): string {
+  const { time } = splitDateTime(at)
+  const minute = minuteOfDay(time)
+  if (minute === null) throw new RangeError(`Not a date and time: ${at}`)
+  const hour = Math.floor(minute / 60)
+  const start = formatClock(`${pad(hour, 2)}:00`, locale)
+  if (width === 'short') return start
+  const end = formatClock(`${pad((hour + 1) % 24, 2)}:00`, locale)
+  return `${pointLabel(at, 'day', locale, 'long')}, ${start} – ${end}`
 }
 
 /** A day's number as a calendar's grid shows it: 7, in the same Latin digits as the Date input. */
