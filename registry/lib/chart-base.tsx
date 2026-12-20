@@ -25,11 +25,10 @@ import {
   type ChartRootProps,
   type ChartRootState,
   type ChartRootValue,
-  forcedSeriesColor,
   percent,
+  seriesColor,
   SeriesKey,
-  swatchClassName,
-  swatchStyle,
+  Swatch,
   tooltipQuietClassName,
   useBefore,
   useChartFocus,
@@ -1268,10 +1267,10 @@ function ChartTooltipSeries() {
                 marker={marker}
               />
             ) : (
-              <span
-                aria-hidden
-                className={cn(swatchClassName, forcedSeriesColor(series.indexOf(key)))}
-                style={swatchStyle(key, patternOf(key))}
+              <Swatch
+                color={seriesColor(key)}
+                pattern={patternOf(key)}
+                slot={series.indexOf(key)}
               />
             )}
             <span className={tooltipRowLabelClassName}>
@@ -1338,15 +1337,11 @@ function ChartTooltipRow({
 }) {
   return (
     <div data-tooltip-row='' className={cn(tooltipRowClassName, className)} {...props}>
-      <span
-        aria-hidden
-        className={
-          color === undefined
-            ? 'size-2 shrink-0'
-            : cn(swatchClassName, 'forced-colors:bg-[CanvasText]')
-        }
-        style={color === undefined ? undefined : ({ '--swatch': color } as CSSProperties)}
-      />
+      {color === undefined ? (
+        <span aria-hidden className='size-2 shrink-0' />
+      ) : (
+        <Swatch color={color} />
+      )}
       <span className={tooltipRowLabelClassName}>{label}</span>
       <span dir='auto' className={tooltipRowValueClassName}>
         {value}
@@ -1437,16 +1432,10 @@ function ShareTooltipContent({
 }) {
   const slot = chart.series.indexOf(category.key)
   const swatch = own ?? (
-    <span
-      aria-hidden
-      className={cn(
-        swatchClassName,
-        forcedSeriesColor(slot === -1 ? category.index : slot),
-      )}
-      style={swatchStyle(
-        category.key,
-        slot === -1 ? 'solid' : chart.patternOf(category.key),
-      )}
+    <Swatch
+      color={seriesColor(category.key)}
+      pattern={slot === -1 ? 'solid' : chart.patternOf(category.key)}
+      slot={slot === -1 ? category.index : slot}
     />
   )
   const figures = (row: ShareTooltipRow) => (

@@ -44,14 +44,12 @@ import {
   type ChartItem,
   ChartNumber,
   type ChartPoint,
-  forcedSeriesColor,
   forcedSeriesTextColor,
   type MoveRole,
   plotLayerClassName,
   seriesColor,
   stepBackInkClassName,
-  swatchClassName,
-  swatchStyle,
+  Swatch,
   useFromRest,
   usePointsMove,
 } from '@/registry/lib/chart-root'
@@ -785,14 +783,10 @@ function StreamValue({ className, ...props }: Omit<ComponentProps<'div'>, 'child
     >
       {key !== null && (
         <>
-          <span
-            aria-hidden
-            className={cn(
-              swatchClassName,
-              'transition-[background-color] duration-(--motion-layout-duration) ease-(--motion-layout-fade-easing)',
-              forcedSeriesColor(chart.series.indexOf(key)),
-            )}
-            style={swatchStyle(key, 'solid')}
+          <Swatch
+            color={seriesColor(key)}
+            slot={chart.series.indexOf(key)}
+            className='transition-[background-color] duration-(--motion-layout-duration) ease-(--motion-layout-fade-easing)'
           />
           {/* Two fifths of the plot's width, so a long name leaves the value room in a narrow chart. */}
           <span className='text-muted-foreground flex min-w-0 max-w-[40cqw] forced-colors:text-[CanvasText]'>

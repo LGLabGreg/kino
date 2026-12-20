@@ -1,5 +1,6 @@
 'use client'
 
+import { Swatch } from '@/registry/components/kino/chart'
 import {
   barKind,
   barMarks,
@@ -80,6 +81,7 @@ import {
   type ChartOrientation,
   type ChartStack,
   numberOf,
+  physicalStart,
   plotPoint,
   rangeOf,
   type ReadingDirection,
@@ -93,19 +95,17 @@ import {
   type ChartMoves,
   type ChartPoint,
   type ChartRootState,
-  forcedSeriesColor,
   formatterOf,
   patternImage,
   plotLayerClassName,
   seriesColor,
   signedWriter,
   stepBackInkClassName,
-  swatchClassName,
   tooltipQuietClassName,
   useBefore,
   useChartMoves,
 } from '@/registry/lib/chart-root'
-import type { BandGaps } from '@/registry/lib/chart-scale'
+import type { Band, BandGaps } from '@/registry/lib/chart-scale'
 import { useSize } from '@/registry/lib/element-size'
 import {
   type ComponentProps,
@@ -922,26 +922,12 @@ function BridgeKey({
   change,
   className,
   ...props
-}: Omit<ComponentProps<'span'>, 'children'> & {
+}: Omit<ComponentProps<'span'>, 'children' | 'slot'> & {
   /** The step's change, whose sign picks its colour, or `'total'` for one of the totals. */
   change: number | 'total'
 }) {
-  return <SwatchKey tone={bridgeStepTone(change)} className={className} {...props} />
-}
-
-/** A swatch in `tone`, as the bridge's keys draw it. */
-function SwatchKey({
-  tone,
-  className,
-  ...props
-}: Omit<ComponentProps<'span'>, 'children'> & { tone: string }) {
   return (
-    <span
-      aria-hidden
-      className={cn(swatchClassName, forcedSeriesColor(0), className)}
-      style={{ '--swatch': tone } as CSSProperties}
-      {...props}
-    />
+    <Swatch color={bridgeStepTone(change)} slot={0} className={className} {...props} />
   )
 }
 
@@ -968,7 +954,7 @@ function BridgeTooltipContent({
     // The tooltip sits outside the chart, so it carries the chart's id, as every chart's does.
     <div data-chart={chart.id} className='grid min-w-36 gap-1'>
       <div className='flex items-center gap-2'>
-        <SwatchKey tone={tone} />
+        <Swatch color={tone} slot={0} />
         <span className='font-medium'>{name}</span>
       </div>
       {rows.map(([term, value]) => (
@@ -1353,6 +1339,84 @@ function BarTotals(props: BarTotalsProps) {
   )
 }
 
+type BarTickProps = Omit<ComponentProps<'div'>, 'children'> & {
+  /**
+   * The key of each row's value the tick marks: one its bars already reach,
+   * such as a signed stack's net, which always lies between the stack's
+   * ends, since the value axis is fitted to the bars.
+   */
+  dataKey: string
+}
+
+/**
+ * A tick across each category's bars at a value of its own, such as a
+ * signed stack's net: gains above zero, losses below, and the tick where
+ * they leave the total. It moves with the bars to a new value, and where a
+ * row has no value, or leaves, it sinks to zero and fades, as the bars do.
+ */
+function BarTick({ dataKey, className, ...rest }: BarTickProps) {
+  const chart = useCartesian()
+  const { spotlit } = useChartActive()
+  const bar = useBarFrame()
+  const scale = bar.model.y.value
+  const zero = bar.model.baselines.value
+  if (chart.status !== 'ready') return null
+  const transformOf = (place: ReturnType<typeof barTickPlace>) =>
+    chart.orientation === 'vertical'
+      ? `translate(${place.x * 100}cqw, calc(${place.y * 100}cqh - 1px)) scaleX(${place.size})`
+      : `translate(calc(${place.x * 100}cqw - 1px), ${place.y * 100}cqh) scaleY(${place.size})`
+  return (
+    <div
+      data-slot='bar-chart-tick'
+      aria-hidden
+      className={cn(plotLayerClassName, 'z-20', className)}
+      {...rest}
+    >
+      {chart.stops.map((stop) => {
+        const value = numberOf(stop.datum?.[dataKey])
+        // A row without the value, or one leaving, sinks its tick to zero and fades it, as its bars go.
+        const shown =
+          chart.entered && !stop.leaving && value !== null && value !== undefined
+        const from = barTickPlace(stop.band, zero, chart.orientation, chart.direction)
+        const place = shown
+          ? barTickPlace(
+              stop.band,
+              scale.place(value),
+              chart.orientation,
+              chart.direction,
+            )
+          : from
+        return (
+          <span
+            key={stop.key}
+            data-hidden={shown ? undefined : ''}
+            data-dim={
+              bar.lights === 'stop' && spotlit !== null && spotlit !== stop.index
+                ? ''
+                : undefined
+            }
+            data-entering={bar.phase === 'entering' ? '' : undefined}
+            className={cn(
+              // A ring in the plot's colour keeps the tick apart from the bar it crosses; forced colours keep it, as Canvas.
+              'absolute top-0 left-0 bg-foreground shadow-[0_0_0_1.5px_var(--chart-surface,var(--card))] transition-none duration-(--motion-layout-duration) ease-[var(--motion-layout-fade-easing),var(--motion-layout-fade-easing),var(--motion-layout-easing)] group-data-mounted/chart:transition-[background-color,opacity,transform] group-data-mounted/chart:starting:opacity-0 group-data-mounted/chart:starting:[transform:var(--bar-tick-from)] data-hidden:opacity-0 data-dim:bg-muted-foreground data-entering:duration-(--motion-draw-duration) data-entering:ease-[var(--motion-draw-fade-easing),var(--motion-draw-fade-easing),var(--motion-draw-easing)] motion-reduce:group-data-mounted/chart:transition-[background-color,opacity] motion-reduce:ease-(--motion-layout-fade-easing) forced-colors:bg-[CanvasText] forced-colors:shadow-[0_0_0_1.5px_Canvas] forced-colors:forced-color-adjust-none',
+              chart.orientation === 'vertical'
+                ? 'h-0.5 w-[100cqw] origin-top-left'
+                : 'h-[100cqh] w-0.5 origin-top-left',
+            )}
+            style={
+              {
+                transform: transformOf(place),
+                '--bar-tick-from': transformOf(from),
+                transitionDelay: cascadeDelay(bar, stop.index),
+              } as CSSProperties
+            }
+          />
+        )
+      })}
+    </div>
+  )
+}
+
 // The totals keep room for themselves past the value axis's far end.
 BarTotals.declare = ({ format }: BarTotalsProps): ChartPartDeclaration => ({
   room: (chart) => {
@@ -1398,12 +1462,36 @@ function bridgeTotals(
   return names.map((name) => totals.includes(name))
 }
 
+/**
+ * Where a tick at `along` of the value axis lies across `band`, as fractions
+ * of the plot from its physical left and top: the point its line starts
+ * from, and the share of the plot it spans.
+ */
+function barTickPlace(
+  band: Band,
+  along: number,
+  orientation: ChartOrientation,
+  direction: ReadingDirection,
+) {
+  if (orientation === 'vertical') {
+    return { x: physicalStart(band, 'inline', direction), y: 1 - along, size: band.size }
+  }
+  return {
+    x: direction === 'rtl' ? 1 - along : along,
+    y: physicalStart(band, 'block', direction),
+    size: band.size,
+  }
+}
+
 export {
   Bar,
   BarChart,
   type BarChartProps,
   type BarLabelPosition,
   type BarProps,
+  BarTick,
+  barTickPlace,
+  type BarTickProps,
   BarTotals,
   BridgeKey,
   bridgeTotals,

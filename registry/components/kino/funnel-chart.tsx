@@ -50,14 +50,12 @@ import {
   seriesSpans,
 } from '@/registry/lib/chart-math'
 import {
-  ChartNumber,
   type ChartItem,
-  forcedSeriesColor,
+  ChartNumber,
   formatterOf,
   plotLayerClassName,
   seriesColor,
-  swatchClassName,
-  swatchStyle,
+  Swatch,
   tooltipQuietClassName,
 } from '@/registry/lib/chart-root'
 import type { BandGaps } from '@/registry/lib/chart-scale'
@@ -323,10 +321,10 @@ function FunnelTooltipContent({
             className='group/row grid gap-0.5'
           >
             <div className={tooltipRowClassName}>
-              <span
-                aria-hidden
-                className={cn(swatchClassName, forcedSeriesColor(series.indexOf(key)))}
-                style={swatchStyle(key, patternOf(key))}
+              <Swatch
+                color={seriesColor(key)}
+                pattern={patternOf(key)}
+                slot={series.indexOf(key)}
               />
               <span className={tooltipRowLabelClassName}>
                 {config[key]?.label ?? key}

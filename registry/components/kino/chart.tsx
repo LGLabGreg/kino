@@ -49,6 +49,7 @@ import {
   type ChartItem,
   type ChartPoint,
   plotLayerClassName,
+  Swatch,
   useChartFocus,
   SeriesKey,
   useChartRootValue,
@@ -1834,4 +1835,5 @@ export {
   type ChartAxisMark,
   ChartXAxis,
   ChartYAxis,
+  Swatch,
 }

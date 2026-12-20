@@ -26,12 +26,11 @@ import {
   ChartStyle,
   ChartTooltipBox,
   forcedSeriesColor,
-  stepBackInkClassName,
-  stepBackScopeClassName,
-  swatchClassName,
   formatterOf,
   seriesColor,
-  swatchStyle,
+  stepBackInkClassName,
+  stepBackScopeClassName,
+  Swatch,
 } from '@/registry/lib/chart-root'
 import { linearScale, tickCountFor } from '@/registry/lib/chart-scale'
 import { leavingAfter } from '@/registry/lib/chart-state'
@@ -1723,13 +1722,9 @@ function WaterfallTooltip({
               )}
               {span.kind !== undefined && (
                 <div className='flex items-center gap-2'>
-                  <span
-                    aria-hidden
-                    className={cn(
-                      swatchClassName,
-                      forcedSeriesColor(kinds.indexOf(span.kind)),
-                    )}
-                    style={swatchStyle(span.kind, 'solid')}
+                  <Swatch
+                    color={seriesColor(span.kind)}
+                    slot={kinds.indexOf(span.kind)}
                   />
                   <span className='text-background/75 forced-colors:text-[CanvasText]'>
                     {config[span.kind]?.label ?? span.kind}

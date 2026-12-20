@@ -28,7 +28,7 @@ import {
   plotLayerClassName,
   type PlotPoint,
   stepBackInkClassName,
-  swatchClassName,
+  Swatch,
   useChartRootValue,
 } from '@/registry/lib/chart-root'
 import {
@@ -320,11 +320,7 @@ function TreemapChart(props: TreemapChartProps) {
               },
             ]}
             swatch={
-              <span
-                aria-hidden
-                className={cn(swatchClassName, forcedSeriesColor(slot === -1 ? 0 : slot))}
-                style={{ '--swatch': colorOf(stop, tile.top) } as CSSProperties}
-              />
+              <Swatch color={colorOf(stop, tile.top)} slot={slot === -1 ? 0 : slot} />
             }
           />
         )

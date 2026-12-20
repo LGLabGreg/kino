@@ -28,7 +28,7 @@ import {
   plotLayerClassName,
   type PlotPoint,
   stepBackLayerClassName,
-  swatchClassName,
+  Swatch,
   useChartRootValue,
   useLeaving,
 } from '@/registry/lib/chart-root'
@@ -427,13 +427,7 @@ function CirclePackingChart(props: CirclePackingChartProps) {
                   ]
                 : [{ label: null, value: valueOf(node), share }]
             }
-            swatch={
-              <span
-                aria-hidden
-                className={cn(swatchClassName, forcedSeriesColor(fill.slot))}
-                style={{ '--swatch': fill.color } as CSSProperties}
-              />
-            }
+            swatch={<Swatch color={fill.color} slot={fill.slot} />}
           />
         )
       },

@@ -467,7 +467,7 @@ function KpiFigure({ className, ...props }: ComponentProps<'div'>) {
   )
 }
 
-/** How big a value is: `text-xl`, `text-2xl`, `text-3xl` or `text-5xl`. */
+/** How big a value is: `text-xl`, `text-2xl`, `text-3xl` or `text-4xl`. */
 type KpiValueSize = 'sm' | 'md' | 'default' | 'lg'
 
 /** The container widths a value's size steps at: 20rem, 24rem and 48rem. */
@@ -485,24 +485,24 @@ type KpiValueSizes =
 // Each size's class, at every width, written out whole so Tailwind sees every class. `md` is a
 // tile's value in a row of five, such as Metric tiles'.
 const KPI_VALUE_SIZES: Record<'base' | KpiValueStep, Record<KpiValueSize, string>> = {
-  base: { sm: 'text-xl', md: 'text-2xl', default: 'text-3xl', lg: 'text-5xl' },
+  base: { sm: 'text-xl', md: 'text-2xl', default: 'text-3xl', lg: 'text-4xl' },
   '@xs': {
     sm: '@xs:text-xl',
     md: '@xs:text-2xl',
     default: '@xs:text-3xl',
-    lg: '@xs:text-5xl',
+    lg: '@xs:text-4xl',
   },
   '@sm': {
     sm: '@sm:text-xl',
     md: '@sm:text-2xl',
     default: '@sm:text-3xl',
-    lg: '@sm:text-5xl',
+    lg: '@sm:text-4xl',
   },
   '@3xl': {
     sm: '@3xl:text-xl',
     md: '@3xl:text-2xl',
     default: '@3xl:text-3xl',
-    lg: '@3xl:text-5xl',
+    lg: '@3xl:text-4xl',
   },
 }
 

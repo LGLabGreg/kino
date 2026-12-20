@@ -42,11 +42,10 @@ import {
   type ChartItem,
   type ChartMessages,
   defaultMessages,
-  forcedSeriesColor,
-  swatchClassName,
-  swatchStyle,
-  tooltipQuietClassName,
   type MoveRun,
+  seriesColor,
+  Swatch,
+  tooltipQuietClassName,
   useChartMoves,
 } from '@/registry/lib/chart-root'
 import type { NumberScale } from '@/registry/lib/chart-scale'
@@ -502,11 +501,7 @@ function BumpTooltipContent({ index }: { index: number }) {
               <span className={cn(tooltipQuietClassName, 'text-end tabular-nums')}>
                 {rank === null ? null : rankText(rank)}
               </span>
-              <span
-                aria-hidden
-                className={cn(swatchClassName, forcedSeriesColor(series.indexOf(key)))}
-                style={swatchStyle(key, 'solid')}
-              />
+              <Swatch color={seriesColor(key)} slot={series.indexOf(key)} />
               <span className={cn(tooltipQuietClassName, 'min-w-0 truncate')}>
                 {config[key]?.label ?? key}
               </span>

@@ -32,6 +32,8 @@ const cardVariants = cva(
           'bg-card text-card-foreground rounded-(--surface-radius) border shadow-xs',
         // No surface: the parts keep their padding, for a card inside a frame of its own, such as a tile in a row.
         plain: '',
+        // No surface and no padding: the frame around it sets the room, for a page's own figure under its title.
+        bare: 'py-0 *:px-0',
       },
     },
     defaultVariants: { variant: 'default' },

@@ -1,5 +1,6 @@
 'use client'
 
+import { Swatch } from '@/registry/components/kino/chart'
 import {
   type CategoryChartProps,
   type EntrancePhase,
@@ -41,7 +42,6 @@ import {
   drawingSize,
   isMeasured,
   stepBackInkClassName,
-  swatchClassName,
   useChartRoot,
   useChartRootValue,
   usePointsMove,
@@ -563,16 +563,6 @@ function nodeColor(config: ChartConfig, key: string, layer: number, columns: num
   // Only a colour of its own: a node the config names for its label keeps its column's.
   const own = config[key]
   return own?.color || own?.theme ? `var(--color-${key}, ${ramp})` : ramp
-}
-
-function Swatch({ color }: { color: string }) {
-  return (
-    <span
-      aria-hidden
-      className={cn(swatchClassName, 'forced-colors:bg-[CanvasText]')}
-      style={{ '--swatch': color } as CSSProperties}
-    />
-  )
 }
 
 /** Which side of its node a label stands, physically: outside the outer columns where they have room, else after the node. */

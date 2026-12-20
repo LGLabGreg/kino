@@ -705,6 +705,46 @@ const swatchClassName =
   'size-2 shrink-0 rounded-[calc(var(--control-radius-xs)/4)] bg-(--swatch)'
 
 /**
+ * A colour as a key beside the words it names: a series in a tooltip, a
+ * step's colour, a tile's label outside its chart. Under forced colours it
+ * takes its series' system colour from `slot`, or the text's with none.
+ */
+function Swatch({
+  color,
+  pattern = 'solid',
+  slot,
+  className,
+  style,
+  ...props
+}: Omit<ComponentProps<'span'>, 'children' | 'color' | 'slot'> & {
+  /** Its CSS colour, such as `var(--chart-1)`. */
+  color: string
+  pattern?: ChartPattern
+  /** The series' place, which picks its forced colour. */
+  slot?: number
+}) {
+  const image = patternImage(pattern, SWATCH_TILE)
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        swatchClassName,
+        slot === undefined ? 'forced-colors:bg-[CanvasText]' : forcedSeriesColor(slot),
+        className,
+      )}
+      style={
+        {
+          '--swatch': color,
+          background: image ? `${image}, var(--swatch)` : undefined,
+          ...style,
+        } as CSSProperties
+      }
+      {...props}
+    />
+  )
+}
+
+/**
  * The size a chart draws at: its plot's, or before the plot is measured, as
  * on the page's first paint from the server, a stand-in that its SVGs fit to
  * the plot with `drawingFrame`, so the marks show from the first frame.
@@ -2218,6 +2258,7 @@ export {
   stepBackInkClassName,
   stepBackLayerClassName,
   stepBackScopeClassName,
+  Swatch,
   swatchClassName,
   swatchStyle,
   tooltipQuietClassName,

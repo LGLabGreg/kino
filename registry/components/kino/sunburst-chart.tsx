@@ -34,12 +34,11 @@ import {
   ChartSvgPattern,
   drawingFrame,
   drawingSize,
-  forcedSeriesColor,
   forcedSeriesTextColor,
   labelOnClassName,
   plotLayerClassName,
   stepBackInkClassName,
-  swatchClassName,
+  Swatch,
   useChartFocus,
   useChartRootValue,
   useLeaving,
@@ -364,13 +363,7 @@ function SunburstChart(props: SunburstChartProps) {
                     },
                   ]
             }
-            swatch={
-              <span
-                aria-hidden
-                className={cn(swatchClassName, forcedSeriesColor(slot === -1 ? 0 : slot))}
-                style={{ '--swatch': colorOf(arc) } as CSSProperties}
-              />
-            }
+            swatch={<Swatch color={colorOf(arc)} slot={slot === -1 ? 0 : slot} />}
           />
         )
       },
