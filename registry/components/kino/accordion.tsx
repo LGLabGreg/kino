@@ -211,23 +211,26 @@ function AccordionTrigger({
   )
 }
 
-// The panel's states reach only its own content, so an accordion nested in it keeps its own.
-const accordionPanelVariants = cva(
-  cn(collapseClassName, 'text-sm [--collapse-height:var(--accordion-panel-height)]'),
-  {
-    variants: {
-      variant: {
-        // Clipped down the page only, so a focus ring inside keeps its sides.
-        // It keeps a ring's width (3px) above the first row and starts that
-        // much higher, so a focused control there keeps its whole ring and
-        // nothing moves; shut, the 3px and the pull cancel out.
-        default: '-mt-0.75 overflow-y-clip pt-0.75',
-        card: '-mt-0.75 overflow-clip rounded-b-[inherit] pt-0.75',
-      },
-    },
-    defaultVariants: { variant: 'default' },
-  },
+/** A panel that opens and closes to its content's height, on `layout`: any of ui-sdk's Accordion panels. */
+const accordionPanelClassName = cn(
+  collapseClassName,
+  '[--collapse-height:var(--accordion-panel-height)]',
 )
+
+// The panel's states reach only its own content, so an accordion nested in it keeps its own.
+const accordionPanelVariants = cva(cn(accordionPanelClassName, 'text-sm'), {
+  variants: {
+    variant: {
+      // Clipped down the page only, so a focus ring inside keeps its sides.
+      // It keeps a ring's width (3px) above the first row and starts that
+      // much higher, so a focused control there keeps its whole ring and
+      // nothing moves; shut, the 3px and the pull cancel out.
+      default: '-mt-0.75 overflow-y-clip pt-0.75',
+      card: '-mt-0.75 overflow-clip rounded-b-[inherit] pt-0.75',
+    },
+  },
+  defaultVariants: { variant: 'default' },
+})
 
 const accordionContentVariants = cva('text-muted-foreground wrap-break-word', {
   variants: {
@@ -282,5 +285,12 @@ function AccordionPanel({
   )
 }
 
-export { Accordion, AccordionItem, AccordionTrigger, AccordionPanel }
+export {
+  Accordion,
+  AccordionItem,
+  AccordionTrigger,
+  AccordionPanel,
+  AccordionPanelContent,
+  accordionPanelClassName,
+}
 export type { AccordionHeading }

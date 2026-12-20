@@ -532,6 +532,9 @@ const codeHeaderClassName =
 const lineFadeClassName =
   'transition-[background-color] duration-(--motion-layout-duration) ease-(--motion-layout-fade-easing)'
 
+// A file's path, cut from its start so its name stays.
+const pathCutClassName = 'text-end font-mono [direction:rtl] rtl:text-start'
+
 /** What a code card's header names: a file with its icon, or else the language. */
 function CodeTitle({
   title,
@@ -563,9 +566,8 @@ function CodeTitle({
             dir={title !== undefined ? undefined : 'auto'}
             className={cn(
               'min-w-0 flex-1 truncate text-xs',
-              // A file's path is cut from its start, so its name stays.
               title !== undefined
-                ? 'text-end font-mono [direction:rtl] rtl:text-start'
+                ? pathCutClassName
                 : 'text-muted-foreground font-medium',
             )}
           >
@@ -612,6 +614,7 @@ export {
   codeTextClassName,
   markWords,
   CodeScroller,
+  pathCutClassName,
   fileValue,
   gutterWidth,
   lineFadeClassName,

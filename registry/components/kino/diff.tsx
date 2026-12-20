@@ -24,6 +24,12 @@ import {
 import { useControllable } from '@/registry/lib/controllable'
 import { DiffCounts } from '@/registry/lib/diff-counts'
 import {
+  decisionWords,
+  openLines,
+  reviewFocusClassName,
+  useReview,
+} from '@/registry/lib/diff-decisions'
+import {
   type CodeDiff as CodeDiffResult,
   diffCode,
   diffText,
@@ -37,18 +43,17 @@ import {
   type TextDiff as TextDiffResult,
   wordsOf,
 } from '@/registry/lib/diff-math'
-import {
-  type DiffReviewDetails,
-  type DiffReviewOptions,
-  type DiffReviewRootState,
-  diffReview,
+import type {
+  DiffReviewDetails,
+  DiffReviewOptions,
+  DiffReviewRootState,
 } from '@/registry/lib/diff-review'
 import { flowItemClassName, useFlow } from '@/registry/lib/flow'
 import { bringTopBack } from '@/registry/lib/fold'
 import { numberFormatter } from '@/registry/lib/number-format'
 import { markMounted, mergeRefs } from '@/registry/lib/refs'
 import { type CodeLanguage, languageName } from '@/registry/lib/syntax'
-import { type PartProps, usePart, usePrimitive } from '@ui-sdk/react/primitive'
+import { type PartProps, usePart } from '@ui-sdk/react/primitive'
 import { cva } from 'class-variance-authority'
 import {
   type ComponentProps,
@@ -62,7 +67,6 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
-  useState,
 } from 'react'
 
 import { cn } from '@/lib/utils'
@@ -114,89 +118,6 @@ function RejectIcon() {
       aria-hidden
     />
   )
-}
-
-// The group a review sits in takes focus once nothing is left to decide, with the controls' ring.
-const reviewFocusClassName =
-  'focus-visible:outline-hidden focus-visible:ring-3 focus-visible:ring-ring/50 forced-colors:focus-visible:outline-2'
-
-/**
- * The review both views share: the primitive, an announcement of each
- * decision, and focus that moves on to the same button of the next change
- * still open, or to the group once none follows.
- */
-function useReview(
-  props: Pick<
-    DiffProps,
-    'resolved' | 'defaultResolved' | 'onResolvedChange' | 'complete'
-  > &
-    Pick<DiffReviewOptions, 'whole' | 'current' | 'defaultCurrent' | 'onCurrentChange'>,
-  ids: readonly string[],
-  growing: readonly string[],
-  /** What each change is called as the diff reads with `resolved`, such as "change at line 8". */
-  namesOf: (resolved: Resolved) => ReadonlyMap<string, string>,
-  /** The buyer's ref on the root, beside the review's own. */
-  forwarded: PartProps<'div'>['ref'],
-) {
-  // The root as state, so the buyer's ref and the review's own merge without reading a ref in render.
-  const [root, setRoot] = useState<HTMLDivElement | null>(null)
-  const ownRef = useMemo(() => mergeRefs(forwarded, setRoot), [forwarded])
-  const moveFocus = useRef<{
-    after: string
-    kind: Resolution
-    /** The control the decision was made from. */
-    from: Element
-  } | null>(null)
-  const review = usePrimitive(diffReview, {
-    resolved: props.resolved,
-    defaultResolved: props.defaultResolved,
-    onResolvedChange: (resolved: Resolved, details: DiffReviewDetails) => {
-      props.onResolvedChange?.(resolved, details)
-      if (details.canceled) return
-      const word = details.resolution === 'accepted' ? 'Accepted' : 'Rejected'
-      announce(
-        props.whole
-          ? `${word} the rewrite`
-          : details.ids.length === 1
-            ? `${word} ${namesOf(review.instance.get().resolved).get(details.ids[0]) ?? 'change'}`
-            : `${word} ${integer.format(details.ids.length)} changes`,
-      )
-      const last = details.ids.at(-1)
-      const from = document.activeElement
-      if (last !== undefined && from && root?.contains(from)) {
-        moveFocus.current = { after: last, kind: details.resolution, from }
-      }
-    },
-    changes: ids,
-    namesOf,
-    growing,
-    complete: props.complete ?? true,
-    readOnly: !props.onResolvedChange,
-    whole: props.whole,
-    current: props.current,
-    defaultCurrent: props.defaultCurrent,
-    onCurrentChange: props.onCurrentChange,
-  })
-
-  // Once the decision has rendered, focus left without its control moves on, never back to a change already passed; a control that stays, such as a bar's Accept, keeps it.
-  useLayoutEffect(() => {
-    const move = moveFocus.current
-    if (move === null || !root) return
-    moveFocus.current = null
-    if (move.from.isConnected) return
-    const from = ids.indexOf(move.after)
-    const attribute = move.kind === 'accepted' ? 'data-diff-accept' : 'data-diff-reject'
-    const target = review.api
-      .open()
-      .filter((id) => ids.indexOf(id) > from)
-      .map((id) =>
-        root.querySelector<HTMLButtonElement>(`[${attribute}="${CSS.escape(id)}"]`),
-      )
-      .find((button) => button && !button.disabled)
-    ;(target ?? root).focus({ preventScroll: target === undefined })
-  })
-
-  return { review, root, rootRef: ownRef }
 }
 
 /** Accept and Reject for one change, named after where it is. */
@@ -316,27 +237,27 @@ function allNames(open: number) {
 function CodeDiffHeader({
   title,
   language,
-  open,
+  counts,
   children,
 }: {
   title?: string
   language: CodeLanguage
-  /** The changes still open, whose lines it counts. */
-  open: readonly CodeDiffResult['changes'][number][]
+  /** The lines its open changes add and remove. */
+  counts: { added: number; removed: number }
   children?: ReactNode
 }) {
-  const added = open.reduce((lines, change) => lines + change.added.length, 0)
-  const removed = open.reduce((lines, change) => lines + change.removed.length, 0)
   return (
     <CodeHeader data-slot='diff-header' title={title} language={language}>
-      {added + removed > 0 ? <DiffCounts added={added} removed={removed} /> : null}
+      {counts.added + counts.removed > 0 ? (
+        <DiffCounts added={counts.added} removed={counts.removed} />
+      ) : null}
       {children}
     </CodeHeader>
   )
 }
 
-/** How many of a Text diff's changes are still open: for its foot, in the words of the page around it. */
-function ReviewStatus({
+/** Where a review stands, in words: how many changes are still open, or how a rewrite decided as one went. */
+function reviewWords({
   open,
   total,
   complete,
@@ -350,21 +271,19 @@ function ReviewStatus({
 }) {
   const changes = (count: number) =>
     `${integer.format(count)} ${count === 1 ? 'change' : 'changes'}`
+  if (!complete) return 'Writing changes'
+  if (whole === 'accepted') return 'Rewrite accepted'
+  if (whole === 'rejected') return 'Rewrite rejected'
+  if (open === 0) return 'All changes decided'
+  if (whole === 'open') return changes(open)
+  return `${integer.format(open)} of ${changes(total)} to review`
+}
+
+/** How many of a review's changes are still open: for its foot, in the words of the page around it. */
+function ReviewStatus(props: Parameters<typeof reviewWords>[0]) {
   return (
     <span dir='auto' className='text-muted-foreground min-w-0 text-xs tabular-nums'>
-      <bdi>
-        {!complete
-          ? 'Changes arriving'
-          : whole === 'accepted'
-            ? 'Rewrite accepted'
-            : whole === 'rejected'
-              ? 'Rewrite rejected'
-              : open === 0
-                ? 'All changes decided'
-                : whole === 'open'
-                  ? changes(open)
-                  : `${integer.format(open)} of ${changes(total)} to review`}
-      </bdi>
+      <bdi>{reviewWords(props)}</bdi>
     </span>
   )
 }
@@ -965,61 +884,57 @@ function spotStyle(spot: SplitSpot | undefined): CSSProperties | undefined {
   } as CSSProperties
 }
 
-function CodeDiff({
+/**
+ * A Code diff's lines, in the box they scroll in, with each open change's
+ * Accept and Reject under it, folded past `collapsedLines` with Show all:
+ * everything under a Code diff's header, wherever its review is held.
+ */
+function CodeDiffLines({
+  diff,
+  resolved,
+  readOnly,
+  names,
+  onDecide,
   before,
   after,
-  complete = true,
+  complete,
   language,
   title,
-  lineNumbers = true,
-  startLine = 1,
+  lineNumbers,
+  startLine,
   collapsedLines,
   expanded: expandedProp,
   defaultExpanded = false,
   onExpandedChange,
-  resolved,
-  defaultResolved,
-  onResolvedChange,
   layout = 'unified',
-  className,
-  ref,
-  ...props
-}: DiffProps & {
+  root,
+}: {
+  diff: CodeDiffResult
+  resolved: Resolved
+  readOnly: boolean
+  /** What each change is called, by id, as the diff reads with `resolved`. */
+  names: ReadonlyMap<string, string>
+  onDecide: (id: string, resolution: Resolution, event: Event) => void
+  before: string
+  after: string
+  complete: boolean
   language: CodeLanguage
-  /** `split` shows before beside after once the diff is 50rem wide, and unified lines when narrower. */
-  layout?: 'unified' | 'split'
-  /** A file name, such as `invoice.ts`. Without one, the header names the language. */
   title?: string
-  lineNumbers?: boolean
-  /** The number of `before`'s first line, when it is a part of a file. */
-  startLine?: number
-  /** Past this many lines, it shows these first and a button that shows them all. */
+  lineNumbers: boolean
+  startLine: number
   collapsedLines?: number
   expanded?: boolean
   defaultExpanded?: boolean
   onExpandedChange?: (expanded: boolean) => void
+  layout?: 'unified' | 'split'
+  /** What scrolls back into view as the lines fold. */
+  root: HTMLElement | null
 }) {
   const scrollerId = useId()
   const [expanded, setExpanded] = useControllable(
     expandedProp,
     defaultExpanded,
     onExpandedChange,
-  )
-  const diff = useMemo(
-    () => diffCode(before, after, { complete }),
-    [before, after, complete],
-  )
-  const ids = useMemo(() => diff.changes.map((change) => change.id), [diff])
-  const namesOf = useCallback(
-    (resolved: Resolved) => codeChangeNames(diff, resolved, { startLine, file: title }),
-    [diff, startLine, title],
-  )
-  const { review, root, rootRef } = useReview(
-    { resolved, defaultResolved, onResolvedChange, complete },
-    ids,
-    diff.growing,
-    namesOf,
-    ref,
   )
   const beforeTokens = useCodeTokens(before, language)
   const afterTokens = useCodeTokens(after, language)
@@ -1050,6 +965,238 @@ function CodeDiff({
     if (expanded && root) bringTopBack(root)
     setExpanded(!expanded)
   }
+  const split = layout === 'split'
+  const placed = (spot: SplitSpot | undefined) => ({
+    'data-diff-side': spot?.side,
+    style: spotStyle(spot),
+  })
+  const lines = codeDiffItems(diff, resolved, {
+    split,
+    buttons: !readOnly,
+    startLine,
+  }).map((item) => {
+    if (item.kind === 'fill') {
+      return (
+        <div
+          key={item.key}
+          aria-hidden
+          data-diff-row=''
+          data-diff-key={item.key}
+          data-flow-held={complete ? undefined : ''}
+          {...placed(item.spot)}
+          className={cn(
+            flowItemClassName,
+            splitItemClassName,
+            splitOnlyClassName,
+            splitFillClassName,
+          )}
+        />
+      )
+    }
+    if (item.kind === 'buttons') {
+      const { change } = item
+      return (
+        // Unified, under the change in a row of its own, so the buttons never cover the code they decide; split, on a row above it, on after's side.
+        <div
+          key={item.key}
+          data-diff-row=''
+          data-diff-key={item.key}
+          data-flow-held={complete ? undefined : ''}
+          {...placed(item.spot)}
+          className={cn(
+            flowItemClassName,
+            'flex justify-end',
+            split && [splitItemClassName, splitEndClassName],
+          )}
+        >
+          <div className='sticky end-0 flex gap-0.5 px-1.5 py-1 font-sans'>
+            <ChangeButtons
+              id={change.id}
+              name={names.get(change.id) ?? change.id}
+              disabled={diff.growing.includes(change.id)}
+              onDecide={(resolution, event) => onDecide(change.id, resolution, event)}
+            />
+          </div>
+        </div>
+      )
+    }
+    const tokens = item.pending
+      ? undefined
+      : (item.from === 'before' ? beforeTokens : afterTokens)[item.line - 1]
+    // A line both layouts show whose number differs between them: as the code reads now, and in before once split.
+    const both =
+      split &&
+      !item.splitOnly &&
+      item.beforeNumber !== undefined &&
+      item.beforeNumber !== item.number
+    return (
+      <div
+        key={item.key}
+        data-diff-row=''
+        data-diff-key={item.key}
+        data-flow-held={complete ? undefined : ''}
+        data-pending={item.pending ? '' : undefined}
+        aria-hidden={item.splitOnly || undefined}
+        {...placed(item.spot)}
+        className={cn(
+          flowItemClassName,
+          split && [splitItemClassName, splitLineClassName],
+          item.splitOnly && splitOnlyClassName,
+        )}
+      >
+        <CodeLine
+          number={item.splitOnly ? undefined : item.number}
+          gutter={
+            item.splitOnly ? (
+              (item.beforeNumber ?? item.number)
+            ) : both ? (
+              <>
+                <span className='@min-[50rem]/diff:hidden'>{item.number}</span>
+                <span className='hidden @min-[50rem]/diff:inline'>
+                  {item.beforeNumber}
+                </span>
+              </>
+            ) : undefined
+          }
+          mark={item.mark}
+          tokens={tokens ?? (item.text ? [{ content: item.text }] : [])}
+          words={item.words}
+          lineNumbers={lineNumbers}
+          signs
+          className={cn(lineFadeClassName, item.pending && pendingLineClassName)}
+        />
+      </div>
+    )
+  })
+  return (
+    <>
+      {diff.changes.length === 0 && complete ? (
+        <p className='text-muted-foreground p-(--surface-padding) text-sm'>No changes</p>
+      ) : (
+        <CodeScroller
+          id={scrollerId}
+          label={`${name} changes`}
+          collapsed={collapsible && !expanded}
+          collapsedLines={collapsible ? collapsedLines : undefined}
+          className='bg-muted/50'
+        >
+          <div
+            ref={frame}
+            data-arriving={complete ? undefined : ''}
+            className={cn(
+              frameClassName,
+              'w-max min-w-full',
+              layout === 'split' && '@min-[50rem]/diff:w-full',
+            )}
+          >
+            <code
+              ref={rowRef}
+              data-slot='code-lines'
+              className={codeDiffLinesVariants({ layout })}
+              onPointerDown={
+                layout === 'split'
+                  ? (event) => {
+                      // The side a selection starts in, so it never takes in the other's lines.
+                      const side = (event.target as Element)
+                        .closest('[data-diff-side]')
+                        ?.getAttribute('data-diff-side')
+                      if (side) event.currentTarget.dataset.selecting = side
+                      else delete event.currentTarget.dataset.selecting
+                    }
+                  : undefined
+              }
+              style={
+                {
+                  '--code-gutter': gutterWidth(Math.max(startLine - 1 + mostLines, 1)),
+                } as CSSProperties
+              }
+            >
+              {lines}
+            </code>
+          </div>
+        </CodeScroller>
+      )}
+      {collapsible ? (
+        <CodeFoldButton
+          expanded={expanded}
+          lines={allLines}
+          controls={scrollerId}
+          file={title}
+          onToggle={toggle}
+        />
+      ) : null}
+    </>
+  )
+}
+
+/** `onResolvedChange`, then each decision it lets through said as `decisionWords` reads it. */
+function saying(
+  onResolvedChange: (resolved: Resolved, details: DiffReviewDetails) => void,
+  namesOf: (resolved: Resolved) => ReadonlyMap<string, string>,
+  whole = false,
+) {
+  return (resolved: Resolved, details: DiffReviewDetails) => {
+    onResolvedChange(resolved, details)
+    if (!details.canceled) announce(decisionWords(details, namesOf(resolved), whole))
+  }
+}
+
+function CodeDiff({
+  before,
+  after,
+  complete = true,
+  language,
+  title,
+  lineNumbers = true,
+  startLine = 1,
+  collapsedLines,
+  expanded,
+  defaultExpanded,
+  onExpandedChange,
+  resolved,
+  defaultResolved,
+  onResolvedChange,
+  layout = 'unified',
+  className,
+  ref,
+  ...props
+}: DiffProps & {
+  language: CodeLanguage
+  /** `split` shows before beside after once the diff is 50rem wide, and unified lines when narrower. */
+  layout?: 'unified' | 'split'
+  /** A file name, such as `invoice.ts`. Without one, the header names the language. */
+  title?: string
+  lineNumbers?: boolean
+  /** The number of `before`'s first line, when it is a part of a file. */
+  startLine?: number
+  /** Past this many lines, it shows these first and a button that shows them all. */
+  collapsedLines?: number
+  expanded?: boolean
+  defaultExpanded?: boolean
+  onExpandedChange?: (expanded: boolean) => void
+}) {
+  const diff = useMemo(
+    () => diffCode(before, after, { complete }),
+    [before, after, complete],
+  )
+  const ids = useMemo(() => diff.changes.map((change) => change.id), [diff])
+  const namesOf = useCallback(
+    (resolved: Resolved) => codeChangeNames(diff, resolved, { startLine, file: title }),
+    [diff, startLine, title],
+  )
+  const { review, root, rootRef } = useReview(
+    {
+      resolved,
+      defaultResolved,
+      onResolvedChange: onResolvedChange && saying(onResolvedChange, namesOf),
+      complete,
+    },
+    ids,
+    diff.growing,
+    namesOf,
+    ref,
+  )
+  const name = title ?? languageName(language)
 
   return usePart(
     review,
@@ -1069,121 +1216,13 @@ function CodeDiff({
         className,
       ),
       children: ({ resolved, readOnly }: { resolved: Resolved; readOnly: boolean }) => {
-        const names = namesOf(resolved)
         const open = ids.filter((id) => resolved[id] === undefined)
-        const split = layout === 'split'
-        const placed = (spot: SplitSpot | undefined) => ({
-          'data-diff-side': spot?.side,
-          style: spotStyle(spot),
-        })
-        const lines = codeDiffItems(diff, resolved, {
-          split,
-          buttons: !readOnly,
-          startLine,
-        }).map((item) => {
-          if (item.kind === 'fill') {
-            return (
-              <div
-                key={item.key}
-                aria-hidden
-                data-diff-row=''
-                data-diff-key={item.key}
-                data-flow-held={complete ? undefined : ''}
-                {...placed(item.spot)}
-                className={cn(
-                  flowItemClassName,
-                  splitItemClassName,
-                  splitOnlyClassName,
-                  splitFillClassName,
-                )}
-              />
-            )
-          }
-          if (item.kind === 'buttons') {
-            const { change } = item
-            return (
-              // Unified, under the change in a row of its own, so the buttons never cover the code they decide; split, on a row above it, on after's side.
-              <div
-                key={item.key}
-                data-diff-row=''
-                data-diff-key={item.key}
-                data-flow-held={complete ? undefined : ''}
-                {...placed(item.spot)}
-                className={cn(
-                  flowItemClassName,
-                  'flex justify-end',
-                  split && [splitItemClassName, splitEndClassName],
-                )}
-              >
-                <div className='sticky end-0 flex gap-0.5 px-1.5 py-1 font-sans'>
-                  <ChangeButtons
-                    id={change.id}
-                    name={names.get(change.id) ?? change.id}
-                    disabled={diff.growing.includes(change.id)}
-                    onDecide={(resolution, event) =>
-                      resolution === 'accepted'
-                        ? review.api.accept(change.id, event)
-                        : review.api.reject(change.id, event)
-                    }
-                  />
-                </div>
-              </div>
-            )
-          }
-          const tokens = item.pending
-            ? undefined
-            : (item.from === 'before' ? beforeTokens : afterTokens)[item.line - 1]
-          // A line both layouts show whose number differs between them: as the code reads now, and in before once split.
-          const both =
-            split &&
-            !item.splitOnly &&
-            item.beforeNumber !== undefined &&
-            item.beforeNumber !== item.number
-          return (
-            <div
-              key={item.key}
-              data-diff-row=''
-              data-diff-key={item.key}
-              data-flow-held={complete ? undefined : ''}
-              data-pending={item.pending ? '' : undefined}
-              aria-hidden={item.splitOnly || undefined}
-              {...placed(item.spot)}
-              className={cn(
-                flowItemClassName,
-                split && [splitItemClassName, splitLineClassName],
-                item.splitOnly && splitOnlyClassName,
-              )}
-            >
-              <CodeLine
-                number={item.splitOnly ? undefined : item.number}
-                gutter={
-                  item.splitOnly ? (
-                    (item.beforeNumber ?? item.number)
-                  ) : both ? (
-                    <>
-                      <span className='@min-[50rem]/diff:hidden'>{item.number}</span>
-                      <span className='hidden @min-[50rem]/diff:inline'>
-                        {item.beforeNumber}
-                      </span>
-                    </>
-                  ) : undefined
-                }
-                mark={item.mark}
-                tokens={tokens ?? (item.text ? [{ content: item.text }] : [])}
-                words={item.words}
-                lineNumbers={lineNumbers}
-                signs
-                className={cn(lineFadeClassName, item.pending && pendingLineClassName)}
-              />
-            </div>
-          )
-        })
         return (
           <>
             <CodeDiffHeader
               title={title}
               language={language}
-              open={diff.changes.filter((change) => resolved[change.id] === undefined)}
+              counts={openLines(diff, resolved)}
             >
               {readOnly || open.length < 2 ? null : (
                 // Below a phone's width the buttons take a row of their own, so the file keeps its name.
@@ -1196,65 +1235,30 @@ function CodeDiff({
                 />
               )}
             </CodeDiffHeader>
-            {diff.changes.length === 0 && complete ? (
-              <p className='text-muted-foreground p-(--surface-padding) text-sm'>
-                No changes
-              </p>
-            ) : (
-              <CodeScroller
-                id={scrollerId}
-                label={`${name} changes`}
-                collapsed={collapsible && !expanded}
-                collapsedLines={collapsible ? collapsedLines : undefined}
-                className='bg-muted/50'
-              >
-                <div
-                  ref={frame}
-                  data-arriving={complete ? undefined : ''}
-                  className={cn(
-                    frameClassName,
-                    'w-max min-w-full',
-                    layout === 'split' && '@min-[50rem]/diff:w-full',
-                  )}
-                >
-                  <code
-                    ref={rowRef}
-                    data-slot='code-lines'
-                    className={codeDiffLinesVariants({ layout })}
-                    onPointerDown={
-                      layout === 'split'
-                        ? (event) => {
-                            // The side a selection starts in, so it never takes in the other's lines.
-                            const side = (event.target as Element)
-                              .closest('[data-diff-side]')
-                              ?.getAttribute('data-diff-side')
-                            if (side) event.currentTarget.dataset.selecting = side
-                            else delete event.currentTarget.dataset.selecting
-                          }
-                        : undefined
-                    }
-                    style={
-                      {
-                        '--code-gutter': gutterWidth(
-                          Math.max(startLine - 1 + mostLines, 1),
-                        ),
-                      } as CSSProperties
-                    }
-                  >
-                    {lines}
-                  </code>
-                </div>
-              </CodeScroller>
-            )}
-            {collapsible ? (
-              <CodeFoldButton
-                expanded={expanded}
-                lines={allLines}
-                controls={scrollerId}
-                file={title}
-                onToggle={toggle}
-              />
-            ) : null}
+            <CodeDiffLines
+              diff={diff}
+              resolved={resolved}
+              readOnly={readOnly}
+              names={namesOf(resolved)}
+              onDecide={(id, resolution, event) =>
+                resolution === 'accepted'
+                  ? review.api.accept(id, event)
+                  : review.api.reject(id, event)
+              }
+              before={before}
+              after={after}
+              complete={complete}
+              language={language}
+              title={title}
+              lineNumbers={lineNumbers}
+              startLine={startLine}
+              collapsedLines={collapsedLines}
+              expanded={expanded}
+              defaultExpanded={defaultExpanded}
+              onExpandedChange={onExpandedChange}
+              layout={layout}
+              root={root}
+            />
           </>
         )
       },
@@ -1425,7 +1429,7 @@ function TextDiffRoot({
     {
       resolved,
       defaultResolved,
-      onResolvedChange,
+      onResolvedChange: onResolvedChange && saying(onResolvedChange, namesOf, whole),
       complete,
       whole,
       current,
@@ -2274,7 +2278,16 @@ export {
   TextDiffText,
   useTextDiff,
 }
-export { codeChangeNames, codeDiffItems }
+export {
+  AcceptIcon,
+  allNames,
+  codeChangeNames,
+  CodeDiffLines,
+  codeDiffItems,
+  DecideAll,
+  RejectIcon,
+  ReviewStatus,
+}
 export type {
   DiffProps,
   CodeDiffItem,
