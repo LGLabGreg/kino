@@ -27,10 +27,11 @@ import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
 import { announce } from '@/registry/lib/announce'
 import { useFocusStep } from '@/registry/lib/focus-step'
 import { pagePaddingClassName } from '@/registry/lib/gutter'
+import { KinoMark } from '@/registry/lib/kino-mark'
 import { formatClock } from '@/registry/lib/number-format'
 import { markMounted } from '@/registry/lib/refs'
 import { Swap } from '@/registry/lib/swap'
-import { type ComponentProps, type ReactNode, useEffect, useId, useState } from 'react'
+import { type ComponentProps, type ReactNode, useEffect, useState } from 'react'
 
 import { cn } from '@/lib/utils'
 
@@ -48,7 +49,6 @@ import { cn } from '@/lib/utils'
  * you set it and the page's font when you don't.
  */
 function AuthLogo({ className }: { className?: string }) {
-  const id = useId()
   return (
     <span
       className={cn(
@@ -56,22 +56,7 @@ function AuthLogo({ className }: { className?: string }) {
         className,
       )}
     >
-      <svg viewBox='0 0 84.6 90' aria-hidden className='h-[0.73em] w-auto shrink-0'>
-        <mask id={id}>
-          <g fill='none' strokeWidth='18' strokeLinecap='round' strokeLinejoin='round'>
-            <path
-              d='M75.6 9 L39.6 45 L75.6 81'
-              className='stroke-[#727272] dark:stroke-[#4d4d4d]'
-            />
-            <path
-              d='M60.3 9 L24.3 45 L60.3 81'
-              className='stroke-[#bcbcbc] dark:stroke-[#959595]'
-            />
-            <path d='M45 9 L9 45 L45 81' stroke='white' />
-          </g>
-        </mask>
-        <rect width='84.6' height='90' fill='currentColor' mask={`url(#${id})`} />
-      </svg>
+      <KinoMark className='h-[0.73em] w-auto' />
       <span>Kino</span>
     </span>
   )

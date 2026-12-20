@@ -76,11 +76,11 @@ export function visibleItems(
 }
 
 /** `items` with those in `ids` marked read, or unread. */
-export function markRead(
-  items: readonly NotificationItem[],
+export function markRead<Item extends { id: string; read: boolean }>(
+  items: readonly Item[],
   ids: readonly string[],
   read: boolean,
-): NotificationItem[] {
+): Item[] {
   const marked = new Set(ids)
   return items.map((item) =>
     marked.has(item.id) && item.read !== read ? { ...item, read } : item,

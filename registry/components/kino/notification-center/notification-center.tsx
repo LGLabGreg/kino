@@ -489,6 +489,7 @@ function NotificationSettingsLink({
 
 export { NotificationCenter, NotificationSettingsLink }
 export type { NotificationCenterProps, NotificationCenterVariant }
+export { markRead } from '@/registry/components/kino/notification-center/notification-list'
 export type {
   NotificationAction,
   NotificationChange,
