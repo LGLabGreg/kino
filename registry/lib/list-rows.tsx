@@ -2,11 +2,7 @@
 
 import { separatorVariants } from '@/registry/components/kino/separator'
 import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
-import {
-  highlightClassName,
-  sunkColorClassName,
-  tintedRowTextClassName,
-} from '@/registry/lib/highlight'
+import { sunkColorClassName, tintedRowTextClassName } from '@/registry/lib/highlight'
 import { cva } from 'class-variance-authority'
 import type { ComponentProps, ReactNode } from 'react'
 
@@ -15,28 +11,18 @@ import { cn } from '@/lib/utils'
 /*
  * What the lists of rows share, the Menu's and every list you pick from
  * (Select, Listbox, Combobox, Command, Tree): the rows, their ticks and
- * headings, and the one highlight that glides between them.
+ * headings, and how a row lights under the pointer and the keys.
  */
 
 /**
- * The highlight behind the rows: the accent, a tint behind a destructive
- * row, and the system's own colour under forced colours. Its parent is the
- * list of rows; track it with `followRows`.
+ * A menu's row lit where ui-sdk highlights it (`data-highlighted`, under the
+ * pointer and the keys): the accent, a tint on a destructive row
+ * (`data-variant`), and the system's own colour under forced colours. It
+ * shows at once and fades out on `exit`, and holds while its popup fades, so
+ * nothing changes inside a box that leaves.
  */
-function MenuHighlight({ className, ...props }: ComponentProps<'div'>) {
-  return (
-    <div
-      aria-hidden
-      data-slot='menu-highlight'
-      className={cn(
-        highlightClassName,
-        'bg-accent data-[variant=destructive]:bg-destructive/10 dark:data-[variant=destructive]:bg-destructive/20 forced-colors:bg-[Highlight]! forced-colors:forced-color-adjust-none',
-        className,
-      )}
-      {...props}
-    />
-  )
-}
+const menuRowHighlightClassName =
+  'transition-[color,background-color] duration-(--motion-exit-duration) ease-(--motion-exit-fade-easing) group-data-ending-style/popup:delay-[calc(var(--motion-exit-duration)*0.5)] data-highlighted:transition-none data-highlighted:bg-accent data-[variant=destructive]:data-highlighted:bg-destructive/10 dark:data-[variant=destructive]:data-highlighted:bg-destructive/20 forced-colors:data-highlighted:bg-[Highlight]!'
 
 const menuRowVariants = cva(
   // overflow-wrap: anywhere lets a URL or an ID break, so a long label wraps
@@ -101,10 +87,10 @@ function MenuTick() {
 const menuPickedRowClassName = cn(
   tintedRowTextClassName,
   sunkColorClassName,
-  'aria-checked:bg-(--sunk) aria-[current=true]:bg-(--sunk)',
+  // Its grey is a layer, so a lit pick shows it over the accent.
+  'aria-checked:bg-[image:linear-gradient(var(--sunk),var(--sunk))] aria-[current=true]:bg-[image:linear-gradient(var(--sunk),var(--sunk))]',
   'aria-checked:font-medium aria-[current=true]:font-medium aria-checked:[&_.text-muted-foreground]:font-normal aria-[current=true]:[&_.text-muted-foreground]:font-normal',
   'forced-colors:aria-checked:outline-1 forced-colors:aria-checked:-outline-offset-1 forced-colors:aria-checked:outline-[CanvasText] forced-colors:aria-[current=true]:outline-1 forced-colors:aria-[current=true]:-outline-offset-1 forced-colors:aria-[current=true]:outline-[CanvasText]',
-  'transition-[background-color] duration-(--motion-press-duration) ease-(--motion-press-fade-easing)',
 )
 
 /** A group's heading, lined up with the rows' text. */
@@ -201,7 +187,7 @@ function RowLines({
 }
 
 export {
-  MenuHighlight,
+  menuRowHighlightClassName,
   MenuTick,
   RowLines,
   RowPicture,

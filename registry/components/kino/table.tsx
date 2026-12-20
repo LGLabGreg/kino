@@ -10,9 +10,8 @@ import { columnResize, type ColumnResizeReason } from '@/registry/lib/column-res
 import { CutTooltip } from '@/registry/lib/cut'
 import { flowItemClassName, followFlow } from '@/registry/lib/flow'
 import {
-  followPointer,
-  type HighlightTarget,
-  rowHighlightClassName,
+  rowLitBaseClassName,
+  rowTintPaintClassName,
   tintedRowTextClassName,
 } from '@/registry/lib/highlight'
 import { markMounted, mergeRefs } from '@/registry/lib/refs'
@@ -42,8 +41,8 @@ import {
 import { cn } from '@/lib/utils'
 
 /*
- * A table whose rows answer as one group: one highlight glides from row to
- * row under the pointer, and picked rows tint. A tinted band holds the header
+ * A table whose rows light under the pointer and with focus, and picked rows
+ * tint. A tinted band holds the header
  * and the footer, and a hairline runs between rows. When rows come, go or reorder,
  * each one glides to its new place on `layout` and one that leaves fades
  * where it was on `exit`, while the box follows the table's height, so an
@@ -51,20 +50,6 @@ import { cn } from '@/lib/utils'
  * table scrolls sideways, its edges fading while columns are hidden past
  * them; a tall one scrolls under a sticky header.
  */
-
-/**
- * The body row the pointer or focus is in; between rows, where rows glide
- * and the copy of one that leaves still fades, a gap; in the header, footer
- * or caption, none.
- */
-function rowOf(node: EventTarget | null): HighlightTarget {
-  if (!(node instanceof Element)) return 'none'
-  const row = node.closest<HTMLElement>('[data-slot=table-body] > [data-slot=table-row]')
-  if (row) return row
-  return node.matches('[data-slot=table]') || node.closest('[data-slot=table-body]')
-    ? 'gap'
-    : 'none'
-}
 
 /** The id of what names the table, for its scroll region to take the same name. */
 const tableIdOf = (scroller: HTMLElement) => {
@@ -315,7 +300,6 @@ function Table({
   const scrollerRef = useRef<HTMLDivElement>(null)
   const tableRef = useRef<HTMLTableElement>(null)
   const areaRef = useRef<HTMLDivElement>(null)
-  const layerRef = useRef<HTMLSpanElement>(null)
   const ownId = useId()
   const region = useScrollRegion(scrollerRef, {
     contentRef: tableRef,
@@ -329,11 +313,8 @@ function Table({
     const scroller = scrollerRef.current
     const table = tableRef.current
     const area = areaRef.current
-    const layer = layerRef.current
-    if (!frame || !scroller || !table || !area || !layer) return
+    if (!frame || !scroller || !table || !area) return
     const stops = [
-      // One highlight for every row, so it glides from row to row.
-      followPointer(area, layer, { itemOf: rowOf, focus: true }),
       markMounted(table),
       followEdges(scroller, table),
       // The rows' clip follows the table's height, inside the box that scrolls:
@@ -384,8 +365,8 @@ function Table({
               'overflow-x-clip [&_thead]:top-(--table-sticky-top,0px) [&_tbody>tr]:scroll-mt-[calc(var(--table-sticky-top,0px)+var(--control-height)+1px)]',
         )}
       >
-        {/* As wide as the table, so the highlight scrolls with its rows. It
-            clips without scrolling, so the header still sticks to the box. */}
+        {/* It clips the rows to the table's height as it glides, without
+            scrolling, so the header still sticks to the box. */}
         <div
           ref={areaRef}
           className='relative isolate w-fit min-w-full overflow-clip bg-inherit transition-[height] duration-(--motion-layout-duration) ease-(--motion-layout-easing) motion-reduce:transition-none'
@@ -399,12 +380,6 @@ function Table({
             aria-busy={loading || undefined}
             className={cn(tableClassName, className)}
             {...props}
-          />
-          <span
-            ref={layerRef}
-            aria-hidden
-            data-slot='table-highlight'
-            className={rowHighlightClassName}
           />
         </div>
       </div>
@@ -455,8 +430,10 @@ const InBodyContext = createContext(false)
 const headClassName =
   'group/head relative group-has-[th[data-resizable]]/table:px-[calc(var(--control-padding)*0.8+12px)] group-has-[th[data-resizable]]/table:first:ps-(--table-edge) group-data-resizable/table:w-(--column-width) group-data-resizing/table:[transition:none] group-data-measuring/table:[transition:none] in-data-columns-moving:overflow-clip text-muted-foreground h-(--control-height) border-b border-border [thead:not(:has(>tr+tr))>tr>&]:[background-image:linear-gradient(var(--table-band),var(--table-band))] px-(--control-padding) text-start align-middle has-[>span>[role=checkbox]]:leading-0 text-xs font-medium whitespace-nowrap [transition:width_var(--motion-layout-duration)_var(--motion-layout-easing),background-color_var(--motion-press-duration)_var(--motion-press-fade-easing)] motion-reduce:[transition:background-color_var(--motion-press-duration)_var(--motion-press-fade-easing)] first:ps-(--table-edge) last:pe-(--table-edge) group-data-[frame=none]/table:[thead:not(:has(>tr+tr))>tr>&]:border-b-0 forced-colors:group-data-[frame=none]/table:[thead:not(:has(>tr+tr))>tr>&]:border-b group-data-[frame=none]/table:[thead:not(:has(>tr+tr))>tr>&]:first:rounded-s-(--item-radius) group-data-[frame=none]/table:[thead:not(:has(>tr+tr))>tr>&]:last:rounded-e-(--item-radius)'
 
-const cellClassName =
-  'group-has-[th[data-resizable]]/table:px-[calc(var(--control-padding)*0.8+12px)] group-has-[th[data-resizable]]/table:first:ps-(--table-edge) group-data-resizable/table:overflow-hidden group-data-resizable/table:text-ellipsis in-data-columns-moving:overflow-clip h-(--control-height-lg) px-(--control-padding) py-(--cell-padding) align-middle has-[>[role=checkbox]]:leading-0 whitespace-nowrap transition-[background-color] duration-(--motion-press-duration) ease-(--motion-press-fade-easing) first:ps-(--table-edge) last:pe-(--table-edge)'
+const cellClassName = cn(
+  rowTintPaintClassName,
+  'group-has-[th[data-resizable]]/table:px-[calc(var(--control-padding)*0.8+12px)] group-has-[th[data-resizable]]/table:first:ps-(--table-edge) group-data-resizable/table:overflow-hidden group-data-resizable/table:text-ellipsis in-data-columns-moving:overflow-clip h-(--control-height-lg) px-(--control-padding) py-(--cell-padding) align-middle has-[>[role=checkbox]]:leading-0 whitespace-nowrap first:ps-(--table-edge) last:pe-(--table-edge)',
+)
 
 /** Sticks to the top of a table that scrolls, over what passes under it. */
 function TableHeader({ className, ...props }: ComponentProps<'thead'>) {
@@ -548,6 +525,11 @@ const tableRowVariants = cva(
     // copies of rows that leave, which fade where they were.
     'in-data-[slot=table-body]:[[data-slot=table-row]:not([data-leaving])~&>*]:border-t',
     tintedRowTextClassName,
+    // A body row lights under the pointer and with focus inside it, and its cells paint the tint,
+    // over their own colour, a picked row's included. A header's row doesn't light.
+    rowLitBaseClassName,
+    'in-data-[slot=table-body]:hover:[--tint:var(--tint-lit)] in-data-[slot=table-body]:hover:[--tint-span:0] in-data-[slot=table-body]:hover:[--muted-foreground:var(--tint-text)]',
+    'in-data-[slot=table-body]:has-focus-visible:[--tint:var(--tint-lit)] in-data-[slot=table-body]:has-focus-visible:[--tint-span:0] in-data-[slot=table-body]:has-focus-visible:[--muted-foreground:var(--tint-text)]',
   ],
   {
     variants: {

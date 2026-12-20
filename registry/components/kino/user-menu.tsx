@@ -26,8 +26,7 @@ import { cn } from '@/lib/utils'
 /*
  * The signed-in person's menu, behind their avatar: who they are, their
  * account, the workspace they're in, the theme and signing out. Built on the
- * Menu, so it grows from its trigger and one highlight glides between its
- * rows; on a phone it opens as a bottom sheet (`presentation='auto'`), where
+ * Menu, so it grows from its trigger; on a phone it opens as a bottom sheet (`presentation='auto'`), where
  * a submenu opens in the menu's place.
  *
  * Every choice sits at the top level, one press away: the workspaces as

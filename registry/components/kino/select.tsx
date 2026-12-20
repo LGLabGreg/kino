@@ -3,12 +3,11 @@
 import { InputInvalidIcon } from '@/registry/components/kino/input'
 import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
 import { CutTooltip } from '@/registry/lib/cut'
-import { followRows } from '@/registry/lib/highlight'
 import {
   listIndicatorClassName,
-  MenuHighlight,
   menuIndicatorSlot,
   menuLabelClassName,
+  menuRowHighlightClassName,
   menuRowVariants,
   menuSeparatorClassName,
   MenuTick,
@@ -348,19 +347,13 @@ function trackTrigger(content: HTMLElement, box: HTMLElement, trigger: HTMLEleme
   }
 }
 
-/** A ref for the rows: the highlight that glides between them and its place over the trigger. */
+/** A ref for the rows: the box's place over the trigger. */
 function followSelect(trigger: { current: HTMLElement | null } | undefined) {
   return (rows: HTMLDivElement | null) => {
-    const list = rows?.parentElement
+    const box = rows?.parentElement?.parentElement
     const content = rows?.closest<HTMLElement>('[data-slot=select-content]')
-    const layer = rows?.querySelector<HTMLElement>(':scope > [data-slot=menu-highlight]')
-    if (!rows || !list || !content || !layer) return
-    const stops = [followRows(rows, layer, { popup: content, bounds: list })]
-    const box = list.parentElement
-    if (box && trigger?.current) stops.push(trackTrigger(content, box, trigger.current))
-    return () => {
-      for (const stop of stops) stop()
-    }
+    if (!box || !content || !trigger?.current) return
+    return trackTrigger(content, box, trigger.current)
   }
 }
 
@@ -449,7 +442,7 @@ function SelectContent({
             <div
               ref={rowsRef}
               className={cn(
-                // The 4px around the rows is the highlight's margin, not a
+                // The 4px around the rows is the rows' margin, not a
                 // surface's padding, so it stays the same at every density.
                 'group/menu relative flex flex-col p-1',
                 presentation === 'sheet' ? null : popupPlacedContentClassName,
@@ -457,7 +450,6 @@ function SelectContent({
                 className,
               )}
             >
-              <MenuHighlight />
               <HeldAsItCloses open={open} settled={settled}>
                 {children}
               </HeldAsItCloses>
@@ -501,7 +493,12 @@ function SelectItem({
   return (
     <SelectItemPrimitive
       data-menu-row=''
-      className={cn(menuRowVariants(), 'group/menu-row', className)}
+      className={cn(
+        menuRowVariants(),
+        menuRowHighlightClassName,
+        'group/menu-row',
+        className,
+      )}
       {...props}
     >
       {children}

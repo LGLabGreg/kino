@@ -1,10 +1,9 @@
 'use client'
 
 import {
-  followPointer,
-  itemMatching,
   pickedRowClassName,
-  rowHighlightClassName,
+  rowLitClassName,
+  rowTintPaintClassName,
   tintedRowTextClassName,
 } from '@/registry/lib/highlight'
 import {
@@ -45,7 +44,7 @@ import { cn } from '@/lib/utils'
 
 /*
  * A list of options that is always in view: ui-sdk's Listbox, with the
- * Select's rows and tick, and the Tree's gliding highlight and picked tint.
+ * Select's rows and tick, and the Tree's tint and picked tint.
  */
 
 /** Where `ListboxEmpty` shows, beside the list, which holds only options and groups, and whether the list has none. */
@@ -116,14 +115,19 @@ const listItemVariants = cva('', {
   variants: {
     variant: {
       default: cn(
-        'group/menu-row transition-[color,background-color,box-shadow] duration-(--motion-press-duration) ease-(--motion-press-fade-easing) forced-colors:[&[data-selected]]:focus-visible:outline-[CanvasText]',
+        'group/menu-row forced-colors:[&[data-selected]]:focus-visible:outline-[CanvasText]',
+        rowLitClassName,
+        rowTintPaintClassName,
         pickedRowClassName,
         '[&[data-selected]:has(+[data-selected])]:rounded-b-none [[data-selected]+&[data-selected]]:rounded-t-none',
         tintedRowTextClassName,
       ),
       // The row's box is 2px under its pitch: 1px in from each neighbour.
-      slots:
-        'transition-[color,box-shadow] duration-(--motion-press-duration) ease-(--motion-press-fade-easing) my-px h-[calc(var(--control-height)-2px)] min-h-0 justify-center rounded-(--control-radius-capped) py-0 tabular-nums data-disabled:opacity-100 focus-visible:z-20 focus-visible:data-[selected]:text-primary-foreground focus-visible:data-band-start:text-primary-foreground data-taken:text-muted-foreground data-taken:line-through data-outside:text-foreground/30 forced-colors:data-outside:text-[GrayText]',
+      slots: cn(
+        rowLitClassName,
+        rowTintPaintClassName,
+        'my-px h-[calc(var(--control-height)-2px)] min-h-0 justify-center rounded-(--control-radius-capped) py-0 tabular-nums data-disabled:opacity-100 focus-visible:z-20 focus-visible:data-[selected]:text-primary-foreground focus-visible:data-band-start:text-primary-foreground data-taken:text-muted-foreground data-taken:line-through data-outside:text-foreground/30 forced-colors:data-outside:text-[GrayText]',
+      ),
     },
   },
   defaultVariants: { variant: 'default' },
@@ -153,7 +157,6 @@ function Listbox<Value = string, Multiple extends boolean | undefined = false>({
   const emptyId = useId()
   const areaRef = useRef<HTMLDivElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
-  const layerRef = useRef<HTMLSpanElement>(null)
 
   // Whether it has no options, before it paints, so its notice never arrives late.
   useLayoutEffect(() => {
@@ -169,21 +172,11 @@ function Listbox<Value = string, Multiple extends boolean | undefined = false>({
   useEffect(() => {
     const area = areaRef.current
     const content = contentRef.current
-    const layer = layerRef.current
-    if (!area || !content || !layer) return
-    // One highlight for every row, so it glides from row to row. The
-    // options' clip follows their height, inside the box that scrolls:
+    if (!area || !content) return
+    // The options' clip follows their height, inside the box that scrolls:
     // options not yet shown, and the copies of ones still leaving, are
     // clipped as the height glides, never something to scroll to.
-    const stopHeight = followHeight(area, content)
-    const stopHighlight = followPointer(area, layer, {
-      itemOf: itemMatching(area, optionSelector),
-      focus: true,
-    })
-    return () => {
-      stopHighlight()
-      stopHeight()
-    }
+    return followHeight(area, content)
   }, [])
 
   return (
@@ -218,12 +211,6 @@ function Listbox<Value = string, Multiple extends boolean | undefined = false>({
               className={menuNoticeClassName}
             />
           </div>
-          <span
-            ref={layerRef}
-            aria-hidden
-            data-listbox-highlight=''
-            className={rowHighlightClassName}
-          />
         </div>
       </div>
     </div>

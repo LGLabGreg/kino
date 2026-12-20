@@ -66,7 +66,7 @@ import { cn } from '@/lib/utils'
  * ui-sdk's Autocomplete, whose value is the text itself, with the look the
  * lists with an input share (`registry/lib/filter-list`), as the Combobox
  * has it. The box grows out of the field, and as you type it moves to the
- * height of what still matches while one highlight glides between the rows.
+ * height of what still matches.
  */
 
 type AutocompleteContextValue = {
@@ -324,7 +324,7 @@ function AutocompleteContent({
 }
 
 /**
- * The suggestions, with the highlight that glides between them: rows and
+ * The suggestions: rows and
  * groups of your own, a function of `{ items }`, the ones that still match,
  * or, without children, the autocomplete's `items`, each drawn by
  * `renderItem`. Drawn from `items`, a list of a hundred or more draws only

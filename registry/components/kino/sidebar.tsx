@@ -33,12 +33,9 @@ import {
 } from '@/registry/lib/dock'
 import { GLIDE_GROUP_CLOSE_DELAY } from '@/registry/lib/glide'
 import {
-  followPick,
-  followPointer,
-  itemMatching,
-  pickClassName,
-  rowHighlightClassName,
-  sunkClassName,
+  rowLitClassName,
+  rowTintPaintClassName,
+  sunkColorClassName,
 } from '@/registry/lib/highlight'
 import { HOVER_DELAY } from '@/registry/lib/popup'
 import { mergeRefs } from '@/registry/lib/refs'
@@ -73,9 +70,9 @@ import {
 import { cn } from '@/lib/utils'
 
 /*
- * A sidebar beside the page. Its rows are the Tree's, under one highlight
- * that glides with the pointer and focus, and the current page is a tint
- * that glides to the next page as you go there. Each row keeps the
+ * A sidebar beside the page. Its rows are the Tree's: each takes a tint
+ * under the pointer and with focus, at once, fading out on `exit`, and the
+ * current page's row sinks, a step deeper. Each row keeps the
  * sidebar's whole width inside it, so a sidebar that narrows covers its
  * labels in place and nothing in a row moves. On a phone, it is a Drawer.
  */
@@ -288,108 +285,21 @@ function SidebarSheet({
   )
 }
 
-const rowSelector = '[data-sidebar-menu-button], [data-sidebar-menu-section-trigger]'
-
 /**
- * The row that shows the current page: its own, or, while a section hides
- * it (closed, or folded into the rail), the section's.
+ * Rows that clip what passes their sides, as the edge of a narrowing sidebar
+ * covers their labels in place.
  */
-function currentRow(area: HTMLElement): HTMLElement | null {
-  // Never a copy of a row that is leaving (the `flow` lib's), which keeps its marks while it fades.
-  const current = area.querySelector<HTMLElement>(
-    '[data-sidebar-menu-button][aria-current=page]:not([data-leaving] *)',
-  )
-  if (!current) return null
-  const sub = current.closest('[data-sidebar-menu-sub]')
-  const trigger = sub?.parentElement?.querySelector<HTMLElement>(
-    ':scope > [data-sidebar-menu-section-trigger]',
-  )
-  if (
-    trigger &&
-    (!trigger.hasAttribute('data-open') || area.dataset.state === 'collapsed')
-  ) {
-    return trigger
-  }
-  return current
-}
-
-/**
- * The current page's tint, under the rows: sunk, a step deeper than the
- * highlight's, so the two never read as one. It moves on `morph`, as the
- * Tabs' key does, so it travels to the page you go to. Forced colours mark
- * the row itself instead.
- */
-const currentClassName = `${pickClassName} ${sunkClassName} forced-colors:hidden`
-
-/**
- * Rows that share one highlight, which glides between them under the
- * pointer and with focus; with `current`, the current page's tint too.
- */
-function RowArea({
-  current = false,
-  className,
-  children,
-}: {
-  current?: boolean
-  className?: string
-  children: ReactNode
-}) {
+function RowArea({ className, children }: { className?: string; children: ReactNode }) {
   const { collapsed } = use(SurfaceContext)
-  const areaRef = useRef<HTMLDivElement>(null)
-  const highlightRef = useRef<HTMLSpanElement>(null)
-  const currentRef = useRef<HTMLSpanElement>(null)
-
-  useEffect(() => {
-    const area = areaRef.current
-    const highlight = highlightRef.current
-    if (!area || !highlight) return
-    const stops = [
-      followPointer(area, highlight, {
-        // A heading that opens and closes its group is a control of its own: over it, the highlight goes.
-        itemOf: itemMatching(area, rowSelector, {
-          rows: '[data-sidebar-group-toggle]',
-        }),
-        focus: true,
-      }),
-    ]
-    const tint = currentRef.current
-    if (tint) {
-      stops.push(
-        followPick(area, tint, {
-          picked: () => currentRow(area),
-          attributes: ['aria-current', 'data-open', 'data-state'],
-        }),
-      )
-    }
-    return () => {
-      for (const stop of stops) stop()
-    }
-  }, [])
-
   return (
     <div
-      ref={areaRef}
       data-state={collapsed ? 'collapsed' : 'expanded'}
       className={cn(
         'relative isolate min-w-0 overflow-x-clip contain-inline-size',
         className,
       )}
     >
-      {current ? (
-        <span
-          ref={currentRef}
-          aria-hidden
-          data-slot='sidebar-current'
-          className={currentClassName}
-        />
-      ) : null}
       {children}
-      <span
-        ref={highlightRef}
-        aria-hidden
-        data-slot='sidebar-highlight'
-        className={rowHighlightClassName}
-      />
     </div>
   )
 }
@@ -450,7 +360,6 @@ function SidebarContent({
       {...props}
     >
       <RowArea
-        current
         className={cn(
           'flex flex-col gap-(--surface-gap) py-1 group-first/sidebar-content:pt-(--control-padding) group-last/sidebar-content:pb-(--control-padding)',
           sidebarGutter,
@@ -569,7 +478,8 @@ function SidebarGroupLabel({
                 rowPadding,
                 // As wide as a row whatever the sidebar's own width, so its words don't reflow as the rail closes.
                 'w-[calc(var(--sidebar-width,16rem)-1px-2*var(--control-padding))]',
-                'transition-[color,box-shadow] duration-(--motion-press-duration) ease-(--motion-press-fade-easing)',
+                rowLitClassName,
+                rowTintPaintClassName,
                 // Inset, since the list scrolls and would clip a ring past its edge.
                 'focus-visible:ring-ring/50 focus-visible:ring-3 focus-visible:ring-inset focus-visible:outline-hidden',
                 // Forced colours' outline, inside, since the heading clips what passes its edge.
@@ -657,9 +567,17 @@ const sidebarRowVariants = cva(
     collapsibleRowClassName,
     'group/sidebar-row relative shrink-0 overflow-clip text-sidebar-foreground select-none',
     rowPadding,
-    // In the rail it is its icon's square from the start, so the highlight and the current page's tint take the rail's shape as the edge moves; the edge covers the rest.
+    // In the rail it is its icon's square from the start, so its tint and the current page's take the rail's shape as the edge moves; the edge covers the rest.
     'group-data-[state=collapsed]/sidebar:w-(--control-height) group-data-[state=collapsed]/sidebar:overflow-visible',
-    'transition-[color,background-color,box-shadow] duration-(--motion-press-duration) ease-(--motion-press-fade-easing)',
+    // Its tint under the pointer and with focus shows at once and fades out on `exit`, and stays
+    // while its action is in use; the current page sinks, a step deeper, so the two never read as one.
+    rowLitClassName,
+    'group-has-[[data-sidebar-menu-action]:hover]/sidebar-item:[--tint:var(--tint-lit)] group-has-[[data-sidebar-menu-action]:hover]/sidebar-item:[--tint-span:0]',
+    'group-has-[[data-sidebar-menu-action]:focus-visible]/sidebar-item:[--tint:var(--tint-lit)] group-has-[[data-sidebar-menu-action]:focus-visible]/sidebar-item:[--tint-span:0]',
+    'group-has-[[data-sidebar-menu-action][aria-expanded=true]]/sidebar-item:[--tint:var(--tint-lit)] group-has-[[data-sidebar-menu-action][aria-expanded=true]]/sidebar-item:[--tint-span:0]',
+    rowTintPaintClassName,
+    sunkColorClassName,
+    'aria-[current=page]:bg-(--sunk)',
     // Inset, since the list scrolls and would clip a ring past its edge.
     'focus-visible:ring-ring/50 focus-visible:ring-3 focus-visible:ring-inset focus-visible:outline-hidden',
     'disabled:text-sidebar-foreground/40 disabled:pointer-events-none data-disabled:text-sidebar-foreground/40 data-disabled:pointer-events-none aria-disabled:text-sidebar-foreground/40 aria-disabled:pointer-events-none',
@@ -945,9 +863,10 @@ function SidebarMenuSectionTrigger({
       className={cn(
         sidebarRowVariants(),
         'group/collapsible-trigger',
-        // Open over rows in groups, it stays at the top while they scroll under it, as their headings do: over them and the highlight, so it draws its own under the pointer, the highlight's tint laid over its ground.
+        // Open over rows in groups, it stays at the top while they scroll under it, as their headings do, on the sidebar's ground, its tint laid over it.
         'group-has-data-[slot=sidebar-menu-sub-group]/sidebar-item:data-open:bg-sidebar group-has-data-[slot=sidebar-menu-sub-group]/sidebar-item:data-open:sticky group-has-data-[slot=sidebar-menu-sub-group]/sidebar-item:data-open:top-0 group-has-data-[slot=sidebar-menu-sub-group]/sidebar-item:data-open:z-40',
-        'group-has-data-[slot=sidebar-menu-sub-group]/sidebar-item:data-open:hover:bg-linear-to-b group-has-data-[slot=sidebar-menu-sub-group]/sidebar-item:data-open:hover:from-foreground/5 group-has-data-[slot=sidebar-menu-sub-group]/sidebar-item:data-open:hover:to-foreground/5 dark:group-has-data-[slot=sidebar-menu-sub-group]/sidebar-item:data-open:hover:from-foreground/7 dark:group-has-data-[slot=sidebar-menu-sub-group]/sidebar-item:data-open:hover:to-foreground/7',
+        // While it hides the current page, closed or in the rail, it shows that page's sunk fill.
+        'not-data-open:group-has-[[aria-current=page]]/sidebar-item:bg-(--sunk) group-data-[state=collapsed]/sidebar:group-has-[[aria-current=page]]/sidebar-item:bg-(--sunk)',
         // Under forced colours, it takes the current page's highlight while it hides that page, closed or in the rail.
         'forced-colors:not-data-open:group-has-[[aria-current=page]]/sidebar-item:bg-[Highlight] forced-colors:not-data-open:group-has-[[aria-current=page]]/sidebar-item:text-[HighlightText] forced-colors:not-data-open:group-has-[[aria-current=page]]/sidebar-item:forced-color-adjust-none forced-colors:not-data-open:group-has-[[aria-current=page]]/sidebar-item:*:text-[HighlightText]',
         className,
@@ -1050,7 +969,7 @@ function SidebarMenuSubGroup({
         data-sidebar-menu-sub-label=''
         className={cn(
           headingClassName,
-          // Over the highlight, which a row passing under it keeps, and under its section's row, which it passes under at its group's end.
+          // Over the rows passing under it, and under its section's row, which it passes under at its group's end.
           'bg-sidebar sticky top-(--control-height) z-30 min-w-0 gap-1.5 [&_svg]:size-3.5 [&_svg]:shrink-0',
           rowPadding,
         )}
@@ -1108,7 +1027,6 @@ function SidebarMenuSubButton({
       render={render}
       // A disabled row still takes focus, so it can be read.
       focusableWhenDisabled
-      // Read with the sidebar's other rows, by the highlight and the current page's tint.
       data-sidebar-menu-button=''
       data-sub=''
       aria-current={isActive ? 'page' : undefined}

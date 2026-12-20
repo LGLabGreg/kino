@@ -37,7 +37,7 @@ import { cn } from '@/lib/utils'
 /*
  * ui-sdk's Trigger menu: suggestions that open at a character typed in a
  * field, @ for people, / for commands, # for tags, and put the pick in place
- * of what was typed. It is the Combobox's box, rows and gliding highlight,
+ * of what was typed. It is the Combobox's box and rows,
  * grown out from under the character, while focus stays in the field. Inside
  * a Token input, it suggests into the token input, and a pick is a token.
  */
@@ -128,7 +128,7 @@ function TriggerMenuContent({
 }
 
 /**
- * The suggestions, with the highlight that glides between them: rows of
+ * The suggestions: rows of
  * your own, a function of `{ trigger, query, items }` so each trigger lists
  * its own, or, without children, the trigger's `items`.
  */

@@ -3,11 +3,9 @@
 import { IconTile } from '@/registry/components/kino/icon-tile'
 import { Separator } from '@/registry/components/kino/separator'
 import {
-  followPointer,
-  hoveredRowTextClassName,
-  itemMatching,
-  rowHighlightClassName,
-  rowTintClassName,
+  rowLitBaseClassName,
+  rowLitOnFocusClassName,
+  rowTintLayerClassName,
   tintedRowTextClassName,
 } from '@/registry/lib/highlight'
 import { mergeProps, type PartProps, renderElement } from '@ui-sdk/react/primitive'
@@ -18,9 +16,6 @@ import {
   type MouseEvent,
   type ReactNode,
   use,
-  useEffect,
-  useRef,
-  useState,
 } from 'react'
 
 import { cn } from '@/lib/utils'
@@ -28,8 +23,8 @@ import { cn } from '@/lib/utils'
 /*
  * A row of content: a picture or an icon, a title and a line under it, and
  * actions at the end. One that is a link or a button takes the rows' tint
- * under the pointer, as a Listbox's or a Sidebar's rows do: in a group, one
- * highlight glides from row to row.
+ * under the pointer and with focus, in place, as a Listbox's or a Sidebar's
+ * rows do.
  */
 
 const GroupContext = createContext(false)
@@ -45,6 +40,10 @@ const itemVariants = cva(
     'aria-disabled:pointer-events-none aria-disabled:opacity-50 data-disabled:pointer-events-none data-disabled:opacity-50 disabled:pointer-events-none disabled:opacity-50',
     // Muted text in a tinted row is darker, so it keeps 4.5:1 on the tint.
     tintedRowTextClassName,
+    // One that acts lights under the pointer and with focus.
+    rowLitBaseClassName,
+    rowLitOnFocusClassName,
+    '[&:is(a[href],button)]:hover:[--tint:var(--tint-lit)] [&:is(a[href],button)]:hover:[--tint-span:0] [&:is(a[href],button)]:hover:[--muted-foreground:var(--tint-text)]',
   ],
   {
     variants: {
@@ -66,17 +65,8 @@ const itemVariants = cva(
   },
 )
 
-/*
- * A lone item that acts takes the highlight's tint under the pointer, over
- * its own fill and border, fading in on `enter` and out on `exit` as the
- * highlight does. In a group, the group's one highlight does it instead.
- */
-const loneTintClassName = cn(
-  rowTintClassName,
-  'pointer-events-none absolute -inset-px rounded-[inherit] opacity-0 [transition:opacity_var(--motion-exit-duration)_var(--motion-exit-easing)] group-hover/item:opacity-100 group-hover/item:[transition:opacity_var(--motion-enter-duration)_var(--motion-enter-easing)]',
-  // Only on an item that acts.
-  'group-[:not(a[href],button)]/item:hidden',
-)
+/* Its tint lies over its own fill and border. */
+const tintClassName = cn(rowTintLayerClassName, '-inset-px')
 
 /**
  * A row: a `<div>`, or a link or a button with `render`. In a group it sits
@@ -104,11 +94,7 @@ function Item({
         'data-item': '',
         'data-variant': variant ?? 'default',
         'data-size': size ?? 'default',
-        className: cn(
-          itemVariants({ variant, size }),
-          !inGroup && hoveredRowTextClassName,
-          className,
-        ),
+        className: cn(itemVariants({ variant, size }), className),
         onClick: (event: MouseEvent<HTMLDivElement>) => {
           // A link can't be disabled: one marked `aria-disabled` still takes focus, so it
           // is read, but Enter and a press do nothing.
@@ -118,12 +104,10 @@ function Item({
           }
           onClick?.(event)
         },
-        children: inGroup ? (
-          children
-        ) : (
+        children: (
           <>
             {children}
-            <span aria-hidden data-slot='item-tint' className={loneTintClassName} />
+            <span aria-hidden data-slot='item-tint' className={tintClassName} />
           </>
         ),
       },
@@ -139,10 +123,7 @@ function Item({
   )
 }
 
-/**
- * Items read as a list, with one highlight that glides between those that
- * act, under the pointer and with focus.
- */
+/** Items read as a list. */
 function ItemGroup({
   className,
   children,
@@ -152,40 +133,17 @@ function ItemGroup({
   className?: string
   children?: ReactNode
 }) {
-  const [group, setGroup] = useState<HTMLDivElement | null>(null)
-  const layerRef = useRef<HTMLSpanElement>(null)
-  useEffect(() => {
-    const layer = layerRef.current
-    if (!group || !layer) return
-    return followPointer(group, layer, {
-      itemOf: itemMatching(group, 'a[href][data-item], button[data-item]', {
-        rows: '[data-slot=item-listitem]',
-      }),
-      focus: true,
-    })
-  }, [group])
   return renderElement(
     'div',
     mergeProps(
       {
         'data-slot': 'item-group',
-        ref: setGroup,
         role: 'list',
         className: cn(
           'group/item-group relative isolate flex min-w-0 flex-col',
           className,
         ),
-        children: (
-          <GroupContext value>
-            {children}
-            <span
-              ref={layerRef}
-              aria-hidden
-              data-slot='item-highlight'
-              className={rowHighlightClassName}
-            />
-          </GroupContext>
-        ),
+        children: <GroupContext value>{children}</GroupContext>,
       },
       props,
     ),

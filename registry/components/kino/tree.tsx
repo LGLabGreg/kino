@@ -6,11 +6,11 @@ import {
   collapsibleRowClassName,
 } from '@/registry/components/kino/collapsible'
 import {
-  followPointer,
-  type HighlightTarget,
-  itemMatching,
   pickedRowClassName,
-  rowHighlightClassName,
+  rowLitBaseClassName,
+  rowLitOnFocusClassName,
+  rowLitOnHoverClassName,
+  rowTintPaintClassName,
   tintedRowTextClassName,
 } from '@/registry/lib/highlight'
 import {
@@ -48,28 +48,10 @@ import { cn } from '@/lib/utils'
  * A hierarchy, such as files or pages: ui-sdk's Tree, which owns its keys,
  * focus, selection and type-ahead. Its rows are the Collapsible's: a branch's
  * chevron turns down and its items open on the Collapsible's height, under a
- * rail from the chevron. One highlight glides from row to row under the
- * pointer and with focus, as the Table's does, and picked rows take the
- * Table's tint.
+ * rail from the chevron. A row takes the rows' tint under the pointer and
+ * with focus, at once, fading out on `exit`, as the Table's do, and picked
+ * rows take the Table's tint.
  */
-
-const rowSelector = '[data-slot=tree-label]'
-
-/**
- * The row the highlight goes to for what the pointer or the focus is on:
- * focus sits on the item, whose row is its own label; a nested item's gap
- * between rows is a gap.
- */
-function rowOf(area: HTMLElement) {
-  const row = itemMatching(area, rowSelector)
-  return (node: EventTarget | null): HighlightTarget => {
-    const element = node instanceof Element ? node : null
-    const label = element?.matches('[role=treeitem]')
-      ? element.querySelector(`:scope > ${rowSelector}`)
-      : element
-    return row(label ?? null)
-  }
-}
 
 /** Whether a press on a branch's row opens it, so its chevron needs no press of its own. */
 const RowOpensContext = createContext(true)
@@ -84,17 +66,7 @@ function Tree<Mode extends TreeMode = 'single'>({
   className?: string
   children?: ReactNode
 }) {
-  const treeRef = useRef<HTMLDivElement>(null)
-  const layerRef = useRef<HTMLSpanElement>(null)
-  const rootRef = useMemo(() => mergeRefs(treeRef, ref, markMounted), [ref])
-
-  useEffect(() => {
-    const tree = treeRef.current
-    const layer = layerRef.current
-    if (!tree || !layer) return
-    // One highlight for every row, so it glides from row to row.
-    return followPointer(tree, layer, { itemOf: rowOf(tree), focus: true })
-  }, [])
+  const rootRef = useMemo(() => mergeRefs(ref, markMounted), [ref])
 
   return (
     <TreePrimitive<Mode>
@@ -107,12 +79,6 @@ function Tree<Mode extends TreeMode = 'single'>({
       {...props}
     >
       <RowOpensContext value={expandOnPress}>{children}</RowOpensContext>
-      <span
-        ref={layerRef}
-        aria-hidden
-        data-tree-highlight=''
-        className={rowHighlightClassName}
-      />
     </TreePrimitive>
   )
 }
@@ -139,6 +105,9 @@ function TreeItem({
       // the ring's width afresh, so a focused branch rings only its own row.
       className={cn(
         'min-w-0 [--tree-item-outline:0px] [--tree-item-ring:0px] focus-visible:outline-0 focus-visible:[--tree-item-outline:2px] focus-visible:[--tree-item-ring:3px]',
+        // Its row lights with its focus, and a row inside it stays unlit.
+        rowLitBaseClassName,
+        rowLitOnFocusClassName,
         className,
       )}
       {...props}
@@ -176,7 +145,9 @@ function TreeItemLabel({
       className={cn(
         collapsibleRowClassName,
         'group/collapsible-trigger text-foreground cursor-default select-none',
-        'transition-[color,background-color,box-shadow] duration-(--motion-press-duration) ease-(--motion-press-fade-easing)',
+        // The rows' tint, over a picked row's fill, under the pointer and with its item's focus.
+        rowLitOnHoverClassName,
+        rowTintPaintClassName,
         'data-disabled:text-foreground/40 [&>svg]:text-muted-foreground',
         // The ring of the item around it. Inset, since an open branch clips what pokes past its first and last rows.
         'ring-ring/50 ring-(length:--tree-item-ring,0px) ring-inset',

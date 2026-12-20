@@ -50,9 +50,8 @@ import {
 } from '@/registry/lib/dates'
 import { useFlow } from '@/registry/lib/flow'
 import {
-  followPointer,
-  itemMatching,
-  rowHighlightClassName,
+  rowLitBaseClassName,
+  rowTintLayerClassName,
   tintedRowTextClassName,
 } from '@/registry/lib/highlight'
 import { markMounted, mergeRefs } from '@/registry/lib/refs'
@@ -462,16 +461,6 @@ function NotificationList({
     '[data-slot=notification], [data-slot=notification-day]',
     'data-flow-key',
   )
-  const layerRef = useRef<HTMLSpanElement>(null)
-  useEffect(() => {
-    const area = list.current
-    if (!area || !layerRef.current) return
-    return followPointer(area, layerRef.current, {
-      itemOf: itemMatching(area, '[data-slot=notification][data-opens]'),
-      focus: true,
-    })
-  }, [list])
-
   // Focus goes to the row that took the place of the one that left, or to
   // the tab once none is left.
   useLayoutEffect(() => {
@@ -523,7 +512,6 @@ function NotificationList({
             </h3>,
             ...group.items.map((item) => row(item)),
           ])}
-          <span ref={layerRef} aria-hidden className={rowHighlightClassName} />
         </div>
       </div>
       {/* Over the list's place, so the rows leaving don't push it: it rises in once they've gone, at the top, where the rows were. */}
@@ -580,14 +568,20 @@ function NotificationRow({
         aria-labelledby={titleId}
         className={cn(
           'group/notification relative flex min-w-0 gap-2.5 rounded-(--list-radius) text-sm',
-          // Muted text under the highlight's tint is darker, so it keeps 4.5:1 on it.
+          // Muted text under the tint is darker, so it keeps 4.5:1 on it.
           tintedRowTextClassName,
+          // A row that opens lights under the pointer and with focus inside it.
+          rowLitBaseClassName,
+          'data-opens:hover:[--tint:var(--tint-lit)] data-opens:hover:[--tint-span:0] data-opens:hover:[--muted-foreground:var(--tint-text)]',
+          'data-opens:has-focus-visible:[--tint:var(--tint-lit)] data-opens:has-focus-visible:[--tint-span:0] data-opens:has-focus-visible:[--muted-foreground:var(--tint-text)]',
           'has-[[data-notification-control=open]:focus-visible]:ring-ring/50 has-[[data-notification-control=open]:focus-visible]:ring-3 has-[[data-notification-control=open]:focus-visible]:ring-inset',
           flowItemClassName,
           className,
         )}
       >
         {children}
+        {/* The tint lies over the whole row, its buttons' ground included. */}
+        <span aria-hidden className={cn(rowTintLayerClassName, 'z-20')} />
       </article>
     </RowContext>
   )

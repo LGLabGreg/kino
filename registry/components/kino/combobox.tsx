@@ -103,7 +103,7 @@ import { cn } from '@/lib/utils'
  * ui-sdk's Combobox, with the look the lists with an input share
  * (`registry/lib/filter-list`). The box grows out of the field, and as you
  * type it moves to the height of what still matches, on `layout`. The rows
- * swap in place, and one highlight glides to the row ui-sdk highlights.
+ * swap in place, and the row ui-sdk highlights lights where it is.
  */
 
 type ComboboxContextValue = {
@@ -548,7 +548,7 @@ function ComboboxChip<Value = string>({
 }
 
 /**
- * The rows, with the highlight that glides between them: rows and groups of
+ * The rows: rows and groups of
  * your own, a function of `{ items }`, the items that still match, or,
  * without children, the combobox's `items`, each drawn by `renderItem`. Drawn
  * from `items`, a list of a hundred or more draws only the rows in view. It

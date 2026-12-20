@@ -9,11 +9,10 @@ import {
 } from '@/registry/components/kino/input'
 import { selectTriggerVariants } from '@/registry/components/kino/select'
 import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
-import { followRows } from '@/registry/lib/highlight'
 import {
-  MenuHighlight,
   menuLabelClassName,
   menuNoticeClassName,
+  menuRowHighlightClassName,
   menuRowVariants,
   menuSeparatorClassName,
 } from '@/registry/lib/list-rows'
@@ -55,7 +54,7 @@ import { cn } from '@/lib/utils'
  * The look the lists with an input share: the Combobox, the Autocomplete and
  * what sits on them. ui-sdk filters, highlights and picks; this is the field,
  * the box that grows out of it and moves to the height of what still
- * matches, its rows, and the one highlight that glides between them.
+ * matches, and its rows.
  */
 
 /**
@@ -161,8 +160,7 @@ const filterListScrollerClassName =
   'scrollbar-thin relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain'
 
 /**
- * A list's rows and the highlight that glides between them, to where ui-sdk
- * highlights. Its parent is the scroller, inside a box marked
+ * A list's rows, lit where ui-sdk highlights. Its parent is the scroller, inside a box marked
  * `data-filter-list-content`.
  */
 function FilterListRows({
@@ -172,28 +170,17 @@ function FilterListRows({
   className?: string
   children?: ReactNode
 }) {
-  const rowsRef = useRef<HTMLDivElement>(null)
-  const layerRef = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    const rows = rowsRef.current
-    const list = rows?.parentElement
-    const popup = list?.closest<HTMLElement>('[data-filter-list-content]')
-    if (!rows || !list || !popup || !layerRef.current) return
-    return followRows(rows, layerRef.current, { popup, bounds: list })
-  }, [])
   return (
     <div
-      ref={rowsRef}
       data-slot='filter-list-rows'
       className={cn(
-        // The 4px around the rows is the highlight's margin, not a surface's
+        // The 4px around the rows is the rows' margin, not a surface's
         // padding, so it stays the same at every density. With no rows, it
         // takes no room, so the notice sits alone.
         'group/menu relative flex flex-col p-1 [&:not(:has([data-menu-row]))]:p-0',
         className,
       )}
     >
-      <MenuHighlight ref={layerRef} />
       {children}
     </div>
   )
@@ -208,6 +195,7 @@ function FilterListRows({
  */
 const filterListItemClassName = cn(
   menuRowVariants(),
+  menuRowHighlightClassName,
   'group/menu-row [contain-intrinsic-size:auto_calc(var(--control-height-sm)-0.5rem)] [content-visibility:auto] has-[>[data-row-picture]]:[contain-intrinsic-size:auto_2.75rem]',
 )
 

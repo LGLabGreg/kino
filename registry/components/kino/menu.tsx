@@ -2,14 +2,14 @@
 
 import { KbdGroup } from '@/registry/components/kino/kbd'
 import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
-import { followRows, tintedRowTextClassName } from '@/registry/lib/highlight'
+import { tintedRowTextClassName } from '@/registry/lib/highlight'
 import { useAriaKeyshortcuts } from '@/registry/lib/keys'
 import {
   listIndicatorClassName,
-  MenuHighlight,
   menuIndicatorSlot,
   menuLabelClassName,
   menuPickedRowClassName,
+  menuRowHighlightClassName,
   menuRowVariants,
   menuSeparatorClassName,
   menuShortcutClassName,
@@ -58,7 +58,6 @@ import {
   createContext,
   type ReactNode,
   type Ref,
-  type RefCallback,
   use,
   useMemo,
   useState,
@@ -68,8 +67,8 @@ import { cn } from '@/lib/utils'
 
 /*
  * A menu of actions and settings, opened from a button or by a right click.
- * It grows out of what opened it and fades where it is to close, and one highlight
- * glides between its rows, across separators and into its submenus.
+ * It grows out of what opened it and fades where it is to close, and the row
+ * under the pointer or the keys lights where it is.
  */
 
 /** Tells the presentation where the trigger is, to read the motion preference there. */
@@ -132,15 +131,6 @@ function MenuContextTrigger({
   )
 }
 
-/** A ref for the rows: the highlight that glides between them. */
-const followMenu: RefCallback<HTMLDivElement> = (rows) => {
-  const list = rows?.parentElement
-  const content = rows?.closest<HTMLElement>('[data-menu-content]')
-  const layer = rows?.querySelector<HTMLElement>(':scope > [data-slot=menu-highlight]')
-  if (!rows || !list || !content || !layer) return
-  return followRows(rows, layer, { popup: content, bounds: list })
-}
-
 /** What the box takes: ui-sdk's content props, with `className` for the list of rows. */
 type MenuContentProps = Omit<
   ComponentProps<typeof MenuContentPrimitive>,
@@ -196,9 +186,8 @@ function MenuBox({
           {/* The rows scroll inside the surface. Never sideways: at some zooms a scrollbar takes a fraction of a pixel more than the box made room for. */}
           <div className='scrollbar-thin relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain rounded-[inherit]'>
             <div
-              ref={followMenu}
               className={cn(
-                // The 4px around the rows is the highlight's margin, not a
+                // The 4px around the rows is the rows' margin, not a
                 // surface's padding, so it stays the same at every density. The
                 // width follows the longest row, from 12rem.
                 'group/menu relative flex min-w-48 flex-col p-1',
@@ -210,7 +199,6 @@ function MenuBox({
                 className,
               )}
             >
-              <MenuHighlight />
               <SheetContext value={presentation === 'sheet'}>
                 <HeldAsItCloses open={open} settled={settled}>
                   {children}
@@ -270,6 +258,7 @@ function MenuItem({
       ref={useShortcutRef(shortcut, ref)}
       className={cn(
         menuRowVariants({ variant: destructive ? 'destructive' : 'default' }),
+        menuRowHighlightClassName,
         tickRoomRowClassName,
         className,
       )}
@@ -305,6 +294,7 @@ function MenuCheckboxItem({
       ref={useShortcutRef(shortcut, ref)}
       className={cn(
         menuRowVariants(),
+        menuRowHighlightClassName,
         'group/menu-row',
         menuCheckboxItemVariants({ variant }),
         className,
@@ -404,6 +394,7 @@ function MenuRadioItem({
       ref={useShortcutRef(shortcut, ref)}
       className={cn(
         menuRowVariants(),
+        menuRowHighlightClassName,
         'group/menu-row',
         menuPickedRowClassName,
         tickRoomRowClassName,
@@ -509,6 +500,7 @@ function MenuSubTrigger({
       data-variant='default'
       className={cn(
         menuRowVariants(),
+        menuRowHighlightClassName,
         tintedRowTextClassName,
         tickRoomRowClassName,
         className,

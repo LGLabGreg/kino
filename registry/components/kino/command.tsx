@@ -55,8 +55,7 @@ import { cn } from '@/lib/utils'
 
 /*
  * A command menu: ui-sdk's Command, its list in line under the search, on
- * its own or in a dialog. The rows, groups and the one highlight that glides
- * between them are the filter-list lib's, as on the Combobox and the
+ * its own or in a dialog. The rows and groups are the filter-list lib's, as on the Combobox and the
  * Autocomplete. A command that needs a choice opens a page (its `page`, a
  * `CommandPage`'s `value`, which is the page's name): the name sits at the
  * start of the search, and Escape or Backspace on an empty search goes back.
@@ -230,7 +229,7 @@ function CommandInput({
 }
 
 /**
- * The rows, with the highlight that glides between them: `CommandPage`s,
+ * The rows: `CommandPage`s,
  * groups and commands. It scrolls past 24rem. Inside a dialog the dialog
  * follows the height; on a page the list does. A page that shows something
  * above its rows, such as an answer or a preview, gives it as `lead`: the

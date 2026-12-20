@@ -1,6 +1,6 @@
 /*
- * One highlight that glides between the items of a group: a menu's rows, the
- * tabs, a button group's segments, a navigation menu's links. Its layer is as
+ * One highlight that glides between the items of a group: the tabs, a button
+ * group's segments, a navigation menu's links. Its layer is as
  * large as the group and clipped to the item, whose box and corners it writes
  * as CSS variables, so nothing is laid out again; a CSS transition on
  * `layout` does the moving.
@@ -224,7 +224,7 @@ export const highlightClassName = highlightClasses.layout
  */
 export const pickClassName = highlightClasses.morph
 
-/** The tint of a row under the highlight. */
+/** The tint of an item under the highlight. */
 export const rowTintClassName = 'bg-foreground/5 dark:bg-foreground/7'
 
 /**
@@ -240,18 +240,60 @@ export const sunkColorClassName =
 
 export const sunkClassName = `${sunkColorClassName} bg-(--sunk)`
 
+/*
+ * A row lights in place under the pointer and with visible focus, never
+ * under a highlight that slides from row to row. What lights it and where
+ * the tint is painted are apart, since they are not always one element (a
+ * Table row lights and its cells paint; a Tree item takes focus and its row
+ * paints). The element that lights sets `--tint` and darker muted text,
+ * so the text keeps 4.5:1 on the tint, and its share of `exit`, `--tint-span`,
+ * to none, so the tint shows at once; unlit, it fades out on `exit`.
+ */
+
+/**
+ * On the element that lights a row: unlit, so a row inside a lit one stays
+ * unlit, and the tint and text a state below sets.
+ */
+export const rowLitBaseClassName =
+  '[--tint:transparent] [--tint-span:1] [--tint-lit:color-mix(in_oklab,var(--foreground)_5%,transparent)] dark:[--tint-lit:color-mix(in_oklab,var(--foreground)_7%,transparent)] [--tint-text:color-mix(in_oklab,var(--foreground)_70%,var(--background))]'
+
+/** Lit under the pointer. */
+export const rowLitOnHoverClassName =
+  'hover:[--tint:var(--tint-lit)] hover:[--tint-span:0] hover:[--muted-foreground:var(--tint-text)]'
+
+/** Lit with visible focus on it. */
+export const rowLitOnFocusClassName =
+  'focus-visible:[--tint:var(--tint-lit)] focus-visible:[--tint-span:0] focus-visible:[--muted-foreground:var(--tint-text)]'
+
+/** Lit with visible focus inside it. */
+export const rowLitWithFocusInsideClassName =
+  'has-focus-visible:[--tint:var(--tint-lit)] has-focus-visible:[--tint-span:0] has-focus-visible:[--muted-foreground:var(--tint-text)]'
+
+/** A row that lights itself under the pointer and with visible focus on or inside it. */
+export const rowLitClassName = `${rowLitBaseClassName} ${rowLitOnHoverClassName} ${rowLitOnFocusClassName} ${rowLitWithFocusInsideClassName}`
+
+/**
+ * Paints its row's tint as an inset shadow, over its own fill (a picked
+ * row's, a current page's) and under its content. Its colours answer a press
+ * on `press`; the tint, and a focus ring drawn with it, shows at once and
+ * fades out on `exit`.
+ */
+export const rowTintPaintClassName =
+  'inset-shadow-[0_0_0_100vmax] inset-shadow-(color:--tint,transparent) [transition:color_var(--motion-press-duration)_var(--motion-press-fade-easing),background-color_var(--motion-press-duration)_var(--motion-press-fade-easing),box-shadow_calc(var(--motion-exit-duration)*var(--tint-span))_var(--motion-exit-fade-easing)]'
+
+/**
+ * Paints its row's tint as a layer over the row, for a row whose content
+ * has a ground of its own the tint must cover, such as an Item's border or
+ * a Notification row's buttons.
+ */
+export const rowTintLayerClassName =
+  'pointer-events-none absolute inset-0 rounded-[inherit] bg-(--tint,transparent) transition-[background-color] duration-[calc(var(--motion-exit-duration)*var(--tint-span))] ease-(--motion-exit-fade-easing)'
+
 /**
  * The layer over a group of rows, as the Table's and the Tree's: a faint
  * tint over the rows, under nothing else.
  */
 export const rowHighlightClassName = `${highlightClassName} z-20 ${rowTintClassName}`
-
-/**
- * `tintedRowTextClassName` for a link or a button that takes a tint of its
- * own under the pointer, as an Item outside a group does.
- */
-export const hoveredRowTextClassName =
-  '[&:is(a[href],button)]:hover:[--muted-foreground:color-mix(in_oklab,var(--foreground)_70%,var(--background))]'
 
 /**
  * A picked row's tint, as the Tree's and the Listbox's: the muted colour, and
@@ -719,60 +761,10 @@ export function createHighlight(
   }
 }
 
-/**
- * Follows the row ui-sdk marks `data-highlighted` in a menu or a list, or the
- * row whose submenu is open. While the pointer is over `bounds` (the
- * popup, by default) the highlight stays where it is when no row is
- * highlighted, as when it crosses a separator or a label, or in the moment
- * between one submenu closing and the next opening, so it always slides on.
- * It fades once the pointer has left. A submenu's first highlight starts on
- * the row of the item that opened it. Over a popup kept mounted while
- * closed, it starts afresh on every open.
- */
-/**
- * A popup's life as its rows' highlight sees it: `closing` once `data-open`
- * goes, `ending` while its exit runs, `closed` once that has ended.
- */
-export type PopupPhase = 'closed' | 'open' | 'closing' | 'ending'
-
-/**
- * The popup's next phase from its attributes now, and how its highlight
- * starts when it opens: `appear` after the popup had gone, `turn` (from where
- * it is) when it opens again before its close has ended. `endingChanged`: the
- * exit attribute came or went since the last look, which tells an exit
- * that ran between two looks (one with no transition) from one not yet begun.
- */
-export function popupNext(
-  phase: PopupPhase,
-  {
-    open,
-    ending,
-    endingChanged,
-  }: { open: boolean; ending: boolean; endingChanged: boolean },
-): readonly [PopupPhase, 'appear' | 'turn' | null] {
-  if (open) {
-    if (phase === 'open') return ['open', null]
-    return ['open', phase === 'closed' ? 'appear' : 'turn']
-  }
-  if (phase === 'closed') return ['closed', null]
-  if (ending) return ['ending', null]
-  if (phase === 'ending' || endingChanged) return ['closed', null]
-  return ['closing', null]
-}
-
 /** Whether a mutation added or removed an element, not just text. */
 function elementsCameOrWent(record: MutationRecord) {
   return [...record.addedNodes, ...record.removedNodes].some(
     (node) => node instanceof Element,
-  )
-}
-
-/** Whether a mutation added or removed rows, not just something inside one (a tick that mounts). */
-function rowsCameOrWent(record: MutationRecord) {
-  return [...record.addedNodes, ...record.removedNodes].some(
-    (node) =>
-      node instanceof Element &&
-      (node.matches('[data-menu-row]') || node.querySelector('[data-menu-row]') !== null),
   )
 }
 
@@ -805,152 +797,6 @@ function watchInput() {
   document.addEventListener('pointermove', pointed, true)
   // Before an area's own `pointerover`, which moves its highlight.
   document.addEventListener('pointerover', pointed, true)
-}
-
-export function followRows(
-  list: HTMLElement,
-  layer: HTMLElement,
-  { popup, bounds = popup }: { popup: HTMLElement; bounds?: HTMLElement },
-) {
-  watchInput()
-  const highlight = createHighlight(layer)
-  const opener = popup.hasAttribute('data-nested')
-    ? document.getElementById(popup.getAttribute('aria-labelledby') ?? '')
-    : null
-  let phase: PopupPhase = 'closed'
-  let first = true
-  let waiting = false
-  let inside = false
-  let frame = 0
-
-  // A submenu renders inside the list that opened it: its rows are its own highlight's.
-  const own = (row: Element) => {
-    const nested = row.parentElement?.closest('[data-nested]')
-    return !nested || !list.contains(nested)
-  }
-  const ownRow = (selector: string) =>
-    [...list.querySelectorAll<HTMLElement>(selector)].find(own) ?? null
-  const target = () =>
-    ownRow(':scope [data-menu-row][data-highlighted]') ??
-    ownRow(':scope [data-menu-row][data-open]')
-
-  const go = (row: HTMLElement) =>
-    pressedKeyLast() ? highlight.jump(row) : highlight.move(row)
-
-  const fromOpener = (opener: HTMLElement) => {
-    waiting = false
-    const row = target()
-    if (phase !== 'open' || !row) {
-      sync()
-      return
-    }
-    if (pressedKeyLast()) {
-      highlight.jump(row)
-      return
-    }
-    const from = opener.getBoundingClientRect()
-    const box = row.getBoundingClientRect()
-    highlight.move(row, {
-      top: from.top,
-      bottom: from.bottom,
-      height: from.height,
-      left: box.left,
-      right: box.right,
-      width: box.width,
-    })
-  }
-
-  const sync = () => {
-    if (phase !== 'open' || waiting) return
-    const row = target()
-    if (!row) {
-      // Across a gap, a separator or a label the highlight holds; another
-      // item in the list that took the highlight, such as a theme switcher's
-      // icon, has a look of its own, so this one fades.
-      if (!inside || ownRow(':scope [data-highlighted]')) highlight.move(null)
-      return
-    }
-    if (first && opener) {
-      // A submenu is placed a frame or two after it mounts; measured before
-      // that, the item that opened it is in the wrong place.
-      first = false
-      waiting = true
-      frame = requestAnimationFrame(() => {
-        frame = requestAnimationFrame(() => fromOpener(opener))
-      })
-      return
-    }
-    first = false
-    go(row)
-  }
-
-  const opened = (records: MutationRecord[] = []) => {
-    const [next, start] = popupNext(phase, {
-      open: popup.hasAttribute('data-open'),
-      ending: popup.hasAttribute('data-ending-style'),
-      endingChanged: records.some(
-        (record) => record.attributeName === 'data-ending-style',
-      ),
-    })
-    phase = next
-    if (start) {
-      highlight.reset(start === 'appear')
-      first = true
-    }
-    sync()
-  }
-
-  // A menu can stop pointer events while a submenu opens, which fires
-  // `pointerleave` with the pointer still over it; the document still sees
-  // every move. The box is the popup's, since a list that scrolls is
-  // taller than what shows of it.
-  const moved = (event: PointerEvent) => {
-    const box = bounds.getBoundingClientRect()
-    inside =
-      event.clientX >= box.left &&
-      event.clientX <= box.right &&
-      event.clientY >= box.top &&
-      event.clientY <= box.bottom
-    if (!inside && phase === 'open' && !target()) highlight.move(null)
-  }
-
-  // Rows came or went, as in a list that filters: the highlight goes with its
-  // row, or fades when no row is highlighted any more, wherever the pointer
-  // is. Rows are looked at once every other observer has run, so a row that
-  // is set sliding to its new place already is.
-  const changed = () =>
-    queueMicrotask(() => {
-      if (phase !== 'open' || waiting) return
-      const row = target()
-      if (!row) highlight.move(null)
-      else if (row === highlight.item()) highlight.refit()
-      else go(row)
-    })
-
-  opened()
-  document.addEventListener('pointermove', moved)
-  const rows = new MutationObserver((records) => {
-    if (records.some(rowsCameOrWent)) changed()
-    else queueMicrotask(sync)
-  })
-  rows.observe(list, {
-    subtree: true,
-    childList: true,
-    attributes: true,
-    attributeFilter: ['data-highlighted', 'data-open'],
-  })
-  const state = new MutationObserver(opened)
-  state.observe(popup, {
-    attributes: true,
-    attributeFilter: ['data-open', 'data-ending-style'],
-  })
-  return () => {
-    rows.disconnect()
-    state.disconnect()
-    cancelAnimationFrame(frame)
-    document.removeEventListener('pointermove', moved)
-    highlight.stop()
-  }
 }
 
 /**
