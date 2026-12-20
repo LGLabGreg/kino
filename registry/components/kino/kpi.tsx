@@ -259,18 +259,20 @@ function kpiFromWords(
   const { value, previous, locale, format, messages } = kpi
   if (value === null || previous === null) return null
   const difference = value - previous
-  const change =
+  const write =
     kind === 'points'
-      ? messages.points(
-          numberFormatter(locale, {
-            ...pointsFormat(difference * 100),
-            signDisplay: 'exceptZero',
-          }).format(difference * 100),
-        )
-      : numberFormatter(locale, {
-          ...format,
-          signDisplay: 'exceptZero',
-        }).format(difference)
+      ? (size: number) =>
+          messages.points(
+            numberFormatter(locale, {
+              ...pointsFormat(difference * 100),
+              signDisplay: 'exceptZero',
+            }).format(size * 100),
+          )
+      : (size: number) =>
+          numberFormatter(locale, { ...format, signDisplay: 'exceptZero' }).format(size)
+  const change = write(difference)
+  // "0 from 1" reads as a fall to nothing: a change that rounds to none says so.
+  if (change === write(0)) return messages.flat
   return messages.from(change, numberFormatter(locale, format).format(previous))
 }
 

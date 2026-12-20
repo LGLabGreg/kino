@@ -51,8 +51,10 @@ import {
   plotLayerClassName,
   Swatch,
   useChartFocus,
+  useChartMoves,
   SeriesKey,
   useChartRootValue,
+  useLeaving,
 } from '@/registry/lib/chart-root'
 import {
   bandCentre,
@@ -1000,6 +1002,16 @@ function CategoryAxis({
     placedIn.current = direction
   }, [spotlit, current, length, direction])
   const write = categoryFormat ?? format
+  // A name that leaves keeps the words it was written with: the format may now be for other
+  // values, such as hours after days, and can't write the old ones.
+  const writtenNow = current.map((name) => ({ key: name.key, text: write(name.value) }))
+  const written = new Map(
+    [...useLeaving(useChartMoves(), writtenNow, keyOfName), ...writtenNow].map((name) => [
+      name.key,
+      name.text,
+    ]),
+  )
+  const nameOf = (name: AxisNames['all'][number]) => written.get(name.key) ?? ''
   // How wide a name is with its padding, measured in the chart's font.
   const nameLength = (name: AxisNames['all'][number]) => textWidth(write(name.value)) + 12
   // A few categories each keep a name, cut short if they must; a long run, such as days,
@@ -1088,7 +1100,7 @@ function CategoryAxis({
               } as CSSProperties
             }
           >
-            {write(category.value)}
+            {nameOf(category)}
           </span>
         )
       })}
@@ -1128,7 +1140,7 @@ function CategoryAxis({
                 key={category.key}
                 className='col-start-1 row-start-1 truncate px-1.5'
               >
-                {write(category.value)}
+                {nameOf(category)}
               </span>
             ))}
           </span>
@@ -1167,6 +1179,10 @@ function CategoryAxis({
  * the focus (`active`) and which stays lit (`spotlit`), by place among the
  * names still in the data.
  */
+function keyOfName(name: { key: string }) {
+  return name.key
+}
+
 function useAxisNames(names: AxisNames) {
   const { focus, spotlit } = useChartFocus()
   return {
@@ -1647,8 +1663,13 @@ ChartReferenceArea.declare = ({
 function ChartLegend({
   position = 'top',
   className,
+  children,
   ...props
-}: Omit<ComponentProps<'div'>, 'children'> & { position?: 'top' | 'bottom' }) {
+}: ComponentProps<'div'> & {
+  position?: 'top' | 'bottom'
+  /** What ends the legend's row, outside its group of series, such as a line on where the data is heading. */
+  children?: ReactNode
+}) {
   const {
     series,
     config,
@@ -1659,15 +1680,16 @@ function ChartLegend({
     messages,
     markerOf,
   } = useChartRootValue()
-  return (
+  const place = position === 'top' ? 'pb-3 [grid-area:top]' : 'pt-3 [grid-area:bottom]'
+  const toggles = (
     <div
       data-slot='chart-legend'
       role='group'
       aria-label={messages.series}
       className={cn(
         'flex flex-wrap items-center gap-x-1 gap-y-0.5',
-        position === 'top' ? 'pb-3 [grid-area:top]' : 'pt-3 [grid-area:bottom]',
-        className,
+        children === undefined && place,
+        children === undefined && className,
       )}
       {...props}
     >
@@ -1680,6 +1702,20 @@ function ChartLegend({
         onHiddenChange={setHidden}
         onEmphasisChange={setEmphasis}
       />
+    </div>
+  )
+  if (children === undefined) return toggles
+  return (
+    <div
+      data-chart-legend-row=''
+      className={cn(
+        'flex flex-wrap items-start justify-between gap-x-6 gap-y-1',
+        place,
+        className,
+      )}
+    >
+      {toggles}
+      {children}
     </div>
   )
 }
