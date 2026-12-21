@@ -1,6 +1,6 @@
 'use client'
 
-import { labelClassName } from '@/registry/components/kino/label'
+import { labelVariants } from '@/registry/components/kino/label'
 import { commitStyles, markMounted, mergeRefs } from '@/registry/lib/refs'
 import { withoutTransition } from '@/registry/lib/resize'
 import { sameValue } from '@/registry/lib/same-value'
@@ -14,6 +14,7 @@ import {
   FieldLegend as FieldLegendPrimitive,
   FieldSet as FieldSetPrimitive,
 } from '@ui-sdk/react/field'
+import type { VariantProps } from 'class-variance-authority'
 import {
   type ComponentProps,
   createContext,
@@ -436,13 +437,14 @@ function Field({
 
 function FieldLabel({
   className,
+  size,
   ...props
 }: Omit<ComponentProps<typeof FieldLabelPrimitive>, 'className'> & {
   className?: string
-}) {
+} & VariantProps<typeof labelVariants>) {
   return (
     <FieldLabelPrimitive
-      className={cn(labelClassName, 'w-fit pb-2 [grid-area:label]', className)}
+      className={cn(labelVariants({ size }), 'w-fit pb-2 [grid-area:label]', className)}
       {...props}
     />
   )
