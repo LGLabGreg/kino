@@ -38,6 +38,7 @@ import {
   type ReactNode,
   use,
   useCallback,
+  useEffect,
   useId,
   useLayoutEffect,
   useMemo,
@@ -54,9 +55,9 @@ function thumbCount(value: number | readonly number[] | undefined) {
 }
 
 /**
- * Why each thumb shows its number, by index, -1 for none: the pointer is over
- * it, it is dragged, or the keys moved it last. More than one can be true, on
- * different thumbs.
+ * Why a thumb would show its number, by index, -1 for none: the pointer is
+ * over it, it is dragged, or the keys moved it last. Two can be set, on
+ * different thumbs; `shownThumb` picks the one that shows.
  */
 interface ThumbReveal {
   hovered: number
@@ -82,7 +83,12 @@ const HIDDEN: ThumbReveal = { hovered: -1, dragged: -1, keyed: -1 }
 function revealStep(state: ThumbReveal, event: ThumbEvent): ThumbReveal {
   switch (event.type) {
     case 'enter':
-      return { ...state, hovered: event.thumb }
+      // The thumb the person reaches last takes over from one the keys moved.
+      return {
+        ...state,
+        hovered: event.thumb,
+        keyed: state.keyed === event.thumb ? state.keyed : -1,
+      }
     case 'leave':
       return state.hovered === event.thumb ? { ...state, hovered: -1 } : state
     case 'change':
@@ -100,9 +106,18 @@ function revealStep(state: ThumbReveal, event: ThumbEvent): ThumbReveal {
   }
 }
 
+/**
+ * The one thumb whose number shows, or null for none: the one dragged, then
+ * the one the keys moved, then the one under the pointer.
+ */
+function shownThumb(state: ThumbReveal) {
+  const index = [state.dragged, state.keyed, state.hovered].find((thumb) => thumb >= 0)
+  return index ?? null
+}
+
 /** Whether the thumb at `index` shows its number. */
 function thumbShowsValue(state: ThumbReveal, index: number) {
-  return state.hovered === index || state.dragged === index || state.keyed === index
+  return shownThumb(state) === index
 }
 
 // In forced colours the fill turns to the system highlight, so a dashed track keeps the invalid state.
@@ -376,6 +391,16 @@ type SliderProps<Value extends number | number[]> = Omit<
      * pointer moves.
      */
     previewPicture?: ReactNode
+    /**
+     * What the track draws in place of its fill, such as coloured shares or
+     * a gradient: under the thumbs, over the grey rail and its marks, placed
+     * by its own classes against the track (`absolute inset-0`).
+     */
+    track?: ReactNode
+    /** What the pill over the thumb at `index` shows; its formatted value by default. A screen reader still hears `getAriaValueText`. */
+    getThumbValue?: (index: number, value: number) => ReactNode
+    /** Called with the thumb whose pill shows, as the pointer, a drag or a key changes it, and with `null` once none shows. */
+    onShownThumbChange?: (index: number | null) => void
   }
 
 /** How many bars of a waveform fit across `control`, as it resizes; 0 without one. */
@@ -420,6 +445,9 @@ function Slider<Value extends number | number[]>({
   preview,
   onPreviewChange,
   previewPicture,
+  track,
+  getThumbValue,
+  onShownThumbChange,
   ...props
 }: SliderProps<Value>) {
   const count = thumbCount(value ?? defaultValue)
@@ -533,8 +561,13 @@ function Slider<Value extends number | number[]>({
       >
         {(state) => {
           const values = [state.value].flat()
+          // The pills and `onShownThumbChange` read the same thumb, closed while a Field disables the slider too.
+          const shown = state.disabled ? null : shownThumb(reveal)
           return (
             <>
+              {onShownThumbChange ? (
+                <ShownThumbReport shown={shown} onChange={onShownThumbChange} />
+              ) : null}
               {children ? (
                 <div data-slider-header='' className={trackHeaderClassName}>
                   {children}
@@ -569,12 +602,15 @@ function Slider<Value extends number | number[]>({
                         className={sliderSpanVariants({ variant })}
                       />
                     ))}
-                    <SliderIndicatorPrimitive
-                      // ui-sdk sizes the fill with `width`, which moves on the main thread: it stays the track's width and is clipped instead.
-                      render={(fill) => <span {...fill} style={undefined} />}
-                      className={sliderFillVariants({ variant })}
-                    />
+                    {track === undefined ? (
+                      <SliderIndicatorPrimitive
+                        // ui-sdk sizes the fill with `width`, which moves on the main thread: it stays the track's width and is clipped instead.
+                        render={(fill) => <span {...fill} style={undefined} />}
+                        className={sliderFillVariants({ variant })}
+                      />
+                    ) : null}
                   </span>
+                  {track}
                   {Array.from({ length: count }, (_, index) => (
                     // oxlint-disable-next-line react/no-array-index-key -- a thumb is its index in the value
                     <Fragment key={index}>
@@ -603,11 +639,13 @@ function Slider<Value extends number | number[]>({
                         <SliderThumbValue
                           control={control}
                           variant={variant}
-                          open={!state.disabled && thumbShowsValue(reveal, index)}
+                          open={shown === index}
                           following={reveal.dragged >= 0}
                           percent={valuePercent(values[index] ?? min, min, max)}
                         >
-                          {display(values[index] ?? min)}
+                          {getThumbValue
+                            ? getThumbValue(index, values[index] ?? min)
+                            : display(values[index] ?? min)}
                         </SliderThumbValue>
                       )}
                     </Fragment>
@@ -617,11 +655,9 @@ function Slider<Value extends number | number[]>({
                     <SliderPreview
                       control={control}
                       variant={variant}
-                      open={
-                        !state.disabled &&
-                        (previewing.shown || thumbShowsValue(reveal, 0))
-                      }
-                      held={thumbShowsValue(reveal, 0) ? (values[0] ?? min) : null}
+                      open={!state.disabled && (previewing.shown || shown === 0)}
+                      held={shown === 0 ? (values[0] ?? min) : null}
+                      heldLabel={getThumbValue?.(0, values[0] ?? min)}
                       following={reveal.dragged >= 0}
                       hold={previewing.hold}
                       slideRef={previewing.slideRef}
@@ -637,6 +673,27 @@ function Slider<Value extends number | number[]>({
       </SliderPrimitive>
     </SliderContext>
   )
+}
+
+/** Reports the thumb whose pill shows as it changes, from the render that draws the pills, so both agree. */
+function ShownThumbReport({
+  shown,
+  onChange,
+}: {
+  shown: number | null
+  onChange: (index: number | null) => void
+}) {
+  const reported = useRef<number | null>(null)
+  const latest = useRef(onChange)
+  useLayoutEffect(() => {
+    latest.current = onChange
+  })
+  useEffect(() => {
+    if (reported.current === shown) return
+    reported.current = shown
+    latest.current(shown)
+  }, [shown])
+  return null
 }
 
 /** A thumb's place and whether its number shows, with where the thumb was the render before. */
@@ -797,6 +854,7 @@ function SliderPreview({
   variant,
   open,
   held,
+  heldLabel,
   following,
   hold,
   slideRef,
@@ -809,6 +867,8 @@ function SliderPreview({
   picture?: ReactNode
   /** The thumb's value while the pill is at the thumb, null while it is at the pointer. */
   held: number | null
+  /** What the pill says while it is at the thumb, from `getThumbValue`, in place of `preview`'s words. */
+  heldLabel?: ReactNode
   /** The thumb is dragged, so the pill follows it at once. */
   following: boolean
   hold: (value: number | null, following: boolean) => void
@@ -816,6 +876,18 @@ function SliderPreview({
   textRef: (element: HTMLSpanElement | null) => void
 }) {
   useLayoutEffect(() => hold(held, following), [hold, held, following])
+  // Where the pill was while it showed, so one that fades keeps its words.
+  const [lastAtThumb, setLastAtThumb] = useState(false)
+  const atThumb = held !== null
+  if (open && atThumb !== lastAtThumb) setLastAtThumb(atThumb)
+  const labelled = heldLabel !== undefined && (open ? atThumb : lastAtThumb)
+  // The pointer's words are written straight into their span, so React's words at the thumb sit beside it, never in it.
+  const pill = (
+    <span data-slider-preview='' className={sliderPillClassName}>
+      <span ref={textRef} hidden={labelled} />
+      {labelled ? heldLabel : null}
+    </span>
+  )
   return (
     <SliderPill control={control} variant={variant} open={open}>
       <div
@@ -828,10 +900,10 @@ function SliderPreview({
         {picture ? (
           <div className='flex flex-col items-center gap-1.5'>
             <div className={pillMotionClassName}>{picture}</div>
-            <span ref={textRef} data-slider-preview='' className={sliderPillClassName} />
+            {pill}
           </div>
         ) : (
-          <span ref={textRef} data-slider-preview='' className={sliderPillClassName} />
+          pill
         )}
       </div>
     </SliderPill>
@@ -995,6 +1067,7 @@ export {
   markMask,
   pointerValue,
   revealStep,
+  shownThumb,
   Slider,
   SliderLabel,
   SliderValue,
