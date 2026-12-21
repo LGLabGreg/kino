@@ -1,9 +1,9 @@
 'use client'
 
 import { useSpinner } from '@/registry/components/kino/spinner'
+import { chartColor } from '@/registry/lib/chart-colour'
 import type { ChartLive } from '@/registry/lib/chart-live-clock'
 import {
-  chartColor,
   type ChartConfig,
   type ChartDatum,
   type ChartMark,

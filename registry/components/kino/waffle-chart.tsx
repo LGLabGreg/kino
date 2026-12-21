@@ -1,5 +1,6 @@
 'use client'
 
+import { largestRemainder } from '@/registry/lib/apportion'
 import {
   type CategoryChartProps,
   figureProps,
@@ -602,17 +603,7 @@ function waffleCounts(values: readonly number[], cells: number): number[] {
   const sum = positive.reduce((all, value) => all + value, 0)
   if (sum === 0 || cells <= 0) return positive.map(() => 0)
   const exact = positive.map((value) => (value / sum) * cells)
-  const counts = exact.map(Math.floor)
-  let left = cells - counts.reduce((all, count) => all + count, 0)
-  // The biggest remainders first; a tie goes to the bigger value, then to the earlier.
-  const byRemainder = exact
-    .map((share, at) => ({ at, remainder: share - Math.floor(share), share }))
-    .sort((a, b) => b.remainder - a.remainder || b.share - a.share || a.at - b.at)
-  for (const { at } of byRemainder) {
-    if (left === 0) break
-    counts[at]! += 1
-    left -= 1
-  }
+  const counts = largestRemainder(exact, cells)
   // The smallest values left with none, biggest first, each take one where one can be spared.
   const unseen = positive
     .map((value, at) => ({ value, at }))

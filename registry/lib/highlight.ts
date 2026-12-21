@@ -270,6 +270,10 @@ export const rowLitWithFocusInsideClassName =
   'has-focus-visible:[--tint:var(--tint-lit)] has-focus-visible:[--tint-span:0] has-focus-visible:[--muted-foreground:var(--tint-text)]'
 
 /** A row that lights itself under the pointer and with visible focus on or inside it. */
+/** Lights a row while it has `data-lit`, for a row its component lights, such as the two an Allocation's divider moves between. */
+export const rowLitWhenMarkedClassName =
+  'data-lit:[--tint:var(--tint-lit)] data-lit:[--tint-span:0] data-lit:[--muted-foreground:var(--tint-text)]'
+
 export const rowLitClassName = `${rowLitBaseClassName} ${rowLitOnHoverClassName} ${rowLitOnFocusClassName} ${rowLitWithFocusInsideClassName}`
 
 /**

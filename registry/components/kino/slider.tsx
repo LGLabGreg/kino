@@ -69,6 +69,8 @@ type ThumbEvent =
   | { type: 'enter'; thumb: number }
   | { type: 'leave'; thumb: number }
   | { type: 'change'; reason: SliderValueChangeReason; thumb: number }
+  | { type: 'grab'; thumb: number }
+  | { type: 'release' }
   | { type: 'commit' }
   | { type: 'press' }
   | { type: 'focus' }
@@ -77,7 +79,7 @@ type ThumbEvent =
 const HIDDEN: ThumbReveal = { hovered: -1, dragged: -1, keyed: -1 }
 
 /**
- * A drag shows the thumb it moves until it is let go, and the keys show the
+ * A thumb pressed or dragged shows until it is let go, and the keys show the
  * thumb they moved until the pointer presses the track or focus moves.
  */
 function revealStep(state: ThumbReveal, event: ThumbEvent): ThumbReveal {
@@ -97,7 +99,11 @@ function revealStep(state: ThumbReveal, event: ThumbEvent): ThumbReveal {
         dragged: event.reason === 'drag' ? event.thumb : -1,
         keyed: event.reason === 'step-key' ? event.thumb : -1,
       }
+    // A thumb held by the pointer shows from the press, before it moves and at its limit, where it doesn't.
+    case 'grab':
+      return { ...state, dragged: event.thumb }
     case 'commit':
+    case 'release':
       return { ...state, dragged: -1 }
     case 'press':
     case 'focus':
@@ -576,6 +582,8 @@ function Slider<Value extends number | number[]>({
               <SliderControlPrimitive
                 ref={controlRef}
                 onPointerDown={() => send({ type: 'press' })}
+                // A drag cut short with Escape ends with no commit, so the pill closes as ui-sdk lets the pointer go.
+                onLostPointerCapture={() => send({ type: 'release' })}
                 onPointerMove={previewing.move}
                 onPointerLeave={previewing.leave}
                 className={sliderControlVariants({ variant })}
@@ -629,6 +637,7 @@ function Slider<Value extends number | number[]>({
                             style={{ '--slider-value': percent } as CSSProperties}
                           />
                         )}
+                        onPointerDown={() => send({ type: 'grab', thumb: index })}
                         onPointerEnter={() => send({ type: 'enter', thumb: index })}
                         onPointerLeave={() => send({ type: 'leave', thumb: index })}
                         className={sliderThumbTargetVariants({ variant })}

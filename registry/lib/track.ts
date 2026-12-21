@@ -49,12 +49,14 @@ export const thumbDotClassName =
 /**
  * Clips an element to the span from `--span-start` to `--span-end`, percents
  * of its width from its start edge, mirrored right to left, with corners of
- * `--span-round`: the Slider's fill between its thumbs, the Image cropper's
- * zoom and the Image compare's before photo. A clip moves on the compositor,
- * where a width would lay the page out again; each adds its own transition.
+ * `--span-round` and, at either end, a gap of `--span-gap-start` or
+ * `--span-gap-end`: the Slider's fill between its thumbs, the Allocation's
+ * shares, the Image cropper's zoom and the Image compare's before photo. A
+ * clip moves on the compositor, where a width would lay the page out again;
+ * each adds its own transition.
  */
 export const spanClipClassName =
-  '[clip-path:inset(0_calc(100%-var(--span-end)*1%)_0_calc(var(--span-start,0)*1%)_round_var(--span-round,0px))] rtl:[clip-path:inset(0_calc(var(--span-start,0)*1%)_0_calc(100%-var(--span-end)*1%)_round_var(--span-round,0px))]'
+  '[clip-path:inset(0_calc(100%-var(--span-end)*1%+var(--span-gap-end,0px))_0_calc(var(--span-start,0)*1%+var(--span-gap-start,0px))_round_var(--span-round,0px))] rtl:[clip-path:inset(0_calc(var(--span-start,0)*1%+var(--span-gap-start,0px))_0_calc(100%-var(--span-end)*1%+var(--span-gap-end,0px))_round_var(--span-round,0px))]'
 
 /**
  * How what sits on a track moves to a new value, inside an element marked

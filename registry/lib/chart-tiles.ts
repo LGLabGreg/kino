@@ -1,6 +1,6 @@
+import { chartColor } from '@/registry/lib/chart-colour'
 import {
   type ChartConfig,
-  chartColor,
   type ChartDatum,
   type ReadingDirection,
 } from '@/registry/lib/chart-math'

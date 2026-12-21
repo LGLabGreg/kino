@@ -33,11 +33,6 @@ export interface ChartSeries {
 /** What a series is drawn as on a cartesian chart. */
 export type ChartMark = 'bar' | 'line' | 'area' | 'point'
 
-/** The chart colour for a series or a share in place `slot`, from 0, in a cycle of five. */
-export function chartColor(slot: number): string {
-  return `var(--chart-${(slot % 5) + 1})`
-}
-
 /** Every key is a series the chart draws, in the order written, which is also the order they stack in. */
 export type ChartConfig = Record<string, ChartSeries>
 

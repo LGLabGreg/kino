@@ -8,8 +8,8 @@ import {
   chart as chartPrimitive,
   stillChart,
 } from '@/registry/lib/chart-agent'
+import { chartColor } from '@/registry/lib/chart-colour'
 import {
-  chartColor,
   type ChartConfig,
   type ChartDatum,
   type ChartPattern,
