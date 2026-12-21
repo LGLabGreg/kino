@@ -247,9 +247,9 @@ function parseMoney(text: string, digits: number): number | null {
   // Decimals past the currency's round half up.
   const kept = fraction.slice(0, digits).padEnd(digits, '0')
   const roundUp = Number(fraction[digits] ?? '0') >= 5
-  const minor = BigInt(`${integer || '0'}${kept}`) + (roundUp ? 1n : 0n)
+  const minor = BigInt(`${integer || '0'}${kept}`) + BigInt(roundUp ? 1 : 0)
   if (minor > BigInt(Number.MAX_SAFE_INTEGER)) return null
-  return Number(minor) * (negative && minor !== 0n ? -1 : 1)
+  return Number(minor) * (negative && minor !== BigInt(0) ? -1 : 1)
 }
 
 /** Minor units to the decimal the field holds. */

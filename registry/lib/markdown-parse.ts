@@ -1344,7 +1344,7 @@ class InlineParser {
   }
 
   label(): number {
-    const match = /^\[(?:[^\\[\]]|\\.){0,999}\]/s.exec(this.s.slice(this.pos))
+    const match = /^\[(?:[^\\[\]]|\\[\s\S]){0,999}\]/.exec(this.s.slice(this.pos))
     return match ? match[0].length : 0
   }
 
