@@ -48,6 +48,11 @@ import {
 } from '@/registry/lib/chart-math'
 import { pointMarks } from '@/registry/lib/chart-point-marks'
 import { markerAt, type PlacedPoint, PointSeries } from '@/registry/lib/chart-points'
+import {
+  chartRangeKeys,
+  ChartRangeLayer,
+  type ChartRangeProps,
+} from '@/registry/lib/chart-range-layer'
 import type { BandGaps } from '@/registry/lib/chart-scale'
 import type { ComponentProps } from 'react'
 
@@ -78,7 +83,11 @@ type ComposedSeries = Omit<ChartSeries, 'mark' | 'stack'> &
 type ComposedChartConfig = Record<string, ComposedSeries>
 
 interface ComposedChartOwnProps
-  extends Omit<CartesianChartProps, 'config'>, LiveChartProps, ValueScaleProps {
+  extends
+    Omit<CartesianChartProps, 'config'>,
+    LiveChartProps,
+    ChartRangeProps,
+    ValueScaleProps {
   config: ComposedChartConfig
   /**
    * Every value axis besides the chart's own, by the id its series name in
@@ -109,6 +118,7 @@ type ComposedChartProps = ComposedChartOwnProps & LogNeverStacks
 
 const composedChartKeys = [
   ...cartesianChartKeys,
+  ...chartRangeKeys,
   'scale',
   'axes',
   'stack',
@@ -327,9 +337,14 @@ function Points(props: PointsProps) {
       dim={spotlit !== null || (chart.emphasis !== null && chart.emphasis !== dataKey)}
       around={(marks) => (
         <ChartLiveLayer live={chart.frame.live} direction={chart.direction} reach='plot'>
-          <EntranceWipe draws={family.entrance === 'draw'}>{marks}</EntranceWipe>
+          <EntranceWipe draws={family.entrance === 'draw'}>
+            <ChartRangeLayer frame={chart.frame} direction={chart.direction} reach='room'>
+              {marks}
+            </ChartRangeLayer>
+          </EntranceWipe>
         </ChartLiveLayer>
       )}
+      across={chart.frame.across}
       {...rest}
     />
   )

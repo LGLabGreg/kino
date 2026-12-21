@@ -6,15 +6,18 @@ import {
   type ChartMark,
   type ChartStack,
   numberOf,
+  rangeOf,
   type SeriesValueOf,
   seriesValue,
   type Span,
   type XYValue,
 } from '@/registry/lib/chart-math'
+import { type ChartView, isWhole, rowsShowing } from '@/registry/lib/chart-range'
 import {
   alignScales,
   type Band,
   type BandGaps,
+  bandCentre,
   bandScale,
   baselineOf,
   type ChartScale,
@@ -53,11 +56,19 @@ import { bisectLeft } from 'd3-array'
 /** Each series' span in every row, null for a missing value. */
 type SeriesSpans = Readonly<Record<string, readonly (Span | null)[]>>
 
+/** Series' spans, and what the shown ones reach: null with nothing to show. */
+interface Spanned {
+  spans: SeriesSpans
+  extent: Span | null
+}
+
 /** What a kind of mark works out from the values of its series on one value axis. */
 interface MarkKind {
   mark: ChartMark
   /** Whether its series stack when the chart stacks, as bars and areas do; lines and points never do. */
   stacks: boolean
+  /** Whether a mark runs on from one row to the next, as a line and an area do; bars and points stand in their rows alone. */
+  runsOn: boolean
   /**
    * Each of `series`' span at each of `count` stops, from its value there
    * (`valueOf`), in its axis's units: a hidden one where it would sit, so it
@@ -72,7 +83,7 @@ interface MarkKind {
     shown: readonly string[]
     stack: ChartStack
     stackOf: (key: string) => string
-  }) => { spans: SeriesSpans; extent: Span | null }
+  }) => Spanned
   /**
    * How far row `index`'s marks of the `shown` series reach on `scale`, as
    * a fraction of the axis: where the tooltip sits over them. Null where none
@@ -180,12 +191,19 @@ interface CartesianInput {
   /** Every other value axis a series names, by its id; one not here fits what it reaches. */
   axes?: Readonly<Record<string, ValueAxisOptions>>
   references: readonly ChartReference[]
+  /**
+   * What of the x axis the plot shows, from the band each stop stands in, and on an x of times
+   * the stops: each value axis fits the rows there.
+   */
+  view: (bands: readonly Band[], stops: readonly JoinedStop[] | null) => ChartView
   /** The px kept past the ends of the chart's own value axis, `length` px long, for labels beyond the bars. */
   room: { px: number; length: number }
 }
 
 interface CartesianModel {
   x: ChartScale
+  /** What of the x axis the plot shows. */
+  view: ChartView
   /** How many stops there are along x: the rows, or on an x of times, every dataset's times joined. */
   count: number
   /** On an x of times, each stop: its time, and the rows there; null on other axes, whose stops are the rows. */
@@ -212,6 +230,8 @@ interface CartesianModel {
   stackOf: (key: string) => string
   /** Each series' span in every row, a hidden one where it would sit. */
   spans: SeriesSpans
+  /** Whether no shown series has a value in view. */
+  blank: boolean
   /** How far row `index`'s shown marks reach, as a fraction of the value axis, or null with none. */
   reach: (index: number) => number | null
   /**
@@ -316,8 +336,46 @@ function cartesianModel(input: CartesianInput): CartesianModel {
   const shown = series.filter((key) => !hidden.includes(key))
   const axes = [...new Set([VALUE_AXIS, ...series.map(axisOf)])]
 
+  // Along a log x, a value of zero or below has no place either.
+  const xValues =
+    x.kind === 'number'
+      ? input.rows.map((row) => {
+          const value = numberOf(row[x.key])
+          return x.scale === 'log' && value !== null && value <= 0 ? null : value
+        })
+      : []
+  const bars = series.filter((key) => markOf(key) === 'bar')
+  const times = joined?.stops.map((stop) => stop.time) ?? []
+  const xScale =
+    x.kind === 'time' && joined
+      ? timeScale(times, {
+          timeZone: joined.instants ? x.timeZone : 'UTC',
+          firstDay: x.firstDay,
+          // The bars stand on the times their series have rows at, so a line's own rows
+          // between them never make them thinner.
+          bands:
+            bars.length > 0
+              ? {
+                  gaps: x.gaps ?? {},
+                  times: times.filter((_, at) =>
+                    bars.some((key) => joined.rowOf(key, at) !== null),
+                  ),
+                }
+              : null,
+          window: x.window,
+          spacing: x.spacing,
+        })
+      : xScaleOf(input, xValues, bars.length > 0)
+  const bandOf = (index: number): Band => {
+    if (xScale.kind === 'time') return xScale.bandOf(times[index] ?? 0)
+    return isNumberScale(xScale) ? NO_BAND : xScale.bandAt(index)
+  }
+  const view = input.view(
+    Array.from({ length: count }, (_, at) => bandOf(at)),
+    joined?.stops ?? null,
+  )
+
   const spans: Record<string, readonly (Span | null)[]> = {}
-  const extents = new Map<string, Span[]>()
   // Each kind of mark on each axis, and apart from them, its series with rows of their own,
   // which stack with nothing.
   const groups = axes.flatMap((axis) =>
@@ -333,25 +391,35 @@ function cartesianModel(input: CartesianInput): CartesianModel {
       })),
     ),
   )
+  // What each group's marks reach: over every row, and over the rows in view alone.
+  const reaches: { axis: string; all: Spanned; inView: Spanned | null }[] = []
   for (const group of groups) {
     if (group.series.length === 0) continue
-    const out = group.kind.spans({
-      count,
-      valueOf,
-      series: group.series,
-      shown: group.series.filter((key) => shown.includes(key)),
-      stack: group.stack,
-      stackOf,
-    })
-    Object.assign(spans, out.spans)
-    if (out.extent)
-      extents.set(group.axis, [...(extents.get(group.axis) ?? []), out.extent])
+    const spansOf = (values: { count: number; valueOf: SeriesValueOf }) =>
+      group.kind.spans({
+        ...values,
+        series: group.series,
+        shown: group.series.filter((key) => shown.includes(key)),
+        stack: group.stack,
+        stackOf,
+      })
+    const all = spansOf({ count, valueOf })
+    Object.assign(spans, all.spans)
+    const inView = viewValues(view, count, bandOf, valueOf, group.kind.runsOn)
+    reaches.push({ axis: group.axis, all, inView: inView && spansOf(inView) })
+  }
+  // What an axis fits: the rows in view, or with no value there, the whole period, so the axis
+  // keeps its values rather than falling to 0 to 1.
+  const reachedOn = (axis: string): readonly Spanned[] => {
+    const onIt = reaches.filter((reach) => reach.axis === axis)
+    const shows = onIt.flatMap((reach) => (reach.inView?.extent ? [reach.inView] : []))
+    return shows.length > 0 ? shows : onIt.map((reach) => reach.all)
   }
 
   const fit = (axis: string): { scale: NumberScale; extent: Span } => {
     const options = optionsOf(axis)
     if (logOn(axis)) return fitLog(axis)
-    const reached = extents.get(axis) ?? []
+    const reached = reachedOn(axis).flatMap(({ extent }) => (extent ? [extent] : []))
     let extent: Span = reached.length
       ? [Math.min(...reached.map((e) => e[0])), Math.max(...reached.map((e) => e[1]))]
       : [0, 0]
@@ -377,9 +445,9 @@ function cartesianModel(input: CartesianInput): CartesianModel {
   const fitLog = (axis: string): { scale: NumberScale; extent: Span } => {
     const options = optionsOf(axis)
     const reached = [
-      ...shown
-        .filter((key) => axisOf(key) === axis)
-        .flatMap((key) => (spans[key] ?? []).flatMap((span) => span ?? [])),
+      ...reachedOn(axis).flatMap((reach) =>
+        shown.flatMap((key) => (reach.spans[key] ?? []).flatMap((span) => span ?? [])),
+      ),
       ...input.references.filter((ref) => ref.axis === axis).map((ref) => ref.value),
     ].filter((value) => value > 0)
     let extent: Span | null = reached.length
@@ -470,47 +538,14 @@ function cartesianModel(input: CartesianInput): CartesianModel {
     value: baselineOf(value, y.base),
   }
 
-  // Along a log x, a value of zero or below has no place either.
-  const xValues =
-    x.kind === 'number'
-      ? input.rows.map((row) => {
-          const value = numberOf(row[x.key])
-          return x.scale === 'log' && value !== null && value <= 0 ? null : value
-        })
-      : []
-  const bars = series.filter((key) => markOf(key) === 'bar')
-  const times = joined?.stops.map((stop) => stop.time) ?? []
-  const xScale =
-    x.kind === 'time' && joined
-      ? timeScale(times, {
-          timeZone: joined.instants ? x.timeZone : 'UTC',
-          firstDay: x.firstDay,
-          // The bars stand on the times their series have rows at, so a line's own rows
-          // between them never make them thinner.
-          bands:
-            bars.length > 0
-              ? {
-                  gaps: x.gaps ?? {},
-                  times: times.filter((_, at) =>
-                    bars.some((key) => joined.rowOf(key, at) !== null),
-                  ),
-                }
-              : null,
-          window: x.window,
-          spacing: x.spacing,
-        })
-      : xScaleOf(input, xValues, bars.length > 0)
-
   return {
     x: xScale,
+    view,
     count,
     timeStops: joined?.stops ?? null,
     timesOf: joined?.timesOf ?? null,
     rowOf,
-    bandOf: (index) => {
-      if (xScale.kind === 'time') return xScale.bandOf(times[index] ?? 0)
-      return isNumberScale(xScale) ? NO_BAND : xScale.bandAt(index)
-    },
+    bandOf,
     y: scales,
     baselines,
     markOf,
@@ -527,6 +562,7 @@ function cartesianModel(input: CartesianInput): CartesianModel {
     },
     stackOf,
     spans,
+    blank: reaches.every(({ all, inView }) => (inView ?? all).extent === null),
     reach: (index) => {
       let far: number | null = null
       for (const group of groups) {
@@ -557,6 +593,57 @@ function cartesianModel(input: CartesianInput): CartesianModel {
       )
     },
   }
+}
+
+/**
+ * The values the plot shows in `view`, for the axes to fit: those of each
+ * row there, then, for marks that run on (`runsOn`), where they cross an edge
+ * that falls between two rows. Null when
+ * the view is the whole period.
+ */
+function viewValues(
+  view: ChartView,
+  count: number,
+  bandOf: (index: number) => Band,
+  valueOf: SeriesValueOf,
+  runsOn: boolean,
+): { count: number; valueOf: SeriesValueOf } | null {
+  if (isWhole(view)) return null
+  const rows = rowsShowing(view, count, bandOf)
+  const edges = [view.start, view.end]
+  const crossing = (key: string, edge: number) => {
+    const ends = (step: 1 | -1) => {
+      for (let at = step > 0 ? 0 : count - 1; at >= 0 && at < count; at += step) {
+        const place = bandCentre(bandOf(at))
+        if (step > 0 ? place < edge : place > edge) continue
+        const span = spanOf(valueOf(key, at))
+        if (span) return { place, span }
+      }
+      return null
+    }
+    const [before, after] = [ends(-1), ends(1)]
+    if (!before || !after) return undefined
+    const apart = after.place - before.place
+    const share = apart > 0 ? (edge - before.place) / apart : 0
+    return before.span.map((from, end) => from + (after.span[end]! - from) * share)
+  }
+  return {
+    count: rows.length + edges.length,
+    valueOf: (key, at) => {
+      const row = rows[at]
+      if (row !== undefined) return valueOf(key, row)
+      if (!runsOn) return undefined
+      const crossed = crossing(key, edges[at - rows.length]!)
+      // A plain value stays one, so the series still stacks as its kind stacks numbers.
+      return crossed && crossed[0] === crossed[1] ? crossed[0] : crossed
+    },
+  }
+}
+
+/** A value as a span: its own two ends, or a number from itself to itself. */
+function spanOf(value: unknown): Span | null {
+  const number = numberOf(value)
+  return number === null ? rangeOf(value) : [number, number]
 }
 
 /**

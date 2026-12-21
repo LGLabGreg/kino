@@ -1,7 +1,13 @@
 'use client'
 
 import { barBand, type BarMarkKind } from '@/registry/lib/chart-bar-marks'
-import { type EntrancePhase, missingMarkClassName } from '@/registry/lib/chart-base'
+import {
+  acrossClassName,
+  type AcrossUnit,
+  type ChartFrame,
+  type EntrancePhase,
+  missingMarkClassName,
+} from '@/registry/lib/chart-base'
 import type { CartesianChartValue, CartesianStop } from '@/registry/lib/chart-cartesian'
 import type { CartesianModel } from '@/registry/lib/chart-frame'
 import {
@@ -19,6 +25,8 @@ import {
   type ReadingDirection,
   type Span,
 } from '@/registry/lib/chart-math'
+import { bandInWhole, type ViewSpan } from '@/registry/lib/chart-range'
+import { ChartRangeLayer } from '@/registry/lib/chart-range-layer'
 import {
   type ChartRootState,
   forcedSeriesColor,
@@ -79,6 +87,11 @@ interface BarLayout {
   direction: ReadingDirection
 }
 
+/** What a bar's clip is drawn in: its layout, and the frame whose range layer it stands in, if it shows one. */
+interface BarClipLayout extends BarLayout {
+  frame: Pick<ChartFrame, 'range'>
+}
+
 /** What a chart's labels are fitted to: its bars' layout, the plot's size and its text, and how many stops share it. */
 type BarLabelLayout = BarLayout &
   Pick<ChartRootState, 'plotSize' | 'textWidth'> & {
@@ -109,18 +122,26 @@ function liveBand(place: BarPlace, live: ChartLive | null): BarPlace {
 /**
  * The layer a series' bars move in: on a live chart, the clock's layer with a
  * box `LIVE_SPAN` plots wide inside it, which `liveBand`'s places are
- * fractions of; otherwise the bars, as they are.
+ * fractions of; on a chart that shows a range, its layer; otherwise the
+ * bars, as they are.
  */
-function BarLiveLayer({
-  live,
+function BarLayer({
+  frame,
   direction,
   children,
 }: {
-  live: ChartLive | null
+  frame: ChartFrame
   direction: ReadingDirection
   children: ReactNode
 }) {
-  if (!live) return children
+  const { live } = frame
+  if (!live) {
+    return (
+      <ChartRangeLayer frame={frame} direction={direction}>
+        {children}
+      </ChartRangeLayer>
+    )
+  }
   return (
     <ChartLiveLayer live={live} direction={direction} reach='plot'>
       <div
@@ -133,8 +154,23 @@ function BarLiveLayer({
   )
 }
 
+/** The stretch of the period a chart's range layers rest on, held through a drag so no bar's shape changes under it; null on a chart with no range. */
+function layerView({ range }: Pick<ChartFrame, 'range'>): ViewSpan | null {
+  return range && range.settled
+}
+
+/** The chart as its labels fit it: with a range, its plot as wide as the whole period needs. */
+function layerChart<Chart extends Pick<CartesianChartValue, 'frame' | 'plotSize'>>(
+  chart: Chart,
+): Chart {
+  const view = layerView(chart.frame)
+  if (!view) return chart
+  const { width, height } = chart.plotSize
+  return { ...chart, plotSize: { width: width / (view.end - view.start), height } }
+}
+
 /** The bar's shape as a clip, rounded at the end its value reaches. */
-function barClip(chart: BarLayout, place: BarPlace, outermost: boolean) {
+function barClip(chart: BarClipLayout, place: BarPlace, outermost: boolean) {
   const insets = barInsets(
     place.band,
     place.from,
@@ -150,7 +186,7 @@ function barClip(chart: BarLayout, place: BarPlace, outermost: boolean) {
     place.to === place.from
       ? undefined
       : farSide(chart.orientation, chart.direction, positive)
-  return barClipPath(insets, corners, chart.orientation, far)
+  return barClipPath(insets, corners, chart.orientation, far, layerView(chart.frame))
 }
 
 /**
@@ -183,7 +219,7 @@ function BarPlaceholder({
             key={at}
             className={cn('absolute inset-0', placeholderFillClassName)}
             style={{
-              clipPath: placeholderClip(chart, at, value, values.length),
+              clipPath: placeholderClip(chart, at, value, values.length, null),
             }}
           />
         ))}
@@ -192,18 +228,27 @@ function BarPlaceholder({
   )
 }
 
-/** The placeholder's bar at `at` of `count`, `value` long, as a clip. */
+/** The placeholder's bar at `at` of `count`, `value` long, as a clip on the plot, or on the range layer that rests on `view`. */
 function placeholderClip(
   chart: BarLayout,
   at: number,
   value: number,
-  count = PLACEHOLDER_COUNT,
+  count: number,
+  view: ViewSpan | null,
 ) {
   const band = bandAt(at, count)
   return barClipPath(
-    barInsets(band, 0, value, chart.orientation, chart.direction),
+    barInsets(
+      view ? bandInWhole(band, view) : band,
+      0,
+      value,
+      chart.orientation,
+      chart.direction,
+    ),
     roundCorners(chart.orientation, chart.direction, true),
     chart.orientation,
+    undefined,
+    view,
   )
 }
 
@@ -309,11 +354,13 @@ const BarShape = memo(function BarShape({
 })
 
 /** A bar's whole length, from one end of the value axis to the other, in its band. */
-function trackClip(chart: BarLayout, band: Band) {
+function trackClip(chart: BarClipLayout, band: Band) {
   return barClipPath(
     barInsets(band, 0, 1, chart.orientation, chart.direction),
     [true, true, true, true],
     chart.orientation,
+    undefined,
+    layerView(chart.frame),
   )
 }
 
@@ -367,6 +414,7 @@ const BarLabel = memo(function BarLabel({
   shown,
   dim,
   entering = false,
+  across,
   delay,
   children,
 }: {
@@ -378,6 +426,8 @@ const BarLabel = memo(function BarLabel({
   dim: boolean
   /** Its bar is rising for the entrance, so it rises with it, on `draw`, after the same `delay`. */
   entering?: boolean
+  /** What its layer places it across in: the frame's `across`. */
+  across: AcrossUnit
   delay?: string
   children: ReactNode
 }) {
@@ -398,10 +448,13 @@ const BarLabel = memo(function BarLabel({
     <span
       data-dim={dim ? '' : undefined}
       data-entering={entering ? '' : undefined}
-      className='absolute top-0 left-0 size-0 [translate:var(--label-at)] duration-(--motion-layout-duration) ease-[var(--motion-layout-fade-easing),var(--motion-layout-fade-easing),var(--motion-layout-easing)] transition-none group-data-mounted/chart:transition-[color,opacity,translate] data-dim:text-muted-foreground data-entering:duration-(--motion-draw-duration) data-entering:ease-[var(--motion-draw-fade-easing),var(--motion-draw-fade-easing),var(--motion-draw-easing)] motion-reduce:group-data-mounted/chart:transition-opacity motion-reduce:ease-(--motion-layout-fade-easing)'
+      className={cn(
+        acrossClassName[across],
+        'absolute top-0 left-0 [translate:var(--label-at)] duration-(--motion-layout-duration) ease-[var(--motion-layout-fade-easing),var(--motion-layout-fade-easing),var(--motion-layout-easing)] transition-none group-data-mounted/chart:transition-[color,opacity,translate] data-dim:text-muted-foreground data-entering:duration-(--motion-draw-duration) data-entering:ease-[var(--motion-draw-fade-easing),var(--motion-draw-fade-easing),var(--motion-draw-easing)] motion-reduce:group-data-mounted/chart:transition-opacity motion-reduce:ease-(--motion-layout-fade-easing)',
+      )}
       style={
         {
-          '--label-at': `${x * 100}cqw ${y * 100}cqh`,
+          '--label-at': `${x * 100}${across} ${y * 100}cqh`,
           transitionDelay: delay,
         } as CSSProperties
       }
@@ -538,14 +591,19 @@ function placeholderValues(count: number): number[] {
  * `--bar-chart-radius`, never past `--mark-radius-share` of the bar's thickness. Moving from one
  * bar to the next is then a transition of one property, which turns back
  * from wherever it is.
+ *
+ * In a range's layer, which a drag resizes, `view` is the stretch it shows:
+ * the bar stands across it in percent, and its corner is capped by its
+ * thickness at rest, so a drag never starts its transition again.
  */
 function barClipPath(
   insets: Insets,
   corners: readonly [boolean, boolean, boolean, boolean],
   orientation: ChartOrientation,
-  far?: keyof Insets,
+  far: keyof Insets | undefined,
+  view: ViewSpan | null,
 ): string {
-  const across = orientation === 'vertical' ? 'cqw' : 'cqh'
+  const across = view ? '%' : orientation === 'vertical' ? 'cqw' : 'cqh'
   const along = orientation === 'vertical' ? 'cqh' : 'cqw'
   const [start, end] =
     orientation === 'vertical' ? [insets.left, insets.right] : [insets.top, insets.bottom]
@@ -570,7 +628,9 @@ function barClipPath(
     orientation === 'vertical'
       ? [edge('top'), farAcross, edge('bottom'), near]
       : [near, edge('right'), farAcross, edge('left')]
-  const radius = barRadius(half)
+  const radius = barRadius(
+    view ? halfThickness(size / (view.end - view.start), 'cqw') : half,
+  )
   // Never all square: Chromium can't run a clip-path transition off the main thread between
   // an inset with no `round` and one with, and a corner of 0px drops the `round`.
   const radii = corners.map((rounded) => (rounded ? radius : '0.01px'))
@@ -918,9 +978,19 @@ function barFrom(
   band: Band,
   start: number,
 ) {
-  const at = Math.min(stop.index, PLACEHOLDER_COUNT - 1)
+  const view = layerView(chart.frame)
+  const at = Math.min(
+    Math.max(0, stop.index - (view ? chart.frame.view.first : 0)),
+    PLACEHOLDER_COUNT - 1,
+  )
   return bar.fromPlaceholder
-    ? placeholderClip(chart, at, placeholderValues(PLACEHOLDER_COUNT)[at]!)
+    ? placeholderClip(
+        chart,
+        at,
+        placeholderValues(PLACEHOLDER_COUNT)[at]!,
+        PLACEHOLDER_COUNT,
+        view,
+      )
     : barClip(chart, { band, from: start, to: start }, true)
 }
 
@@ -978,7 +1048,7 @@ function cascadeDelay(
 
 export {
   bandOf,
-  BarLiveLayer,
+  BarLayer,
   barDimmed,
   barFrom,
   isMissing,
@@ -1001,6 +1071,8 @@ export {
   farSide,
   labelFits,
   labelPlace,
+  layerChart,
+  layerView,
   liveBand,
   missingMark,
   outsideRoom,

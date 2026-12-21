@@ -23,7 +23,7 @@ import {
   rowStops,
   stackedPlace,
   BarFrameContext,
-  BarLiveLayer,
+  BarLayer,
   type BarFrameValue,
   BarLabel,
   type BarLabelPosition,
@@ -32,6 +32,7 @@ import {
   BarShape,
   labelFits,
   labelPlace,
+  layerChart,
   liveBand,
   missingMark,
   NO_TUCK,
@@ -89,6 +90,12 @@ import {
   stacksOf,
   stepThrough,
 } from '@/registry/lib/chart-math'
+import { placeInWhole } from '@/registry/lib/chart-range'
+import {
+  chartRangeKeys,
+  ChartRangeLayer,
+  type ChartRangeProps,
+} from '@/registry/lib/chart-range-layer'
 import {
   type ChartFormat,
   type ChartItem,
@@ -130,7 +137,7 @@ import { cn } from '@/lib/utils'
  * after it, joined by thin lines, with totals standing on the axis.
  */
 
-interface BarChartOwnProps extends CartesianChartProps, ValueScaleProps {
+interface BarChartOwnProps extends CartesianChartProps, ChartRangeProps, ValueScaleProps {
   /**
    * Bars that stand on the axis, or a bridge: how a start becomes an end,
    * such as revenue to profit. A bridge's one series holds signed changes,
@@ -193,6 +200,7 @@ type BarChartProps = BarChartOwnProps &
 
 const barChartKeys = [
   ...cartesianChartKeys,
+  ...chartRangeKeys,
   'scale',
   'layout',
   'totals',
@@ -319,9 +327,15 @@ function BarChart(props: BarChartProps) {
     barGap,
     lights: ribbons ? 'series' : 'stop',
   }
+  // The bars' cap as a share of what the ribbons and the pointer read them on, the whole period,
+  // and of the plot, where the tooltip sits.
   const across: RibbonLayout = {
     orientation,
     direction: chart.direction,
+    cap: capOf(capSize.width, layerChart(chart).plotSize, orientation),
+  }
+  const onPlot: RibbonLayout = {
+    ...across,
     cap: capOf(capSize.width, chart.plotSize, orientation),
   }
   const words = bridge
@@ -345,7 +359,7 @@ function BarChart(props: BarChartProps) {
         // The tooltip sits on the far end of the stop's bars: the tallest, or the stack's top.
         anchor={(stop, series) => {
           const lit =
-            series === null ? null : segmentAnchor(chart, bar, stop, series, across)
+            series === null ? null : segmentAnchor(chart, bar, stop, series, onPlot)
           if (lit) return lit
           const along = chart.entered ? model.reach(stop.index) : null
           return plotPoint(
@@ -363,7 +377,7 @@ function BarChart(props: BarChartProps) {
                 seriesAt: (point) =>
                   stackSeriesAt(
                     stackMarks(chart, bar, across),
-                    pointAcross(point, orientation, chart.direction),
+                    pointAcross(point, chart),
                     across,
                   ),
                 step: (at, from, step) =>
@@ -432,12 +446,11 @@ function capOf(
  */
 function pointAcross(
   point: { x: number; y: number },
-  orientation: ChartOrientation,
-  direction: ReadingDirection,
+  { orientation, direction, frame }: CartesianChartValue,
 ) {
   return orientation === 'vertical'
     ? {
-        across: direction === 'rtl' ? 1 - point.x : point.x,
+        across: placeInWhole(direction === 'rtl' ? 1 - point.x : point.x, frame.view),
         along: 1 - point.y,
       }
     : { across: point.y, along: point.x }
@@ -664,76 +677,78 @@ function BarRibbons({ layout }: { layout: RibbonLayout }) {
         'z-7 hidden supports-[clip-path:shape(from_0_0,line_to_1px_1px)]:block',
       )}
     >
-      {chart.series.map((series) => {
-        const own = drawn.filter((ribbon) => ribbon.series === series)
-        if (own.length === 0) return null
-        const lit = chart.emphasis === series
-        return (
-          <div
-            key={series}
-            data-series={series}
-            data-lit={lit ? '' : undefined}
-            data-dim={chart.emphasis !== null && !lit ? '' : undefined}
-            className={cn(
-              'absolute inset-0 opacity-(--bar-chart-ribbon,0.24) transition-none duration-(--motion-layout-duration) ease-(--motion-layout-fade-easing) group-data-mounted/chart:transition-opacity data-lit:opacity-[calc(var(--bar-chart-ribbon,0.24)*2)]',
-              stepBackInkClassName,
-            )}
-            style={{ '--mark-color': seriesColor(series) } as CSSProperties}
-          >
-            {own.map((ribbon) => {
-              const fresh = !stood.includes(ribbon.from) || !stood.includes(ribbon.to)
-              const later = at.get(ribbon.to) ?? 0
-              // On the entrance, a ribbon waits for its later stack to rise; a new one, for a
-              // new stack to grow.
-              const wait = entrance
-                ? `calc(var(--motion-draw-duration) * ${bar.entrance === 'cascade' ? `(${bar.cascadeSpan} * ${bar.cascade[later] ?? 0} + 1)` : 1})`
-                : fresh
-                  ? 'var(--motion-layout-duration)'
-                  : '0s'
-              const leaving = Boolean(ribbon.leaving)
-              return (
-                <div
-                  key={`${ribbon.key}\u0000${ribbon.arrival}`}
-                  data-waiting={bar.phase === 'waiting' ? '' : undefined}
-                  data-leaving={leaving ? '' : undefined}
-                  className='absolute inset-0 [clip-path:inset(0)] transition-none group-data-mounted/chart:[transition:clip-path_var(--motion-draw-duration)_var(--motion-draw-easing)_var(--ribbon-wait),opacity_var(--motion-exit-duration)_var(--motion-exit-fade-easing)] group-data-mounted/chart:starting:[clip-path:var(--ribbon-hidden)] data-leaving:opacity-0 data-waiting:[clip-path:var(--ribbon-hidden)] motion-reduce:group-data-mounted/chart:[transition:opacity_var(--motion-exit-duration)_var(--motion-exit-fade-easing)]'
-                  style={
-                    {
-                      '--ribbon-hidden': wipeFrom(
-                        stood.includes(ribbon.from) || !stood.includes(ribbon.to)
-                          ? 'from'
-                          : 'to',
-                        orientation,
-                        direction,
-                      ),
-                      '--ribbon-wait': wait,
-                    } as CSSProperties
-                  }
-                >
+      <ChartRangeLayer frame={chart.frame} direction={chart.direction}>
+        {chart.series.map((series) => {
+          const own = drawn.filter((ribbon) => ribbon.series === series)
+          if (own.length === 0) return null
+          const lit = chart.emphasis === series
+          return (
+            <div
+              key={series}
+              data-series={series}
+              data-lit={lit ? '' : undefined}
+              data-dim={chart.emphasis !== null && !lit ? '' : undefined}
+              className={cn(
+                'absolute inset-0 opacity-(--bar-chart-ribbon,0.24) transition-none duration-(--motion-layout-duration) ease-(--motion-layout-fade-easing) group-data-mounted/chart:transition-opacity data-lit:opacity-[calc(var(--bar-chart-ribbon,0.24)*2)]',
+                stepBackInkClassName,
+              )}
+              style={{ '--mark-color': seriesColor(series) } as CSSProperties}
+            >
+              {own.map((ribbon) => {
+                const fresh = !stood.includes(ribbon.from) || !stood.includes(ribbon.to)
+                const later = at.get(ribbon.to) ?? 0
+                // On the entrance, a ribbon waits for its later stack to rise; a new one, for a
+                // new stack to grow.
+                const wait = entrance
+                  ? `calc(var(--motion-draw-duration) * ${bar.entrance === 'cascade' ? `(${bar.cascadeSpan} * ${bar.cascade[later] ?? 0} + 1)` : 1})`
+                  : fresh
+                    ? 'var(--motion-layout-duration)'
+                    : '0s'
+                const leaving = Boolean(ribbon.leaving)
+                return (
                   <div
-                    data-entering={bar.phase === 'entering' ? '' : undefined}
-                    className='absolute inset-0 bg-(--mark-ink) transition-none duration-(--motion-layout-duration) ease-[var(--motion-layout-fade-easing),var(--motion-layout-easing)] [clip-path:var(--ribbon-clip)] group-data-mounted/chart:transition-[background-color,clip-path] data-entering:duration-(--motion-draw-duration) data-entering:ease-[var(--motion-draw-fade-easing),var(--motion-draw-easing)] motion-reduce:ease-(--motion-layout-fade-easing) motion-reduce:group-data-mounted/chart:transition-[background-color] forced-colors:bg-[GrayText]'
+                    key={`${ribbon.key}\u0000${ribbon.arrival}`}
+                    data-waiting={bar.phase === 'waiting' ? '' : undefined}
+                    data-leaving={leaving ? '' : undefined}
+                    className='absolute inset-0 [clip-path:inset(0)] transition-none group-data-mounted/chart:[transition:clip-path_var(--motion-draw-duration)_var(--motion-draw-easing)_var(--ribbon-wait),opacity_var(--motion-exit-duration)_var(--motion-exit-fade-easing)] group-data-mounted/chart:starting:[clip-path:var(--ribbon-hidden)] data-leaving:opacity-0 data-waiting:[clip-path:var(--ribbon-hidden)] motion-reduce:group-data-mounted/chart:[transition:opacity_var(--motion-exit-duration)_var(--motion-exit-fade-easing)]'
                     style={
                       {
-                        // A variable, as the bars' clip is, so the two read alike.
-                        '--ribbon-clip': ribbonClipPath(
-                          ribbon.start,
-                          ribbon.end,
-                          layout,
-                          [
-                            tuck(ribbon.outer[0], leaving),
-                            tuck(ribbon.outer[1], leaving),
-                          ],
+                        '--ribbon-hidden': wipeFrom(
+                          stood.includes(ribbon.from) || !stood.includes(ribbon.to)
+                            ? 'from'
+                            : 'to',
+                          orientation,
+                          direction,
                         ),
+                        '--ribbon-wait': wait,
                       } as CSSProperties
                     }
-                  />
-                </div>
-              )
-            })}
-          </div>
-        )
-      })}
+                  >
+                    <div
+                      data-entering={bar.phase === 'entering' ? '' : undefined}
+                      className='absolute inset-0 bg-(--mark-ink) transition-none duration-(--motion-layout-duration) ease-[var(--motion-layout-fade-easing),var(--motion-layout-easing)] [clip-path:var(--ribbon-clip)] group-data-mounted/chart:transition-[background-color,clip-path] data-entering:duration-(--motion-draw-duration) data-entering:ease-[var(--motion-draw-fade-easing),var(--motion-draw-easing)] motion-reduce:ease-(--motion-layout-fade-easing) motion-reduce:group-data-mounted/chart:transition-[background-color] forced-colors:bg-[GrayText]'
+                      style={
+                        {
+                          // A variable, as the bars' clip is, so the two read alike.
+                          '--ribbon-clip': ribbonClipPath(
+                            ribbon.start,
+                            ribbon.end,
+                            layout,
+                            [
+                              tuck(ribbon.outer[0], leaving),
+                              tuck(ribbon.outer[1], leaving),
+                            ],
+                          ),
+                        } as CSSProperties
+                      }
+                    />
+                  </div>
+                )
+              })}
+            </div>
+          )
+        })}
+      </ChartRangeLayer>
     </div>
   )
 }
@@ -1097,7 +1112,7 @@ function Bar(props: BarProps) {
         style={style}
         {...rest}
       >
-        <BarLiveLayer live={live} direction={chart.direction}>
+        <BarLayer frame={chart.frame} direction={chart.direction}>
           {/* A live plot's rows that leave have scrolled out already, so only the rows still in it draw.
               A bar stands only where its series has a row. */}
           {rowStops(chart, live ? chart.current : chart.stops, dataKey).map((stop) => {
@@ -1114,7 +1129,8 @@ function Bar(props: BarProps) {
                 : below && negativeColor
                   ? negativeColor
                   : undefined)
-            const clip = barClip(chart, place, isOutermost(chart, bar, stop, dataKey))
+            const outermost = isOutermost(chart, bar, stop, dataKey)
+            const clip = barClip(chart, place, outermost)
             // A bridge's bar grows up from where it starts.
             const start = bridge ? place.from : zero
             const from = barFrom(chart, bar, stop, place.band, start)
@@ -1138,19 +1154,21 @@ function Bar(props: BarProps) {
               />
             )
           })}
-        </BarLiveLayer>
+        </BarLayer>
       </div>
       {/* A live chart's bars scroll past too fast to read a label on each. */}
       {position && chart.status === 'ready' && !live && (
         // Above the reference lines, so a line across a value never runs through it.
         <div aria-hidden className={cn(plotLayerClassName, 'z-20')}>
-          <BarLabels
-            dataKey={dataKey}
-            position={position}
-            write={write}
-            signed={signedWriter(chart.locale, labelFormat ?? chart.format)}
-            dimmed={dimmed}
-          />
+          <ChartRangeLayer frame={chart.frame} direction={chart.direction} reach='room'>
+            <BarLabels
+              dataKey={dataKey}
+              position={position}
+              write={write}
+              signed={signedWriter(chart.locale, labelFormat ?? chart.format)}
+              dimmed={dimmed}
+            />
+          </ChartRangeLayer>
         </div>
       )}
     </>
@@ -1189,6 +1207,11 @@ Bar.declare = ({
       }
     : {}),
 })
+
+/** Whether the bar at `stop` is one of those the chart shows, where a range leaves some out. */
+function showsBar({ frame: { view } }: CartesianChartValue, stop: CartesianStop) {
+  return stop.index >= view.first && stop.index <= view.last
+}
 
 /**
  * Each bar's value, written past its end, just inside it, or in its middle.
@@ -1239,7 +1262,8 @@ function BarLabels({
           span !== undefined &&
           text !== '' &&
           (position !== 'outside' || outermost) &&
-          labelFits(chart, place, text, position)
+          showsBar(chart, stop) &&
+          labelFits(layerChart(chart), place, text, position)
         return (
           <BarLabel
             key={stop.key}
@@ -1247,6 +1271,7 @@ function BarLabels({
             shown={shown}
             dim={dimmed(stop)}
             entering={bar.phase === 'entering'}
+            across={chart.frame.across}
             delay={cascadeDelay(bar, stop.index)}
           >
             {text}
@@ -1308,33 +1333,37 @@ function BarTotals(props: BarTotalsProps) {
       className={cn(plotLayerClassName, 'z-20', className)}
       {...rest}
     >
-      {/* A stop where only a series' own rows are has no stack. */}
-      {chart.stops.flatMap((stop) => {
-        if (stop.datum === null) return []
-        const total = totalOf((key) => chart.valueOf(key, stop), shown)
-        const place = {
-          band: stop.band,
-          from: zero,
-          to:
-            stop.leaving || !chart.entered
-              ? zero
-              : scale.place(farEnd(bar.model.spans, shown, stop.index)),
-        }
-        return [
-          <BarLabel
-            key={stop.key}
-            {...labelPlace(chart, place, 'outside')}
-            shown={
-              chart.entered &&
-              !stop.leaving &&
-              labelFits(chart, place, write(total), 'outside')
-            }
-            dim={bar.lights === 'stop' && spotlit !== null && spotlit !== stop.index}
-          >
-            {chart.stack === 'expand' ? '' : write(total)}
-          </BarLabel>,
-        ]
-      })}
+      <ChartRangeLayer frame={chart.frame} direction={chart.direction} reach='room'>
+        {/* A stop where only a series' own rows are has no stack. */}
+        {chart.stops.flatMap((stop) => {
+          if (stop.datum === null) return []
+          const total = totalOf((key) => chart.valueOf(key, stop), shown)
+          const place = {
+            band: stop.band,
+            from: zero,
+            to:
+              stop.leaving || !chart.entered
+                ? zero
+                : scale.place(farEnd(bar.model.spans, shown, stop.index)),
+          }
+          return [
+            <BarLabel
+              key={stop.key}
+              {...labelPlace(chart, place, 'outside')}
+              shown={
+                chart.entered &&
+                !stop.leaving &&
+                showsBar(chart, stop) &&
+                labelFits(layerChart(chart), place, write(total), 'outside')
+              }
+              dim={bar.lights === 'stop' && spotlit !== null && spotlit !== stop.index}
+              across={chart.frame.across}
+            >
+              {chart.stack === 'expand' ? '' : write(total)}
+            </BarLabel>,
+          ]
+        })}
+      </ChartRangeLayer>
     </div>
   )
 }
@@ -1363,7 +1392,7 @@ function BarTick({ dataKey, className, ...rest }: BarTickProps) {
   if (chart.status !== 'ready') return null
   const transformOf = (place: ReturnType<typeof barTickPlace>) =>
     chart.orientation === 'vertical'
-      ? `translate(${place.x * 100}cqw, calc(${place.y * 100}cqh - 1px)) scaleX(${place.size})`
+      ? `translate(${place.x * 100}${chart.frame.across}, calc(${place.y * 100}cqh - 1px)) scaleX(${place.size})`
       : `translate(calc(${place.x * 100}cqw - 1px), ${place.y * 100}cqh) scaleY(${place.size})`
   return (
     <div
@@ -1372,47 +1401,52 @@ function BarTick({ dataKey, className, ...rest }: BarTickProps) {
       className={cn(plotLayerClassName, 'z-20', className)}
       {...rest}
     >
-      {chart.stops.map((stop) => {
-        const value = numberOf(stop.datum?.[dataKey])
-        // A row without the value, or one leaving, sinks its tick to zero and fades it, as its bars go.
-        const shown =
-          chart.entered && !stop.leaving && value !== null && value !== undefined
-        const from = barTickPlace(stop.band, zero, chart.orientation, chart.direction)
-        const place = shown
-          ? barTickPlace(
-              stop.band,
-              scale.place(value),
-              chart.orientation,
-              chart.direction,
-            )
-          : from
-        return (
-          <span
-            key={stop.key}
-            data-hidden={shown ? undefined : ''}
-            data-dim={
-              bar.lights === 'stop' && spotlit !== null && spotlit !== stop.index
-                ? ''
-                : undefined
-            }
-            data-entering={bar.phase === 'entering' ? '' : undefined}
-            className={cn(
-              // A ring in the plot's colour keeps the tick apart from the bar it crosses; forced colours keep it, as Canvas.
-              'absolute top-0 left-0 bg-foreground shadow-[0_0_0_1.5px_var(--chart-surface,var(--card))] transition-none duration-(--motion-layout-duration) ease-[var(--motion-layout-fade-easing),var(--motion-layout-fade-easing),var(--motion-layout-easing)] group-data-mounted/chart:transition-[background-color,opacity,transform] group-data-mounted/chart:starting:opacity-0 group-data-mounted/chart:starting:[transform:var(--bar-tick-from)] data-hidden:opacity-0 data-dim:bg-muted-foreground data-entering:duration-(--motion-draw-duration) data-entering:ease-[var(--motion-draw-fade-easing),var(--motion-draw-fade-easing),var(--motion-draw-easing)] motion-reduce:group-data-mounted/chart:transition-[background-color,opacity] motion-reduce:ease-(--motion-layout-fade-easing) forced-colors:bg-[CanvasText] forced-colors:shadow-[0_0_0_1.5px_Canvas] forced-colors:forced-color-adjust-none',
-              chart.orientation === 'vertical'
-                ? 'h-0.5 w-[100cqw] origin-top-left'
-                : 'h-[100cqh] w-0.5 origin-top-left',
-            )}
-            style={
-              {
-                transform: transformOf(place),
-                '--bar-tick-from': transformOf(from),
-                transitionDelay: cascadeDelay(bar, stop.index),
-              } as CSSProperties
-            }
-          />
-        )
-      })}
+      <ChartRangeLayer frame={chart.frame} direction={chart.direction}>
+        {chart.stops.map((stop) => {
+          const value = numberOf(stop.datum?.[dataKey])
+          // A row without the value, or one leaving, sinks its tick to zero and fades it, as its bars go.
+          const shown =
+            chart.entered && !stop.leaving && value !== null && value !== undefined
+          const from = barTickPlace(stop.band, zero, chart.orientation, chart.direction)
+          const place = shown
+            ? barTickPlace(
+                stop.band,
+                scale.place(value),
+                chart.orientation,
+                chart.direction,
+              )
+            : from
+          return (
+            <span
+              key={stop.key}
+              data-hidden={shown ? undefined : ''}
+              data-dim={
+                bar.lights === 'stop' && spotlit !== null && spotlit !== stop.index
+                  ? ''
+                  : undefined
+              }
+              data-entering={bar.phase === 'entering' ? '' : undefined}
+              className={cn(
+                // A ring in the plot's colour keeps the tick apart from the bar it crosses; forced colours keep it, as Canvas.
+                'absolute top-0 left-0 bg-foreground shadow-[0_0_0_1.5px_var(--chart-surface,var(--card))] transition-none duration-(--motion-layout-duration) ease-[var(--motion-layout-fade-easing),var(--motion-layout-fade-easing),var(--motion-layout-easing)] group-data-mounted/chart:transition-[background-color,opacity,transform] group-data-mounted/chart:starting:opacity-0 group-data-mounted/chart:starting:[transform:var(--bar-tick-from)] data-hidden:opacity-0 data-dim:bg-muted-foreground data-entering:duration-(--motion-draw-duration) data-entering:ease-[var(--motion-draw-fade-easing),var(--motion-draw-fade-easing),var(--motion-draw-easing)] motion-reduce:group-data-mounted/chart:transition-[background-color,opacity] motion-reduce:ease-(--motion-layout-fade-easing) forced-colors:bg-[CanvasText] forced-colors:shadow-[0_0_0_1.5px_Canvas] forced-colors:forced-color-adjust-none',
+                chart.orientation === 'vertical'
+                  ? cn(
+                      'h-0.5 origin-top-left',
+                      chart.frame.range ? 'w-full' : 'w-[100cqw]',
+                    )
+                  : 'h-[100cqh] w-0.5 origin-top-left',
+              )}
+              style={
+                {
+                  transform: transformOf(place),
+                  '--bar-tick-from': transformOf(from),
+                  transitionDelay: cascadeDelay(bar, stop.index),
+                } as CSSProperties
+              }
+            />
+          )
+        })}
+      </ChartRangeLayer>
     </div>
   )
 }

@@ -359,6 +359,7 @@ function RadarChart(props: RadarChartProps) {
   }
   const words: SeriesWordsInput = {
     stops: current,
+    tabled: current,
     seriesText,
     // Every axis holds a row of each series.
     seriesNear: (stop, key) => ({ text: seriesText(stop, key), at: null }),

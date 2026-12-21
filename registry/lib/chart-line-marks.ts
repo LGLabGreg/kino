@@ -13,6 +13,7 @@ import type { LinePoint } from '@/registry/lib/line-path'
 const lineMarks: MarkKind = {
   mark: 'line',
   stacks: false,
+  runsOn: true,
   spans: ({ count, valueOf, series, shown }) => ({
     spans: valueSpans(count, valueOf, series),
     extent: valueExtent(count, valueOf, shown),

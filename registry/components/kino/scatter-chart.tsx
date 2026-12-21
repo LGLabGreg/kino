@@ -513,6 +513,7 @@ function Scatter(props: ScatterProps) {
       marker={scatter.markerOf(dataKey)}
       dim={spotlit !== null || (chart.emphasis !== null && chart.emphasis !== dataKey)}
       around={(marks) => marks}
+      across={chart.frame.across}
       {...rest}
     />
   )

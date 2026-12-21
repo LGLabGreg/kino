@@ -1932,6 +1932,16 @@ function ChartDataTable({ table }: { table: ChartTable }) {
   )
 }
 
+/** What stands over the plot where its marks would be. */
+const plotNoteClassName =
+  'relative z-40 flex min-h-0 flex-col items-center justify-center gap-2 p-4 text-center [grid-area:plot]'
+
+/** What a chart with no data says: `empty`, or its message. */
+function ChartEmptyNote({ empty }: { empty?: ReactNode }) {
+  const { messages } = useChartRootValue()
+  return empty ?? <p className='text-muted-foreground text-sm'>{messages.empty}</p>
+}
+
 /**
  * What shows over the plot while there is nothing to draw, and what a
  * screen reader hears as that changes: a loading note (the chart draws its
@@ -1963,13 +1973,8 @@ function ChartStatusOverlay({ empty }: { empty?: ReactNode }) {
   return (
     <>
       {(status === 'empty' || status === 'hidden' || status === 'error') && (
-        <div
-          ref={overlay}
-          data-slot='chart-status'
-          className='relative z-40 flex min-h-0 flex-col items-center justify-center gap-2 p-4 text-center [grid-area:plot]'
-        >
-          {status === 'empty' &&
-            (empty ?? <p className='text-muted-foreground text-sm'>{messages.empty}</p>)}
+        <div ref={overlay} data-slot='chart-status' className={plotNoteClassName}>
+          {status === 'empty' && <ChartEmptyNote empty={empty} />}
           {status === 'error' && (
             <>
               {typeof error === 'string' || error === true ? (
@@ -2219,6 +2224,7 @@ export {
   type ChartItem,
   type ChartFocusProps,
   type ChartFocusValue,
+  ChartEmptyNote,
   ChartFrame,
   type ChartFormat,
   ChartGroup,
@@ -2251,6 +2257,7 @@ export {
   patternImage,
   percent,
   plotLayerClassName,
+  plotNoteClassName,
   type PlotPoint,
   type PointsMove,
   seriesColor,

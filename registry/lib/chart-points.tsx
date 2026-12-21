@@ -1,6 +1,6 @@
 'use client'
 
-import { plotOffset } from '@/registry/lib/chart-base'
+import { acrossClassName, type AcrossUnit, plotOffset } from '@/registry/lib/chart-base'
 import { markLayer } from '@/registry/lib/chart-frame'
 import {
   forcedSeriesTextColor,
@@ -64,6 +64,7 @@ const PointMark = memo(function PointMark({
   depth,
   leaving,
   still = false,
+  across,
 }: {
   x: number
   y: number
@@ -73,6 +74,7 @@ const PointMark = memo(function PointMark({
   depth: number
   leaving: boolean
   still?: boolean
+  across: AcrossUnit
 }) {
   return (
     <span
@@ -81,12 +83,13 @@ const PointMark = memo(function PointMark({
       data-still={still ? '' : undefined}
       className={cn(
         // A point that leaves goes on the exit role, faster than it came and with no bounce.
-        'group/point absolute top-0 left-0 size-0 text-(--point-color) [translate:var(--point-at)] transition-none group-data-mounted/chart:transition-[translate,opacity] duration-(--motion-layout-duration) ease-[var(--motion-layout-easing),var(--motion-layout-fade-easing)] group-data-mounted/chart:starting:opacity-0 data-leaving:opacity-0 data-leaving:duration-(--motion-exit-duration) data-leaving:ease-[var(--motion-exit-easing),var(--motion-exit-fade-easing)] data-still:transition-none! motion-reduce:group-data-mounted/chart:transition-[opacity] motion-reduce:ease-(--motion-layout-fade-easing) motion-reduce:data-leaving:ease-(--motion-exit-fade-easing)',
+        acrossClassName[across],
+        'group/point absolute top-0 left-0 text-(--point-color) [translate:var(--point-at)] transition-none group-data-mounted/chart:transition-[translate,opacity] duration-(--motion-layout-duration) ease-[var(--motion-layout-easing),var(--motion-layout-fade-easing)] group-data-mounted/chart:starting:opacity-0 data-leaving:opacity-0 data-leaving:duration-(--motion-exit-duration) data-leaving:ease-[var(--motion-exit-easing),var(--motion-exit-fade-easing)] data-still:transition-none! motion-reduce:group-data-mounted/chart:transition-[opacity] motion-reduce:ease-(--motion-layout-fade-easing) motion-reduce:data-leaving:ease-(--motion-exit-fade-easing)',
         forcedSeriesTextColor(slot),
       )}
       style={
         {
-          '--point-at': `${plotOffset(x, 'cqw')} ${plotOffset(y, 'cqh')}`,
+          '--point-at': `${plotOffset(x, across)} ${plotOffset(y, 'cqh')}`,
           zIndex: depth,
         } as CSSProperties
       }
@@ -133,6 +136,7 @@ function PointSeries({
   marker,
   dim,
   around,
+  across,
   className,
   style,
   ...props
@@ -147,6 +151,8 @@ function PointSeries({
   marker: string
   dim: boolean
   around: (marks: ReactNode) => ReactNode
+  /** What `around`'s layer places them across in: the frame's `across`. */
+  across: AcrossUnit
 }) {
   const [held, setHeld] = useState<string | null>(null)
   if (lit && lit.key !== held) setHeld(lit.key)
@@ -181,6 +187,7 @@ function PointSeries({
               slot={seriesIndex}
               depth={point.depth}
               leaving={point.leaving}
+              across={across}
             />
           )),
         )}
@@ -207,6 +214,7 @@ function PointSeries({
               depth={0}
               leaving={false}
               still
+              across={across}
             />,
           )}
         </div>

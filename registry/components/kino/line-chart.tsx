@@ -23,6 +23,7 @@ import {
 } from '@/registry/lib/chart-line'
 import { lineMarks } from '@/registry/lib/chart-line-marks'
 import { plotPoint } from '@/registry/lib/chart-math'
+import { chartRangeKeys, type ChartRangeProps } from '@/registry/lib/chart-range-layer'
 import type { LineCurve, LinePoint } from '@/registry/lib/line-path'
 
 /*
@@ -35,7 +36,8 @@ import type { LineCurve, LinePoint } from '@/registry/lib/line-path'
  * new one.
  */
 
-interface LineChartProps extends CartesianChartProps, LiveChartProps, ValueScaleProps {
+interface LineChartProps
+  extends CartesianChartProps, LiveChartProps, ChartRangeProps, ValueScaleProps {
   /**
    * How the lines arrive the first time the chart comes into view: rising
    * from zero, drawn along from the reading start, or simply there, the
@@ -46,7 +48,13 @@ interface LineChartProps extends CartesianChartProps, LiveChartProps, ValueScale
   zero?: boolean
 }
 
-const lineChartKeys = [...cartesianChartKeys, 'entrance', 'zero', 'scale']
+const lineChartKeys = [
+  ...cartesianChartKeys,
+  ...chartRangeKeys,
+  'entrance',
+  'zero',
+  'scale',
+]
 
 /** Every series at a stop, read along x. */
 const X_BROWSE = { kind: 'x' } as const

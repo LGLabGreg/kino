@@ -6,6 +6,7 @@ import {
   axisSlide,
   type ChartAxesValue,
   type ChartAxis,
+  type ChartAxisName,
   type ChartFrame,
   ChartTooltipContent,
   ChartTooltipRow,
@@ -40,6 +41,18 @@ import {
   type ReadingDirection,
   summaryOf,
 } from '@/registry/lib/chart-math'
+import {
+  bandInView,
+  isWhole,
+  placeInView,
+  type ViewSpan,
+  wholeView,
+} from '@/registry/lib/chart-range'
+import {
+  ChartRangeLayer,
+  pinnedAt,
+  pinnedClassName,
+} from '@/registry/lib/chart-range-layer'
 import {
   ChartTooltipBox,
   type ChartFormat,
@@ -80,6 +93,7 @@ import {
   type CSSProperties,
   type ReactNode,
   type RefObject,
+  useCallback,
   useEffect,
   useId,
   useLayoutEffect,
@@ -705,6 +719,205 @@ function MarkClearance({
   return <style dangerouslySetInnerHTML={{ __html: rules.join(' ') }} />
 }
 
+/** How long an axis is, in px, from the first layout on; 0 before it. */
+function useAxisLength(ref: RefObject<HTMLElement | null>, size: 'width' | 'height') {
+  const [length, setLength] = useState(0)
+  useLayoutEffect(() => {
+    const element = ref.current
+    if (!element) return
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) setLength(entry.contentRect[size])
+    })
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [ref, size])
+  return length
+}
+
+/** An axis's pill, and what sends it to a name, or away with none. */
+function usePill() {
+  const { direction } = useChartRootValue()
+  const highlight = useRef<Highlight | null>(null)
+  const pill = useCallback((element: HTMLSpanElement | null) => {
+    if (!element) return undefined
+    const created = createHighlight(element)
+    highlight.current = created
+    return () => {
+      created.stop()
+      highlight.current = null
+    }
+  }, [])
+  const placedIn = useRef(direction)
+  const send = useCallback(
+    (item: HTMLElement | null) => {
+      // The page's direction read after the first paint moves every name: the pill goes with it at once.
+      if (placedIn.current !== direction && item) highlight.current?.jump(item)
+      else highlight.current?.move(item)
+      placedIn.current = direction
+    },
+    [direction],
+  )
+  return { pill, send }
+}
+
+const pillClassName = cn(
+  highlightClassName,
+  'bg-foreground text-background z-10 forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:forced-color-adjust-none',
+  // A pick in place before the chart has mounted, such as on an axis that changes side as the page loads, is there at once.
+  'not-group-data-mounted/chart:transition-none!',
+)
+
+/**
+ * The pill under a plot that names the row lit, `lit` by its key, gliding
+ * from one to the next. `nameAt` gives a row's words and its place along the
+ * axis from the physical left, or null for one it doesn't show.
+ */
+function AxisPill({
+  lit,
+  nameAt,
+  length,
+  shift = 0,
+  view,
+  className,
+}: {
+  lit: string | null
+  nameAt: (key: string) => { place: number; text: string } | null
+  length: number
+  /** On a live plot, where the axis as it shows now starts in its layer, from the physical left. */
+  shift?: number
+  view: ViewSpan
+  /** How far down its name sits, as the axis's own do. */
+  className?: string
+}) {
+  const { live } = framed(useChartAxes(), 'AxisPill')
+  const target = useRef<HTMLSpanElement>(null)
+  const { pill, send } = usePill()
+  // The name it shows: the one lit, kept once nothing is lit so the pill fades over it.
+  // Only one, since two names close together would overlap inside the pill.
+  const [named, setNamed] = useState<string | null>(null)
+  if (lit !== null && named !== lit) setNamed(lit)
+  useEffect(() => {
+    send(lit === null ? null : target.current)
+  }, [send, lit, length, view.start, view.end])
+  const shown = named === null ? null : nameAt(named)
+  const name = (copy: boolean) => {
+    // Where the name's box starts: the layer's start, or the pill's, which sits where the axis
+    // shows now.
+    const origin = copy ? shift : 0
+    const from = shift - origin
+    return (
+      shown && (
+        <span className={axisLayerClassName}>
+          <span
+            key={named}
+            ref={copy ? undefined : target}
+            dir='auto'
+            className={cn(
+              'absolute top-0 left-0 rounded-(--control-radius-xs) px-1.5 py-0.5 whitespace-nowrap',
+              className,
+              // On the axis, the name is the pill's place; only the pill's copy shows it.
+              !copy && 'opacity-0',
+            )}
+            // Kept inside the axis as it shows now: on a live plot, the stretch the layer has moved to.
+            style={{
+              translate: `clamp(${from * 100}cqw, ${(shown.place - origin) * 100}cqw - 50%, ${(1 + from) * 100}cqw - 100%) 0`,
+            }}
+          >
+            {shown.text}
+          </span>
+        </span>
+      )
+    )
+  }
+  return (
+    <>
+      {name(false)}
+      <span
+        ref={pill}
+        data-slot='chart-category-pill'
+        className={pillClassName}
+        // On a live plot, over the stretch of its layer the axis shows now, as its name is, so
+        // the name is never cut at the layer's own end.
+        style={live ? { translate: `${shift * 100}cqw 0` } : undefined}
+      >
+        {name(true)}
+      </span>
+    </>
+  )
+}
+
+/** A tick's label on an axis of times, by its place from the reading start: along the axis, or along the whole period on a chart that shows a range. */
+interface TimeLabel {
+  tick: number
+  text: string
+  place: number
+  /** Where it stood before the data changed. */
+  from: number
+  /** Past the axis's range now, and fading. */
+  leaving: boolean
+  /** Stepping aside for the pill. */
+  covered: boolean
+}
+
+/**
+ * The labels of an axis of times, each centred on its time but held inside
+ * the plot. On a chart that shows a range they stand in its layer, which a
+ * drag moves under the plot, and go past the edge once their time has.
+ */
+function TimeLabels({ labels }: { labels: readonly TimeLabel[] }) {
+  const { direction } = useChartRootValue()
+  const frame = framed(useChartAxes(), 'TimeLabels')
+  const { live, range, view, across } = frame
+  return (
+    <ChartRangeLayer frame={frame} direction={direction} reach='room' pins>
+      {labels.map(({ tick, text, place, from, leaving, covered }) => {
+        const pinned = range && pinnedAt(place, view, direction)
+        // One that leaves stays kept inside the axis as it was, rather than jumping to where its
+        // place past the end would keep it.
+        const kept = leaving ? from : place
+        const at = direction === 'rtl' ? 1 - kept : kept
+        return (
+          <span
+            key={tick}
+            data-leaving={leaving ? '' : undefined}
+            data-tick={tick}
+            data-covered={covered ? '' : undefined}
+            className={cn(
+              tickMove,
+              range ? 'absolute inset-0' : slideLine.x,
+              'data-covered:opacity-0',
+              live &&
+                'group-data-mounted/chart:transition-opacity duration-(--motion-layout-duration) ease-(--motion-layout-fade-easing)',
+            )}
+            style={axisSlide('x', place, from, direction, across)}
+          >
+            <span
+              data-pin={pinned?.['data-pin']}
+              className={cn(
+                'absolute top-0 left-0 mt-1 py-0.5 whitespace-nowrap',
+                range
+                  ? pinnedClassName
+                  : 'transition-none group-data-mounted/chart:transition-[translate] duration-(--motion-layout-duration) ease-(--motion-layout-easing) motion-reduce:group-data-mounted/chart:transition-none',
+              )}
+              // A tick near either end stays in view, and reaching an end or leaving it, it eases
+              // there as it slides. Scrolling past on a live plot, it stays centred.
+              style={
+                pinned?.style ?? {
+                  translate: live
+                    ? '-50% 0'
+                    : `clamp(${-at * 100}cqw, -50%, ${(1 - at) * 100}cqw - 100%) 0`,
+                }
+              }
+            >
+              {text}
+            </span>
+          </span>
+        )
+      })}
+    </ChartRangeLayer>
+  )
+}
+
 /** The least room between two tick labels on an axis of times, in px. */
 const TIME_TICK_GAP = 16
 
@@ -736,46 +949,13 @@ function TimeAxis({
       ? own
       : (time: number) => timeTickLabel(time, locale, zone, frame?.scale.boundaryAt(time))
   const tickWidth = (tick: number) => textWidth(write(tick))
-  const ladder = frame && timeLadder(frame.scale, tickWidth, TIME_TICK_GAP)
+  const { range, view } = chartFrame
+  const ladder = frame && timeLadder(frame.scale, tickWidth, TIME_TICK_GAP, view)
   const all = useTicks(frame?.scale ?? null, ladder?.ticks, write)
   const { current, spotlit, format: categoryText } = useAxisNames(names)
-  const ref = useRef<HTMLDivElement>(null)
-  const pill = useRef<HTMLSpanElement>(null)
-  const target = useRef<HTMLSpanElement>(null)
-  const [length, setLength] = useState(0)
-  useLayoutEffect(() => {
-    const element = ref.current
-    if (!element) return
-    const observer = new ResizeObserver(([entry]) => {
-      if (entry) setLength(entry.contentRect.width)
-    })
-    observer.observe(element)
-    return () => observer.disconnect()
-  }, [])
-  const highlight = useRef<Highlight | null>(null)
-  useEffect(() => {
-    const element = pill.current
-    if (!element) return
-    const created = createHighlight(element)
-    highlight.current = created
-    return () => {
-      created.stop()
-      highlight.current = null
-    }
-  }, [])
   const litKey = spotlit === null ? null : (current[spotlit]?.key ?? null)
-  // The time the pill names: the one lit, kept once nothing is lit so the pill fades over it.
-  // Only one, since two times close together would overlap inside the pill.
-  const [named, setNamed] = useState<string | null>(null)
-  if (litKey !== null && named !== litKey) setNamed(litKey)
-  const placedIn = useRef(direction)
-  useEffect(() => {
-    const item = litKey === null ? null : target.current
-    // The page's direction read after the first paint moves every name: the pill goes with it at once.
-    if (placedIn.current !== direction && item) highlight.current?.jump(item)
-    else highlight.current?.move(item)
-    placedIn.current = direction
-  }, [litKey, length, direction])
+  const ref = useRef<HTMLDivElement>(null)
+  const length = useAxisLength(ref, 'width')
   const axisId = useId()
   if (!frame || !ladder) throw new Error('`TimeAxis` goes on a chart whose x is times.')
   const { scale } = frame
@@ -788,58 +968,32 @@ function TimeAxis({
   const writeName = categoryFormat ?? categoryText
   const physical = (place: number) => (direction === 'rtl' ? 1 - place : place)
   // A place on the axis as it shows now, where the layer has moved to.
-  const onAxis = (place: number) =>
-    physical(place) - (direction === 'rtl' ? -along : along)
+  const shift = direction === 'rtl' ? -along : along
   const ticks = status === 'ready' ? all : []
-  const nameOf = (key: string) => current.find((category) => category.key === key)
-  const lit = litKey === null ? undefined : nameOf(litKey)
+  // The name of a row in view, where the axis shows it.
+  const nameAt = (key: string) => {
+    const name = current.find((category) => category.key === key)
+    return name && name.index >= view.first && name.index <= view.last
+      ? {
+          place: physical(placeInView(bandCentre(name.band), view)),
+          text: writeName(name.value),
+        }
+      : null
+  }
+  const lit = litKey === null ? null : nameAt(litKey)
   // The ticks the pill would cover, kept inside the axis as its names are.
   const litBox =
     lit && length > 0
-      ? labelBox(
-          onAxis(bandCentre(lit.band)),
-          textWidth(writeName(lit.value)) + 12,
-          length,
-        )
+      ? labelBox(lit.place - shift, textWidth(lit.text) + 12, length)
       : null
   const tickBox = (tick: number): readonly [number, number] => {
-    if (!live) return labelBox(physical(scale.place(tick)), tickWidth(tick), length)
-    const centre = onAxis(scale.place(tick)) * length
+    const place = physical(placeInView(scale.place(tick), view))
+    if (!live) return labelBox(place, tickWidth(tick), length)
+    const centre = (place - shift) * length
     return [centre - tickWidth(tick) / 2, centre + tickWidth(tick) / 2]
   }
   const covered = (tick: number) =>
     litBox !== null && labelsMeet(tickBox(tick), litBox, LABEL_GAP)
-  const shown = named === null ? undefined : nameOf(named)
-  // Where the axis as it shows now starts in its layer, physically from the left.
-  const physicalShift = direction === 'rtl' ? -along : along
-  const pillName = (copy: boolean) => {
-    // Where the name's box starts: the layer's start, or the pill's, which sits where the axis
-    // shows now.
-    const origin = copy ? physicalShift : 0
-    const from = physicalShift - origin
-    return (
-      shown && (
-        <span className={axisLayerClassName}>
-          <span
-            key={shown.key}
-            ref={copy ? undefined : target}
-            dir='auto'
-            className={cn(
-              'absolute top-0 left-0 mt-1 rounded-(--control-radius-xs) px-1.5 py-0.5 whitespace-nowrap',
-              // On the axis, the name is the pill's place; only the pill's copy shows it.
-              !copy && 'opacity-0',
-            )}
-            // Kept inside the axis as it shows now: on a live plot, the stretch the layer has moved to.
-            style={{
-              translate: `clamp(${from * 100}cqw, ${(physical(bandCentre(shown.band)) - origin) * 100}cqw - 50%, ${(1 + from) * 100}cqw - 100%) 0`,
-            }}
-          >
-            {writeName(shown.value)}
-          </span>
-        </span>
-      )
-    )
-  }
   return (
     <AxisFrame
       side={side}
@@ -866,69 +1020,31 @@ function TimeAxis({
               <TickSteps
                 id={axisId}
                 ladder={ladder}
-                before={timeLadder(previous, tickWidth, TIME_TICK_GAP)}
+                before={range ? ladder : timeLadder(previous, tickWidth, TIME_TICK_GAP)}
                 line='x'
               />
             )}
-            {ticks.map(({ value: tick, text, leaving }) => {
-              // A tick that leaves stays kept inside the axis as it was, rather than jumping to
-              // where its place past the end would keep it.
-              const place = physical((leaving ? previous : scale).place(tick))
-              return (
-                <span
-                  key={tick}
-                  data-leaving={leaving ? '' : undefined}
-                  data-tick={tick}
-                  data-covered={!leaving && covered(tick) ? '' : undefined}
-                  className={cn(
-                    tickMove,
-                    slideLine.x,
-                    'data-covered:opacity-0',
-                    live &&
-                      'group-data-mounted/chart:transition-opacity duration-(--motion-layout-duration) ease-(--motion-layout-fade-easing)',
-                  )}
-                  style={axisSlide(
-                    'x',
-                    scale.place(tick),
-                    previous.place(tick),
-                    direction,
-                  )}
-                >
-                  <span
-                    className='absolute top-0 left-0 mt-1 py-0.5 whitespace-nowrap transition-none group-data-mounted/chart:transition-[translate] duration-(--motion-layout-duration) ease-(--motion-layout-easing) motion-reduce:group-data-mounted/chart:transition-none'
-                    // Centred on its time, but kept inside the axis, so a tick near either end stays in
-                    // view. Reaching an end or leaving it, it eases there as it slides. Scrolling past,
-                    // it stays centred.
-                    style={{
-                      translate: live
-                        ? '-50% 0'
-                        : `clamp(${-place * 100}cqw, -50%, ${(1 - place) * 100}cqw - 100%) 0`,
-                    }}
-                  >
-                    {text}
-                  </span>
-                </span>
-              )
-            })}
+            <TimeLabels
+              labels={ticks.map(({ value: tick, text, leaving }) => ({
+                tick,
+                text,
+                leaving,
+                covered: !leaving && covered(tick),
+                place: scale.place(tick),
+                from: previous.place(tick),
+              }))}
+            />
           </span>
         </ChartLiveLayer>
         <ChartLiveLayer live={live} direction={direction}>
-          {pillName(false)}
-          <span
-            ref={pill}
-            data-slot='chart-category-pill'
-            className={cn(
-              highlightClassName,
-              'bg-foreground text-background z-10 forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:forced-color-adjust-none',
-              // A pick in place before the chart has mounted, such as on an axis that changes side as the page loads, is there at once.
-              'not-group-data-mounted/chart:transition-none!',
-            )}
-            // On a live plot, over the stretch of its layer the axis shows now, as its name is, so
-            // the name is never cut at the layer's own end.
-            style={live ? { translate: `${physicalShift * 100}cqw 0` } : undefined}
-          >
-            {pillName(true)}
-          </span>
+          <AxisPill
+            lit={lit && litKey}
+            nameAt={nameAt}
+            length={length}
+            shift={shift}
+            view={view}
+            className='mt-1'
+          />
         </ChartLiveLayer>
       </div>
     </AxisFrame>
@@ -948,7 +1064,9 @@ const LABEL_GAP = 6
  * The category axis. Each category's name sits under it; in a long run,
  * such as days, every few. A pill glides along the axis to the name of the
  * category under the pointer, or the one picked, which shows whole while
- * the names it would land on step aside.
+ * the names it would land on step aside. On a chart that shows a range, the
+ * names stand in its layer, every few counted from the first of them all,
+ * so the same ones show as the range slides.
  */
 function CategoryAxis({
   side,
@@ -961,10 +1079,12 @@ function CategoryAxis({
   const { direction, status, textWidth } = useChartRootValue()
   const across = side === 'start' || side === 'end'
   const { all, current, spotlit, active, format, keepInside } = useAxisNames(axisNamesOf)
+  const { frame } = useChartAxes()
+  const range = frame?.range ?? null
+  const view = frame?.view ?? wholeView(current.length)
   const ref = useRef<HTMLDivElement>(null)
-  const pill = useRef<HTMLSpanElement>(null)
   const names = useRef(new Map<string, HTMLElement>())
-  const [length, setLength] = useState(0)
+  const length = useAxisLength(ref, across ? 'height' : 'width')
   // The names move only once they have been drawn where the measured axis puts them, so
   // nothing fades or slides in on load.
   const [settled, setSettled] = useState(false)
@@ -973,139 +1093,172 @@ function CategoryAxis({
     const frame = requestAnimationFrame(() => setSettled(true))
     return () => cancelAnimationFrame(frame)
   }, [settled, length])
-  useLayoutEffect(() => {
-    const element = ref.current
-    if (!element) return
-    const observer = new ResizeObserver(([entry]) => {
-      if (entry) setLength(across ? entry.contentRect.height : entry.contentRect.width)
-    })
-    observer.observe(element)
-    return () => observer.disconnect()
-  }, [across])
-  const highlight = useRef<Highlight | null>(null)
-  useEffect(() => {
-    const element = pill.current
-    if (!element) return
-    const created = createHighlight(element)
-    highlight.current = created
-    return () => {
-      created.stop()
-      highlight.current = null
-    }
-  }, [])
-  const placedIn = useRef(direction)
+  const { pill, send } = usePill()
   useEffect(() => {
     const key = spotlit === null ? undefined : current[spotlit]?.key
-    const item = key === undefined ? null : (names.current.get(key) ?? null)
-    if (placedIn.current !== direction && item) highlight.current?.jump(item)
-    else highlight.current?.move(item)
-    placedIn.current = direction
-  }, [spotlit, current, length, direction])
+    send(key === undefined ? null : (names.current.get(key) ?? null))
+  }, [send, spotlit, current, length])
   const write = categoryFormat ?? format
   // A name that leaves keeps the words it was written with: the format may now be for other
   // values, such as hours after days, and can't write the old ones.
-  const writtenNow = current.map((name) => ({ key: name.key, text: write(name.value) }))
+  const inView = current.slice(view.first, view.last + 1)
+  const writtenNow = inView.map((name) => ({ ...name, text: write(name.value) }))
+  const leaving = useLeaving(useChartMoves(), writtenNow, keyOfName)
   const written = new Map(
-    [...useLeaving(useChartMoves(), writtenNow, keyOfName), ...writtenNow].map((name) => [
-      name.key,
-      name.text,
-    ]),
+    [...leaving, ...writtenNow].map((name) => [name.key, name.text]),
   )
-  const nameOf = (name: AxisNames['all'][number]) => written.get(name.key) ?? ''
+  const nameOf = (name: ChartAxisName) => written.get(name.key) ?? ''
   // How wide a name is with its padding, measured in the chart's font.
-  const nameLength = (name: AxisNames['all'][number]) => textWidth(write(name.value)) + 12
+  const nameLength = (name: ChartAxisName) => textWidth(write(name.value)) + 12
   // A few categories each keep a name, cut short if they must; a long run, such as days,
-  // shows every few in full instead.
+  // shows every few in full instead, as far apart as the longest of them all, in view or not,
+  // so the stride holds as a range slides.
   const longest =
-    current.length > MANY_CATEGORIES
+    inView.length > MANY_CATEGORIES
       ? Math.max(MIN_LABEL, ...current.map(nameLength))
       : MIN_LABEL
-  const shown = status === 'loading' ? [] : all
-  const centreOf = (name: AxisNames['all'][number]) =>
-    across
-      ? name.band.start + name.band.size / 2
-      : physicalStart(name.band, 'inline', direction) + name.band.size / 2
-  const axisNamed = current.map((category) => ({
+  // In the data's order, so no name's element moves in the page, which would make it jump.
+  const drawn = range
+    ? [...writtenNow, ...leaving.map((name) => ({ ...name, leaving: true }))].toSorted(
+        (a, b) => a.index - b.index,
+      )
+    : all
+  const shown = status === 'loading' ? [] : drawn
+  const centreOf = (name: ChartAxisName) => {
+    const band = bandInView(name.band, view)
+    return (
+      (across ? band.start : physicalStart(band, 'inline', direction)) + band.size / 2
+    )
+  }
+  const axisNamed = inView.map((category) => ({
     centre: centreOf(category),
     width: nameLength(category),
   }))
-  const spacing = { minLength: longest + LABEL_GAP, gap: LABEL_GAP }
-  // Only a name under the pointer or the focus shows whole, and the names it would land on
-  // step aside; a picked one keeps its room, so its neighbours keep theirs while it stays picked.
-  const { room, skipped } =
+  const spacing = {
+    minLength: longest + LABEL_GAP,
+    gap: LABEL_GAP,
+    first: isWhole(view) ? null : view.first,
+  }
+  // A name's place among those in view, by its place among them all.
+  const inViewAt = (place: number | null) =>
+    place === null || place < view.first || place > view.last ? null : place - view.first
+  const roomFor = (lit: number | null) =>
     across || length === 0
       ? { room: 0, skipped: new Set<number>() }
-      : axisNames(axisNamed, length, { ...spacing, lit: active })
+      : axisNames(axisNamed, length, { ...spacing, lit })
+  // Only a name under the pointer or the focus shows whole, and the names it would land on
+  // step aside; a picked one keeps its room, so its neighbours keep theirs while it stays
+  // picked, unless the axis skips it. A range's pill shows every name whole.
+  const spotlitInView = inViewAt(spotlit)
+  const resting = range ? null : roomFor(inViewAt(active))
+  const isRoomKept =
+    resting !== null && (spotlitInView === null || !resting.skipped.has(spotlitInView))
+  const whole = isRoomKept ? active : spotlit
+  const { room, skipped } = isRoomKept ? resting : roomFor(spotlitInView)
+  const litInView = inView[spotlitInView ?? -1]
   const axisId = useId()
   // Down the side, the name the pill marks shows whole, a picked one at rest included.
   const marked = spotlit === null ? null : (current[spotlit]?.index ?? null)
   const acrossLit = active ?? marked
 
+  // Centred on its category, but kept inside the axis, so a whole name at either end stays in
+  // view and inside the pill. Beside the plot, it sits against it. A grid's rows are each a
+  // name's height or more, so each centres on its row, and names that `AcrossAxisNames` spaces
+  // never meet at the ends.
+  const placeOf = (name: ChartAxisName) => {
+    const centre = `${centreOf(name) * 100}`
+    if (across) {
+      const beside =
+        (side === 'start') === (direction === 'ltr')
+          ? 'calc(100cqw - 100% - 0.125rem)'
+          : '0.125rem'
+      return {
+        translate: `${beside} ${keepInside ? `clamp(0px, ${centre}cqh - 50%, 100cqh - 100%)` : `calc(${centre}cqh - 50%)`}`,
+      }
+    }
+    return range
+      ? pinnedAt(bandCentre(name.band), view, direction).style
+      : { translate: `clamp(0px, ${centre}cqw - 50%, 100cqw - 100%) 0` }
+  }
+
   // The names, drawn twice: once on the axis, and once in the pill's colours inside the pill,
-  // which shows only the part under it, so the name it slides onto reads in its colours.
-  const layer = (copy: boolean) => (
-    <span className={axisLayerClassName}>
-      {shown.map((category) => {
-        const centre = centreOf(category)
-        const isLit =
-          (across ? acrossLit : active) === category.index && !category.leaving
-        const isSkipped =
-          !across && !isLit && !category.leaving && skipped.has(category.index)
-        return (
-          <span
-            key={category.key}
-            ref={
-              copy
-                ? undefined
-                : (element) => {
-                    if (element && !category.leaving) {
-                      names.current.set(category.key, element)
-                      return () => {
-                        if (names.current.get(category.key) === element)
-                          names.current.delete(category.key)
-                      }
+  // which shows only the part under it, so the name it slides onto reads in its colours. A
+  // range's move under the pill, so there it shows the lit one alone (`AxisPill`).
+  const drawNames = (copy: boolean) =>
+    shown.map((category) => {
+      const isLit = (across ? acrossLit : whole) === category.index && !category.leaving
+      const isSkipped =
+        !across && !isLit && !category.leaving && skipped.has(category.index - view.first)
+      const place = bandCentre(category.band)
+      const name = (
+        <span
+          key={category.key}
+          // A skipped name is hidden, so a drag has nothing to hold inside the plot.
+          data-pin={range && !isSkipped ? place : undefined}
+          ref={
+            copy
+              ? undefined
+              : (element) => {
+                  if (element && !category.leaving) {
+                    names.current.set(category.key, element)
+                    return () => {
+                      if (names.current.get(category.key) === element)
+                        names.current.delete(category.key)
                     }
-                    return undefined
                   }
-            }
-            data-leaving={category.leaving ? '' : undefined}
-            data-name={category.index}
-            data-active={isLit ? '' : undefined}
-            // A date or a name with digits reads in its own order whatever the page's direction.
-            dir='auto'
-            className={cn(
-              // One element both slides and is the name, so the pill finds where it is going. It
-              // moves only once the chart has painted and the axis is measured, so nothing fades in
-              // on load.
-              'absolute top-0 left-0 truncate rounded-(--control-radius-xs) px-1.5 py-0.5 transition-none duration-(--motion-layout-duration) ease-(--motion-layout-easing) data-leaving:opacity-0',
-              settled &&
-                'transition-[translate,opacity] duration-(--motion-layout-duration) ease-(--motion-layout-easing) group-data-mounted/chart:starting:opacity-0 motion-reduce:transition-opacity',
-              across ? 'max-w-[calc(100%-0.125rem)]' : 'text-center',
-              side === 'bottom' && 'mt-1',
-              isSkipped && 'opacity-0',
-            )}
-            style={
-              {
-                // Its place, which `UnmeasuredAxisNames` picks names by.
-                '--axis-name': category.index,
-                // Centred on its category, but kept inside the axis, so a whole name at either
-                // end stays in view and inside the pill. Beside the plot, it sits against it. A
-                // grid's rows are each a name's height or more, so each centres on its row, and
-                // names that `AcrossAxisNames` spaces never meet at the ends.
-                translate: across
-                  ? `${(side === 'start') === (direction === 'ltr') ? 'calc(100cqw - 100% - 0.125rem)' : '0.125rem'} ${keepInside ? `clamp(0px, ${centre * 100}cqh - 50%, 100cqh - 100%)` : `calc(${centre * 100}cqh - 50%)`}`
-                  : `clamp(0px, ${centre * 100}cqw - 50%, 100cqw - 100%) 0`,
-                // Before the axis is measured, `UnmeasuredAxisNames` gives the room.
-                maxWidth: across || isLit || length === 0 ? undefined : `${room}px`,
-              } as CSSProperties
-            }
-          >
-            {nameOf(category)}
-          </span>
-        )
-      })}
-    </span>
-  )
+                  return undefined
+                }
+          }
+          data-leaving={category.leaving ? '' : undefined}
+          data-name={category.index}
+          data-active={isLit ? '' : undefined}
+          // A date or a name with digits reads in its own order whatever the page's direction.
+          dir='auto'
+          className={cn(
+            // One element both slides and is the name, so the pill finds where it is going. It
+            // moves only once the chart has painted and the axis is measured, so nothing fades in
+            // on load.
+            'absolute top-0 left-0 truncate px-1.5 py-0.5',
+            !range &&
+              'rounded-(--control-radius-xs) transition-none duration-(--motion-layout-duration) ease-(--motion-layout-easing) data-leaving:opacity-0',
+            settled &&
+              !range &&
+              'transition-[translate,opacity] duration-(--motion-layout-duration) ease-(--motion-layout-easing) group-data-mounted/chart:starting:opacity-0 motion-reduce:transition-opacity',
+            across ? 'max-w-[calc(100%-0.125rem)]' : 'text-center',
+            side === 'bottom' && 'mt-1',
+            range ? pinnedClassName : isSkipped && 'opacity-0',
+          )}
+          style={
+            {
+              // Its place, which `UnmeasuredAxisNames` picks names by.
+              '--axis-name': category.index,
+              ...placeOf(category),
+              // Before the axis is measured, `UnmeasuredAxisNames` gives the room.
+              maxWidth: across || isLit || length === 0 ? undefined : `${room}px`,
+            } as CSSProperties
+          }
+        >
+          {nameOf(category)}
+        </span>
+      )
+      if (!range) return name
+      // On its place in the range's layer, and out of the pill's way.
+      return (
+        <span
+          key={category.key}
+          data-leaving={category.leaving ? '' : undefined}
+          data-covered={
+            isSkipped || (!category.leaving && category.key === litInView?.key)
+              ? ''
+              : undefined
+          }
+          className={cn(tickMove, 'absolute inset-0 data-covered:opacity-0')}
+          style={axisSlide('x', place, place, direction, frame?.across)}
+        >
+          {name}
+        </span>
+      )
+    })
 
   return (
     <AxisFrame
@@ -1151,27 +1304,49 @@ function CategoryAxis({
             id={axisId}
             names={axisNamed}
             {...spacing}
-            cut={current.length <= MANY_CATEGORIES}
+            cut={inView.length <= MANY_CATEGORIES}
           />
         )}
         {/* One name's height under the plot, before any name is placed. */}
         {!across && <span className='invisible block py-0.5'>&nbsp;</span>}
-        {layer(false)}
-        <span
-          ref={pill}
-          data-slot='chart-category-pill'
-          className={cn(
-            highlightClassName,
-            'bg-foreground text-background z-10 forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:forced-color-adjust-none',
-            // A pick in place before the chart has mounted, such as on an axis that changes side as the page loads, is there at once.
-            'not-group-data-mounted/chart:transition-none!',
-          )}
-        >
-          {layer(true)}
-        </span>
+        {range ? (
+          <>
+            <span className={axisLayerClassName}>
+              <ChartRangeLayer
+                frame={{ range, view }}
+                direction={direction}
+                reach='room'
+                pins
+              >
+                {drawNames(false)}
+              </ChartRangeLayer>
+            </span>
+            <AxisPill
+              lit={litInView?.key ?? null}
+              nameAt={(key) => {
+                const name = inView.find((some) => some.key === key)
+                return name ? { place: centreOf(name), text: nameOf(name) } : null
+              }}
+              length={length}
+              view={view}
+              className={cn(side === 'bottom' && 'mt-1')}
+            />
+          </>
+        ) : (
+          <>
+            <span className={axisLayerClassName}>{drawNames(false)}</span>
+            <span ref={pill} data-slot='chart-category-pill' className={pillClassName}>
+              <span className={axisLayerClassName}>{drawNames(true)}</span>
+            </span>
+          </>
+        )}
       </div>
     </AxisFrame>
   )
+}
+
+function keyOfName(name: { key: string }) {
+  return name.key
 }
 
 /**
@@ -1179,10 +1354,6 @@ function CategoryAxis({
  * the focus (`active`) and which stays lit (`spotlit`), by place among the
  * names still in the data.
  */
-function keyOfName(name: { key: string }) {
-  return name.key
-}
-
 function useAxisNames(names: AxisNames) {
   const { focus, spotlit } = useChartFocus()
   return {
@@ -1229,12 +1400,15 @@ function UnmeasuredAxisNames({
   names,
   minLength,
   gap,
+  first = null,
   cut,
 }: {
   id: string
   names: readonly { centre: number; width: number }[]
   minLength: number
   gap: number
+  /** The place among them all of the first name, on an axis that shows a range. */
+  first?: number | null
   /** Whether a name is cut short to its room, as a few are, rather than shown whole. */
   cut: boolean
 }) {
@@ -1262,7 +1436,11 @@ function UnmeasuredAxisNames({
     width += NAMES_SAMPLE
   ) {
     // Each run of widths is laid out at its middle.
-    const { every } = axisNames(names, width + NAMES_SAMPLE / 2, { minLength, gap })
+    const { every } = axisNames(names, width + NAMES_SAMPLE / 2, {
+      minLength,
+      gap,
+      first,
+    })
     if (run && run.every === every) continue
     close(width)
     run = { from: width, every }
@@ -1313,7 +1491,8 @@ function referenceAxis(axes: ChartAxesValue, part: string, given: ChartAxis | un
       `The chart has no value axis \`${axis}\` for its reference: no series in its config names it.`,
     )
   }
-  return { id, onX, live: chartFrame.live, ...frame }
+  const { live, range, view, across } = chartFrame
+  return { id, onX, live, range, view, across, ...frame }
 }
 
 /**
@@ -1419,6 +1598,9 @@ function ChartReferenceLine(props: ChartReferenceLineProps) {
     scale,
     previous,
     live: frameLive,
+    range: frameRange,
+    view,
+    across,
   } = referenceAxis(axes, 'ChartReferenceLine', axis)
   const marked = referenceValue(axes, value, id, scale)
   // Which way the line runs: a value on an x axis, or a category along one, makes a line
@@ -1443,15 +1625,23 @@ function ChartReferenceLine(props: ChartReferenceLineProps) {
   // A line down a live plot scrolls with its rows, so its label centres on it rather than being
   // kept inside an axis that moves under it.
   const live = along === 'x' ? frameLive : null
+  // Along a range too, its label held inside the plot while the line is in view.
+  const range = along === 'x' ? frameRange : null
   const scrollWith = (node: ReactNode) => (
     <ChartLiveLayer live={live} direction={direction} reach='label' fade='ends'>
-      {node}
+      <ChartRangeLayer frame={{ range, view }} direction={direction} reach='room' pins>
+        {node}
+      </ChartRangeLayer>
     </ChartLiveLayer>
   )
   const moves = live
     ? 'group-data-mounted/chart:transition-opacity duration-(--motion-layout-duration) ease-(--motion-layout-fade-easing)'
     : undefined
-  const labelAcross = live ? 'left-0 [translate:-50%_0]' : lineLabelAcross
+  const labelAcross = live
+    ? 'left-0 [translate:-50%_0]'
+    : range
+      ? cn('left-0', pinnedClassName)
+      : lineLabelAcross
 
   if (category !== undefined) {
     const at = axes.names[orientation === 'vertical' ? 'x' : 'y']?.current.find(
@@ -1464,6 +1654,7 @@ function ChartReferenceLine(props: ChartReferenceLineProps) {
       physicalStart(at.band, orientation === 'vertical' ? 'inline' : 'block', direction) +
       at.band.size / 2
     const place = line === 'x' ? (direction === 'rtl' ? 1 - centre : centre) : 1 - centre
+    const pinned = range && pinnedAt(place, view, direction)
     return (
       <>
         {room}
@@ -1474,11 +1665,16 @@ function ChartReferenceLine(props: ChartReferenceLineProps) {
         >
           {scrollWith(
             <div
-              className={cn(tickMove, slideLine[line], moves)}
+              data-pin={pinned?.['data-pin']}
+              className={cn(
+                tickMove,
+                range ? 'absolute inset-0' : slideLine[line],
+                moves,
+              )}
               style={
                 {
-                  ...axisSlide(line, place, place, direction),
-                  '--line-x': plotOffset(place, 'cqw'),
+                  ...axisSlide(line, place, place, direction, across),
+                  ...(pinned?.style ?? { '--line-x': plotOffset(place, 'cqw') }),
                 } as CSSProperties
               }
             >

@@ -36,6 +36,7 @@ import {
 const areaMarks: MarkKind = {
   mark: 'area',
   stacks: true,
+  runsOn: true,
   spans: ({ count, valueOf, series, shown, stack, stackOf }) => {
     const drawn = stackedValues(valueOf, stack)
     const spans = seriesSpans(count, drawn, shown, stack, stackOf)
@@ -86,6 +87,7 @@ function streamMarks(offset: StreamOffset, order: readonly string[]): MarkKind {
   return {
     mark: 'area',
     stacks: true,
+    runsOn: true,
     spans: ({ count, valueOf, series, shown }) => {
       const spans = streamSpans(count, valueOf, inOrder(order, series), shown, offset)
       return {

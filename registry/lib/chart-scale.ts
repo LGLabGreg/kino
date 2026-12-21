@@ -1,4 +1,5 @@
 import { labelBox, labelsMeet, type Span } from '@/registry/lib/chart-math'
+import { isWhole, placeInView, type ViewSpan } from '@/registry/lib/chart-range'
 import {
   boundaryBetween,
   boundaryOf,
@@ -107,6 +108,8 @@ interface TimeScale {
    * room for (`timeLadder`).
    */
   tickSets: readonly (readonly number[])[]
+  /** The same for `view`, the stretch of the axis a range shows: steps that suit it, and only the ticks in it. */
+  setsIn: (view: ViewSpan) => readonly (readonly number[])[]
   /**
    * Where `time` sits, from 0 at the axis's start to 1 at its end, and past
    * them for a time outside its domain, as the rows of a window before and
@@ -883,16 +886,13 @@ function timeScale(
         Math.max(domain[1], times.at(-1) ?? domain[1], window.through),
       ]
     : domain
-  const tickSets =
-    times.length === 0 && !window
-      ? []
-      : timeIntervals(span)
-          // No tick finer than the times themselves: days get no 12:00.
-          .filter(
-            (interval) => unitLength(interval.unit) * interval.step >= unitLength(unit),
-          )
-          .map((interval) => timeTicks(reach, interval, timeZone, firstDay))
-          .filter((set) => set.length > 0)
+  const setsOver = (length: number, over: Span) =>
+    timeIntervals(length)
+      // No tick finer than the times themselves: days get no 12:00.
+      .filter((interval) => unitLength(interval.unit) * interval.step >= unitLength(unit))
+      .map((interval) => timeTicks(over, interval, timeZone, firstDay))
+      .filter((set) => set.length > 0)
+  const tickSets = times.length === 0 && !window ? [] : setsOver(span, reach)
   const place = (time: number) =>
     span === 0
       ? 0.5
@@ -910,6 +910,11 @@ function timeScale(
     unit,
     ticks: [...new Set(tickSets.flat())].toSorted((a, b) => a - b),
     tickSets,
+    setsIn: (view) => {
+      if (isWhole(view) || times.length === 0) return tickSets
+      const shown = instantsOf(view, (fraction) => low + fraction * span)
+      return setsOver(shown[1] - shown[0], shown)
+    },
     place,
     valueAt: (fraction) => low + fraction * span,
     bandOf: (time) => ({ start: place(time) - size / 2, size }),
@@ -917,6 +922,11 @@ function timeScale(
     window: window?.length ?? null,
     rows: null,
   }
+}
+
+/** The instants at the two ends of `view`, to the ms, so a float's last digits never leave out a tick at either. */
+function instantsOf({ start, end }: ViewSpan, valueAt: (fraction: number) => number) {
+  return [Math.round(valueAt(start)), Math.round(valueAt(end))] as const
 }
 
 /**
@@ -959,17 +969,19 @@ function rowScale(
   const [low, high] = spread.domain
   const span = high - low
   const domain: Span = [timeOf(low), timeOf(high)]
-  const tickSets = timeIntervals(domain[1] - domain[0])
-    .filter((interval) => unitLength(interval.unit) * interval.step >= unitLength(unit))
-    .map((interval) => [
-      ...new Set(
-        timeTicks(domain, interval, timeZone, firstDay).flatMap((tick) => {
-          const row = times[bisectLeft(times, tick)]
-          return row === undefined ? [] : [row]
-        }),
-      ),
-    ])
-    .filter((set) => set.length > 0)
+  const setsOver = (over: Span) =>
+    timeIntervals(over[1] - over[0])
+      .filter((interval) => unitLength(interval.unit) * interval.step >= unitLength(unit))
+      .map((interval) => [
+        ...new Set(
+          timeTicks(over, interval, timeZone, firstDay).flatMap((tick) => {
+            const row = times[bisectLeft(times, tick)]
+            return row === undefined ? [] : [row]
+          }),
+        ),
+      ])
+      .filter((set) => set.length > 0)
+  const tickSets = setsOver(domain)
   const place = (time: number) =>
     span === 0 ? 0.5 : Math.min(1, Math.max(0, (slotOf(time) - low) / span))
   return {
@@ -979,6 +991,14 @@ function rowScale(
     unit,
     ticks: [...new Set(tickSets.flat())].toSorted((a, b) => a - b),
     tickSets,
+    setsIn: (view) => {
+      if (isWhole(view)) return tickSets
+      const shown = instantsOf(view, (fraction) => timeOf(low + fraction * span))
+      // A tick late in the stretch may move to a row past its end.
+      return setsOver(shown)
+        .map((set) => set.filter((row) => row <= shown[1]))
+        .filter((set) => set.length > 0)
+    },
     place,
     valueAt: (fraction) => timeOf(low + fraction * span),
     bandOf: (time) => ({ start: place(time) - spread.size / 2, size: spread.size }),
@@ -1149,12 +1169,14 @@ function thinned(ticks: readonly number[]): (readonly number[])[] {
  * wide, stand `gap` px apart at that length, without its ticks at the axis's
  * ends while only the ticks between fit. Below the coarsest step's own
  * length, every other of its ticks, or fewer, down to the first alone. Read
- * by container queries, as `tickLadder`'s are.
+ * by container queries, as `tickLadder`'s are. On an axis that shows a range,
+ * of the ticks in `view`, where any near an end is kept inside it.
  */
 function timeLadder(
   scale: TimeScale,
   width: (tick: number) => number,
   gap: number,
+  view: ViewSpan = { start: 0, end: 1 },
 ): { ticks: readonly number[]; steps: readonly TickStep[] } {
   const steps: TickStep[] = []
   let least = 0
@@ -1165,18 +1187,28 @@ function timeLadder(
   // Along a window that scrolls, each step's ticks pass through its ends, so none is kept
   // inside or thinned by its place, which would change as it scrolls.
   const scrolls = scale.window !== null
+  const sets = scale.setsIn(view)
+  const place = (tick: number) => placeInView(scale.place(tick), view)
   const candidates = scrolls
-    ? scale.tickSets
+    ? sets
     : [
-        ...thinned(scale.tickSets[0] ?? []),
-        ...scale.tickSets.flatMap((set) =>
-          set.length > 2 && inner(set).length < set.length ? [inner(set), set] : [set],
-        ),
+        ...thinned(sets[0] ?? []),
+        ...(isWhole(view)
+          ? sets.flatMap((set) =>
+              set.length > 2 && inner(set).length < set.length
+                ? [inner(set), set]
+                : [set],
+            )
+          : sets.flatMap((set, at) =>
+              [set.slice(1, -1), set.slice(1), set.slice(0, -1), set].filter(
+                (some) => some === set || some.length > (sets[at - 1]?.length ?? 0),
+              ),
+            )),
       ]
   for (const set of candidates) {
     const need = scrolls
-      ? passingLength(set.map(scale.place), set.map(width), gap)
-      : labelsLength(set.map(scale.place), set.map(width), gap)
+      ? passingLength(set.map(place), set.map(width), gap)
+      : labelsLength(set.map(place), set.map(width), gap)
     const last = steps.at(-1)
     if (!last) {
       steps.push({ from: 0, to: null, shown: set })

@@ -25,6 +25,7 @@ import {
 } from '@/registry/lib/chart-line'
 import { lineMarks } from '@/registry/lib/chart-line-marks'
 import { type ChartStack, plotPoint, rangeOf } from '@/registry/lib/chart-math'
+import { chartRangeKeys, type ChartRangeProps } from '@/registry/lib/chart-range-layer'
 import type { LineCurve } from '@/registry/lib/line-path'
 
 /*
@@ -38,7 +39,8 @@ import type { LineCurve } from '@/registry/lib/line-path'
  * such as last year's to compare with, is a `Line` among the areas.
  */
 
-interface AreaChartOwnProps extends CartesianChartProps, LiveChartProps, ValueScaleProps {
+interface AreaChartOwnProps
+  extends CartesianChartProps, LiveChartProps, ChartRangeProps, ValueScaleProps {
   /**
    * How the areas of one category combine: each from zero, overlapping, the
    * default; stacked on each other in the order of the config; or stacked
@@ -55,7 +57,13 @@ interface AreaChartOwnProps extends CartesianChartProps, LiveChartProps, ValueSc
 
 type AreaChartProps = AreaChartOwnProps & LogNeverStacks
 
-const areaChartKeys = [...cartesianChartKeys, 'stack', 'entrance', 'scale']
+const areaChartKeys = [
+  ...cartesianChartKeys,
+  ...chartRangeKeys,
+  'stack',
+  'entrance',
+  'scale',
+]
 
 /** Every series at a stop, read along x. */
 const X_BROWSE = { kind: 'x' } as const

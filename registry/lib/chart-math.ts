@@ -488,11 +488,21 @@ export function namePitch(names: readonly { centre: number }[]): number {
  * end never leaves an uneven gap, with each name cut to the first stride's
  * room. Each name has its centre, a share of the
  * axis, and its width in px; the lit one shows whole.
+ *
+ * On an axis that shows a range, `names` are those in view and `first` is
+ * the first one's place among them all: the stride counts from there, so it
+ * holds as the range slides, and a name kept inside either end that would
+ * meet the next steps aside rather than widening it.
  */
 export function axisNames(
   names: readonly { centre: number; width: number }[],
   length: number,
-  { minLength, gap, lit = null }: { minLength: number; gap: number; lit?: number | null },
+  {
+    minLength,
+    gap,
+    lit = null,
+    first = null,
+  }: { minLength: number; gap: number; lit?: number | null; first?: number | null },
 ): { every: number; room: number; skipped: Set<number> } {
   const pitch = namePitch(names) * length
   // Less a hair, so a name that fits exactly isn't pushed to the next step by the float's last digits.
@@ -510,14 +520,24 @@ export function axisNames(
       if (labelsMeet(boxAt(index, room), boxAt(index - step, room))) return true
     return false
   }
-  while (every < names.length && stepMeets(every)) every += 1
+  while (first === null && every < names.length && stepMeets(every)) every += 1
   const skipped = new Set<number>()
+  const onStride = names.flatMap((_, index) =>
+    (index + (first ?? 0)) % every === 0 ? [index] : [],
+  )
+  const meets = (a: number | undefined, b: number | undefined) =>
+    a !== undefined && b !== undefined && a !== b
+      ? labelsMeet(boxAt(a, room), boxAt(b, room))
+      : false
+  if (first !== null && meets(onStride[0], onStride[1])) skipped.add(onStride.shift()!)
+  if (first !== null && meets(onStride.at(-2), onStride.at(-1)))
+    skipped.add(onStride.pop()!)
   const litName = lit === null ? undefined : names[lit]
   const litBox = litName ? labelBox(litName.centre, litName.width, length) : null
   names.forEach((_, index) => {
     if (index === lit) return
     if (
-      index % every !== 0 ||
+      (index + (first ?? 0)) % every !== 0 ||
       (litBox !== null && labelsMeet(boxAt(index, room), litBox))
     )
       skipped.add(index)

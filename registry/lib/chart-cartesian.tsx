@@ -1,5 +1,6 @@
 'use client'
 
+import { announce } from '@/registry/lib/announce'
 import {
   type ActiveIndexProps,
   type CategoryChartProps,
@@ -65,6 +66,21 @@ import {
   seriesValue,
 } from '@/registry/lib/chart-math'
 import {
+  bandInView,
+  isWhole,
+  rangeRows,
+  type RangeStop,
+  rowEdges,
+  viewOf,
+  wholeView,
+} from '@/registry/lib/chart-range'
+import {
+  type ChartRangeProps,
+  useChartRange,
+  useRangeValue,
+} from '@/registry/lib/chart-range-layer'
+import {
+  ChartEmptyNote,
   ChartFrame as RootFrame,
   type ChartFormat,
   type ChartItem,
@@ -72,7 +88,9 @@ import {
   type ChartRootState,
   type ChartRootValue,
   formatterOf,
+  plotNoteClassName,
   useChartRoot,
+  useChartRootValue,
 } from '@/registry/lib/chart-root'
 import { type BandGaps, isNumberScale, onLogScale } from '@/registry/lib/chart-scale'
 import type { ChartStatus, ChartTable } from '@/registry/lib/chart-state'
@@ -92,7 +110,9 @@ import {
   createContext,
   type ReactNode,
   use,
+  useEffect,
   useLayoutEffect,
+  useRef,
   useState,
 } from 'react'
 
@@ -525,7 +545,7 @@ function stopUnits(
  * `CartesianChartFrame`.
  */
 function useCartesianChart(
-  props: CartesianChartProps & LiveChartProps,
+  props: CartesianChartProps & LiveChartProps & ChartRangeProps,
   options: CartesianChartOptions,
 ): CartesianChart {
   const {
@@ -543,6 +563,7 @@ function useCartesianChart(
     onActiveIndexChange,
   } = props
   const times = props.indexType === 'time'
+  const rangeValue = useRangeValue(props)
   if (props.window !== undefined && !times) {
     throw new Error('A `window` is a stretch of time: give `indexType="time"` too.')
   }
@@ -558,6 +579,14 @@ function useCartesianChart(
     throw new Error(
       'A live chart scrolls through a `window` of time: give one, in ms, such as `window={60_000}`.',
     )
+  }
+  if (rangeValue.ranged && (props.window !== undefined || props.live)) {
+    throw new Error(
+      'A `window` scrolls with the clock, and a `range` shows the rows it names: give one or the other.',
+    )
+  }
+  if (rangeValue.ranged && options.orientation === 'horizontal') {
+    throw new Error('Lying bars take no `range`: give it to upright bars.')
   }
   if (times && options.x) {
     throw new Error('A chart whose x is a number of its own takes no `indexType`.')
@@ -653,6 +682,8 @@ function useCartesianChart(
   )
   const valueLength =
     options.orientation === 'vertical' ? plotSize.height : plotSize.width
+  // A line needs two rows to show, and bars one.
+  const least = options.kinds.some((kind) => kind.mark !== 'bar') ? 2 : 1
   const model = cartesianModel({
     rows: drawn,
     own,
@@ -678,6 +709,20 @@ function useCartesianChart(
     axes: options.axes,
     references,
     room: { px: room, length: valueLength },
+    view: (bands, timeStops) =>
+      rangeValue.ranged
+        ? viewOf(
+            rangeRows(
+              rangeValue.value,
+              timeStops
+                ? timeStops.map((stop) => rangeStop(stop.key, stop.value, stop.time))
+                : drawn.map((row) => rangeStop(keyOf(row), row[index], null)),
+              least,
+            ),
+            rowEdges(bands),
+            rangeValue.heldFrom !== null,
+          )
+        : wholeView(bands.length),
   })
   const x = model.x
   const current: CartesianStop[] = model.timeStops
@@ -700,6 +745,18 @@ function useCartesianChart(
         leaving: false,
       }))
   const stops = useLeavingItems(moves, current, stopKey)
+  const range = useChartRange(rangeValue, {
+    view: model.view,
+    edges: rowEdges(current.map((stop) => stop.band)),
+    stops: current.map((stop, at) =>
+      rangeStop(stop.key, stop.value, model.timeStops?.[at]?.time ?? null),
+    ),
+    least,
+    moves,
+    root: state.root,
+    direction: state.direction,
+    onRangeCommit: props.onRangeCommit,
+  })
   const previousY = usePreviousScales(model.y)
   const previousX = usePreviousScales({ x }).x ?? x
   const frame: ChartFrame = {
@@ -732,6 +789,9 @@ function useCartesianChart(
     totals: model.totals,
     measuring: room > 0 && valueLength <= 0 && drawn.length > 0,
     live: clock.live,
+    view: model.view,
+    across: range ? '%' : 'cqw',
+    range,
   }
   // Each dataset's times, in order, which the words read a series' rows near a stop from.
   const datasets = model.timesOf ? datasetsOf(drawn, own, model.timesOf) : NO_DATASETS
@@ -935,6 +995,37 @@ function stopKey(stop: CartesianStop) {
   return stop.key
 }
 
+/** A stop as a range names it: by its x as the data writes it, or by its key where that is no text, such as a `Date`. */
+function rangeStop(key: string, value: unknown, time: number | null): RangeStop {
+  return { name: typeof value === 'string' ? value : key, time }
+}
+
+/**
+ * The stops the data table and a summary such as the mean hold: those in
+ * view, as they were before a drag until it ends, so neither is rewritten
+ * during it.
+ */
+function settledStops(
+  chart: Pick<CartesianChartValue, 'frame'>,
+  stops: readonly CartesianStop[],
+) {
+  const rows = chart.frame.range?.settled
+  return rows
+    ? stops.filter(({ index }) => index >= rows.first && index <= rows.last)
+    : stops
+}
+
+/** The stops of `stops` in view, each in the band it has on the plot as it shows now. */
+function stopsInView(
+  { view }: ChartFrame,
+  stops: readonly CartesianStop[],
+): readonly CartesianStop[] {
+  if (isWhole(view)) return stops
+  return stops
+    .filter(({ index }) => index >= view.first && index <= view.last)
+    .map((stop) => ({ ...stop, band: bandInView(stop.band, view) }))
+}
+
 /**
  * What the shared axes, grid and reference parts read of a cartesian chart:
  * its frame; the stops along x when it names them, upright bars or lines
@@ -947,6 +1038,7 @@ function cartesianAxes(
   nameText: (value: unknown) => string,
 ): ChartAxesValue {
   const { frame, orientation, current, stops, series, hidden, stack } = chart
+  const settled = settledStops(chart, current)
   const keys = current.map((stop) => stop.key)
   const named = {
     all: stops,
@@ -970,7 +1062,7 @@ function cartesianAxes(
     summaryValues: (axis) => {
       // Points placed by both values each have a value on either axis.
       if (numbersAlong) {
-        return current.map((stop) => {
+        return settled.map((stop) => {
           const point = model.point(stop.index)?.value
           return point ? (axis === 'x' ? point.x : point.y) : null
         })
@@ -980,13 +1072,13 @@ function cartesianAxes(
         (key) => !hidden.includes(key) && frame.axisOf(key) === axis,
       )
       if (!addsUp(stack)) {
-        return current.flatMap((stop) => onAxis.map((key) => chart.valueOf(key, stop)))
+        return settled.flatMap((stop) => onAxis.map((key) => chart.valueOf(key, stop)))
       }
       // A stop's sum adds the series that share the chart's rows, where it has a row of the chart's;
       // a series with rows of its own stacks with nothing, so its values count one by one.
       const ownRows = onAxis.filter((key) => chart.parts.own.has(key))
       const shared = onAxis.filter((key) => !chart.parts.own.has(key))
-      return current.flatMap((stop) => [
+      return settled.flatMap((stop) => [
         ...(stop.datum && shared.length > 0
           ? [
               shared.reduce(
@@ -1018,6 +1110,7 @@ function cartesianWords(
   const summed = shown.filter((key) => chart.frame.totals(key))
   return {
     stops: chart.browsed,
+    tabled: settledStops(chart, chart.browsed),
     seriesText: chart.seriesText,
     seriesNear: chart.seriesNear,
     partNames: chart.partNames,
@@ -1046,7 +1139,7 @@ function cartesianTable(
   return {
     header: chart.messages.category,
     columns,
-    rows: chart.current.map((stop) => ({
+    rows: settledStops(chart, chart.current).map((stop) => ({
       key: stop.key,
       name: chart.stopText(stop),
       cells: cells(stop),
@@ -1103,7 +1196,8 @@ function CartesianChartFrame({
   const [along, setAlong] = useState<'x' | 'y'>('x')
   const live = chart.frame.live
   const own = cartesianReader({
-    current: chart.browsed,
+    current: stopsInView(chart.frame, chart.browsed),
+    every: chart.current,
     browse: browse.kind === 'points' ? { ...browse, along, onAlong: setAlong } : browse,
     orientation: chart.orientation,
     direction: chart.direction,
@@ -1142,12 +1236,49 @@ function CartesianChartFrame({
                 {live && <LiveHold hold={live.hold} />}
                 {children}
                 {placeholder}
+                {chart.frame.range && (
+                  <BlankRange
+                    blank={cartesian.model.blank && chart.status === 'ready'}
+                    held={chart.frame.range.held}
+                    empty={empty}
+                  />
+                )}
               </IndexActive>
             </SeriesWordsContext>
           </ChartAxesContext>
         </ChartPartsContext>
       </CartesianContext>
     </RootFrame>
+  )
+}
+
+/**
+ * What a chart says over its plot while its range holds only missing values
+ * (`blank`), its axes staying as they are. A screen reader hears it once the
+ * range has come to one, a drag's at its end.
+ */
+function BlankRange({
+  blank,
+  held,
+  empty,
+}: {
+  blank: boolean
+  held: boolean
+  empty?: ReactNode
+}) {
+  const { messages } = useChartRootValue()
+  const was = useRef(blank)
+  useEffect(() => {
+    if (held || was.current === blank) return
+    if (blank) announce(messages.empty)
+    was.current = blank
+  }, [blank, held, messages.empty])
+  return (
+    blank && (
+      <div data-slot='chart-status' className={plotNoteClassName}>
+        <ChartEmptyNote empty={empty} />
+      </div>
+    )
   )
 }
 

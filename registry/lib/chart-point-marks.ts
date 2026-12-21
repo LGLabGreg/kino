@@ -11,6 +11,7 @@ import { numberExtent } from '@/registry/lib/chart-scale'
 const pointMarks: MarkKind = {
   mark: 'point',
   stacks: false,
+  runsOn: false,
   spans: ({ count, valueOf, series, shown }) => {
     const reached = valueExtent(count, valueOf, shown)
     return {

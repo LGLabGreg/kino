@@ -58,7 +58,7 @@ type CartesianBrowse =
    * which leave Up and Down to the stops. `seriesAt`'s point is in fractions
    * of the plot from its reading start and its top; `step` is the series a
    * step toward the value axis's end (-1: up, or on along reading order) or
-   * back (1) from `from` at the stop at `stop`, or null.
+   * back (1) from `from` at the stop whose `index` is `stop`, or null.
    */
   | {
       kind: 'x-series'
@@ -80,7 +80,10 @@ type CartesianBrowse =
     }
 
 interface CartesianReaderInput {
+  /** The stops the pointer and the keys reach, each in the band it has on the plot as it shows now. */
   current: readonly CartesianStop[]
+  /** Every stop still in the data, which `activeIndex` counts: those out of view too. */
+  every: readonly CartesianStop[]
   browse: CartesianBrowse
   orientation: ChartOrientation
   direction: ReadingDirection
@@ -162,7 +165,7 @@ function cartesianReader(input: CartesianReaderInput): ChartReader {
       const { key, value, datum, index } = stop
       return { key, value, datum, index }
     },
-    items: keys.map((key) => ({ kind: 'x', key })),
+    items: input.every.map(({ key }) => ({ kind: 'x', key })),
     browse: {
       targetAt: (point: PlotPoint) => {
         // The plot's own box, from its top left.
@@ -192,7 +195,7 @@ function cartesianReader(input: CartesianReaderInput): ChartReader {
         const along =
           browse.kind === 'x-series' ? valueStep(key, orientation, direction) : null
         if (browse.kind === 'x-series' && along !== null) {
-          return at(index, browse.step(index, series, along))
+          return at(index, browse.step(current[index]!.index, series, along))
         }
         if (browse.kind === 'points' && values) {
           // Points step by x along it, and by y up and down.

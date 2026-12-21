@@ -7,7 +7,12 @@ import {
   fillPeak,
   paintFill,
 } from '@/registry/lib/area-fill'
-import { type EntrancePhase, useChartActive } from '@/registry/lib/chart-base'
+import {
+  acrossClassName,
+  type AcrossUnit,
+  type EntrancePhase,
+  useChartActive,
+} from '@/registry/lib/chart-base'
 import {
   CartesianChartFrame,
   type CartesianChartFrameProps,
@@ -19,6 +24,8 @@ import { type CartesianModel, markLayer } from '@/registry/lib/chart-frame'
 import { seriesPoints } from '@/registry/lib/chart-line-marks'
 import { type ChartLive, ChartLiveLayer } from '@/registry/lib/chart-live-clock'
 import type { ChartDatum, ReadingDirection } from '@/registry/lib/chart-math'
+import { placeInWhole, showsPlace, type ViewSpan } from '@/registry/lib/chart-range'
+import { ChartRangeLayer } from '@/registry/lib/chart-range-layer'
 import {
   forcedSeriesColor,
   forcedSeriesTextColor,
@@ -262,6 +269,7 @@ interface LineElements {
   /** The fill's path and gradient, for an area. */
   fill: AreaFillElements
   dots: RefObject<Map<string, HTMLElement>>
+  across: AcrossUnit
   /** The series' dots on the lit category, if they show: on its top, and on the bottom of a range. */
   litDots: () => readonly [HTMLElement | undefined, HTMLElement | undefined]
   /** A live series' hold, from its newest point on to the plot's end, at that point's value. */
@@ -295,7 +303,7 @@ function paint(
   for (const point of points) {
     if (point.key === null) continue
     const dot = elements.dots.current.get(point.key)
-    if (dot) dot.style.translate = `${percentOf(point.x)}cqw ${percentOf(point.y)}cqh`
+    if (dot) dot.style.translate = dotPlace(point, elements.across)
   }
   const newest = points.findLast((point) => point.defined)
   if (newest) {
@@ -446,11 +454,18 @@ function LineSeries({
   const loading = chart.status === 'loading'
   const drawn = chart.status === 'ready' || chart.status === 'hidden' || loading
   const { pointsOf } = family
+  // The placeholder fills the plot, which shows this much of the series' layer.
+  const { start: viewStart, end: viewEnd } = chart.frame.view
   // Worked out again only when the data, the scale or the size change, never on a hover over the plot.
   const to = useMemo(
-    () => (loading ? placeholderPoints(fill) : drawn ? pointsOf(dataKey, rising) : []),
+    () =>
+      loading
+        ? placeholderPoints(fill, { start: viewStart, end: viewEnd })
+        : drawn
+          ? pointsOf(dataKey, rising)
+          : [],
     // `pointsOf` is made again whenever the chart's data, scale or shown series change.
-    [pointsOf, dataKey, rising, loading, drawn, fill],
+    [pointsOf, dataKey, rising, loading, drawn, fill, viewStart, viewEnd],
   )
   const first = to.findIndex((point) => point.key === forecastFrom)
   const splitKey = first > 0 ? (to[first - 1]?.key ?? null) : null
@@ -494,6 +509,7 @@ function LineSeries({
       splits,
       fill: fillElements,
       dots: dotElements,
+      across: chart.frame.across,
       litDots: () => [
         family.litDots.current.get(dataKey),
         family.litDots.current.get(bottomDotKey(dataKey)),
@@ -546,97 +562,101 @@ function LineSeries({
       {/* Rows past the plot's end, as arrive while it is held, wait out of sight. */}
       <ChartLiveLayer live={live} direction={chart.direction} reach='plot'>
         <EntranceWipe draws={family.entrance === 'draw'}>
-          <svg
-            {...unitFrame}
-            data-entering={family.phase === 'entering' ? '' : undefined}
-            data-dim={stepsBack ? '' : undefined}
-            className={cn(
-              'absolute inset-0 size-full overflow-visible text-(--mark-ink) transition-[color] duration-(--motion-layout-duration) ease-(--motion-layout-fade-easing) forced-colors:data-dim:[--trace-weight:0.5] data-entering:duration-(--motion-draw-duration) data-entering:ease-(--motion-draw-fade-easing)',
-              stepBackInkClassName,
-              forcedSeriesTextColor(slot),
-            )}
-          >
-            {splitKey && (
-              <defs>
-                <clipPath id={`${id}-solid`}>
-                  <rect
-                    ref={(element) => {
-                      splits.current[0] = element
-                    }}
-                    x={-SPLIT_BLEED}
-                    y={-SPLIT_BLEED}
-                    width={splitAt + SPLIT_BLEED}
-                    height={1 + SPLIT_BLEED * 2}
-                  />
-                </clipPath>
-                <clipPath id={`${id}-dashed`}>
-                  <rect
-                    ref={(element) => {
-                      splits.current[1] = element
-                    }}
-                    x={splitAt}
-                    y={-SPLIT_BLEED}
-                    width={1 + SPLIT_BLEED}
-                    height={1 + SPLIT_BLEED * 2}
-                  />
-                </clipPath>
-              </defs>
-            )}
-            <g transform={mirror(chart.direction)}>
-              {fill && (
-                <AreaFill
-                  id={`${id}-fill`}
-                  path={drawing.area}
-                  peak={drawing.peak}
-                  height={1}
-                  elements={fillElements}
-                />
+          <ChartRangeLayer frame={chart.frame} direction={chart.direction}>
+            <svg
+              {...unitFrame}
+              data-entering={family.phase === 'entering' ? '' : undefined}
+              data-dim={stepsBack ? '' : undefined}
+              className={cn(
+                'absolute inset-0 size-full overflow-visible text-(--mark-ink) transition-[color] duration-(--motion-layout-duration) ease-(--motion-layout-fade-easing) forced-colors:data-dim:[--trace-weight:0.5] data-entering:duration-(--motion-draw-duration) data-entering:ease-(--motion-draw-fade-easing)',
+                stepBackInkClassName,
+                forcedSeriesTextColor(slot),
               )}
-              {connectNulls && (
-                <path
-                  ref={bridges}
-                  d={drawing.bridges}
-                  className={cn(pathClass, 'opacity-60 [stroke-dasharray:2_4]')}
-                />
-              )}
-              <path
-                ref={(element) => {
-                  paths.current[0] = element
-                }}
-                d={drawing.line}
-                clipPath={splitKey ? `url(#${id}-solid)` : undefined}
-                className={cn(
-                  pathClass,
-                  (dashed || allForecast) && '[stroke-dasharray:6_5]',
-                )}
-              />
-              <path
-                ref={lone}
-                d={drawing.lone}
-                className='fill-none stroke-current [stroke-width:calc(var(--trace-width)*3)] [stroke-linecap:round] [vector-effect:non-scaling-stroke]'
-              />
+            >
               {splitKey && (
+                <defs>
+                  <clipPath id={`${id}-solid`}>
+                    <rect
+                      ref={(element) => {
+                        splits.current[0] = element
+                      }}
+                      x={-SPLIT_BLEED}
+                      y={-SPLIT_BLEED}
+                      width={splitAt + SPLIT_BLEED}
+                      height={1 + SPLIT_BLEED * 2}
+                    />
+                  </clipPath>
+                  <clipPath id={`${id}-dashed`}>
+                    <rect
+                      ref={(element) => {
+                        splits.current[1] = element
+                      }}
+                      x={splitAt}
+                      y={-SPLIT_BLEED}
+                      width={1 + SPLIT_BLEED}
+                      height={1 + SPLIT_BLEED * 2}
+                    />
+                  </clipPath>
+                </defs>
+              )}
+              <g transform={mirror(chart.direction)}>
+                {fill && (
+                  <AreaFill
+                    id={`${id}-fill`}
+                    path={drawing.area}
+                    peak={drawing.peak}
+                    height={1}
+                    elements={fillElements}
+                  />
+                )}
+                {connectNulls && (
+                  <path
+                    ref={bridges}
+                    d={drawing.bridges}
+                    className={cn(pathClass, 'opacity-60 [stroke-dasharray:2_4]')}
+                  />
+                )}
                 <path
                   ref={(element) => {
-                    paths.current[1] = element
+                    paths.current[0] = element
                   }}
                   d={drawing.line}
-                  clipPath={`url(#${id}-dashed)`}
-                  className={cn(pathClass, '[stroke-dasharray:6_5]')}
+                  clipPath={splitKey ? `url(#${id}-solid)` : undefined}
+                  className={cn(
+                    pathClass,
+                    (dashed || allForecast) && '[stroke-dasharray:6_5]',
+                  )}
                 />
-              )}
-            </g>
-          </svg>
+                <path
+                  ref={lone}
+                  d={drawing.lone}
+                  className='fill-none stroke-current [stroke-width:calc(var(--trace-width)*3)] [stroke-linecap:round] [vector-effect:non-scaling-stroke]'
+                />
+                {splitKey && (
+                  <path
+                    ref={(element) => {
+                      paths.current[1] = element
+                    }}
+                    d={drawing.line}
+                    clipPath={`url(#${id}-dashed)`}
+                    className={cn(pathClass, '[stroke-dasharray:6_5]')}
+                  />
+                )}
+              </g>
+            </svg>
+          </ChartRangeLayer>
           {dots && chart.status === 'ready' && !hidden && (
-            <LineDots
-              dataKey={dataKey}
-              points={to}
-              dots={dotElements}
-              last={dots === 'last' || dots === 'live'}
-              live={dots === 'live' && !live}
-              slot={slot}
-              dimmed={stepsBack}
-            />
+            <ChartRangeLayer frame={chart.frame} direction={chart.direction} reach='room'>
+              <LineDots
+                dataKey={dataKey}
+                points={to}
+                dots={dotElements}
+                last={dots === 'last' || dots === 'live'}
+                live={dots === 'live' && !live}
+                slot={slot}
+                dimmed={stepsBack}
+              />
+            </ChartRangeLayer>
           )}
         </EntranceWipe>
       </ChartLiveLayer>
@@ -795,7 +815,10 @@ const LineDots = memo(function LineDots({
   /** Every dot steps back, while another series is brought forward. */
   dimmed: boolean
 }) {
-  const { direction } = useCartesian()
+  const {
+    direction,
+    frame: { range, view, across },
+  } = useCartesian()
   const final = points.findLastIndex((point) => point.defined)
   return (
     <div className={cn('absolute inset-0', direction === 'rtl' && '-scale-x-100')}>
@@ -815,10 +838,13 @@ const LineDots = memo(function LineDots({
             data-series={dataKey}
             className={cn(
               forcedSeriesTextColor(slot),
-              'absolute top-0 left-0 size-0 transition-[color] duration-(--motion-layout-duration) ease-(--motion-layout-fade-easing) text-(--mark-ink)',
+              acrossClassName[across],
+              'absolute top-0 left-0 transition-[color] duration-(--motion-layout-duration) ease-(--motion-layout-fade-easing) text-(--mark-ink)',
+              // The next row's dot, past the edge in the room kept for the last one's.
+              range && !showsPlace(point.x, view) && 'invisible',
               stepBackInkClassName,
             )}
-            style={{ translate: `${percentOf(point.x)}cqw ${percentOf(point.y)}cqh` }}
+            style={{ translate: dotPlace(point, across) }}
           >
             {/* Behind the dot, the same size, so its ring breathes out past the dot's edge. */}
             {last && <LivePulse live={live} className='absolute -top-1 -left-1 size-2' />}
@@ -882,6 +908,7 @@ function LitDots({
   const shownAt = at ?? last
   const category = shownAt === null ? undefined : chart.current[shownAt]
   if (chart.status !== 'ready' || !category || !chart.entered) return null
+  const { range, view } = chart.frame
   const centre = bandCentre(category.band)
   const x = chart.direction === 'rtl' ? 1 - centre : centre
   const shown = chart.series.filter((key) => !chart.hidden.includes(key))
@@ -901,64 +928,72 @@ function LitDots({
       style={style}
     >
       <ChartLiveLayer live={chart.frame.live} direction={chart.direction}>
-        {/* Across the plot, the dots move on a property, so they turn back smoothly when a glide
+        <ChartRangeLayer frame={chart.frame} direction={chart.direction} reach='room'>
+          {/* Across the plot, the dots move on a property, so they turn back smoothly when a glide
           changes course. */}
-        <div
-          data-snap={snap}
-          className='absolute inset-0 transition-[--lit-dot-x] duration-(--motion-layout-duration) ease-(--motion-layout-easing) data-snap:transition-none motion-reduce:transition-none'
-          style={{ '--lit-dot-x': x } as CSSProperties}
-        >
-          {shown.flatMap((key) => {
-            // A series with no row here marks its nearest own row, as the tooltip reads it.
-            const near = chart.nearOf(key, category)
-            const top = near && topOf(key, near)
-            const bottom = (near && bottomOf?.(key, near)) ?? null
-            if (!near || top === null) return []
-            const shift = bandCentre(near.band) - centre
-            const dx = chart.direction === 'rtl' ? -shift : shift
-            const dot = (name: string, y: number) => (
-              <span
-                key={name}
-                className='absolute top-0 left-0 size-0 [translate:calc(var(--lit-dot-x)*100cqw)_0]'
-              >
+          <div
+            data-snap={snap}
+            className='absolute inset-0 transition-[--lit-dot-x] duration-(--motion-layout-duration) ease-(--motion-layout-easing) data-snap:transition-none motion-reduce:transition-none'
+            style={{ '--lit-dot-x': x } as CSSProperties}
+          >
+            {shown.flatMap((key) => {
+              // A series with no row here marks its nearest own row, as the tooltip reads it.
+              const near = chart.nearOf(key, category)
+              const top = near && topOf(key, near)
+              const bottom = (near && bottomOf?.(key, near)) ?? null
+              if (!near || top === null) return []
+              // Its own row's distance from the lit one, as a share of the plot.
+              const shift = (bandCentre(near.band) - centre) / (view.end - view.start)
+              const dx = chart.direction === 'rtl' ? -shift : shift
+              const dot = (name: string, y: number) => (
                 <span
-                  ref={(element) => {
-                    if (!element) return
-                    dots.current.set(name, element)
-                    return () => {
-                      if (dots.current.get(name) === element) dots.current.delete(name)
-                    }
-                  }}
-                  data-key={near.key}
-                  data-snap={snap}
-                  // While the series moves, it carries the dot on `--lit-dot-y`, frame by frame.
-                  className={cn(move, 'size-0 data-moving:transition-none')}
-                  style={
-                    {
-                      translate: `${dx * 100}cqw var(--lit-dot-y, ${y * 100}cqh)`,
-                      '--mark-color': seriesColor(key),
-                    } as CSSProperties
-                  }
+                  key={name}
+                  className={cn(
+                    'absolute top-0 left-0',
+                    range
+                      ? 'h-0 w-full [translate:calc(var(--lit-dot-x)*100%)_0]'
+                      : 'size-0 [translate:calc(var(--lit-dot-x)*100cqw)_0]',
+                  )}
                 >
-                  {/* A series that steps back while another is brought forward takes its dot with it. */}
                   <span
-                    data-dim={
-                      chart.emphasis !== null && chart.emphasis !== key ? '' : undefined
+                    ref={(element) => {
+                      if (!element) return
+                      dots.current.set(name, element)
+                      return () => {
+                        if (dots.current.get(name) === element) dots.current.delete(name)
+                      }
+                    }}
+                    data-key={near.key}
+                    data-snap={snap}
+                    // While the series moves, it carries the dot on `--lit-dot-y`, frame by frame.
+                    className={cn(move, 'size-0 data-moving:transition-none')}
+                    style={
+                      {
+                        translate: `${dx * 100}cqw var(--lit-dot-y, ${y * 100}cqh)`,
+                        '--mark-color': seriesColor(key),
+                      } as CSSProperties
                     }
-                    className={cn(
-                      'bg-(--mark-ink) ring-background absolute -top-1 -left-1 size-2 rounded-full ring-2 transition-[background-color] duration-(--motion-layout-duration) ease-(--motion-layout-fade-easing)',
-                      stepBackInkClassName,
-                      forcedSeriesColor(chart.series.indexOf(key)),
-                    )}
-                  />
+                  >
+                    {/* A series that steps back while another is brought forward takes its dot with it. */}
+                    <span
+                      data-dim={
+                        chart.emphasis !== null && chart.emphasis !== key ? '' : undefined
+                      }
+                      className={cn(
+                        'bg-(--mark-ink) ring-background absolute -top-1 -left-1 size-2 rounded-full ring-2 transition-[background-color] duration-(--motion-layout-duration) ease-(--motion-layout-fade-easing)',
+                        stepBackInkClassName,
+                        forcedSeriesColor(chart.series.indexOf(key)),
+                      )}
+                    />
+                  </span>
                 </span>
-              </span>
-            )
-            return bottom === null
-              ? [dot(key, top)]
-              : [dot(key, top), dot(bottomDotKey(key), bottom)]
-          })}
-        </div>
+              )
+              return bottom === null
+                ? [dot(key, top)]
+                : [dot(key, top), dot(bottomDotKey(key), bottom)]
+            })}
+          </div>
+        </ChartRangeLayer>
       </ChartLiveLayer>
     </div>
   )
@@ -967,11 +1002,14 @@ function LitDots({
 /** The placeholder's line while the data loads, as fractions of the plot: a fixed, gentle rise, so it reads as a chart. */
 const PLACEHOLDER_VALUES = [0.38, 0.52, 0.46, 0.64, 0.58, 0.72, 0.66] as const
 
-/** The placeholder's points, with a baseline along the plot's bottom when it is `filled`. */
-function placeholderPoints(filled = false): LinePoint[] {
+/** The placeholder's points across `view`, with a baseline along the plot's bottom when it is `filled`. */
+function placeholderPoints(
+  filled = false,
+  view: ViewSpan = { start: 0, end: 1 },
+): LinePoint[] {
   return PLACEHOLDER_VALUES.map((value, at) => ({
     key: null,
-    x: at / (PLACEHOLDER_VALUES.length - 1),
+    x: placeInWhole(at / (PLACEHOLDER_VALUES.length - 1), view),
     y: 1 - value,
     ...(filled ? { base: 1 } : {}),
     defined: true,
@@ -1028,6 +1066,11 @@ function LinePlaceholder({ name, fill }: { name: LineFamilyName; fill: boolean }
 /** A place from 0 to 1 as a percentage, rounded so the server and the browser write the same style. */
 function percentOf(place: number) {
   return Math.round(place * 1e6) / 1e4
+}
+
+/** Where a point's dot sits: its `translate`, with its place across in `unit`. */
+function dotPlace(point: LinePoint, unit: AcrossUnit) {
+  return `${percentOf(point.x)}${unit} ${percentOf(point.y)}cqh`
 }
 
 export {

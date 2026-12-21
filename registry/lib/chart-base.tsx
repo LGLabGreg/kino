@@ -14,6 +14,8 @@ import {
   type Span,
   type XYValue,
 } from '@/registry/lib/chart-math'
+import type { ChartView } from '@/registry/lib/chart-range'
+import type { ChartRangeState } from '@/registry/lib/chart-range-layer'
 import {
   ChangeText,
   type ChartFocusProps,
@@ -104,6 +106,12 @@ interface FrameAxis<Scale extends ChartScale> {
   label?: string
 }
 
+/** A place across in CSS: of the plot (`cqw`), or of a range's layer, as wide as the whole period needs (`%`). */
+type AcrossUnit = 'cqw' | '%'
+
+/** A box of no size a mark is placed by, whose `translate` is in the unit: a percentage is of its own width. */
+const acrossClassName: Record<AcrossUnit, string> = { cqw: 'size-0', '%': 'h-0 w-full' }
+
 /**
  * The frame the marks stand in: the x axis, categories or numbers, and the
  * value axes by their ids, `'value'` the chart's own. The axes, the grid and
@@ -133,6 +141,15 @@ interface ChartFrame {
    * shows all of it.
    */
   live: ChartLive | null
+  /** What of the x axis the plot shows, at rest: all of it on a chart with no range. */
+  view: ChartView
+  /** What a place across is written in, in the layers placed by x. */
+  across: AcrossUnit
+  /**
+   * The range of its rows the chart shows, which the layers placed by x move
+   * with (`ChartRangeLayer`). Null for a chart that was given none.
+   */
+  range: ChartRangeState | null
 }
 
 /** An axis of the frame by its id: `'x'`, or a value axis's, `'value'` the chart's own. */
@@ -217,35 +234,43 @@ const tickMove =
  * where `from` put it. Across the page, values run from the reading start;
  * up the page, from the bottom. Being no thicker than a line, it never makes
  * the page scroll wherever it slides. What sits on it is placed from its
- * physical top left.
+ * physical top left. In a range's layer it is as wide as the layer, and
+ * `unit` is `%`.
  */
 function axisSlide(
   axis: 'x' | 'y',
   place: number,
   from: number,
   direction: ReadingDirection,
+  unit?: AcrossUnit,
 ): CSSProperties {
   return {
-    '--tick-to': slideTo(axis, place, direction),
-    '--tick-from': slideTo(axis, from, direction),
+    '--tick-to': slideTo(axis, place, direction, unit),
+    '--tick-from': slideTo(axis, from, direction, unit),
   } as CSSProperties
 }
 
 /** The `translate` that puts a line at `place` along the value axis. */
-function slideTo(axis: 'x' | 'y', place: number, direction: ReadingDirection) {
+function slideTo(
+  axis: 'x' | 'y',
+  place: number,
+  direction: ReadingDirection,
+  unit: AcrossUnit = 'cqw',
+) {
   return axis === 'x'
-    ? `${plotOffset(direction === 'rtl' ? 1 - place : place, 'cqw')} 0`
+    ? `${plotOffset(direction === 'rtl' ? 1 - place : place, unit)} 0`
     : `0 ${plotOffset(1 - place, 'cqh')}`
 }
 
 /**
  * Where `place`, a fraction of the plot from its physical left or top, sits
- * along it in CSS, with `unit` the plot's width (`cqw`) or height (`cqh`).
+ * along it in CSS, with `unit` the plot's width (`cqw`) or height (`cqh`), or
+ * `%` for an element as wide as a range's layer.
  * A chart with an `inset`, such as a scatter, keeps that many px clear
  * inside each edge, as `--chart-inset`, so a point at either end of an axis
  * is drawn whole; on any other chart it is the place itself.
  */
-function plotOffset(place: number, unit: 'cqw' | 'cqh') {
+function plotOffset(place: number, unit: AcrossUnit | 'cqh') {
   const share = Math.round(place * 1e6) / 1e6
   return `calc(var(--chart-inset, 0px) + ${share} * (100${unit} - 2 * var(--chart-inset, 0px)))`
 }
@@ -943,6 +968,8 @@ type SeriesNear =
 interface SeriesWordsInput {
   /** The stops still in the data, in order. */
   stops: readonly ChartItem[]
+  /** The stops the data table holds: those in view on a chart that shows a range. */
+  tabled: readonly ChartItem[]
   seriesText: (item: ChartItem, series: string) => string
   /**
    * A series' value at `item` for the tooltip and what is read out: its row
@@ -1111,7 +1138,7 @@ function seriesWords(
               shown.length === 1 ? part.name : `${seriesName(config, key)} ${part.name}`,
             )
           }),
-      rows: stops.map((stop) => ({
+      rows: input.tabled.map((stop) => ({
         key: stop.key,
         name: input.stopText(stop),
         // Only a row exactly at the stop: the table never shows a value from beside it.
@@ -1584,6 +1611,8 @@ function tickAlignClassName(value: number, domain: Span, direction: ReadingDirec
 }
 
 export {
+  acrossClassName,
+  type AcrossUnit,
   type ActiveIndexProps,
   type AxisNames,
   axisLayerClassName,

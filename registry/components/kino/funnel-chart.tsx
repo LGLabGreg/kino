@@ -479,6 +479,7 @@ function Funnel(props: FunnelProps) {
                 at,
                 PLACEHOLDER_VALUES[at]!,
                 PLACEHOLDER_VALUES.length,
+                null,
               )
             : barClip(chart, { band: places.bar.band, from: zero, to: zero }, true)
           const missing =
@@ -551,6 +552,7 @@ function Funnel(props: FunnelProps) {
               <BarLabel
                 key={stop.key}
                 {...labelPlace(chart, top, 'outside')}
+                across={chart.frame.across}
                 // A hidden series' labels fade as its bars sink.
                 // Until the chart has entered, its bars haven't risen, so their labels wait unseen.
                 shown={
@@ -694,6 +696,7 @@ function funnelMarks(drop: boolean): MarkKind {
   return {
     mark: 'bar',
     stacks: false,
+    runsOn: false,
     spans: ({ count, valueOf, series, shown }) => ({
       spans: seriesSpans(count, valueOf, series, 'none'),
       extent: [0, columnTop(count, valueOf, shown, drop)],
