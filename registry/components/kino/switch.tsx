@@ -1,6 +1,7 @@
 'use client'
 
 import { choiceClassName, choicePressHandlers } from '@/registry/lib/choice'
+import { mirrorClassName } from '@/registry/lib/track'
 import {
   Switch as SwitchPrimitive,
   SwitchThumb as SwitchThumbPrimitive,
@@ -56,27 +57,29 @@ function Switch({
        * toward the other side. The drop shadow is on the outer element, so it
        * follows what the clip leaves.
        */}
-      <SwitchThumbPrimitive
-        className={cn(
-          'pointer-events-none flex h-(--switch-thumb) w-[calc(var(--switch-thumb)+var(--switch-stretch))] drop-shadow-sm',
-          'transition-[translate] duration-(--motion-layout-duration) ease-(--motion-layout-easing) motion-reduce:transition-none',
-          'data-checked:translate-x-[calc(var(--switch-travel)-var(--switch-stretch))] rtl:data-checked:-translate-x-[calc(var(--switch-travel)-var(--switch-stretch))]',
-        )}
-      >
-        <span
-          aria-hidden
+      <span className={cn('flex size-full [direction:ltr]', mirrorClassName)}>
+        <SwitchThumbPrimitive
           className={cn(
-            'bg-background dark:bg-foreground dark:group-data-checked/switch:bg-primary-foreground size-full rounded-[max(0px,calc(var(--switch-radius)-2px))] forced-colors:bg-[CanvasText]! forced-colors:group-data-checked/switch:bg-[HighlightText]!',
-            '[--switch-clip-round:round_max(0px,calc(var(--switch-radius)-2px))]',
-            '[transition:clip-path_var(--motion-layout-duration)_var(--motion-layout-easing),background-color_var(--motion-press-duration)_var(--motion-press-fade-easing)] motion-reduce:[transition:background-color_var(--motion-press-duration)_var(--motion-press-fade-easing)]',
-            '[clip-path:inset(0_var(--switch-stretch)_0_0_var(--switch-clip-round))] rtl:[clip-path:inset(0_0_0_var(--switch-stretch)_var(--switch-clip-round))]',
-            'group-data-checked/switch:[clip-path:inset(0_0_0_var(--switch-stretch)_var(--switch-clip-round))]! rtl:group-data-checked/switch:[clip-path:inset(0_var(--switch-stretch)_0_0_var(--switch-clip-round))]!',
-            // Pressed: on the switch, on the label around it, on its Field's label, or Space held down.
-            '[[data-slot=switch]:active:not([data-disabled],[data-readonly])_&]:[clip-path:inset(0_0_0_0_var(--switch-clip-round))]! [label:active:not(:has([data-disabled],[data-readonly]))_&]:[clip-path:inset(0_0_0_0_var(--switch-clip-round))]! [[data-slot=switch][data-pressing]:not([data-disabled],[data-readonly])_&]:[clip-path:inset(0_0_0_0_var(--switch-clip-round))]! [[data-slot=field]:has(>[data-slot=field-label]:active):not(:has([data-disabled],[data-readonly]))_&]:[clip-path:inset(0_0_0_0_var(--switch-clip-round))]!',
-            '[[data-slot=switch]:active_&]:duration-(--motion-press-duration) [[data-slot=switch]:active_&]:ease-(--motion-press-easing) [label:active_&]:duration-(--motion-press-duration) [label:active_&]:ease-(--motion-press-easing) [[data-slot=switch][data-pressing]_&]:duration-(--motion-press-duration) [[data-slot=switch][data-pressing]_&]:ease-(--motion-press-easing) [[data-slot=field]:has(>[data-slot=field-label]:active)_&]:duration-(--motion-press-duration) [[data-slot=field]:has(>[data-slot=field-label]:active)_&]:ease-(--motion-press-easing)',
+            'pointer-events-none flex h-(--switch-thumb) w-[calc(var(--switch-thumb)+var(--switch-stretch))] drop-shadow-sm',
+            'transition-[translate] duration-(--motion-layout-duration) ease-(--motion-layout-easing) motion-reduce:transition-none',
+            'data-checked:translate-x-[calc(var(--switch-travel)-var(--switch-stretch))]',
           )}
-        />
-      </SwitchThumbPrimitive>
+        >
+          <span
+            aria-hidden
+            className={cn(
+              'bg-background dark:bg-foreground dark:group-data-checked/switch:bg-primary-foreground size-full rounded-[max(0px,calc(var(--switch-radius)-2px))] forced-colors:bg-[CanvasText]! forced-colors:group-data-checked/switch:bg-[HighlightText]!',
+              '[--switch-clip-round:round_max(0px,calc(var(--switch-radius)-2px))]',
+              '[transition:clip-path_var(--motion-layout-duration)_var(--motion-layout-easing),background-color_var(--motion-press-duration)_var(--motion-press-fade-easing)] motion-reduce:[transition:background-color_var(--motion-press-duration)_var(--motion-press-fade-easing)]',
+              '[clip-path:inset(0_var(--switch-stretch)_0_0_var(--switch-clip-round))]',
+              'group-data-checked/switch:[clip-path:inset(0_0_0_var(--switch-stretch)_var(--switch-clip-round))]!',
+              // Pressed: on the switch, on the label around it, on its Field's label, or Space held down.
+              '[[data-slot=switch]:active:not([data-disabled],[data-readonly])_&]:[clip-path:inset(0_0_0_0_var(--switch-clip-round))]! [label:active:not(:has([data-disabled],[data-readonly]))_&]:[clip-path:inset(0_0_0_0_var(--switch-clip-round))]! [[data-slot=switch][data-pressing]:not([data-disabled],[data-readonly])_&]:[clip-path:inset(0_0_0_0_var(--switch-clip-round))]! [[data-slot=field]:has(>[data-slot=field-label]:active):not(:has([data-disabled],[data-readonly]))_&]:[clip-path:inset(0_0_0_0_var(--switch-clip-round))]!',
+              '[[data-slot=switch]:active_&]:duration-(--motion-press-duration) [[data-slot=switch]:active_&]:ease-(--motion-press-easing) [label:active_&]:duration-(--motion-press-duration) [label:active_&]:ease-(--motion-press-easing) [[data-slot=switch][data-pressing]_&]:duration-(--motion-press-duration) [[data-slot=switch][data-pressing]_&]:ease-(--motion-press-easing) [[data-slot=field]:has(>[data-slot=field-label]:active)_&]:duration-(--motion-press-duration) [[data-slot=field]:has(>[data-slot=field-label]:active)_&]:ease-(--motion-press-easing)',
+            )}
+          />
+        </SwitchThumbPrimitive>
+      </span>
     </SwitchPrimitive>
   )
 }

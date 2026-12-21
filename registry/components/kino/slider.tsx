@@ -6,13 +6,14 @@ import { markResizing } from '@/registry/lib/resize'
 import {
   thumbDotClassName,
   trackBoxClassName,
-  trackDirClassName,
   trackFillClassName,
   trackHeaderClassName,
   trackLabelClassName,
   spanClipClassName,
   spanGlideClassName,
   thumbGlideClassName,
+  alongTrackClassName,
+  mirrorClassName,
   trackRootClassName,
   valuePercent,
 } from '@/registry/lib/track'
@@ -152,18 +153,23 @@ const sliderTrackClassName = cn('bg-muted', sliderTrackVariants())
 
 /**
  * The rail inside the track, which holds its spans and its fill. Marks and
- * bars cut all three with one mask, so every layer shows the same gaps.
+ * bars cut all three with one mask, so every layer shows the same gaps. It is
+ * drawn left to right and mirrored (`mirrorClassName`), so one mask serves both
+ * directions.
  */
-const sliderRailVariants = cva('absolute inset-0 rounded-[inherit]', {
-  variants: {
-    variant: { line: 'bg-muted', waveform: 'bg-muted-foreground/45' },
-    masked: {
-      true: '[mask-image:var(--slider-mask)] [mask-size:var(--slider-mask-size)] [mask-position:var(--slider-mask-position)] [mask-repeat:no-repeat] [mask-composite:intersect] forced-colors:bg-[GrayText] rtl:[mask-image:var(--slider-mask-rtl)] rtl:[mask-position:var(--slider-mask-position-rtl)]',
-      false: '',
+const sliderRailVariants = cva(
+  cn('absolute inset-0 rounded-[inherit]', mirrorClassName),
+  {
+    variants: {
+      variant: { line: 'bg-muted', waveform: 'bg-muted-foreground/45' },
+      masked: {
+        true: '[mask-image:var(--slider-mask)] [mask-size:var(--slider-mask-size)] [mask-repeat:no-repeat] [mask-composite:intersect] forced-colors:bg-[GrayText]',
+        false: '',
+      },
     },
+    defaultVariants: { variant: 'line', masked: false },
   },
-  defaultVariants: { variant: 'line', masked: false },
-})
+)
 
 /** A span drawn on the rail, under the fill, such as what has loaded. */
 const sliderSpanVariants = cva(
@@ -197,7 +203,8 @@ const sliderFillVariants = cva(
 /** A thumb's target, 24px across, or as tall as a waveform's bars. */
 const sliderThumbTargetVariants = cva(
   cn(
-    'group/thumb absolute start-0 top-1/2 flex [translate:calc(var(--track-dir)*(var(--slider-value)*1cqw-50%))_-50%] items-center justify-center rounded-full data-dragging:z-2 has-focus-visible:z-1',
+    'group/thumb absolute top-1/2 flex [translate:0_-50%] [transform:translateX(calc(var(--slider-value)*1cqw-50%))] items-center justify-center rounded-full data-dragging:z-2 has-focus-visible:z-1',
+    alongTrackClassName,
     thumbGlideClassName,
   ),
   {
@@ -342,9 +349,10 @@ const SliderContext = createContext<{
 } | null>(null)
 
 // ui-sdk places a thumb with `inset-inline` and the fill with `width`, which
-// motion.md won't let us animate. The thumb is pinned to the start and moved
-// with `translate`, against the control's width (`cqw`: the control is a size
-// container), and the fill is clipped, so both glide on the compositor.
+// motion.md won't let us animate. The thumb is pinned to the left, moved with
+// `transform` against the control's width (`cqw`: the control is a size
+// container) and mirrored for right to left (`alongTrackClassName`), and the
+// fill is clipped, so both glide on the compositor.
 
 type SliderVariant = 'line' | 'waveform'
 
@@ -489,19 +497,14 @@ function Slider<Value extends number | number[]>({
       ...(stops ? [cut] : []),
       ...(wave.length > 0 ? [bars] : []),
     ]
-    const layers = (rtl: boolean) =>
-      layer(
-        `linear-gradient(to ${rtl ? 'left' : 'right'}, ${stops})`,
-        waveMask(rtl ? [...wave].reverse() : wave),
-      )
-    const sizes = layer('100% 100%', `${wave.length * (BAR + BAR_GAP)}px 100%`)
-    const places = (rtl: boolean) => layer('0 0', rtl ? '100% 0' : '0 0')
     return {
-      '--slider-mask': layers(false).join(', '),
-      '--slider-mask-rtl': layers(true).join(', '),
-      '--slider-mask-size': sizes.join(', '),
-      '--slider-mask-position': places(false).join(', '),
-      '--slider-mask-position-rtl': places(true).join(', '),
+      '--slider-mask': layer(`linear-gradient(to right, ${stops})`, waveMask(wave)).join(
+        ', ',
+      ),
+      '--slider-mask-size': layer(
+        '100% 100%',
+        `${wave.length * (BAR + BAR_GAP)}px 100%`,
+      ).join(', '),
     } as CSSProperties
   }, [marks, min, max, waveform, levels, bars])
   const readout = preview !== undefined && !range
@@ -599,24 +602,27 @@ function Slider<Value extends number | number[]>({
                       waveform && bars === 0 && 'invisible',
                     )}
                   >
-                    {loaded.map(([from, to]) => (
-                      <span
-                        key={`${from}-${to}`}
-                        data-slider-span=''
-                        style={{
-                          insetInlineStart: `${from}%`,
-                          insetInlineEnd: `${100 - to}%`,
-                        }}
-                        className={sliderSpanVariants({ variant })}
-                      />
-                    ))}
-                    {track === undefined ? (
-                      <SliderIndicatorPrimitive
-                        // ui-sdk sizes the fill with `width`, which moves on the main thread: it stays the track's width and is clipped instead.
-                        render={(fill) => <span {...fill} style={undefined} />}
-                        className={sliderFillVariants({ variant })}
-                      />
-                    ) : null}
+                    {/* Left to right inside the mirrored rail. */}
+                    <span dir='ltr' className='absolute inset-0 rounded-[inherit]'>
+                      {loaded.map(([from, to]) => (
+                        <span
+                          key={`${from}-${to}`}
+                          data-slider-span=''
+                          style={{
+                            insetInlineStart: `${from}%`,
+                            insetInlineEnd: `${100 - to}%`,
+                          }}
+                          className={sliderSpanVariants({ variant })}
+                        />
+                      ))}
+                      {track === undefined ? (
+                        <SliderIndicatorPrimitive
+                          // ui-sdk sizes the fill with `width`, which moves on the main thread: it stays the track's width and is clipped instead.
+                          render={(fill) => <span {...fill} style={undefined} />}
+                          className={sliderFillVariants({ variant })}
+                        />
+                      ) : null}
+                    </span>
                   </span>
                   {track}
                   {Array.from({ length: count }, (_, index) => (
@@ -743,8 +749,10 @@ function pillLine(control: HTMLElement, variant: SliderVariant) {
  * `--slider-value` (from 0 to 100), but never past either end, so it stays
  * over the track at the ends and on a narrow slider.
  */
-const pillPlaceClassName =
-  'absolute start-0 bottom-0 w-max max-w-full [translate:calc(var(--track-dir)*clamp(0px,var(--slider-value)*1cqw_-_50%,100cqw_-_100%))_0]'
+const pillPlaceClassName = cn(
+  'absolute bottom-0 w-max max-w-full [transform:translateX(clamp(0px,var(--slider-value)*1cqw_-_50%,100cqw_-_100%))]',
+  alongTrackClassName,
+)
 
 /** How the pill, and a picture over it, rise out of the track and sink back into it, from a little below and a little smaller. */
 const pillMotionClassName = cn(
@@ -755,6 +763,8 @@ const pillMotionClassName = cn(
 const sliderPillClassName = cn(
   'bg-primary text-primary-foreground block h-6 max-w-full truncate rounded-full px-2 text-xs leading-6 font-medium tabular-nums shadow-md forced-colors:border',
   pillMotionClassName,
+  // Read the right way round in its mirrored place.
+  mirrorClassName,
 )
 
 /**
@@ -789,7 +799,6 @@ function SliderPill({
         // The pill repeats a value the thumb says itself.
         data-agent-hidden
         className={cn(
-          trackDirClassName,
           'group/value @container pointer-events-none isolate h-0 w-(--anchor-width) overflow-visible',
         )}
       >
@@ -837,9 +846,9 @@ function SliderThumbValue({
         className={cn(
           pillPlaceClassName,
           // It appears where the thumb was, so it glides beside a thumb that the keys moved.
-          'starting:[translate:calc(var(--track-dir)*clamp(0px,var(--slider-from)*1cqw_-_50%,100cqw_-_100%))_0]',
+          'starting:[transform:translateX(clamp(0px,var(--slider-from)*1cqw_-_50%,100cqw_-_100%))]',
           // Glides with the thumb after a press or a key, trails it a little while dragged, and moves at once while the slider resizes.
-          'transition-[translate] duration-(--motion-layout-duration) ease-(--motion-layout-easing) group-data-resizing/control:transition-none data-following:duration-(--motion-press-duration) data-following:ease-(--motion-press-easing) motion-reduce:transition-none',
+          'transition-[transform] duration-(--motion-layout-duration) ease-(--motion-layout-easing) group-data-resizing/control:transition-none data-following:duration-(--motion-press-duration) data-following:ease-(--motion-press-easing) motion-reduce:transition-none',
         )}
       >
         <span data-slider-thumb-value='' className={sliderPillClassName}>
@@ -903,12 +912,12 @@ function SliderPreview({
         ref={slideRef}
         className={cn(
           pillPlaceClassName,
-          'transition-[translate] duration-(--motion-layout-duration) ease-(--motion-layout-easing) group-data-resizing/control:transition-none data-following:duration-0 motion-reduce:transition-none',
+          'transition-[transform] duration-(--motion-layout-duration) ease-(--motion-layout-easing) group-data-resizing/control:transition-none data-following:duration-0 motion-reduce:transition-none',
         )}
       >
         {picture ? (
           <div className='flex flex-col items-center gap-1.5'>
-            <div className={pillMotionClassName}>{picture}</div>
+            <div className={cn(pillMotionClassName, mirrorClassName)}>{picture}</div>
             {pill}
           </div>
         ) : (

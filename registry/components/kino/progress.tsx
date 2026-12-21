@@ -117,7 +117,7 @@ function Progress({
             {/* Live while it runs: a sheen sweeps the fill. It pauses where it is and fades once the task ends. */}
             <span
               aria-hidden
-              className='via-primary-foreground/35 pointer-events-none absolute inset-y-0 start-0 w-[30%] animate-[kino-progress-sheen_calc(var(--motion-layout-duration)*5)_linear_infinite] bg-linear-to-r from-transparent to-transparent opacity-0 transition-opacity duration-(--motion-exit-duration) ease-(--motion-exit-easing) [animation-play-state:paused] group-data-live/progress:opacity-100 group-data-live/progress:[animation-play-state:running] motion-reduce:hidden forced-colors:hidden rtl:bg-linear-to-l'
+              className='via-primary-foreground/35 pointer-events-none absolute inset-y-0 left-0 w-[30%] animate-[kino-progress-sheen_calc(var(--motion-layout-duration)*5)_linear_infinite] bg-linear-to-r from-transparent to-transparent opacity-0 transition-opacity duration-(--motion-exit-duration) ease-(--motion-exit-easing) [animation-play-state:paused] group-data-live/progress:opacity-100 group-data-live/progress:[animation-play-state:running] motion-reduce:hidden forced-colors:hidden'
             />
           </ProgressIndicatorPrimitive>
           {/* Unknown length: a piece of the fill slides across. It pauses where it is and fades as the real fill draws in. */}

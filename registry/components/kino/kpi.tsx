@@ -33,7 +33,6 @@ import {
   slidingFillStyle,
   slidingMarkClassName,
   trackClassName,
-  trackDirClassName,
   valuePercent,
 } from '@/registry/lib/track'
 import {
@@ -920,7 +919,7 @@ function KpiTarget({
       data-slot='kpi-target'
       data-kind={kind}
       data-status={status}
-      className={cn('flex flex-col gap-2', trackDirClassName, className)}
+      className={cn('flex flex-col gap-2', className)}
       {...props}
     >
       <MeterPrimitive
@@ -1076,7 +1075,7 @@ function KpiScore({
   return (
     <div
       data-slot='kpi-score'
-      className={cn('flex flex-col gap-2', trackDirClassName, className)}
+      className={cn('flex flex-col gap-2', className)}
       {...props}
     >
       {/* The band it is in, in words: they change as the marker crosses into another. */}
@@ -1151,7 +1150,7 @@ function KpiScore({
           <span
             key={band.label}
             style={{ insetInlineStart: `${valuePercent(band.end, min, max)}%` }}
-            className='absolute top-0 -translate-x-1/2 whitespace-nowrap rtl:translate-x-1/2'
+            className='absolute top-0 [translate:calc(var(--dir)*-50%)_0] whitespace-nowrap'
           >
             {loading ? null : write.format(band.end)}
           </span>
@@ -1240,7 +1239,7 @@ function KpiBreakdown({
   return (
     <div
       data-slot='kpi-breakdown'
-      className={cn('flex flex-col gap-3', trackDirClassName, className)}
+      className={cn('flex flex-col gap-3', className)}
       {...props}
     >
       <div

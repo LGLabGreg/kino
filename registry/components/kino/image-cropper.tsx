@@ -20,8 +20,8 @@ import {
   spanClipClassName,
   spanGlideClassName,
   thumbGlideClassName,
-  trackDirClassName,
   trackFillClassName,
+  alongTrackClassName,
 } from '@/registry/lib/track'
 import type { OptionsOf, TypesOf } from '@ui-sdk/core'
 import type { ImageCrop } from '@ui-sdk/core/image'
@@ -1238,7 +1238,6 @@ function ImageCropperZoom({
       <div
         ref={controlRef}
         className={cn(
-          trackDirClassName,
           'group/thumb group/track @container relative flex h-(--control-height-xs) min-w-0 flex-1 touch-none items-center select-none has-disabled:opacity-50',
         )}
       >
@@ -1256,7 +1255,8 @@ function ImageCropperZoom({
         <span
           aria-hidden
           className={cn(
-            'pointer-events-none absolute start-0 top-1/2 flex size-6 [translate:calc(var(--track-dir)*(var(--image-cropper-zoom)*1cqw-50%))_-50%] items-center justify-center rounded-full',
+            'pointer-events-none absolute top-1/2 flex size-6 [translate:0_-50%] [transform:translateX(calc(var(--image-cropper-zoom)*1cqw-50%))] items-center justify-center rounded-full',
+            alongTrackClassName,
             thumbGlideClassName,
           )}
         >

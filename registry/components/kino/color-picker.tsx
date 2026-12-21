@@ -20,9 +20,9 @@ import { choicePressHandlers } from '@/registry/lib/choice'
 import { useClientValue } from '@/registry/lib/client-value'
 import { swatchClassName } from '@/registry/lib/swatch'
 import {
+  mirrorClassName,
   thumbDotClassName,
   thumbGlideClassName,
-  trackDirClassName,
 } from '@/registry/lib/track'
 import type { ChangeDetails } from '@ui-sdk/core'
 import {
@@ -203,7 +203,6 @@ function ColorPicker({
       }}
       className={cn(
         'group/track flex w-full min-w-0 flex-col gap-(--surface-gap)',
-        trackDirClassName,
         className,
       )}
       {...props}
@@ -283,7 +282,7 @@ function ThumbDot({ held, className }: { held: string; className: string }) {
   return (
     <span
       className={cn(
-        'pointer-events-auto absolute start-0 flex size-6 [translate:calc(var(--track-dir)*-50%)_-50%] items-center justify-center',
+        'pointer-events-auto absolute left-0 flex size-6 [translate:-50%_-50%] items-center justify-center',
         className,
       )}
     >
@@ -366,7 +365,8 @@ function ColorPickerAreaThumb({
       })}
       className={cn(
         // ui-sdk places it with insets, which motion.md won't let us animate: it fills the area instead.
-        'group/thumb pointer-events-none absolute inset-0! [translate:calc(var(--track-dir)*var(--area-x)*100%)_calc((1-var(--area-y))*100%)] focus-visible:outline-hidden',
+        'group/thumb pointer-events-none absolute inset-0! [transform:translate(calc(var(--area-x)*100%),calc((1-var(--area-y))*100%))] focus-visible:outline-hidden',
+        mirrorClassName,
         thumbGlideClassName,
         className,
       )}
@@ -389,8 +389,8 @@ const SliderChannelContext = createContext<ColorChannel>('hue')
 /** Every hue at full saturation, red round to red. */
 const HUE_STOPS = '#f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00'
 
-/** Along the track, start to end: 90deg, or -90deg right to left, from `--track-dir`. */
-const ALONG = 'calc(90deg * var(--track-dir))'
+/** Along the track, start to end: 90deg, or -90deg right to left, from `--dir`. */
+const ALONG = 'calc(90deg * var(--dir))'
 
 /** A colour as CSS: OKLCH as OKLCH, so a colour past sRGB keeps it, and the rest as `rgb()`. */
 const cssOf = (color: Color) =>
@@ -525,7 +525,8 @@ function ColorPickerSliderThumb({
       aria-label={channel === 'alpha' ? 'Opacity' : undefined}
       className={cn(
         // ui-sdk places it with an inset, which motion.md won't let us animate: it spans the track instead.
-        'group/thumb pointer-events-none absolute inset-y-0! start-0! end-0! [translate:calc(var(--track-dir)*var(--color-slider-thumb-position))_0] focus-visible:outline-hidden',
+        'group/thumb pointer-events-none absolute inset-y-0! start-0! end-0! [transform:translateX(var(--color-slider-thumb-position))] focus-visible:outline-hidden',
+        mirrorClassName,
         thumbGlideClassName,
         className,
       )}

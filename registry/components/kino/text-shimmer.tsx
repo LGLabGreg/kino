@@ -106,7 +106,7 @@ function TextShimmer({
         'data-loading': loading ? '' : undefined,
         'data-pass': pass.second ? 'b' : 'a',
         className: cn(
-          'group/text-shimmer relative inline-flex w-fit max-w-full min-w-0 overflow-x-clip align-bottom [--text-shimmer-dir:1] rtl:[--text-shimmer-dir:-1]',
+          'group/text-shimmer relative inline-flex w-fit max-w-full min-w-0 overflow-x-clip align-bottom',
           className,
         ),
         children: (

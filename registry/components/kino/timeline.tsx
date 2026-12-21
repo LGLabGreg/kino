@@ -14,6 +14,7 @@ import {
   stepTileLook,
 } from '@/registry/lib/step'
 import { Swap } from '@/registry/lib/swap'
+import { mirrorClassName } from '@/registry/lib/track'
 import { mergeProps, type PartProps, renderElement } from '@ui-sdk/react/primitive'
 import {
   TimelineConnector as TimelineConnectorPrimitive,
@@ -422,7 +423,7 @@ function TrackLine() {
       aria-hidden
       className={cn(
         trackBarClassName,
-        'absolute start-[calc(var(--timeline-marker)/2)] top-[calc(var(--timeline-marker)/2)] -bottom-[calc(var(--timeline-gap)+var(--timeline-marker)/2)] w-1.5 origin-top -translate-x-1/2 scale-y-(--timeline-line) overflow-clip rounded-none transition-[scale] duration-(--motion-draw-duration) ease-(--motion-draw-easing) motion-reduce:transition-none rtl:translate-x-1/2 @2xl/timeline:hidden',
+        'absolute start-[calc(var(--timeline-marker)/2)] top-[calc(var(--timeline-marker)/2)] -bottom-[calc(var(--timeline-gap)+var(--timeline-marker)/2)] w-1.5 origin-top [translate:calc(var(--dir)*-50%)_0] scale-y-(--timeline-line) overflow-clip rounded-none transition-[scale] duration-(--motion-draw-duration) ease-(--motion-draw-easing) motion-reduce:transition-none @2xl/timeline:hidden',
       )}
     >
       <span
@@ -457,7 +458,12 @@ function TrackBar({ progress }: { progress: ReactNode }) {
           )}
         />
         {/* Below the steps even while they glide, when each is a layer of its own. */}
-        <span className='bg-primary absolute inset-x-0 top-[calc(var(--timeline-marker)/2)] -z-10 h-1.5 -translate-y-1/2 rounded-full [clip-path:inset(0_calc((1-var(--track-at))*100%)_0_0_round_9999px)] transition-[clip-path] duration-(--motion-draw-duration) ease-(--motion-draw-easing) motion-reduce:transition-none rtl:[clip-path:inset(0_0_0_calc((1-var(--track-at))*100%)_round_9999px)] forced-colors:bg-[Highlight]' />
+        <span
+          className={cn(
+            'bg-primary absolute inset-x-0 top-[calc(var(--timeline-marker)/2)] -z-10 h-1.5 -translate-y-1/2 rounded-full [clip-path:inset(0_calc((1-var(--track-at))*100%)_0_0_round_9999px)] transition-[clip-path] duration-(--motion-draw-duration) ease-(--motion-draw-easing) motion-reduce:transition-none forced-colors:bg-[Highlight]',
+            mirrorClassName,
+          )}
+        />
         {progress ? <ProgressPart value='marker'>{progress}</ProgressPart> : null}
       </div>
     </div>
@@ -465,8 +471,10 @@ function TrackBar({ progress }: { progress: ReactNode }) {
 }
 
 /** The marker's travel along the bar across, as a share of its width. */
-const trackTravelClassName =
-  'translate-x-[calc(var(--track-at)*100%)] transition-[translate] duration-(--motion-draw-duration) ease-(--motion-draw-easing) motion-reduce:transition-none rtl:-translate-x-[calc(var(--track-at)*100%)]'
+const trackTravelClassName = cn(
+  '[transform:translateX(calc(var(--track-at)*100%))] transition-[transform] duration-(--motion-draw-duration) ease-(--motion-draw-easing) motion-reduce:transition-none',
+  mirrorClassName,
+)
 
 interface TimelineProgressProps {
   /** What last happened: above the marker across, beside it down the page, and read with the current step. */
@@ -504,7 +512,7 @@ function TimelineProgress({ label, children, className }: TimelineProgressProps)
         <span
           className={cn(
             trackBarClassName,
-            'absolute start-[calc(var(--timeline-marker)/2)] top-1/2 -bottom-[calc(var(--timeline-gap)+var(--timeline-marker)/2)] w-1.5 -translate-x-1/2 rounded-none rtl:translate-x-1/2',
+            'absolute start-[calc(var(--timeline-marker)/2)] top-1/2 -bottom-[calc(var(--timeline-gap)+var(--timeline-marker)/2)] w-1.5 [translate:calc(var(--dir)*-50%)_0] rounded-none',
           )}
         />
         <span className='relative flex justify-center'>{children}</span>
@@ -516,7 +524,8 @@ function TimelineProgress({ label, children, className }: TimelineProgressProps)
       <div className={cn('flex pb-(--control-padding)', trackTravelClassName)}>
         <span
           className={cn(
-            'flex w-max max-w-48 -translate-x-1/2 justify-center text-center text-xs font-medium text-balance transition-opacity duration-(--motion-enter-duration) ease-(--motion-enter-fade-easing) rtl:translate-x-1/2',
+            mirrorClassName,
+            'mr-auto flex w-max max-w-48 [translate:-50%_0] justify-center text-center text-xs font-medium text-balance transition-opacity duration-(--motion-enter-duration) ease-(--motion-enter-fade-easing)',
             (track.onLast || !label) &&
               'opacity-0 duration-(--motion-exit-duration) ease-(--motion-exit-fade-easing)',
             className,
@@ -535,7 +544,9 @@ function TimelineProgress({ label, children, className }: TimelineProgressProps)
         trackTravelClassName,
       )}
     >
-      <span className='absolute start-0 top-0 -translate-x-1/2 -translate-y-1/2 rtl:translate-x-1/2'>
+      <span
+        className={cn('absolute top-0 left-0 [translate:-50%_-50%]', mirrorClassName)}
+      >
         {children}
       </span>
     </span>
@@ -678,7 +689,7 @@ function TimelineChange({
             {/* The arrow and the new value never part: a line breaks before the arrow, or inside the value. */}
             <span className='whitespace-nowrap'>
               {/* The offset sits the 16px arrow on the middle of the 20px line. */}
-              <span className='me-1 inline-flex align-[-0.1875rem] rtl:-scale-x-100 [&_svg]:size-4'>
+              <span className='me-1 inline-flex align-[-0.1875rem] [scale:var(--dir)_1] [&_svg]:size-4'>
                 <IconPlaceholder
                   lucide='ArrowRightIcon'
                   tabler='IconArrowRight'

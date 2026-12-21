@@ -6,6 +6,7 @@ import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
 import { announce } from '@/registry/lib/announce'
 import { deck } from '@/registry/lib/deck'
 import { withoutTransition } from '@/registry/lib/resize'
+import { mirrorClassName } from '@/registry/lib/track'
 import type { ChangeDetails } from '@ui-sdk/core'
 import type { CarouselPageChangeReason } from '@ui-sdk/core/carousel'
 import {
@@ -293,7 +294,7 @@ function CarouselPrevious({
       : 'Show previous slide',
     className: cn(
       buttonVariants({ variant, size }),
-      'rtl:[&_svg]:-scale-x-100',
+      '[&_svg]:[scale:var(--dir)_1]',
       className,
     ),
     ...props,
@@ -330,7 +331,7 @@ function CarouselNext({
       : 'Show next slide',
     className: cn(
       buttonVariants({ variant, size }),
-      'rtl:[&_svg]:-scale-x-100',
+      '[&_svg]:[scale:var(--dir)_1]',
       className,
     ),
     ...props,
@@ -478,14 +479,16 @@ function IndicatorPill({
     else write()
   }, [page, pageCount, loop])
   return (
-    <span
-      ref={ref}
-      aria-hidden
-      data-carousel-indicator=''
-      style={{ '--carousel-page-index': first - 1 } as CSSProperties}
-      className='pointer-events-none absolute start-0 top-0 flex size-6 items-center justify-center [translate:calc(var(--carousel-page-index,0)*100%)_0] transition-[translate] duration-[calc(var(--motion-layout-duration)*var(--carousel-swipe-strength,1))] ease-(--motion-layout-easing) motion-reduce:transition-none rtl:[translate:calc(var(--carousel-page-index,0)*-100%)_0]'
-    >
-      <span className='h-1.5 w-4 rounded-full bg-foreground forced-colors:bg-[Highlight]' />
+    <span className={cn('pointer-events-none absolute inset-0', mirrorClassName)}>
+      <span
+        ref={ref}
+        aria-hidden
+        data-carousel-indicator=''
+        style={{ '--carousel-page-index': first - 1 } as CSSProperties}
+        className='pointer-events-none absolute top-0 left-0 flex size-6 items-center justify-center [transform:translateX(calc(var(--carousel-page-index,0)*100%))] transition-[transform] duration-[calc(var(--motion-layout-duration)*var(--carousel-swipe-strength,1))] ease-(--motion-layout-easing) motion-reduce:transition-none'
+      >
+        <span className='h-1.5 w-4 rounded-full bg-foreground forced-colors:bg-[Highlight]' />
+      </span>
     </span>
   )
 }

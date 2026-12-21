@@ -15,11 +15,28 @@ export function valuePercent(value: number | null, min: number, max: number) {
   return Math.min(100, Math.max(0, ((value - min) / (max - min)) * 100))
 }
 
-/** `--track-dir`: 1, or -1 right to left, for what moves along a track or across an area. */
-export const trackDirClassName = '[--track-dir:1] rtl:[--track-dir:-1]'
+/** The column the header and track sit in. */
+export const trackRootClassName = 'flex w-full min-w-0 flex-col gap-2'
 
-/** The column the header and track sit in, with `--track-dir` for what moves along it. */
-export const trackRootClassName = `flex w-full min-w-0 flex-col gap-2 ${trackDirClassName}`
+/**
+ * What moves along a track or across an area moves left to right, in a
+ * `transform` that holds no direction, inside a layer that this mirrors for
+ * right to left by `--dir`, 1 or -1 by the nearest `dir`, which the `theme`
+ * item sets (`registry/direction-css.ts`). The mirror is never transitioned,
+ * so a change of direction lands at once while a change of value still
+ * glides: with the direction in the move, a flip glided the thumbs in from
+ * off the track. A layer as wide as the track mirrors about its own centre;
+ * words, a photo or an icon that points one way inside it take the mirror
+ * again, about their own centre, so they read the right way round.
+ */
+export const mirrorClassName = '[scale:var(--dir)_1]'
+
+/**
+ * A part narrower than its track, such as a thumb: pinned to the track's
+ * left edge and mirrored about the track's centre (its control is the size
+ * container), so it moves from the left edge in `cqw`. See `mirrorClassName`.
+ */
+export const alongTrackClassName = 'left-0 origin-[50cqw_50%] [scale:var(--dir)_1]'
 
 /** The row above the track: the label, then the value at its end. */
 export const trackHeaderClassName = 'flex min-w-0 items-baseline gap-3 text-sm'
@@ -48,7 +65,7 @@ export const thumbDotClassName =
 
 /**
  * Clips an element to the span from `--span-start` to `--span-end`, percents
- * of its width from its start edge, mirrored right to left, with corners of
+ * of its width from its start edge, mirrored as `mirrorClassName` says, with corners of
  * `--span-round` and, at either end, a gap of `--span-gap-start` or
  * `--span-gap-end`: the Slider's fill between its thumbs, the Allocation's
  * shares, the Image cropper's zoom and the Image compare's before photo. A
@@ -56,13 +73,13 @@ export const thumbDotClassName =
  * each adds its own transition.
  */
 export const spanClipClassName =
-  '[clip-path:inset(0_calc(100%-var(--span-end)*1%+var(--span-gap-end,0px))_0_calc(var(--span-start,0)*1%+var(--span-gap-start,0px))_round_var(--span-round,0px))] rtl:[clip-path:inset(0_calc(var(--span-start,0)*1%+var(--span-gap-start,0px))_0_calc(100%-var(--span-end)*1%+var(--span-gap-end,0px))_round_var(--span-round,0px))]'
+  '[scale:var(--dir)_1] [clip-path:inset(0_calc(100%-var(--span-end)*1%+var(--span-gap-end,0px))_0_calc(var(--span-start,0)*1%+var(--span-gap-start,0px))_round_var(--span-round,0px))]'
 
 /**
  * How what sits on a track moves to a new value, inside an element marked
  * `group/track`: it glides on `layout` after a press, a key or a pick, and
  * follows at once while that element has `data-following`, as during a drag.
- * A span moves its clip; a thumb moves its `translate`, and jumps too while
+ * A span moves its clip; a thumb moves its `transform`, and jumps too while
  * its control, marked `group/control`, resizes (`markResizing`), since it
  * sits in `cqw`.
  */
@@ -71,7 +88,7 @@ export const spanGlideClassName =
 
 /** See `spanGlideClassName`. */
 export const thumbGlideClassName =
-  'transition-[translate] duration-(--motion-layout-duration) ease-(--motion-layout-easing) group-data-following/track:duration-0 group-data-resizing/control:transition-none motion-reduce:transition-none'
+  'transition-[transform] duration-(--motion-layout-duration) ease-(--motion-layout-easing) group-data-following/track:duration-0 group-data-resizing/control:transition-none motion-reduce:transition-none'
 
 /** In forced colours the fill takes the system highlight whatever colour a state gives it, since backgrounds go. */
 export const trackFillClassName =
@@ -79,10 +96,11 @@ export const trackFillClassName =
 
 /**
  * A fill as wide as the track that slides in from the start, so it draws on
- * the compositor and its end stays round. Its track clips it.
+ * the compositor and its end stays round. Its track clips it. It lays out left
+ * to right, since it is mirrored, so a border on its end edge stays at its end.
  */
 export const slidingFillClassName =
-  'bg-primary absolute inset-y-0 w-full! rounded-full transition-[background-color,translate,visibility] duration-(--motion-draw-duration) ease-[var(--motion-draw-fade-easing),var(--motion-draw-easing),var(--motion-draw-easing)] motion-reduce:transition-[background-color] motion-reduce:ease-(--motion-draw-fade-easing) forced-colors:bg-[Highlight]!'
+  'bg-primary absolute inset-y-0 w-full! [direction:ltr] rounded-full transition-[background-color,transform,visibility] duration-(--motion-draw-duration) ease-[var(--motion-draw-fade-easing),var(--motion-draw-easing),var(--motion-draw-easing)] motion-reduce:transition-[background-color] motion-reduce:ease-(--motion-draw-fade-easing) forced-colors:bg-[Highlight]!'
 
 /**
  * Places a sliding fill at `percent`. ui-sdk sizes its indicator with an
@@ -92,7 +110,9 @@ export const slidingFillClassName =
 export function slidingFillStyle(percent: number): CSSProperties {
   return {
     insetInlineStart: 0,
-    translate: `calc(var(--track-dir) * ${percent - 100}%) 0`,
+    transform: `translateX(${percent - 100}%)`,
+    // See `mirrorClassName`.
+    scale: 'var(--dir) 1',
     // Hidden once it has slid out: its rounded edge, clipped by the track's own, leaves a sliver at the start.
     visibility: percent <= 0 ? 'hidden' : 'visible',
   }
@@ -103,9 +123,10 @@ export function slidingFillStyle(percent: number): CSSProperties {
  * a score's marker: a layer as wide as the track, placed with
  * `slidingFillStyle` so its end is at the value, with the mark at that end.
  * It moves on the `layout` role, since a mark changes place rather than draws.
+ * It lays out left to right, since its layer is mirrored.
  */
 export const slidingMarkClassName =
-  'pointer-events-none absolute inset-0 flex justify-end transition-[translate] duration-(--motion-layout-duration) ease-(--motion-layout-easing) motion-reduce:transition-none'
+  'pointer-events-none absolute inset-0 flex justify-end [direction:ltr] transition-[transform] duration-(--motion-layout-duration) ease-(--motion-layout-easing) motion-reduce:transition-none'
 
 /**
  * How a Meter or Progress writes its value, for its `format`: with `format`'s
