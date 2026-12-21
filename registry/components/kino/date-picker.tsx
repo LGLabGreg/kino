@@ -44,6 +44,7 @@ import {
   PresetCopy,
   PresetGroup,
   presetProps,
+  presetsBesideClassName,
   useIsPresetCopy,
 } from '@/registry/lib/preset-group'
 import { mergeRefs } from '@/registry/lib/refs'
@@ -519,7 +520,8 @@ function DatePickerContent({
         <PopoverBox
           presentation={presentation}
           className={cn(
-            'w-auto flex-row flex-wrap items-start gap-(--surface-gap) max-sm:justify-center [&>[data-calendar-months]]:grow',
+            'w-auto [&>[data-calendar-months]]:grow',
+            presetsBesideClassName,
             className,
           )}
         >

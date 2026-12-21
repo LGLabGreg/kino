@@ -17,6 +17,7 @@ import {
   pillTrackClassName,
 } from '@/registry/lib/pill'
 import { markMounted, mergeRefs } from '@/registry/lib/refs'
+import { Button as ButtonPrimitive } from '@ui-sdk/react/button'
 import {
   type ComponentProps,
   createContext,
@@ -145,4 +146,43 @@ function presetProps(className?: string) {
   }
 }
 
-export { PresetCopy, PresetGroup, presetProps, useIsPresetCopy }
+/**
+ * One preset as a button of ui-sdk's, for a picker whose presets aren't
+ * ui-sdk's own: `selected` marks the one the value matches, and inside the
+ * pill's copy it is only its label.
+ */
+function Preset({
+  selected,
+  className,
+  children,
+  ...props
+}: Omit<ComponentProps<typeof ButtonPrimitive>, 'className' | 'children'> & {
+  selected: boolean
+  className?: string
+  children?: ReactNode
+}) {
+  if (useIsPresetCopy()) return <PresetCopy className={className}>{children}</PresetCopy>
+  return (
+    <ButtonPrimitive
+      data-selected={selected ? '' : undefined}
+      aria-pressed={selected}
+      {...presetProps(className)}
+      {...props}
+    >
+      {children}
+    </ButtonPrimitive>
+  )
+}
+
+/** The presets beside a calendar in a flex row, as the Date picker lays them: on a phone they wrap above it. */
+const presetsBesideClassName =
+  'flex-row flex-wrap items-start gap-(--surface-gap) max-sm:justify-center'
+
+export {
+  Preset,
+  PresetCopy,
+  PresetGroup,
+  presetProps,
+  presetsBesideClassName,
+  useIsPresetCopy,
+}
