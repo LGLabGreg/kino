@@ -149,7 +149,9 @@ function AuthScreen({
           </Swap>
         </Card>
         {footer ? (
-          <div className='text-muted-foreground text-center text-sm'>{footer}</div>
+          <div className='text-muted-foreground text-center text-sm @max-md:px-(--surface-padding)'>
+            {footer}
+          </div>
         ) : null}
       </div>
     </div>

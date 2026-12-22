@@ -183,6 +183,11 @@ export function useScrollRegion(
     : undefined
 }
 
+/** The id of the first heading inside a scroller that has one, to name it while it scrolls. */
+export function headingIdOf(scroller: HTMLElement) {
+  return scroller.querySelector('h1[id], h2[id], h3[id], h4[id], h5[id], h6[id]')?.id
+}
+
 /** Frames with nothing moving before an element held at the top is let go. */
 const SETTLE_FRAMES = 4
 

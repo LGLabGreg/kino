@@ -5,6 +5,7 @@ import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
 import { announce } from '@/registry/lib/announce'
 import { CutTooltip } from '@/registry/lib/cut'
 import { noticeIcon } from '@/registry/lib/notice'
+import { transitionsQuiet } from '@/registry/lib/resize'
 import { settle } from '@/registry/lib/settle'
 import { Swap, useSwapFocus } from '@/registry/lib/swap'
 import {
@@ -112,6 +113,9 @@ function ConfirmButton({
   const [undoFailed, setUndoFailed] = useState(false)
   const [hovered, setHovered] = useState(false)
   const [focused, setFocused] = useState(false)
+  // From the press until the button is back at its rest size, so what the question grew over stays hidden while it shrinks.
+  const [grown, setGrown] = useState(false)
+  if (status !== 'rest' && !grown) setGrown(true)
   const questionId = useId()
   const rootRef = useRef<HTMLSpanElement>(null)
   // Focus follows the change when it was inside, so it never falls to the page.
@@ -125,6 +129,20 @@ function ConfirmButton({
     },
     [followFocus],
   )
+
+  useEffect(() => {
+    const root = rootRef.current
+    if (!root || !grown || status !== 'rest') return
+    let current = true
+    void transitionsQuiet(root, { subtree: true, property: ['width', 'opacity'] }).then(
+      () => {
+        if (current) setGrown(false)
+      },
+    )
+    return () => {
+      current = false
+    }
+  }, [grown, status])
 
   // A press anywhere else cancels the question.
   useEffect(() => {
@@ -321,6 +339,7 @@ function ConfirmButton({
       ref={rootRef}
       data-slot='confirm-button'
       data-status={status}
+      data-grown={grown ? '' : undefined}
       className={cn('inline-flex max-w-full min-w-0', over && 'relative', className)}
       onKeyDown={keyDown}
       // A press on the question or a gap, such as a double click's second,
@@ -349,9 +368,7 @@ function ConfirmButton({
         id={viewOf(status)}
         className={cn(
           over ? 'absolute end-0 top-0 rounded-(--control-radius)' : 'max-w-full',
-          over &&
-            status !== 'rest' &&
-            'z-1 bg-(--confirm-button-surface,var(--background))',
+          over && grown && 'z-1 bg-(--confirm-button-surface,var(--background))',
         )}
       >
         {view}
@@ -386,9 +403,9 @@ function viewOf(status: ConfirmStatus) {
 /** Marks what holds an `over` ConfirmButton and the things its question grows over. */
 const confirmAskingGroupClassName = 'group/confirm-asking'
 
-/** Hides what an `over` ConfirmButton grows over while it asks, inside `confirmAskingGroupClassName`. */
+/** Hides what an `over` ConfirmButton grows over until it is back at its rest size, inside `confirmAskingGroupClassName`. */
 const hiddenWhileAskingClassName =
-  'group-has-[[data-slot=confirm-button]:not([data-status=rest])]/confirm-asking:invisible'
+  'group-has-[[data-slot=confirm-button][data-grown]]/confirm-asking:invisible'
 
 export {
   ConfirmButton,

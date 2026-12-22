@@ -249,7 +249,10 @@ function CodeDiffHeader({
   return (
     <CodeHeader data-slot='diff-header' title={title} language={language}>
       {counts.added + counts.removed > 0 ? (
-        <DiffCounts added={counts.added} removed={counts.removed} />
+        // The header leaves a button's room at its end, so words that end it, or its first row on a phone, take the rest of the surface's padding.
+        <span className='inline-flex shrink-0 last:pe-[calc(var(--surface-padding)-0.375rem)] @max-sm/diff:pe-[calc(var(--surface-padding)-0.375rem)]'>
+          <DiffCounts added={counts.added} removed={counts.removed} />
+        </span>
       ) : null}
       {children}
     </CodeHeader>

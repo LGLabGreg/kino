@@ -15,7 +15,11 @@
 import { gripVariants } from '@/registry/lib/grip'
 import { markMounted, mergeRefs } from '@/registry/lib/refs'
 import { markResizing, transitionsSettled } from '@/registry/lib/resize'
-import { scrollRegionRingClassName, useScrollRegion } from '@/registry/lib/scroll'
+import {
+  headingIdOf,
+  scrollRegionRingClassName,
+  useScrollRegion,
+} from '@/registry/lib/scroll'
 import {
   Resizable as ResizablePrimitive,
   ResizableHandle as ResizableHandlePrimitive,
@@ -123,11 +127,6 @@ function collapsedOf(group: HTMLElement) {
       child.matches('[data-slot=resizable-panel][data-collapsed]') ? 1 : 0,
     )
     .join('')
-}
-
-/** The id of the first heading inside a panel that has one, to name it while it scrolls. */
-function headingIdOf(scroller: HTMLElement) {
-  return scroller.querySelector('h1[id], h2[id], h3[id], h4[id], h5[id], h6[id]')?.id
 }
 
 /** The handle beside a panel, for focus to go to when the panel stops scrolling. */
