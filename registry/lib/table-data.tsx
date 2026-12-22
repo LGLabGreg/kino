@@ -2,6 +2,7 @@
 
 import { announce } from '@/registry/lib/announce'
 import { useControllable } from '@/registry/lib/controllable'
+import { csvOf } from '@/registry/lib/csv'
 import {
   daysBetween,
   isISODate,
@@ -367,25 +368,6 @@ function compareValues(a: TableValue, b: TableValue, locale = 'en-US'): number {
   if (typeof a === 'boolean' && typeof b === 'boolean') return Number(a) - Number(b)
   if (isISODate(a) && isISODate(b)) return -daysBetween(a, b)
   return collatorFor(locale).compare(String(a ?? ''), String(b ?? ''))
-}
-
-/**
- * Rows as CSV: a header line of `labels`, then a line per row, each field
- * quoted where it holds a comma, a quote or a line break. A text field that
- * starts with `=`, `+`, `-`, `@` or a tab is kept as text with a leading `'`,
- * so a spreadsheet never runs it as a formula.
- */
-function csvOf(
-  labels: readonly string[],
-  rows: readonly (readonly (string | number | boolean | null | undefined)[])[],
-): string {
-  const field = (value: string | number | boolean | null | undefined) => {
-    if (value === null || value === undefined) return ''
-    let text = String(value)
-    if (typeof value === 'string' && /^[=+\-@\t\r]/.test(text)) text = `'${text}`
-    return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text
-  }
-  return [labels, ...rows].map((line) => line.map(field).join(',')).join('\r\n')
 }
 
 /**
@@ -1232,7 +1214,6 @@ export {
   compareValues,
   kindOf,
   mergePageSelection,
-  csvOf,
   pageSlice,
   swapsRows,
   tableFields,
