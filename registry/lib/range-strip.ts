@@ -191,9 +191,12 @@ function highestOf(heights: readonly number[]): number {
   return Math.min(1, ...heights)
 }
 
-/** A height stretched so that `highest` reaches the strip's top and its bottom stays. */
-function stretched(height: number, highest: number): number {
-  return highest < 1 ? 1 - (1 - height) / (1 - highest) : height
+/** A height stretched so that `highest` reaches the top of `band`, the stretch of the strip its axis draws in from its foot, and the band's bottom stays. */
+function stretched(height: number, highest: number, [foot, head]: Span): number {
+  const bottom = 1 - foot
+  return highest < bottom
+    ? bottom - ((bottom - height) * (head - foot)) / (bottom - highest)
+    : height
 }
 
 /** A series' bars along the strip, one for each bin as wide as its rows' bars together; `slot` is the series' own part of a band. */

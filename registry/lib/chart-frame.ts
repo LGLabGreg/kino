@@ -493,14 +493,15 @@ function cartesianModel(input: CartesianInput): CartesianModel {
   }
   // An axis fitted to every row whatever is in view, as close as its values: it is never read off.
   const overallAxis = (axis: string) => {
-    const { domain } = optionsOf(axis)
+    const { domain, band = FULL_BAND } = optionsOf(axis)
     const all = reaches.flatMap((reach) => (reach.axis === axis ? [reach.all] : []))
     const above = shownValues(all).filter((value) => value > 0)
-    const scale = logOn(axis)
+    const fitted = logOn(axis)
       ? logScale(above.length ? [Math.min(...above), Math.max(...above)] : null, {
           domain,
         })
       : linearScale(evenExtent(axis, all), { domain, nice: false })
+    const scale = inBand(fitted, band, axis)
     return {
       scale,
       baseline: baselineOf(scale, axis === VALUE_AXIS ? y.base : undefined),

@@ -80,7 +80,7 @@ const LIKELY_WIDTH_PX = 720
 type RangeBrushProps = Omit<PartProps<'div'>, 'children'>
 
 /**
- * The strip, written inside a Line, Area, upright Bar or Composed chart that
+ * The strip, written inside a Line, Area, upright Bar, Composed or Candle chart that
  * has a `range` or a `defaultRange`. Drag either end or the window between
  * them, press the strip to bring the window there, or press a name under it
  * to show that month, quarter or year; a double press shows everything.
@@ -469,8 +469,8 @@ function StripNameButton({
   )
 }
 
-/** What one series draws on the strip: its fill, its bars, its line or its points. */
-type StripShape = 'fill' | 'bars' | 'line' | 'points'
+/** What one series draws on the strip: its fill, its bars, the ribbon from its lowest value to its highest, its line or its points. */
+type StripShape = 'fill' | 'bars' | 'ribbon' | 'line' | 'points'
 
 interface StripMark {
   series: string
@@ -488,9 +488,9 @@ const shapesOf = {
   line: ['line'],
   point: ['points'],
 } satisfies Record<ChartMark, readonly StripShape[]>
-const SHAPES: readonly StripShape[] = ['fill', 'bars', 'line', 'points']
+const SHAPES: readonly StripShape[] = ['fill', 'bars', 'ribbon', 'line', 'points']
 
-/** Every series over the whole period, each value axis stretched to the strip. */
+/** Every series over the whole period, each value axis stretched to its part of the strip. */
 function useStripMarks(): StripMark[] {
   const chart = useCartesian()
   const { current, series, hidden, stack, frame, plotSize } = chart
@@ -505,16 +505,26 @@ function useStripMarks(): StripMark[] {
       : null,
   )
   const overall = chart.overall()
-  const bars = series.filter((key) => overall(key).mark === 'bar')
+  // A bar made of several values, such as a price's low and high, floats: in small, a row of them reads as loose dashes, so they join into a ribbon.
+  const floats = (key: string) =>
+    overall(key).mark === 'bar' && chart.partNames(key).length > 0
+  const bars = series.filter((key) => overall(key).mark === 'bar' && !floats(key))
   const drawn = series.map((key) => {
     const { mark, spans, scale: values, baseline } = overall(key)
     const own = { spans, scale: values, baseline, flat: hidden.includes(key) }
-    const shape = { key, mark, axis: frame.axisOf(key), baseline: 1 - baseline }
-    if (mark !== 'bar') {
+    const shape = {
+      key,
+      mark,
+      axis: frame.axisOf(key),
+      band: values.band,
+      baseline: 1 - baseline,
+      shapes: floats(key) ? (['ribbon'] as const) : shapesOf[mark],
+    }
+    if (!bars.includes(key)) {
       const has = (row: number) => chart.rowOf(key, current[row]!) !== null
       return {
         ...shape,
-        points: stripPoints(bins, bands, has, own, mark === 'area'),
+        points: stripPoints(bins, bands, has, own, mark === 'area' || floats(key)),
         sizes: undefined,
       }
     }
@@ -550,14 +560,14 @@ function useStripMarks(): StripMark[] {
       ),
     ]),
   )
-  const marks = drawn.flatMap(({ key, mark, axis, points, sizes, baseline }) => {
-    const fit = (height: number) => stretched(height, highest.get(axis) ?? 0)
+  const marks = drawn.flatMap(({ key, shapes, axis, band, points, sizes, baseline }) => {
+    const fit = (height: number) => stretched(height, highest.get(axis) ?? 0, band)
     const fitted = points.map((point) => ({
       ...point,
       y: fit(point.y),
       ...(point.base === undefined ? {} : { base: fit(point.base) }),
     }))
-    return shapesOf[mark].map((shape) => ({
+    return shapes.map((shape) => ({
       series: key,
       shape,
       points: fitted,
@@ -609,6 +619,9 @@ function StripCopy({
 const shapeClassNames: Record<StripShape, string> = {
   fill: 'fill-current [fill-opacity:var(--strip-fill)]',
   bars: 'fill-current',
+  // The stroke keeps a quiet stretch as thick as a line.
+  ribbon:
+    'fill-current stroke-current [stroke-linejoin:round] [stroke-width:0.5] [vector-effect:non-scaling-stroke]',
   line: 'fill-none stroke-current [stroke-linejoin:round] [stroke-linecap:round] [stroke-width:1.5] [vector-effect:non-scaling-stroke]',
   points:
     'fill-none stroke-current [stroke-linecap:round] [stroke-width:3] [vector-effect:non-scaling-stroke]',
@@ -632,7 +645,7 @@ function StripPath({ series, shape, points, sizes, baseline }: StripMark): React
     shape,
     {
       align: (from, to) =>
-        shape === 'fill' || shape === 'line'
+        shape === 'fill' || shape === 'ribbon' || shape === 'line'
           ? alignLines(from, to, 'monotone')
           : alignMarks(from, to, baseline),
       at: pointsAt,
@@ -673,7 +686,8 @@ function pathOf(
   points: readonly LinePoint[],
   sizes: StripMark['sizes'],
 ): string {
-  if (shape === 'fill') return areaPathThrough(points, 'monotone', 1, 1)
+  if (shape === 'fill' || shape === 'ribbon')
+    return areaPathThrough(points, 'monotone', 1, 1)
   if (shape === 'line')
     return pathThrough(points, 'monotone', 1, 1) + lonePointsThrough(points, 1, 1)
   const shown = points.filter(({ defined }) => defined)

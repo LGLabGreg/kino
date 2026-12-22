@@ -237,16 +237,19 @@ function sameSpan(a: ViewSpan, b: ViewSpan): boolean {
 
 /**
  * How a layer that holds the whole period, at the plot's reading start, is
- * sized and moved so that the plot shows `span` of it.
+ * sized and moved so that the plot shows `span` of it. At `rest` it stands on
+ * a whole pixel, or a mark's edges and a hairline would fall between two and
+ * go soft; on the move it doesn't, or its marks would shake against the pointer.
  */
 function layerStyle(
   { start, end }: ViewSpan,
   direction: 'ltr' | 'rtl',
+  rest: boolean,
 ): { width: string; transform: string } {
-  const along = `${start * 100}%`
+  const along = `${direction === 'rtl' || start === 0 ? '' : '-'}${start * 100}%`
   return {
     width: `${100 / (end - start)}%`,
-    transform: `translateX(${direction === 'rtl' || start === 0 ? along : `-${along}`})`,
+    transform: `translateX(${rest ? `round(${along}, 1px)` : along})`,
   }
 }
 

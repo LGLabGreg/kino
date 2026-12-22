@@ -1337,6 +1337,8 @@ export {
   type LiveChartProps,
   type LogNeverStacks,
   type NamedValueAxis,
+  settledStops,
+  stopsInView,
   stopUnits,
   useCartesian,
   useCartesianChart,

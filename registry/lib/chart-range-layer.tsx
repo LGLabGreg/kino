@@ -78,17 +78,18 @@ interface RangeLayers {
   drawn: () => ViewSpan
   /** Calls `draw` with the stretch each time it changes, until what it returns is called. */
   follow: (draw: (span: ViewSpan) => void) => () => void
-  /** Shows `span` in every layer at once. */
-  show: (span: ViewSpan, direction: ReadingDirection) => void
+  /** Shows `span` in every layer at once, to stay there at `rest`, or on the way of a drag or a glide. */
+  show: (span: ViewSpan, direction: ReadingDirection, rest?: boolean) => void
 }
 
 function createRangeLayers(first: ViewSpan): RangeLayers {
   let shown = first
   let way: ReadingDirection = 'ltr'
+  let still = true
   const layers = new Set<HTMLElement>()
   const followers = new Set<(span: ViewSpan) => void>()
   const write = (element: HTMLElement) => {
-    Object.assign(element.style, layerStyle(shown, way))
+    Object.assign(element.style, layerStyle(shown, way, still))
     if (element.dataset.pins !== undefined) {
       for (const label of element.querySelectorAll<HTMLElement>('[data-pin]')) {
         const pin = String(pinOf(Number(label.dataset.pin), shown, way))
@@ -113,9 +114,10 @@ function createRangeLayers(first: ViewSpan): RangeLayers {
         followers.delete(draw)
       }
     },
-    show: (span, direction) => {
+    show: (span, direction, rest = false) => {
       shown = span
       way = direction
+      still = rest
       for (const element of layers) write(element)
       for (const draw of followers) draw(span)
     },
@@ -292,12 +294,12 @@ function useChartRange(
       sameSpan(from, to) ||
       !root.current?.closest('[data-mounted]')
     if (atOnce) {
-      layers.show(to, direction)
+      layers.show(to, direction, true)
       return
     }
     return moves.follow(
       'layout',
-      (progress) => layers.show(spanBetween(from, to, progress), direction),
+      (progress, done) => layers.show(spanBetween(from, to, progress), direction, done),
       1,
     ).stop
   }, [
@@ -518,7 +520,7 @@ function ChartRangeLayer({
         ref={layer}
         data-pins={pins ? '' : undefined}
         className='relative h-full'
-        style={layerStyle(view, direction)}
+        style={layerStyle(view, direction, true)}
       >
         {children}
       </div>
