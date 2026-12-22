@@ -95,6 +95,7 @@ import {
   chartRangeKeys,
   ChartRangeLayer,
   type ChartRangeProps,
+  isStill,
 } from '@/registry/lib/chart-range-layer'
 import {
   type ChartFormat,
@@ -1148,6 +1149,7 @@ function Bar(props: BarProps) {
                 color={own ?? seriesColor(dataKey)}
                 images={images}
                 slot={slot}
+                still={isStill(chart.frame.range, stop)}
                 track={track ? trackClip(chart, place.band) : undefined}
                 // A bridge's missing change sits at the running total, which carries on past it.
                 missing={missing ? missingMark(chart, place.band, start) : undefined}

@@ -101,6 +101,11 @@ function widened(rows: RowSpan, last: number, least: number): RowSpan {
   return { first: Math.max(0, Math.min(rows.first, end - least + 1)), last: end }
 }
 
+/** What tells a period from another: how many rows it holds, and its first and last. */
+function periodOf(stops: readonly RangeStop[]): string {
+  return [stops.length, stops[0]?.name, stops.at(-1)?.name].join('|')
+}
+
 /** The range that takes in `rows` of `stops`: null once it is all of them. */
 function rangeOfRows(rows: RowSpan | null, stops: readonly RangeStop[]): ChartRange {
   const from = rows && stops[rows.first]
@@ -263,6 +268,7 @@ export {
   keptSpan,
   layerStyle,
   nearestRows,
+  periodOf,
   pinOf,
   placeInView,
   placeInWhole,
@@ -279,4 +285,5 @@ export {
   type ViewSpan,
   viewOf,
   wholeView,
+  widened,
 }

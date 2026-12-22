@@ -9,13 +9,16 @@ import {
   keptSpan,
   layerStyle,
   nearestRows,
+  periodOf,
   pinOf,
   type RangeStop,
   rangeOfRows,
   type RowEdges,
+  type RowSpan,
   sameSpan,
   spanBetween,
   type ViewSpan,
+  viewOf,
 } from '@/registry/lib/chart-range'
 import type { ChartMoves } from '@/registry/lib/chart-root'
 import { isCanceled, useControllable } from '@/registry/lib/controllable'
@@ -28,8 +31,10 @@ import {
   startTransition,
   useEffect,
   useLayoutEffect,
+  useReducer,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react'
 
 import { cn } from '@/lib/utils'
@@ -42,6 +47,7 @@ import { cn } from '@/lib/utils'
  * the pointer; React renders only when a row comes in or goes, in a
  * transition, so a chart of many rows never holds the pointer up, and the
  * value axis eases to its new fit. Let go, or given a new range, the layers glide.
+ * Another chart given the ranges a drag asks for moves with it, between rows too.
  */
 
 /** The range a chart shows, yours to control or its own. */
@@ -52,7 +58,7 @@ interface ChartRangeProps {
   defaultRange?: ChartRange
   /** Each time the range takes in or lets go of a row, during a drag too, when it runs in a React transition. */
   onRangeChange?: (range: ChartRange, details: ChangeDetails) => void
-  /** Once, when a drag, a press or a key ends: the time to load what the range needs. */
+  /** Once a drag, a press or a key that changed the range ends, with the range it asked for last: the time to load what the range needs. */
   onRangeCommit?: (range: ChartRange, details: CommitDetails) => void
 }
 
@@ -84,11 +90,11 @@ function createRangeLayers(first: ViewSpan): RangeLayers {
   const write = (element: HTMLElement) => {
     Object.assign(element.style, layerStyle(shown, way))
     if (element.dataset.pins !== undefined) {
-      for (const label of element.querySelectorAll<HTMLElement>('[data-pin]'))
-        label.style.setProperty(
-          '--pin',
-          String(pinOf(Number(label.dataset.pin), shown, way)),
-        )
+      for (const label of element.querySelectorAll<HTMLElement>('[data-pin]')) {
+        const pin = String(pinOf(Number(label.dataset.pin), shown, way))
+        if (label.style.getPropertyValue('--pin') !== pin)
+          label.style.setProperty('--pin', pin)
+      }
     }
     element.parentElement?.toggleAttribute('data-whole', isWhole(shown))
   }
@@ -116,17 +122,86 @@ function createRangeLayers(first: ViewSpan): RangeLayers {
   }
 }
 
+/** A drag of one chart's range, for the charts beside it that are given the ranges it asks for. */
+interface RangeDrag {
+  layers: RangeLayers
+  isOver: () => boolean
+  /** Calls `hear` once it ends, until what it returns is called. */
+  onEnd: (hear: () => void) => () => void
+  end: () => void
+}
+
+function createRangeDrag(layers: RangeLayers): RangeDrag {
+  let over = false
+  const heard = new Set<() => void>()
+  return {
+    layers,
+    isOver: () => over,
+    onEnd: (hear) => {
+      heard.add(hear)
+      return () => {
+        heard.delete(hear)
+      }
+    },
+    end: () => {
+      over = true
+      for (const hear of heard) hear()
+    },
+  }
+}
+
+/** The drag that asked for each range, set before a chart is given it, and where the range rests on the chart dragged. */
+const askedBy = new WeakMap<
+  NonNullable<ChartRange>,
+  { drag: RangeDrag; period: string; rest: ViewSpan }
+>()
+
+const hearNothing = () => () => {}
+
+/**
+ * The drag on another chart that `value` came from, while it runs, when both
+ * charts hold the same period and the range rests in the same place on each.
+ */
+function useLeadingDrag(
+  value: ChartRange,
+  { layers, period, rest }: { layers: RangeLayers; period: string; rest: ViewSpan },
+): RangeDrag | null {
+  const source = value ? askedBy.get(value) : undefined
+  const drag = source?.drag
+  const isRunning = useSyncExternalStore(
+    drag?.onEnd ?? hearNothing,
+    () => drag !== undefined && !drag.isOver(),
+    () => false,
+  )
+  const isLed =
+    isRunning &&
+    source !== undefined &&
+    source.drag.layers !== layers &&
+    source.period === period &&
+    sameSpan(source.rest, rest)
+  return isLed ? source.drag : null
+}
+
 /** What a chart that shows a range hands its parts: its layers, and how a drag, a press or a key changes it. */
 interface ChartRangeState extends Pick<RangeLayers, 'layer' | 'drawn' | 'follow'> {
   range: ChartRange
+  /** Every row a range may start or end on, and where each one's room starts and ends along the period. */
+  stops: readonly RangeStop[]
+  edges: RowEdges
+  /** The fewest rows a range holds. */
+  least: number
   /** Whether a drag holds the range now. */
   held: boolean
   /** The view as it was before a drag, until it ends. */
   settled: ChartView
+  /** The first and last row a move can show. */
+  moving: RowSpan
+  /** The range last asked for and the stretch shown, as an event finds them, before a render has caught up. */
+  now: () => { range: ChartRange; span: ViewSpan }
   /** Moves the plot to `span` at once, and the range to the whole rows nearest it: a drag's every move. */
   hold: (span: ViewSpan, details: ChangeDetails) => void
-  /** Ends a drag, in a transition as its moves are, so it lands after them: the plot settles on the range's whole rows. */
-  release: (details: CommitDetails) => void
+  /** Ends a drag, in a transition as its moves are, so it lands after them: the plot settles on the range's whole rows. With null, one called off, which commits nothing. */
+  release: (details: CommitDetails | null) => void
   /** Sets the range, which the plot glides to: a press, a key or an agent. False when `onRangeChange` called it off. */
   set: (range: ChartRange, details: ChangeDetails) => boolean
 }
@@ -154,9 +229,10 @@ function useRangeValue({ range, defaultRange, onRangeChange }: ChartRangeProps) 
 }
 
 /**
- * Keeps a chart's layers on `view`: at once while a drag holds them, before
- * the chart has painted and when its first rows arrive; otherwise gliding
- * there on `layout`, in step with the marks and the value axis.
+ * Keeps a chart's layers on `view`: at once while a drag holds them, on this
+ * chart or on one that shares its range, before the chart has painted and
+ * when its first rows arrive; otherwise gliding there on `layout`, in step
+ * with the marks and the value axis.
  */
 function useChartRange(
   { ranged, value, setValue, heldFrom, setHeldFrom }: ReturnType<typeof useRangeValue>,
@@ -182,19 +258,33 @@ function useChartRange(
 ): ChartRangeState | null {
   const { start, end } = view
   const held = heldFrom !== null
+  const moving = useRowsMoving(view, { ranged, held, moves })
   const [layers] = useState(() => createRangeLayers({ start, end }))
   const count = stops.length
-  const drew = useRef({ count: 0, direction })
+  const period = periodOf(stops)
+  const { start: restStart, end: restEnd } = viewOf(view, edges)
+  const drag = useRef<RangeDrag | null>(null)
+  const leading = useLeadingDrag(value, {
+    layers,
+    period,
+    rest: { start: restStart, end: restEnd },
+  })
+  const isLed = leading !== null
+  const drew = useRef({ count: 0, period, direction })
   useLayoutEffect(() => {
     if (!ranged) return
     const was = drew.current
-    drew.current = { count, direction }
+    drew.current = { count, period, direction }
     const from = layers.drawn()
-    // React has just written where the view rests; a drag's place goes back over it.
-    if (held) {
-      layers.show(from, direction)
+    // React has just written where the view rests; a drag's place goes back over it. Rows that
+    // came or went meanwhile moved every place, so the range's own rows show instead.
+    if (held || isLed) {
+      const isMoved = was.period !== period
+      layers.show(isMoved ? { start: restStart, end: restEnd } : from, direction)
       return
     }
+    drag.current?.end()
+    drag.current = null
     const to = { start, end }
     const atOnce =
       was.count === 0 ||
@@ -210,21 +300,54 @@ function useChartRange(
       (progress) => layers.show(spanBetween(from, to, progress), direction),
       1,
     ).stop
-  }, [ranged, start, end, count, held, direction, layers, moves, root])
+  }, [
+    ranged,
+    start,
+    end,
+    restStart,
+    restEnd,
+    count,
+    period,
+    held,
+    isLed,
+    direction,
+    layers,
+    moves,
+    root,
+  ])
+  useLayoutEffect(() => {
+    if (!leading) return
+    const from = layers.drawn()
+    let caughtUp = 0
+    const draw = () =>
+      layers.show(spanBetween(from, leading.layers.drawn(), caughtUp), direction)
+    const stop = leading.layers.follow(draw)
+    const catchUp = moves.follow(
+      'layout',
+      (progress) => {
+        caughtUp = progress
+        draw()
+      },
+      1,
+    )
+    return () => {
+      stop()
+      catchUp.stop()
+    }
+  }, [leading, direction, layers, moves])
+  useEffect(() => () => drag.current?.end(), [])
 
-  // A drag, a press or a key ends with the render that shows its range, so what it commits is the
-  // range on the chart: the one a controlled chart was given, whatever the drag asked for.
-  const [ended, setEnded] = useState<CommitDetails | null>(null)
-  const committed = useRef<CommitDetails | null>(null)
   // The range asked for that no render has shown yet, so a drag asks for each once.
   const asked = useRef<{ range: ChartRange } | null>(null)
+  // The range a drag, a press or a key asked for last, until it ends.
+  const changed = useRef<{ range: ChartRange } | null>(null)
+  const [ended, countEnd] = useReducer((times: number) => times + 1, 0)
   useEffect(() => {
     if (asked.current && sameRange(asked.current.range, value)) asked.current = null
-    if (ended === null || committed.current === ended) return
-    committed.current = ended
+  }, [value])
+  useEffect(() => {
     asked.current = null
-    onRangeCommit?.(value, ended)
-  }, [value, ended, onRangeCommit])
+  }, [ended])
 
   if (!ranged) return null
   const set = (range: ChartRange, details: ChangeDetails) => {
@@ -232,6 +355,7 @@ function useChartRange(
     setValue(range, details)
     if (isCanceled(details)) return false
     asked.current = { range }
+    changed.current = { range }
     return true
   }
   return {
@@ -239,23 +363,38 @@ function useChartRange(
     drawn: layers.drawn,
     follow: layers.follow,
     range: value,
+    stops,
+    edges,
+    least,
     held,
     settled: heldFrom ?? view,
+    moving,
+    now: () => ({
+      range: asked.current ? asked.current.range : value,
+      span: layers.drawn(),
+    }),
     hold: (span, details) => {
       const kept = keptSpan(span)
+      const running = (drag.current ??= createRangeDrag(layers))
       setHeldFrom((from) => from ?? view)
       layers.show(kept, direction)
       startTransition(() => {
-        const range = rangeOfRows(nearestRows(kept, edges, least), stops)
+        const rows = nearestRows(kept, edges, least)
+        const range = rangeOfRows(rows, stops)
         if (held && asked.current && sameRange(range, asked.current.range)) return
+        if (range)
+          askedBy.set(range, { drag: running, period, rest: viewOf(rows, edges) })
         set(range, details)
       })
     },
     release: (details) => {
+      const done = changed.current
+      changed.current = null
       startTransition(() => {
         setHeldFrom(null)
-        setEnded(details)
+        countEnd()
       })
+      if (details && done) onRangeCommit?.(done.range, details)
     },
     set,
   }
@@ -290,6 +429,57 @@ function pinnedAt(place: number, view: ViewSpan, direction: ReadingDirection) {
 
 const pinnedClassName =
   '[translate:clamp(-100%,clamp(-100cqw*var(--pin),-50%,100cqw*(1-var(--pin))-100%),0%)_0]'
+
+/**
+ * The first and last row a move can show: those in view, and those the
+ * moves still running began on or pass on their way. A drag takes x along at
+ * once, so while one holds the range that is the view before alone. A mark
+ * past them changes at once, unseen, so a chart of hundreds of rows never
+ * starts a transition on each when its value axis fits anew.
+ */
+function useRowsMoving(
+  { first, last }: RowSpan,
+  { ranged, held, moves }: { ranged: boolean; held: boolean; moves: ChartMoves },
+): RowSpan {
+  const [seen, setSeen] = useState({ view: { first, last }, moving: { first, last } })
+  const { view, moving } = seen
+  if (!sameRows(view, { first, last })) {
+    const from = held ? view : moving
+    setSeen({
+      view: { first, last },
+      moving: { first: Math.min(first, from.first), last: Math.max(last, from.last) },
+    })
+  }
+  useEffect(() => {
+    if (!ranged) return
+    return moves.follow(
+      'layout',
+      (_, done) => {
+        if (!done) return
+        startTransition(() =>
+          setSeen((was) =>
+            sameRows(was.moving, was.view) ? was : { view: was.view, moving: was.view },
+          ),
+        )
+      },
+      1,
+    ).stop
+  }, [ranged, first, last, moves])
+  return moving
+}
+
+function sameRows(a: RowSpan, b: RowSpan) {
+  return a.first === b.first && a.last === b.last
+}
+
+/** Whether a mark at `stop` is out of sight of every move, so it takes a new shape at once; never one on a chart with no range, or one leaving. */
+function isStill(
+  range: Pick<ChartRangeState, 'moving'> | null,
+  { index, leaving }: { index: number; leaving: boolean },
+): boolean {
+  if (!range || leaving) return false
+  return index < range.moving.first || index > range.moving.last
+}
 
 /**
  * A layer placed by x, on a chart that shows a range of its rows: as long as
@@ -341,8 +531,10 @@ export {
   ChartRangeLayer,
   type ChartRangeProps,
   type ChartRangeState,
+  isStill,
   pinnedAt,
   pinnedClassName,
   useChartRange,
   useRangeValue,
+  useRowsMoving,
 }

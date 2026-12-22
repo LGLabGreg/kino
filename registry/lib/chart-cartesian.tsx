@@ -95,9 +95,11 @@ import {
 import { type BandGaps, isNumberScale, onLogScale } from '@/registry/lib/chart-scale'
 import type { ChartStatus, ChartTable } from '@/registry/lib/chart-state'
 import {
+  dateGranularity,
   onOneDay,
   readTime,
   timeLabel,
+  timeRangeLabel,
   type TimeUnit,
   timeUnitOf,
   unitLength,
@@ -437,6 +439,10 @@ interface CartesianValue {
   parts: CartesianParts
   /** The series whose values from a stop on are projected. */
   forecasts: readonly ChartForecast[]
+  /** The words of several rows in turn, from `first` to `last`, such as "2–8 Nov 2026"; one row's own when they are the same. `short` leaves out the time of day. */
+  rowsText: (first: CartesianStop, last: CartesianStop, short?: boolean) => string
+  /** Each series as a small copy of the whole period draws it (`CartesianModel`). */
+  overall: CartesianModel['overall']
 }
 
 /** What the cartesian parts read: the family's value and the root's state. */
@@ -824,6 +830,21 @@ function useCartesianChart(
             : String(value)
         }
       : String)
+  const rowsText = (first: CartesianStop, last: CartesianStop, short = false) => {
+    if (first.key === last.key) return nameText(first.value)
+    const from = readTime(first.value)
+    const to = readTime(last.value)
+    return x.kind === 'time' && !props.categoryFormat && from && to
+      ? timeRangeLabel(
+          from.time,
+          to.time,
+          short && !oneDay ? dateGranularity(x.unit) : x.unit,
+          props.locale,
+          x.timeZone,
+          oneDay,
+        )
+      : state.messages.rangeRows(nameText(first.value), nameText(last.value))
+  }
   const { status, fromPlaceholder, phase, entered } = useChartLife(
     props,
     state,
@@ -978,6 +999,8 @@ function useCartesianChart(
     ordered,
     parts,
     forecasts: parts.forecasts,
+    rowsText,
+    overall: model.overall,
   }
   return {
     chart,

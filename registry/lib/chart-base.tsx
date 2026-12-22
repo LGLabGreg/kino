@@ -317,7 +317,7 @@ function useTicks(
 ) {
   const ticks = drawn ?? scale?.ticks ?? NO_TICKS
   const written = ticks.map((value) => ({ value, text: write?.(value) ?? '' }))
-  const leaving = useLeaving(useChartMoves(), written, tickKey)
+  const leaving = useLeaving(useChartMoves(), written, tickKey, { fades: true })
   return [
     ...written.map((tick) => ({ ...tick, leaving: false })),
     ...leaving.map((tick) => ({ ...tick, leaving: true })),

@@ -131,10 +131,8 @@ function useCut(
       const next = cutLines(owner, selector, { hidden })
       setLines((current) => (sameLines(current, next) ? current : next))
     }
-    const changes = new MutationObserver(() => {
-      watch()
-      measure()
-    })
+    // Observed afresh, each label is reported once the change is laid out, which measures it.
+    const changes = new MutationObserver(watch)
     changes.observe(owner, {
       subtree: true,
       childList: true,
@@ -142,8 +140,7 @@ function useCut(
       attributes: true,
       attributeFilter: ['data-cut'],
     })
-    // The observer reports each label once it is laid out, which measures
-    // them: measured here, every label on a page forced a layout as it mounted.
+    // Measured here, every label on a page forced a layout as it mounted.
     watch()
     return () => {
       sizes.disconnect()

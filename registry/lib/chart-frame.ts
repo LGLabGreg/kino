@@ -200,6 +200,17 @@ interface CartesianInput {
   room: { px: number; length: number }
 }
 
+/** A series over the whole period, whatever is in view. */
+interface OverallSeries {
+  mark: ChartMark
+  /** The stack it stacks in (`CartesianModel.stackOf`). */
+  stack: string
+  /** Its span in every row, a hidden one where it would sit. */
+  spans: readonly (Span | null)[]
+  scale: NumberScale
+  baseline: number
+}
+
 interface CartesianModel {
   x: ChartScale
   /** What of the x axis the plot shows. */
@@ -230,6 +241,11 @@ interface CartesianModel {
   stackOf: (key: string) => string
   /** Each series' span in every row, a hidden one where it would sit. */
   spans: SeriesSpans
+  /**
+   * Each series as a small copy of the whole period draws it, such as a range brush's strip, on
+   * a value axis fitted to every row, so it holds still as the range moves.
+   */
+  overall: () => (key: string) => OverallSeries
   /** Whether no shown series has a value in view. */
   blank: boolean
   /** How far row `index`'s shown marks reach, as a fraction of the value axis, or null with none. */
@@ -416,16 +432,25 @@ function cartesianModel(input: CartesianInput): CartesianModel {
     return shows.length > 0 ? shows : onIt.map((reach) => reach.all)
   }
 
+  /** The values of the shown series, one end of each span at a time. */
+  const shownValues = (reached: readonly Spanned[]) =>
+    reached.flatMap((reach) =>
+      shown.flatMap((key) => (reach.spans[key] ?? []).flatMap((span) => span ?? [])),
+    )
+  /** From the lowest value reached on an even axis to the highest, with zero unless the axis leaves it out. */
+  const evenExtent = (axis: string, reached: readonly Spanned[]): Span => {
+    const extents = reached.flatMap(({ extent }) => (extent ? [extent] : []))
+    const extent: Span = extents.length
+      ? [Math.min(...extents.map((e) => e[0])), Math.max(...extents.map((e) => e[1]))]
+      : [0, 0]
+    return (optionsOf(axis).zero ?? true) ? extentWith(extent, [0]) : extent
+  }
+
   const fit = (axis: string): { scale: NumberScale; extent: Span } => {
     const options = optionsOf(axis)
     if (logOn(axis)) return fitLog(axis)
-    const reached = reachedOn(axis).flatMap(({ extent }) => (extent ? [extent] : []))
-    let extent: Span = reached.length
-      ? [Math.min(...reached.map((e) => e[0])), Math.max(...reached.map((e) => e[1]))]
-      : [0, 0]
-    if (options.zero ?? true) extent = extentWith(extent, [0])
-    extent = extentWith(
-      extent,
+    let extent = extentWith(
+      evenExtent(axis, reachedOn(axis)),
       input.references.filter((ref) => ref.axis === axis).map((ref) => ref.value),
     )
     if (axis === VALUE_AXIS) {
@@ -445,9 +470,7 @@ function cartesianModel(input: CartesianInput): CartesianModel {
   const fitLog = (axis: string): { scale: NumberScale; extent: Span } => {
     const options = optionsOf(axis)
     const reached = [
-      ...reachedOn(axis).flatMap((reach) =>
-        shown.flatMap((key) => (reach.spans[key] ?? []).flatMap((span) => span ?? [])),
-      ),
+      ...shownValues(reachedOn(axis)),
       ...input.references.filter((ref) => ref.axis === axis).map((ref) => ref.value),
     ].filter((value) => value > 0)
     let extent: Span | null = reached.length
@@ -467,6 +490,21 @@ function cartesianModel(input: CartesianInput): CartesianModel {
       tickValues: options.tickValues,
     })
     return { scale, extent: scale.domain }
+  }
+  // An axis fitted to every row whatever is in view, as close as its values: it is never read off.
+  const overallAxis = (axis: string) => {
+    const { domain } = optionsOf(axis)
+    const all = reaches.flatMap((reach) => (reach.axis === axis ? [reach.all] : []))
+    const above = shownValues(all).filter((value) => value > 0)
+    const scale = logOn(axis)
+      ? logScale(above.length ? [Math.min(...above), Math.max(...above)] : null, {
+          domain,
+        })
+      : linearScale(evenExtent(axis, all), { domain, nice: false })
+    return {
+      scale,
+      baseline: baselineOf(scale, axis === VALUE_AXIS ? y.base : undefined),
+    }
   }
   const allowDecimalsOn = (axis: string) =>
     optionsOf(axis).allowDecimals ??
@@ -562,6 +600,15 @@ function cartesianModel(input: CartesianInput): CartesianModel {
     },
     stackOf,
     spans,
+    overall: () => {
+      const fitted = new Map(axes.map((axis) => [axis, overallAxis(axis)]))
+      return (key) => ({
+        ...(fitted.get(axisOf(key)) ?? fitted.get(VALUE_AXIS)!),
+        mark: markOf(key),
+        stack: stackOf(key),
+        spans: spans[key] ?? [],
+      })
+    },
     blank: reaches.every(({ all, inView }) => (inView ?? all).extent === null),
     reach: (index) => {
       let far: number | null = null
@@ -872,6 +919,7 @@ export {
   markLayer,
   type MarkKind,
   nearestRow,
+  type OverallSeries,
   type SeriesSpans,
   timeKey,
   VALUE_AXIS,

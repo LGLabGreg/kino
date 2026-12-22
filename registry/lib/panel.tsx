@@ -1,7 +1,7 @@
 'use client'
 
 import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
-import { gripClassName } from '@/registry/lib/grip'
+import { gripVariants } from '@/registry/lib/grip'
 import { followHeight } from '@/registry/lib/resize'
 import {
   scrollRegionRingClassName,
@@ -102,7 +102,7 @@ export function PanelHandle({ className }: { className?: string }) {
       aria-hidden
       className={cn('flex h-5 shrink-0 items-end justify-center', className)}
     >
-      <span className={cn(gripClassName, 'h-1 w-10')} />
+      <span className={cn(gripVariants(), 'h-1 w-10')} />
     </div>
   )
 }

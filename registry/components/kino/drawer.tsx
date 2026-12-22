@@ -2,7 +2,7 @@
 
 import { Button } from '@/registry/components/kino/button'
 import { useControllable } from '@/registry/lib/controllable'
-import { gripClassName } from '@/registry/lib/grip'
+import { gripVariants } from '@/registry/lib/grip'
 import {
   PanelCloseIcon,
   PanelHandle,
@@ -174,7 +174,7 @@ function DrawerHandle({
       )}
       {...props}
     >
-      <span className={cn(gripClassName, 'h-1 w-10')} />
+      <span className={cn(gripVariants(), 'h-1 w-10')} />
     </DrawerHandlePrimitive>
   )
 }

@@ -12,7 +12,7 @@
  * in it under the pointer.
  */
 
-import { gripClassName } from '@/registry/lib/grip'
+import { gripVariants } from '@/registry/lib/grip'
 import { markMounted, mergeRefs } from '@/registry/lib/refs'
 import { markResizing, transitionsSettled } from '@/registry/lib/resize'
 import { scrollRegionRingClassName, useScrollRegion } from '@/registry/lib/scroll'
@@ -222,7 +222,7 @@ const resizableHandleVariants = cva(
 
 const resizableGripVariants = cva(
   cn(
-    gripClassName,
+    gripVariants(),
     'group-data-dragging/handle:bg-muted-foreground/70 group-data-hovering/handle:bg-muted-foreground/50 pointer-events-none group-aria-[orientation=horizontal]/handle:w-10 group-aria-[orientation=vertical]/handle:h-10 motion-safe:group-aria-[orientation=horizontal]/handle:group-data-dragging/handle:scale-x-125 motion-safe:group-aria-[orientation=vertical]/handle:group-data-dragging/handle:scale-y-125',
   ),
   {

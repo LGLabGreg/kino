@@ -285,6 +285,7 @@ const BarShape = memo(function BarShape({
   track,
   missing,
   mask,
+  still = false,
 }: {
   clip: string
   from: string
@@ -303,6 +304,8 @@ const BarShape = memo(function BarShape({
   missing?: CSSProperties
   /** A pattern the bar and its track are cut to, as a CSS `mask`, laid on the plot so it lines up across bars; the bar drops it under forced colours. */
   mask?: string
+  /** Whether it takes its new shape at once, as a bar out of view does. */
+  still?: boolean
 }) {
   // Under forced colours the bar goes solid and its track keeps its lines, so the two read apart.
   const masked = mask && '[mask:var(--bar-mask)]'
@@ -312,7 +315,9 @@ const BarShape = memo(function BarShape({
       {track && (
         <div
           className={cn(
-            'bg-foreground/6 dark:bg-foreground/10 absolute inset-0 duration-(--motion-layout-duration) ease-(--motion-layout-easing) [clip-path:var(--bar-clip)] transition-none group-data-mounted/chart:transition-[clip-path] motion-reduce:group-data-mounted/chart:transition-none forced-colors:bg-[GrayText]!',
+            'bg-foreground/6 dark:bg-foreground/10 absolute inset-0 [clip-path:var(--bar-clip)] transition-none forced-colors:bg-[GrayText]!',
+            !still &&
+              'duration-(--motion-layout-duration) ease-(--motion-layout-easing) group-data-mounted/chart:transition-[clip-path] motion-reduce:group-data-mounted/chart:transition-none',
             masked,
           )}
           style={{ '--bar-clip': track, '--bar-mask': mask } as CSSProperties}
@@ -322,7 +327,9 @@ const BarShape = memo(function BarShape({
         data-entering={entering ? '' : undefined}
         data-dim={dim ? '' : undefined}
         className={cn(
-          'absolute inset-0 bg-(--mark-ink) transition-none group-data-mounted/chart:transition-[background-color,clip-path] duration-(--motion-layout-duration) ease-[var(--motion-layout-fade-easing),var(--motion-layout-easing)] [clip-path:var(--bar-clip)] group-data-mounted/chart:starting:[clip-path:var(--bar-from)] data-entering:duration-(--motion-draw-duration) data-entering:ease-[var(--motion-draw-fade-easing),var(--motion-draw-easing)] motion-reduce:group-data-mounted/chart:transition-[background-color] motion-reduce:ease-(--motion-layout-fade-easing)',
+          'absolute inset-0 bg-(--mark-ink) transition-none [clip-path:var(--bar-clip)] group-data-mounted/chart:starting:[clip-path:var(--bar-from)]',
+          !still &&
+            'duration-(--motion-layout-duration) ease-[var(--motion-layout-fade-easing),var(--motion-layout-easing)] data-entering:duration-(--motion-draw-duration) data-entering:ease-[var(--motion-draw-fade-easing),var(--motion-draw-easing)] group-data-mounted/chart:transition-[background-color,clip-path] motion-reduce:group-data-mounted/chart:transition-[background-color] motion-reduce:ease-(--motion-layout-fade-easing)',
           stepBackInkClassName,
           forced,
           barMasked,

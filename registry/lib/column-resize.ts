@@ -164,6 +164,8 @@ const columnResize = definePrimitive({
       set: (value, details) => commit(value[COLUMN].width, details),
       min: () => ({ width: bounds().min, height: 0 }),
       max: () => ({ width: bounds().max, height: 0 }),
+      // Shift would keep the ratio of a box with no height.
+      aspect: () => 0,
       // A drop lands where it was let go; the arrows take their own steps below.
       label: () => options().name ?? 'Column',
       message: ({ box }) =>

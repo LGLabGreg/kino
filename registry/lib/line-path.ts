@@ -315,6 +315,9 @@ const curves = {
   bump: curveBumpX,
 } as const
 
+/** The decimals a path is written with: d3's 3 put a path in fractions of a plot on its thousandths, which a range of a long period shows as steps. */
+const PATH_DIGITS = 7
+
 /** A line through `points` in px for a plot `width` by `height`, with a gap at each missing value. */
 function pathThrough(
   points: readonly LinePoint[],
@@ -324,6 +327,7 @@ function pathThrough(
 ): string {
   return (
     linePath<LinePoint>()
+      .digits(PATH_DIGITS)
       .defined((point) => point.defined)
       .x((point) => point.x * width)
       .y((point) => point.y * height)
@@ -403,6 +407,7 @@ export {
   type LineSampler,
   lonePointsThrough,
   monotoneSlopes,
+  PATH_DIGITS,
   pathThrough,
   type PathCurve,
   pointsAt,

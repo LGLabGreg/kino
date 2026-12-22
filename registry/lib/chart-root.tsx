@@ -213,6 +213,17 @@ interface ChartMessages {
   bridgeStep: (change: string, total: string) => string
   /** What a bridge's total says after its name, with its value. */
   bridgeTotal: (total: string) => string
+  /** The name of a range brush, with the chart's `label`, so each chart's is its own. */
+  rangeOf: (label: string) => string
+  /** The names of its two ends, and of the window between them. */
+  rangeStart: string
+  rangeEnd: string
+  rangeWindow: string
+  /** The name of the row of months or other stretches under it, and of each, with the rows it shows. */
+  rangeJump: string
+  rangeShow: (rows: string) => string
+  /** A range's rows by its first and last category; dates are written as the locale writes a stretch of them. */
+  rangeRows: (from: string, to: string) => string
   loading: string
   /** Said when the data arrives, with the chart's `label`. */
   loaded: (label: string) => string
@@ -255,6 +266,13 @@ const defaultMessages: ChartMessages = {
   runningTotal: 'Running total',
   bridgeStep: (change, total) => `${change}, running total ${total}`,
   bridgeTotal: (total) => `${total}, total`,
+  rangeOf: (label) => `Range of ${label}`,
+  rangeStart: 'Range start',
+  rangeEnd: 'Range end',
+  rangeWindow: 'Range',
+  rangeJump: 'Jump to',
+  rangeShow: (rows) => `Show ${rows}`,
+  rangeRows: (from, to) => `${from} to ${to}`,
   loading: 'Loading chart',
   loaded: (label) => `${label} loaded`,
   empty: 'No data for this range',
@@ -675,10 +693,12 @@ function useHeld<T>(value: T | null): T | null {
 /**
  * The chart's frame: an optional legend above and below, an axis on each
  * side of the plot, and the plot. Every part takes its own area, and the
- * plot's layers share one.
+ * plot's layers share one. A range brush adds a row under the axis, and
+ * makes the chart that much taller, so its plot keeps its height.
  */
 const chartFrameClassName = cn(
-  'group/chart @container/chart relative isolate grid h-72 min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] grid-rows-[auto_auto_minmax(0,1fr)_auto_auto] [grid-template-areas:"top_top_top"_"._top-axis_."_"start-axis_plot_end-axis"_"._bottom-axis_."_"bottom_bottom_bottom"] text-xs',
+  'group/chart @container/chart relative isolate grid h-(--chart-height,--spacing(72)) min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] grid-rows-[auto_auto_minmax(0,1fr)_auto_auto] [grid-template-areas:"top_top_top"_"._top-axis_."_"start-axis_plot_end-axis"_"._bottom-axis_."_"bottom_bottom_bottom"] text-xs',
+  'has-data-[slot=range-brush]:grid-rows-[auto_auto_minmax(0,1fr)_auto_auto_auto] has-data-[slot=range-brush]:[--chart-height:--spacing(93)] has-data-[slot=range-brush]:[grid-template-areas:"top_top_top"_"._top-axis_."_"start-axis_plot_end-axis"_"._bottom-axis_."_"._range_."_"bottom_bottom_bottom"]',
   stepBackScopeClassName,
 )
 
@@ -1000,6 +1020,22 @@ function roleTiming(style: CSSStyleDeclaration, role: MoveRole) {
   }
 }
 
+/**
+ * Every role's timing where `element` is, read before any clock plays: a
+ * clock on the figure marks its styles stale, so a read after one restyles
+ * the chart again.
+ */
+function roleTimings(element: Element) {
+  const style = getComputedStyle(element)
+  return {
+    enter: roleTiming(style, 'enter'),
+    exit: roleTiming(style, 'exit'),
+    layout: roleTiming(style, 'layout'),
+    morph: roleTiming(style, 'morph'),
+    draw: roleTiming(style, 'draw'),
+  } satisfies Record<MoveRole, ReturnType<typeof roleTiming>>
+}
+
 /** A clock for the length of a run, which a script that slows the page's animations slows as it does CSS. */
 function playClock(target: Element, timing: KeyframeEffectOptions) {
   const clock = new Animation(new KeyframeEffect(target, null, timing), document.timeline)
@@ -1117,11 +1153,8 @@ function createChartMoves(figure: RefObject<HTMLElement | null>): ChartMoves {
       for (const follower of followers) if (!follower.stopped) follower.draw(1, true)
       return
     }
-    const style = getComputedStyle(element)
-    const longest = Math.max(
-      0,
-      ...MOVE_ROLES.map((role) => roleTiming(style, role)?.duration ?? 0),
-    )
+    const timings = roleTimings(element)
+    const longest = Math.max(0, ...MOVE_ROLES.map((role) => timings[role]?.duration ?? 0))
     const whole = moveTiming(
       longest > 0 ? { duration: longest, easing: 'linear' } : null,
       span,
@@ -1140,7 +1173,7 @@ function createChartMoves(figure: RefObject<HTMLElement | null>): ChartMoves {
     for (const follower of followers) {
       const key = `${follower.role} ${follower.share}`
       if (!clocks.has(key)) {
-        const timing = reduced ? null : roleTiming(style, follower.role)
+        const timing = reduced ? null : timings[follower.role]
         clocks.set(
           key,
           timing &&
@@ -1171,41 +1204,51 @@ function createChartMoves(figure: RefObject<HTMLElement | null>): ChartMoves {
 /**
  * What has left `items` and is still leaving: kept, with what it last
  * showed, until the move it left in has ended, however often another change
- * turns it round on the way. Items are told apart by `keyOf`.
+ * turns it round on the way. One that only `fades`, such as an axis's tick, no
+ * later change turns round, so it goes once its own move has run: a drag that
+ * changes the axis many times a second never piles them up. Items are told
+ * apart by `keyOf`.
  */
 function useLeaving<T>(
   moves: ChartMoves,
   items: readonly T[],
   keyOf: (item: T) => string,
+  { fades = false }: { fades?: boolean } = {},
 ): readonly T[] {
   const signature = items.map(keyOf).join('\u0000')
   const [state, setState] = useState({
     signature,
     items,
-    leaving: [] as readonly T[],
+    leaving: [] as readonly { item: T; since: number }[],
     change: 0,
   })
   if (state.signature !== signature) {
+    const since = state.change + 1
+    const at = (item: T) => ({ item, since })
     setState({
       signature,
       items,
-      leaving: leavingAfter(state.items, items, state.leaving, keyOf),
-      change: state.change + 1,
+      leaving: leavingAfter(
+        state.items.map(at),
+        items.map(at),
+        state.leaving,
+        ({ item }) => keyOf(item),
+      ),
+      change: since,
     })
   }
   const { change, leaving } = state
   const waiting = leaving.length > 0
   useLayoutEffect(() => {
     if (!waiting) return
-    let live = true
     void moves.request().then(() => {
-      if (live) setState((was) => (was.change === change ? { ...was, leaving: [] } : was))
+      setState((was) => {
+        if (!fades) return was.change === change ? { ...was, leaving: [] } : was
+        return { ...was, leaving: was.leaving.filter(({ since }) => since > change) }
+      })
     })
-    return () => {
-      live = false
-    }
-  }, [moves, waiting, change])
-  return state.signature === signature ? leaving : []
+  }, [moves, waiting, change, fades])
+  return state.signature === signature ? leaving.map(({ item }) => item) : []
 }
 
 /** How a set of points moves: what pairs them up, and where they are part way. */

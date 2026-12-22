@@ -1,4 +1,9 @@
-import { curves, type LinePoint, type PathCurve } from '@/registry/lib/line-path'
+import {
+  curves,
+  type LinePoint,
+  PATH_DIGITS,
+  type PathCurve,
+} from '@/registry/lib/line-path'
 import { area as areaPath } from 'd3-shape'
 import type { ComponentProps, RefObject } from 'react'
 
@@ -28,6 +33,7 @@ function areaPathThrough(
 ): string {
   return (
     areaPath<LinePoint>()
+      .digits(PATH_DIGITS)
       .defined((point) => point.defined)
       .x((point) => point.x * width)
       .y0((point) => (point.base ?? 1) * height)

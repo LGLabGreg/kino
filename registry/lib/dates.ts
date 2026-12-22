@@ -415,12 +415,16 @@ export function formatDateRange(
   locale: string | undefined,
   options: Omit<Intl.DateTimeFormatOptions, 'timeZone'>,
 ): string {
-  // Newer CLDR puts thin spaces around the dash and before AM and PM, and a
-  // browser and Node seldom share a version: plain spaces, so a page's server
-  // and browser agree.
-  return formatter(locale, options)
-    .formatRange(instant(start), instant(end))
-    .replace(/[\u2009\u202f]/g, ' ')
+  return plainSpaces(formatter(locale, options).formatRange(instant(start), instant(end)))
+}
+
+/**
+ * Newer CLDR puts thin spaces around the dash and before AM and PM, and a
+ * browser and Node seldom share a version: plain spaces, so a page's server
+ * and browser agree.
+ */
+function plainSpaces(text: string) {
+  return text.replace(/[\u2009\u202f]/g, ' ')
 }
 
 /** The parts of a formatted date, as `Intl.DateTimeFormat.formatToParts` gives them. */
@@ -1957,6 +1961,14 @@ export function formatInstant(
   options: Omit<Intl.DateTimeFormatOptions, 'timeZone'>,
   timeZone: string,
 ): string {
+  return instantFormatter(locale, options, timeZone).format(instantTime(time))
+}
+
+function instantFormatter(
+  locale: Intl.LocalesArgument,
+  options: Omit<Intl.DateTimeFormatOptions, 'timeZone'>,
+  timeZone: string,
+): Intl.DateTimeFormat {
   const key = `${String(locale ?? '')}|${timeZone}|${JSON.stringify(options)}`
   let format = instantFormats.get(key)
   if (!format) {
@@ -1967,7 +1979,7 @@ export function formatInstant(
     })
     instantFormats.set(key, format)
   }
-  return format.format(instantTime(time))
+  return format
 }
 
 const TICK_FORMATS: Record<Exclude<TimeUnit, 'week'>, Intl.DateTimeFormatOptions> = {
@@ -2013,6 +2025,50 @@ export function timeLabel(
   timeZone: string,
   oneDay = false,
 ): string {
+  return formatInstant(time, locale, timeLabelOptions(unit, oneDay), timeZone)
+}
+
+/**
+ * Two times as `timeLabel` names each, sharing what they have in common:
+ * 2–8 Nov 2026, Oct – Dec 2026, 10 Nov, 6:00 – 12 Nov 2026, 7:00.
+ */
+export function timeRangeLabel(
+  start: number,
+  end: number,
+  unit: Exclude<TimeUnit, 'week'>,
+  locale: Intl.LocalesArgument,
+  timeZone: string,
+  oneDay = false,
+): string {
+  const options = timeLabelOptions(unit, oneDay)
+  const format = instantFormatter(locale, options, timeZone)
+  const range = format.formatRangeToParts(start, end)
+  // Times of day on two days share nothing in a range, so it writes one year twice.
+  const years = range.filter(({ type }) => type === 'year')
+  if (years.length === 2 && years[0]!.value === years[1]!.value) {
+    const order = format.formatToParts(end).map(({ type }) => type)
+    const dayAndTime = { ...options, year: undefined }
+    const isYearFirst = order.indexOf('year') < order.indexOf('day')
+    const between = range.filter(({ source }) => source === 'shared')
+    return [
+      formatInstant(start, locale, isYearFirst ? options : dayAndTime, timeZone),
+      plainSpaces(between.map(({ value }) => value).join('')),
+      formatInstant(end, locale, isYearFirst ? dayAndTime : options, timeZone),
+    ].join('')
+  }
+  const hourOf = (time: number) =>
+    format.formatToParts(time).find(({ type }) => type === 'hour')?.value
+  // A range pads its hours where a time alone doesn't: 06:00 beside 6:00 in British English.
+  const parts = range.map(({ type, value, source }) =>
+    type === 'hour' ? (hourOf(source === 'endRange' ? end : start) ?? value) : value,
+  )
+  return plainSpaces(parts.join(''))
+}
+
+function timeLabelOptions(
+  unit: Exclude<TimeUnit, 'week'>,
+  oneDay: boolean,
+): Intl.DateTimeFormatOptions {
   const date: Intl.DateTimeFormatOptions = {
     day: 'numeric',
     month: 'short',
@@ -2023,17 +2079,10 @@ export function timeLabel(
     minute: '2-digit',
     ...(unit === 'second' ? { second: '2-digit' } : {}),
   }
-  const options: Intl.DateTimeFormatOptions =
-    unit === 'year'
-      ? { year: 'numeric' }
-      : unit === 'month'
-        ? { month: 'short', year: 'numeric' }
-        : unit === 'day'
-          ? date
-          : oneDay
-            ? clock
-            : { ...date, ...clock }
-  return formatInstant(time, locale, options, timeZone)
+  if (unit === 'year') return { year: 'numeric' }
+  if (unit === 'month') return { month: 'short', year: 'numeric' }
+  if (unit === 'day') return date
+  return oneDay ? clock : { ...date, ...clock }
 }
 
 /** Whether every one of `times` falls on one day of `timeZone`'s wall clock. */

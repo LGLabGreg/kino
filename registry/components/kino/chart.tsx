@@ -1103,7 +1103,7 @@ function CategoryAxis({
   // values, such as hours after days, and can't write the old ones.
   const inView = current.slice(view.first, view.last + 1)
   const writtenNow = inView.map((name) => ({ ...name, text: write(name.value) }))
-  const leaving = useLeaving(useChartMoves(), writtenNow, keyOfName)
+  const leaving = useLeaving(useChartMoves(), writtenNow, keyOfName, { fades: true })
   const written = new Map(
     [...leaving, ...writtenNow].map((name) => [name.key, name.text]),
   )
