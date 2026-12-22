@@ -84,28 +84,37 @@ function useTurns(
 }
 
 /**
- * Whether an element is in view and its page is shown, so what runs on its
- * own, such as a loop or a canvas, stops while nobody can see it.
+ * Calls `onChange` with whether `element` is in view and its page is
+ * shown, first once the browser has looked, then on each change of either.
+ * Returns what stops it.
  */
-function useShown(ref: RefObject<Element | null>): boolean {
-  const [inView, setInView] = useState(false)
-  const [pageShown, setPageShown] = useState(true)
-  useEffect(() => {
-    const element = ref.current
-    if (!element) return
-    const sight = new IntersectionObserver(([entry]) =>
-      setInView(entry?.isIntersecting ?? false),
-    )
-    sight.observe(element)
-    const onVisibility = () => setPageShown(!document.hidden)
-    onVisibility()
-    document.addEventListener('visibilitychange', onVisibility)
-    return () => {
-      sight.disconnect()
-      document.removeEventListener('visibilitychange', onVisibility)
-    }
-  }, [ref])
-  return inView && pageShown
+function watchShown(element: Element, onChange: (shown: boolean) => void): () => void {
+  let inView = false
+  const report = () => onChange(inView && !document.hidden)
+  const sight = new IntersectionObserver((entries) => {
+    // One that came and went since the last report has an entry for each: the last is now.
+    inView = entries[entries.length - 1]?.isIntersecting ?? false
+    report()
+  })
+  sight.observe(element)
+  document.addEventListener('visibilitychange', report)
+  return () => {
+    sight.disconnect()
+    document.removeEventListener('visibilitychange', report)
+  }
 }
 
-export { useHold, useShown, useTurns }
+/**
+ * Whether an element is in view and its page is shown, so what runs on its
+ * own, such as a loop, stops while nobody can see it.
+ */
+function useShown(ref: RefObject<Element | null>): boolean {
+  const [shown, setShown] = useState(false)
+  useEffect(() => {
+    const element = ref.current
+    return element ? watchShown(element, setShown) : undefined
+  }, [ref])
+  return shown
+}
+
+export { useHold, useShown, useTurns, watchShown }
