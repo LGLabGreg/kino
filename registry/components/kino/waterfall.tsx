@@ -60,6 +60,7 @@ import {
 } from '@/registry/lib/placeholder'
 import { markMounted, mergeRefs, useEntered } from '@/registry/lib/refs'
 import { Roll } from '@/registry/lib/roll'
+import { mirrorClassName } from '@/registry/lib/track'
 import type { OptionsOf } from '@ui-sdk/core'
 import {
   visibleWaterfallRows,
@@ -1074,7 +1075,12 @@ function WaterfallHeader() {
               ? messages.timeline
               : `${messages.measure} ${measures[measuring]?.label ?? measuring}`}
           </span>
-          <WaterfallAxisPrimitive className='absolute inset-0 rtl:[--waterfall-flip:-1] [&>*]:absolute [&>*]:top-1/2'>
+          <WaterfallAxisPrimitive
+            className={cn(
+              mirrorClassName,
+              'absolute inset-0 [&>*]:absolute [&>*]:top-1/2 [&>*]:[scale:var(--dir)_1]',
+            )}
+          >
             <WaterfallTicks />
           </WaterfallAxisPrimitive>
         </WaterfallColumnHeaderPrimitive>
@@ -1084,12 +1090,12 @@ function WaterfallHeader() {
   )
 }
 
-/** Where a fraction of the axis sits, kept inside it, for a label of its own width. */
+/** Where a fraction of the axis sits, kept inside it, for a label of its own width: left to right, as the axis is mirrored. */
 function placeAt(fraction: number): CSSProperties {
   return {
-    insetInlineStart: 0,
+    left: 0,
     // The y half is here too: an inline `translate` overrides a class's.
-    translate: `calc(var(--waterfall-flip, 1) * clamp(0px, ${fraction * 100}cqw - 50%, 100cqw - 100%)) -50%`,
+    translate: `clamp(0px, ${fraction * 100}cqw - 50%, 100cqw - 100%) -50%`,
   }
 }
 
@@ -1556,12 +1562,13 @@ function WaterfallSpanRow({ item }: Placed) {
                   data-empty={empty ? '' : undefined}
                   className={cn(
                     barPlaceClassName,
+                    mirrorClassName,
                     // Spotlight: a bar keeps its lightness and loses colour while another span is lit.
                     'bg-(--mark-ink)',
                     stepBackInkClassName,
                     // A hidden kind keeps only its outline, which its edges draw.
                     'data-hidden:bg-transparent forced-colors:data-hidden:bg-transparent!',
-                    '[clip-path:inset(0_var(--bar-right)_0_var(--bar-left)_round_var(--bar-radius))]',
+                    '[clip-path:inset(0_var(--bar-end)_0_var(--bar-start)_round_var(--bar-radius))]',
                     'group-data-entered/waterfall:[transition:clip-path_var(--waterfall-span)_var(--waterfall-ease)_var(--waterfall-delay),opacity_var(--waterfall-span)_var(--waterfall-ease)_var(--waterfall-delay),background-color_var(--motion-layout-duration)_var(--motion-layout-fade-easing)] motion-reduce:group-data-entered/waterfall:[transition:opacity_var(--motion-draw-duration)_var(--motion-draw-easing),background-color_var(--motion-layout-duration)_var(--motion-layout-fade-easing)]',
                     slot === -1
                       ? 'forced-colors:bg-[CanvasText]'
@@ -1579,7 +1586,10 @@ function WaterfallSpanRow({ item }: Placed) {
                 {(hiddenKind || failed) && (
                   <span
                     aria-hidden
-                    className='pointer-events-none absolute inset-0 overflow-clip'
+                    className={cn(
+                      mirrorClassName,
+                      'pointer-events-none absolute inset-0 overflow-clip',
+                    )}
                   >
                     {(['start', 'end'] as const).map((edge) => (
                       <span
@@ -1593,8 +1603,8 @@ function WaterfallSpanRow({ item }: Placed) {
                           barPlaceClassName,
                           'translate-x-(--edge-at) rounded-[var(--bar-radius)]',
                           // Cut to the bar where it now sits, the copy having moved by `--edge-at`.
-                          'data-[waterfall-span-edge=start]:[--edge-at:var(--bar-left)] data-[waterfall-span-edge=start]:[clip-path:inset(0_calc(var(--bar-left)+var(--bar-right))_0_0_round_var(--bar-radius))]',
-                          'data-[waterfall-span-edge=end]:[--edge-at:calc(-1*var(--bar-right))] data-[waterfall-span-edge=end]:[clip-path:inset(0_0_0_calc(var(--bar-left)+var(--bar-right))_round_var(--bar-radius))]',
+                          'data-[waterfall-span-edge=start]:[--edge-at:var(--bar-start)] data-[waterfall-span-edge=start]:[clip-path:inset(0_calc(var(--bar-start)+var(--bar-end))_0_0_round_var(--bar-radius))]',
+                          'data-[waterfall-span-edge=end]:[--edge-at:calc(-1*var(--bar-end))] data-[waterfall-span-edge=end]:[clip-path:inset(0_0_0_calc(var(--bar-start)+var(--bar-end))_round_var(--bar-radius))]',
                           'group-data-entered/waterfall:[transition:clip-path_var(--waterfall-span)_var(--waterfall-ease)_var(--waterfall-delay),translate_var(--waterfall-span)_var(--waterfall-ease)_var(--waterfall-delay),opacity_var(--waterfall-span)_var(--waterfall-ease)_var(--waterfall-delay),outline-color_var(--motion-layout-duration)_var(--motion-layout-fade-easing)] motion-reduce:group-data-entered/waterfall:[transition:opacity_var(--motion-draw-duration)_var(--motion-draw-easing),outline-color_var(--motion-layout-duration)_var(--motion-layout-fade-easing)]',
                           'data-hidden:outline-[1.5px] data-hidden:-outline-offset-[1.5px] data-hidden:outline-(--mark-color)',
                           'forced-colors:data-error:outline-[1.5px] forced-colors:data-error:-outline-offset-[1.5px] forced-colors:data-error:outline-dashed forced-colors:data-error:outline-[CanvasText]',
@@ -1641,7 +1651,8 @@ function WaterfallSpanRow({ item }: Placed) {
 
 /**
  * Where a bar sits and when it moves, shared by its fill and its outline's
- * edges, each as wide as the bars' column and cut to the span. The cascade
+ * edges, each as wide as the bars' column and cut to the span, left to right in
+ * a layer `--dir` mirrors. The cascade
  * fits in one draw: a later span waits longer and draws faster. Switched to
  * another measure, every bar glides at once on `layout`.
  */
@@ -1655,7 +1666,6 @@ const barPlaceClassName = cn(
   '[--bar-start:min(var(--waterfall-start),100%_-_var(--waterfall-min-length,2px))] [--bar-end-at:max(0px,100%_-_var(--bar-start)_-_max(var(--waterfall-min-length,2px),var(--waterfall-size)))]',
   // Before it draws, and with no value, its end sits on its start.
   '[--bar-end:var(--bar-end-at)] not-group-data-entered/waterfall:[--bar-end:calc(100%_-_var(--bar-start))] data-empty:[--bar-end:calc(100%_-_var(--bar-start))] data-empty:opacity-0 motion-reduce:[--bar-end:var(--bar-end-at)]!',
-  '[--bar-left:var(--bar-start)] [--bar-right:var(--bar-end)] rtl:[--bar-left:var(--bar-end)] rtl:[--bar-right:var(--bar-start)]',
   'not-group-data-entered/waterfall:opacity-0',
   // A span that comes in later (the span it sits in opens) draws in too, but never one there on load.
   'group-data-mounted/waterfall:starting:opacity-0 group-data-mounted/waterfall:starting:[--bar-end:calc(100%_-_var(--bar-start))]',

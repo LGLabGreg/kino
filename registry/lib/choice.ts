@@ -103,7 +103,7 @@ export function choicePressHandlers<
 
 /** A mark that wipes in along the reading direction on the draw role, and is simply there under reduced motion. */
 export const choiceWipeClassName =
-  'transition-[clip-path] duration-(--motion-draw-duration) ease-(--motion-draw-easing) [clip-path:inset(0_100%_0_0)] motion-reduce:transition-none rtl:[clip-path:inset(0_0_0_100%)]'
+  'transition-[clip-path] duration-(--motion-draw-duration) ease-(--motion-draw-easing) [clip-path:inset(0_calc(50%+50%*var(--dir))_0_calc(50%-50%*var(--dir)))] motion-reduce:transition-none'
 
 /**
  * A part marked `data-pressing` while held, such as a Rating's star, which

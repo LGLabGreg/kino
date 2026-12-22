@@ -337,7 +337,7 @@ function StepperSeparator({
           stepLineFillClassName,
           'delay-[calc(var(--motion-draw-duration)*var(--stepper-line-delay))] duration-[calc(var(--motion-draw-duration)*var(--stepper-line-span))]',
           horizontal
-            ? 'origin-left scale-x-0 rtl:origin-right [[data-complete]>&]:scale-x-100 [[data-status=complete]>*>&]:scale-x-100'
+            ? 'origin-[calc(50%-50%*var(--dir))] scale-x-0 [[data-complete]>&]:scale-x-100 [[data-status=complete]>*>&]:scale-x-100'
             : 'origin-top scale-y-0 [[data-complete]>&]:scale-y-100 [[data-status=complete]>*>&]:scale-y-100',
         )}
       />

@@ -75,14 +75,14 @@ function heroEnter(part: HeroPart) {
 }
 
 const nudgeArrowVariants = cva(
-  'shrink-0 transition-transform duration-(--motion-press-duration) ease-(--motion-press-easing) group-active/nudge:duration-[calc(var(--motion-press-duration)*0.4)] motion-reduce:transition-none rtl:-scale-x-100',
+  'shrink-0 transition-[translate] duration-(--motion-press-duration) ease-(--motion-press-easing) group-active/nudge:duration-[calc(var(--motion-press-duration)*0.4)] motion-reduce:transition-none [scale:var(--dir)_1]',
   {
     variants: {
       size: {
         // Beside text, 16px, as every icon there is.
-        icon: 'size-4 motion-safe:group-hover/nudge:translate-x-0.5 motion-safe:group-focus-visible/nudge:translate-x-0.5 motion-safe:group-active/nudge:translate-x-1 motion-safe:rtl:group-hover/nudge:-translate-x-0.5 motion-safe:rtl:group-focus-visible/nudge:-translate-x-0.5 motion-safe:rtl:group-active/nudge:-translate-x-1',
+        icon: 'size-4 motion-safe:group-hover/nudge:translate-x-[calc(var(--dir)*--spacing(0.5))] motion-safe:group-focus-visible/nudge:translate-x-[calc(var(--dir)*--spacing(0.5))] motion-safe:group-active/nudge:translate-x-[calc(var(--dir)*--spacing(1))]',
         // A letter of a display title, sized and set on its line with it.
-        text: 'ms-[0.25em] inline-block size-[0.7em] align-[-0.05em] motion-safe:group-hover/nudge:translate-x-1 motion-safe:group-focus-visible/nudge:translate-x-1 motion-safe:group-active/nudge:translate-x-2 motion-safe:rtl:group-hover/nudge:-translate-x-1 motion-safe:rtl:group-focus-visible/nudge:-translate-x-1 motion-safe:rtl:group-active/nudge:-translate-x-2',
+        text: 'ms-[0.25em] inline-block size-[0.7em] align-[-0.05em] motion-safe:group-hover/nudge:translate-x-[calc(var(--dir)*--spacing(1))] motion-safe:group-focus-visible/nudge:translate-x-[calc(var(--dir)*--spacing(1))] motion-safe:group-active/nudge:translate-x-[calc(var(--dir)*--spacing(2))]',
       },
     },
     defaultVariants: { size: 'icon' },

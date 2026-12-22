@@ -336,9 +336,8 @@ function NavigationMenuContent({
         'data-starting-style:opacity-0 data-ending-style:opacity-0 data-ending-style:duration-[calc(var(--motion-exit-duration)*0.5)] data-ending-style:ease-(--motion-exit-easing)',
         // ui-sdk marks only the viewport as it closes, so the open panel fades with it.
         'group-data-ending-style/popup:opacity-0 group-data-ending-style/popup:duration-[calc(var(--motion-exit-duration)*0.5)] group-data-ending-style/popup:ease-(--motion-exit-easing)',
-        // ui-sdk names the way in logical terms: the end is on the right, or on the left in right to left.
-        'data-[motion=from-end]:data-starting-style:translate-x-(--navigation-menu-slide,28px) data-[motion=from-start]:data-starting-style:-translate-x-(--navigation-menu-slide,28px) data-[motion=to-start]:data-ending-style:-translate-x-(--navigation-menu-slide,28px) data-[motion=to-end]:data-ending-style:translate-x-(--navigation-menu-slide,28px)',
-        'rtl:data-[motion=from-end]:data-starting-style:-translate-x-(--navigation-menu-slide,28px) rtl:data-[motion=from-start]:data-starting-style:translate-x-(--navigation-menu-slide,28px) rtl:data-[motion=to-start]:data-ending-style:translate-x-(--navigation-menu-slide,28px) rtl:data-[motion=to-end]:data-ending-style:-translate-x-(--navigation-menu-slide,28px)',
+        // ui-sdk names the way in logical terms: the end is on the right, or on the left where `--dir` is -1.
+        'data-[motion=from-end]:data-starting-style:translate-x-[calc(var(--dir)*var(--navigation-menu-slide,28px))] data-[motion=from-start]:data-starting-style:translate-x-[calc(var(--dir)*var(--navigation-menu-slide,28px)*-1)] data-[motion=to-start]:data-ending-style:translate-x-[calc(var(--dir)*var(--navigation-menu-slide,28px)*-1)] data-[motion=to-end]:data-ending-style:translate-x-[calc(var(--dir)*var(--navigation-menu-slide,28px))]',
       )}
       {...props}
     >

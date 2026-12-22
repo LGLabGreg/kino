@@ -68,7 +68,7 @@ function CollapsibleIndicator({
       data-open={open ? '' : undefined}
       aria-hidden
       className={cn(
-        'text-muted-foreground group-hover/collapsible-trigger:text-foreground group-data-disabled/collapsible-trigger:text-foreground/30 transition-[color,rotate] duration-(--motion-layout-duration) ease-[var(--motion-layout-fade-easing),var(--motion-layout-easing)] group-data-open/collapsible-trigger:rotate-90 motion-reduce:transition-[color] motion-reduce:ease-(--motion-layout-fade-easing) rtl:-scale-x-100 rtl:group-data-open/collapsible-trigger:-rotate-90 data-open:rotate-90 rtl:data-open:-rotate-90',
+        'text-muted-foreground group-hover/collapsible-trigger:text-foreground group-data-disabled/collapsible-trigger:text-foreground/30 transition-[color,rotate] duration-(--motion-layout-duration) ease-[var(--motion-layout-fade-easing),var(--motion-layout-easing)] group-data-open/collapsible-trigger:rotate-[calc(var(--dir)*90deg)] motion-reduce:transition-[color] motion-reduce:ease-(--motion-layout-fade-easing) [scale:var(--dir)_1] data-open:rotate-[calc(var(--dir)*90deg)]',
         className,
       )}
     />

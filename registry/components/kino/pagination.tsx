@@ -522,7 +522,7 @@ function PaginationFirst({ children = 'First page', ...props }: StepProps) {
           phosphor='CaretDoubleLeftIcon'
           remixicon='RiArrowLeftDoubleLine'
           aria-hidden
-          className='rtl:-scale-x-100'
+          className='[scale:var(--dir)_1]'
         />
       }
       {...props}
@@ -545,7 +545,7 @@ function PaginationPrevious({ children = 'Previous', ...props }: StepProps) {
           phosphor='CaretLeftIcon'
           remixicon='RiArrowLeftSLine'
           aria-hidden
-          className='rtl:-scale-x-100'
+          className='[scale:var(--dir)_1]'
         />
       }
       {...props}
@@ -568,7 +568,7 @@ function PaginationNext({ children = 'Next', ...props }: StepProps) {
           phosphor='CaretRightIcon'
           remixicon='RiArrowRightSLine'
           aria-hidden
-          className='rtl:-scale-x-100'
+          className='[scale:var(--dir)_1]'
         />
       }
       {...props}
@@ -604,7 +604,7 @@ function PaginationLast({ children = 'Last page', ...props }: StepProps) {
           phosphor='CaretDoubleRightIcon'
           remixicon='RiArrowRightDoubleLine'
           aria-hidden
-          className='rtl:-scale-x-100'
+          className='[scale:var(--dir)_1]'
         />
       }
       // ui-sdk counts the pages known so far as all there are: while the count

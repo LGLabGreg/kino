@@ -849,21 +849,22 @@ const codeDiffLinesVariants = cva('group/flow relative isolate grid w-max min-w-
     layout: {
       unified: '',
       split:
-        "@min-[50rem]/diff:w-full @min-[50rem]/diff:grid-cols-2 @min-[50rem]/diff:[--code-wrap:pre-wrap] @min-[50rem]/diff:[--code-break:anywhere] @min-[50rem]/diff:[--code-hang:1] @min-[50rem]/diff:[direction:var(--diff-direction,ltr)] @min-[50rem]/diff:*:[direction:ltr] @min-[50rem]/diff:data-[selecting=before]:*:data-[diff-side=after]:select-none @min-[50rem]/diff:data-[selecting=after]:*:data-[diff-side=before]:select-none @min-[50rem]/diff:before:absolute @min-[50rem]/diff:before:inset-y-0 @min-[50rem]/diff:before:start-1/2 @min-[50rem]/diff:before:z-1 @min-[50rem]/diff:before:w-px @min-[50rem]/diff:before:bg-border @min-[50rem]/diff:before:content-[''] forced-colors:before:bg-[CanvasText]",
+        "@min-[50rem]/diff:w-full @min-[50rem]/diff:grid-cols-2 @min-[50rem]/diff:[--code-wrap:pre-wrap] @min-[50rem]/diff:[--code-break:anywhere] @min-[50rem]/diff:[--code-hang:1] @min-[50rem]/diff:data-[selecting=before]:*:data-[diff-side=after]:select-none @min-[50rem]/diff:data-[selecting=after]:*:data-[diff-side=before]:select-none @min-[50rem]/diff:before:absolute @min-[50rem]/diff:before:inset-y-0 @min-[50rem]/diff:before:start-1/2 @min-[50rem]/diff:before:z-1 @min-[50rem]/diff:before:w-px @min-[50rem]/diff:before:bg-border @min-[50rem]/diff:before:content-[''] forced-colors:before:bg-[CanvasText]",
     },
   },
   defaultVariants: { layout: 'unified' },
 })
 
-// An item placed on its side once split; a leaving copy (inert) sits where it was seen instead.
+// An item placed on its side once split, before in the second column in right to left; a leaving copy (inert) sits where it was seen instead.
 const splitItemClassName =
-  '@min-[50rem]/diff:[&:not([inert])]:[grid-area:var(--diff-row)/var(--diff-column)/span_var(--diff-span)/span_1]'
+  '@min-[50rem]/diff:[&:not([inert])]:[grid-area:var(--diff-row)/calc(1.5+var(--diff-dir)*(var(--diff-column)-1.5))/span_var(--diff-span)/span_1]'
 
 // A line fills its row, so its band runs as tall as the other side's line when that one wraps further.
 const splitLineClassName = '@min-[50rem]/diff:grid'
 
-// Buttons at the end of after's side, which is the left in right to left.
-const splitEndClassName = '@min-[50rem]/diff:[justify-content:var(--diff-end,flex-end)]'
+// Buttons at the end of after's side, which is the left in right to left, where the room after them grows.
+const splitEndClassName =
+  "@min-[50rem]/diff:after:grow-[calc((1-var(--diff-dir))/2)] @min-[50rem]/diff:after:content-['']"
 
 // What only the split shows (a kept line's before side, a change's fill) takes no room and no paint until then, so nothing mounts or fades in as the width crosses 50rem.
 const splitOnlyClassName =
@@ -1073,48 +1074,51 @@ function CodeDiffLines({
       {diff.changes.length === 0 && complete ? (
         <p className='text-muted-foreground p-(--surface-padding) text-sm'>No changes</p>
       ) : (
-        <CodeScroller
-          id={scrollerId}
-          label={`${name} changes`}
-          collapsed={collapsible && !expanded}
-          collapsedLines={collapsible ? collapsedLines : undefined}
-          className='bg-muted/50'
-        >
-          <div
-            ref={frame}
-            data-arriving={complete ? undefined : ''}
-            className={cn(
-              frameClassName,
-              'w-max min-w-full',
-              layout === 'split' && '@min-[50rem]/diff:w-full',
-            )}
+        // The split's direction, read around the scroller, which is always left to right.
+        <div className='contents [--diff-dir:var(--dir)]'>
+          <CodeScroller
+            id={scrollerId}
+            label={`${name} changes`}
+            collapsed={collapsible && !expanded}
+            collapsedLines={collapsible ? collapsedLines : undefined}
+            className='bg-muted/50'
           >
-            <code
-              ref={rowRef}
-              data-slot='code-lines'
-              className={codeDiffLinesVariants({ layout })}
-              onPointerDown={
-                layout === 'split'
-                  ? (event) => {
-                      // The side a selection starts in, so it never takes in the other's lines.
-                      const side = (event.target as Element)
-                        .closest('[data-diff-side]')
-                        ?.getAttribute('data-diff-side')
-                      if (side) event.currentTarget.dataset.selecting = side
-                      else delete event.currentTarget.dataset.selecting
-                    }
-                  : undefined
-              }
-              style={
-                {
-                  '--code-gutter': gutterWidth(Math.max(startLine - 1 + mostLines, 1)),
-                } as CSSProperties
-              }
+            <div
+              ref={frame}
+              data-arriving={complete ? undefined : ''}
+              className={cn(
+                frameClassName,
+                'w-max min-w-full',
+                layout === 'split' && '@min-[50rem]/diff:w-full',
+              )}
             >
-              {lines}
-            </code>
-          </div>
-        </CodeScroller>
+              <code
+                ref={rowRef}
+                data-slot='code-lines'
+                className={codeDiffLinesVariants({ layout })}
+                onPointerDown={
+                  layout === 'split'
+                    ? (event) => {
+                        // The side a selection starts in, so it never takes in the other's lines.
+                        const side = (event.target as Element)
+                          .closest('[data-diff-side]')
+                          ?.getAttribute('data-diff-side')
+                        if (side) event.currentTarget.dataset.selecting = side
+                        else delete event.currentTarget.dataset.selecting
+                      }
+                    : undefined
+                }
+                style={
+                  {
+                    '--code-gutter': gutterWidth(Math.max(startLine - 1 + mostLines, 1)),
+                  } as CSSProperties
+                }
+              >
+                {lines}
+              </code>
+            </div>
+          </CodeScroller>
+        </div>
       )}
       {collapsible ? (
         <CodeFoldButton
@@ -1210,8 +1214,6 @@ function CodeDiff({
       className: cn(
         codeCardClassName,
         '@container/diff',
-        // The split's direction, read here: the scroller inside is always left to right.
-        layout === 'split' && 'rtl:[--diff-direction:rtl] rtl:[--diff-end:flex-start]',
         reviewFocusClassName,
         className,
       ),

@@ -184,7 +184,7 @@ function CommandPageName({ page }: { page: string }) {
             remixicon='RiArrowLeftSLine'
             data-icon='inline-start'
             aria-hidden
-            className='rtl:-scale-x-100'
+            className='[scale:var(--dir)_1]'
           />
           <span className='sr-only'>Back from </span>
           <span data-cut className='truncate'>
@@ -429,7 +429,7 @@ function leavePage(page: HTMLElement, layer: HTMLElement) {
  * page fades in and the old one goes at once.
  */
 const pageClassName =
-  'min-h-0 [--page-from:1] [--page-to:-1] rtl:[--page-sign:-1] group-data-[page-direction=back]/pages:[--page-from:-1] group-data-[page-direction=back]/pages:[--page-to:1] flex flex-col transition-[translate,opacity] duration-(--motion-layout-duration) ease-(--motion-layout-easing) data-fresh:starting:translate-x-[calc(var(--command-slide,100%)*var(--page-from)*var(--page-sign,1))] data-fresh:starting:opacity-0 data-leaving:translate-x-[calc(var(--command-slide,100%)*var(--page-to)*var(--page-sign,1))] data-leaving:opacity-0 motion-reduce:transition-opacity motion-reduce:data-fresh:starting:translate-x-0 motion-reduce:data-leaving:translate-x-0 motion-reduce:data-leaving:transition-none'
+  'min-h-0 [--page-from:1] [--page-to:-1] group-data-[page-direction=back]/pages:[--page-from:-1] group-data-[page-direction=back]/pages:[--page-to:1] flex flex-col transition-[translate,opacity] duration-(--motion-layout-duration) ease-(--motion-layout-easing) data-fresh:starting:translate-x-[calc(var(--command-slide,100%)*var(--page-from)*var(--dir))] data-fresh:starting:opacity-0 data-leaving:translate-x-[calc(var(--command-slide,100%)*var(--page-to)*var(--dir))] data-leaving:opacity-0 motion-reduce:transition-opacity motion-reduce:data-fresh:starting:translate-x-0 motion-reduce:data-leaving:translate-x-0 motion-reduce:data-leaving:transition-none'
 
 /** The commands one page holds; `value` is the page's name. The first page has none. */
 function CommandPage(props: ComponentProps<typeof CommandPagePrimitive>) {

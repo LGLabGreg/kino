@@ -661,7 +661,7 @@ const rowLabels =
 const largeRowContentClassName = cn(
   'in-data-[slot=sidebar]:w-[calc(var(--sidebar-width,16rem)-1px-2*var(--control-padding)-(var(--control-height-lg)-var(--control-height-sm)))] items-center',
   '[&>:first-child]:transition-transform [&>:first-child]:duration-(--motion-layout-duration) [&>:first-child]:ease-(--motion-layout-easing) motion-reduce:[&>:first-child]:transition-none',
-  'group-data-[state=collapsed]/sidebar:[&>:first-child]:-translate-x-[calc((var(--control-height-lg)-var(--control-height))/2)] rtl:group-data-[state=collapsed]/sidebar:[&>:first-child]:translate-x-[calc((var(--control-height-lg)-var(--control-height))/2)]',
+  'group-data-[state=collapsed]/sidebar:[&>:first-child]:translate-x-[calc(var(--dir)*(var(--control-height)-var(--control-height-lg))/2)]',
 )
 
 /**
@@ -1184,14 +1184,13 @@ function Sidebar({
           dockPanelClassName,
           'bg-sidebar [--dock-width:var(--sidebar-width,16rem)]',
           railVariable,
-          // Icon: as wide as its gap, inside the gap's border, clipped to the moving edge.
+          // Icon: as wide as its gap, inside the gap's border, clipped to the moving edge, on the side `--dir` says.
           'data-[collapsible=icon]:w-[calc(var(--sidebar-width,16rem)-1px)] data-[collapsible=icon]:data-rail:w-[calc(var(--sidebar-rail)-1px)]',
           'data-[collapsible=icon]:[clip-path:inset(0)] data-[collapsible=icon]:transition-[clip-path] data-[collapsible=icon]:duration-(--motion-layout-duration) data-[collapsible=icon]:ease-(--motion-layout-easing) data-[collapsible=icon]:data-rail:transition-none motion-reduce:data-[collapsible=icon]:transition-none',
-          'data-[collapsible=icon]:data-[state=collapsed]:data-[side=start]:[clip-path:inset(0_calc(100%-var(--sidebar-rail)+1px)_0_0)] data-[collapsible=icon]:data-[state=collapsed]:data-[side=end]:[clip-path:inset(0_0_0_calc(100%-var(--sidebar-rail)+1px))]',
-          'rtl:data-[collapsible=icon]:data-[state=collapsed]:data-[side=start]:[clip-path:inset(0_0_0_calc(100%-var(--sidebar-rail)+1px))] rtl:data-[collapsible=icon]:data-[state=collapsed]:data-[side=end]:[clip-path:inset(0_calc(100%-var(--sidebar-rail)+1px)_0_0)]',
+          'data-[collapsible=icon]:data-[state=collapsed]:data-[side=start]:[clip-path:inset(0_calc((100%-var(--sidebar-rail)+1px)*(1+var(--dir))/2)_0_calc((100%-var(--sidebar-rail)+1px)*(1-var(--dir))/2))] data-[collapsible=icon]:data-[state=collapsed]:data-[side=end]:[clip-path:inset(0_calc((100%-var(--sidebar-rail)+1px)*(1-var(--dir))/2)_0_calc((100%-var(--sidebar-rail)+1px)*(1+var(--dir))/2))]',
           // Offcanvas: it draws its own edge, and moves with the page on `layout`; it peeks in on `enter` and away on `exit`. Inset, it draws one only while it peeks over the page.
           'data-[variant=sidebar]:data-[collapsible=offcanvas]:data-[side=end]:border-s data-[variant=sidebar]:data-[collapsible=offcanvas]:data-[side=start]:border-e data-peek:data-[side=end]:border-s data-peek:data-[side=start]:border-e',
-          'data-[collapsible=offcanvas]:transition-[box-shadow,translate] data-[collapsible=offcanvas]:duration-(--motion-layout-duration) data-[collapsible=offcanvas]:ease-[var(--motion-layout-fade-easing),var(--motion-layout-easing)] data-[peek=closing]:duration-(--motion-exit-duration) data-[peek=closing]:ease-[var(--motion-exit-fade-easing),var(--motion-exit-easing)] data-[peek=open]:duration-(--motion-enter-duration) data-[peek=open]:ease-[var(--motion-enter-fade-easing),var(--motion-enter-easing)] data-peek:shadow-xl motion-reduce:data-[collapsible=offcanvas]:transition-[box-shadow]',
+          'data-[collapsible=offcanvas]:transition-[box-shadow,translate] data-[collapsible=offcanvas]:data-hidden:transition-[box-shadow,translate,visibility] data-[collapsible=offcanvas]:duration-(--motion-layout-duration) data-[collapsible=offcanvas]:ease-[var(--motion-layout-fade-easing),var(--motion-layout-easing)] data-[peek=closing]:duration-(--motion-exit-duration) data-[peek=closing]:ease-[var(--motion-exit-fade-easing),var(--motion-exit-easing)] data-[peek=open]:duration-(--motion-enter-duration) data-[peek=open]:ease-[var(--motion-enter-fade-easing),var(--motion-enter-easing)] data-peek:shadow-xl motion-reduce:data-[collapsible=offcanvas]:transition-[box-shadow] motion-reduce:data-[collapsible=offcanvas]:data-hidden:transition-[box-shadow]',
           className,
         )}
         {...peeking.panel}
@@ -1388,7 +1387,7 @@ function SidebarTrigger({
           phosphor='SidebarIcon'
           remixicon='RiSideBarLine'
           aria-hidden
-          className='rtl:-scale-x-100'
+          className='[scale:var(--dir)_1]'
         />
       </TooltipTrigger>
       <TooltipContent>

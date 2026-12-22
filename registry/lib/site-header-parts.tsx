@@ -260,7 +260,7 @@ function ArrowIcon() {
       phosphor='ArrowRightIcon'
       remixicon='RiArrowRightLine'
       aria-hidden
-      className='ms-auto size-4 shrink-0 self-center rtl:-scale-x-100'
+      className='ms-auto size-4 shrink-0 self-center [scale:var(--dir)_1]'
     />
   )
 }
@@ -518,7 +518,7 @@ function ChevronIcon({ back = false }: { back?: boolean }) {
       phosphor='CaretLeftIcon'
       remixicon='RiArrowLeftSLine'
       aria-hidden
-      className='size-4 shrink-0 rtl:-scale-x-100'
+      className='size-4 shrink-0 [scale:var(--dir)_1]'
     />
   ) : (
     <IconPlaceholder
@@ -528,7 +528,7 @@ function ChevronIcon({ back = false }: { back?: boolean }) {
       phosphor='CaretRightIcon'
       remixicon='RiArrowRightSLine'
       aria-hidden
-      className='text-muted-foreground ms-auto size-4 shrink-0 rtl:-scale-x-100'
+      className='text-muted-foreground ms-auto size-4 shrink-0 [scale:var(--dir)_1]'
     />
   )
 }
@@ -629,10 +629,10 @@ function SiteHeaderPhoneMenu({
             <div
               ref={list}
               inert={section !== null}
+              data-hidden={section !== null ? '' : undefined}
               className={cn(
                 screenClassName,
-                section !== null &&
-                  '-translate-x-(--site-header-recede,25%) opacity-0 rtl:translate-x-(--site-header-recede,25%)',
+                'data-hidden:translate-x-[calc(var(--dir)*var(--site-header-recede,25%)*-1)] data-hidden:opacity-0',
               )}
             >
               <ul className='flex flex-col'>
@@ -662,10 +662,10 @@ function SiteHeaderPhoneMenu({
             </div>
             <div
               inert={section === null}
+              data-hidden={section === null ? '' : undefined}
               className={cn(
                 screenClassName,
-                'gap-2',
-                section === null && 'translate-x-full opacity-0 rtl:-translate-x-full',
+                'gap-2 data-hidden:translate-x-[calc(var(--dir)*100%)] data-hidden:opacity-0',
               )}
             >
               <ButtonPrimitive

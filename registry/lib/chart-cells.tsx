@@ -1245,26 +1245,24 @@ function CellStepLegend({
                 {from} – {to}
               </span>
               {/* The value at the step's start, and at the last step's end too. */}
-              {/* A signed value reads in its own order whatever the page's direction. */}
+              {/* A signed value reads in its own order whatever the page's direction, inside a box placed by the page's. */}
               <span
                 aria-hidden
-                dir='auto'
                 // The first sits from the legend's start, so it stays inside it; the rest centre on their edge.
                 className={cn(
                   'text-muted-foreground absolute start-0 bottom-0 whitespace-nowrap tabular-nums',
                   // In a narrow chart, only the two ends are written; a screen reader still reads every step.
-                  step > 0 && '-translate-x-1/2 rtl:translate-x-1/2 @max-md/chart:hidden',
+                  step > 0 && 'translate-x-[calc(var(--dir)*-50%)] @max-md/chart:hidden',
                 )}
               >
-                {from}
+                <span dir='auto'>{from}</span>
               </span>
               {step === steps - 1 && (
                 <span
                   aria-hidden
-                  dir='auto'
                   className='text-muted-foreground absolute end-0 bottom-0 whitespace-nowrap tabular-nums'
                 >
-                  {to}
+                  <span dir='auto'>{to}</span>
                 </span>
               )}
             </li>

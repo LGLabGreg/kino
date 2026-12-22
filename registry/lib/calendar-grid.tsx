@@ -5,6 +5,7 @@ import { travelTrend } from '@/registry/lib/calendar-model'
 import type { Weekday } from '@/registry/lib/dates'
 import { bandSurfaceClassName } from '@/registry/lib/pill'
 import { Swap } from '@/registry/lib/swap'
+import { mirrorClassName } from '@/registry/lib/track'
 import { isRTL } from '@ui-sdk/core'
 import { Component, createContext, type ReactNode, use, useEffect, useState } from 'react'
 
@@ -139,7 +140,8 @@ const dayClassName = cn(
  */
 const bandClassName = cn(
   bandSurfaceClassName,
-  'inset-y-0 start-0 end-0 group-data-week-numbers/calendar:start-(--calendar-week-width) [--band-from:0] [--band-to:0] [clip-path:inset(1px_calc((7-var(--band-to))/7*100%+1px)_1px_calc(var(--band-from)/7*100%+1px)_round_var(--control-radius-capped))] rtl:[clip-path:inset(1px_calc(var(--band-from)/7*100%+1px)_1px_calc((7-var(--band-to))/7*100%+1px)_round_var(--control-radius-capped))] [[data-calendar-month][data-mounted]_&]:transition-[opacity,clip-path] motion-reduce:[[data-calendar-month][data-mounted]_&]:transition-[opacity]',
+  mirrorClassName,
+  'inset-y-0 start-0 end-0 group-data-week-numbers/calendar:start-(--calendar-week-width) [--band-from:0] [--band-to:0] [clip-path:inset(1px_calc((7-var(--band-to))/7*100%+1px)_1px_calc(var(--band-from)/7*100%+1px)_round_var(--control-radius-capped))] [[data-calendar-month][data-mounted]_&]:transition-[opacity,clip-path] motion-reduce:[[data-calendar-month][data-mounted]_&]:transition-[opacity]',
 )
 
 /** A day as its week's band reads it. */
@@ -378,7 +380,7 @@ const chevrons = {
       hugeicons='ArrowLeft01Icon'
       phosphor='CaretLeftIcon'
       remixicon='RiArrowLeftSLine'
-      className='rtl:-scale-x-100'
+      className='[scale:var(--dir)_1]'
       aria-hidden
     />
   ),
@@ -389,7 +391,7 @@ const chevrons = {
       hugeicons='ArrowRight01Icon'
       phosphor='CaretRightIcon'
       remixicon='RiArrowRightSLine'
-      className='rtl:-scale-x-100'
+      className='[scale:var(--dir)_1]'
       aria-hidden
     />
   ),

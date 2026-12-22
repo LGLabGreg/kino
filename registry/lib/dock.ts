@@ -159,10 +159,12 @@ const dockGapClassName =
 
 /**
  * The panel, `--dock-width` wide, over its gap at `data-side`. With
- * `data-hidden` it slides out past its edge on `layout`, as the gap closes.
+ * `data-hidden` it slides out past its edge on `layout`, as the gap closes,
+ * and is invisible once out, so a change of direction never sweeps it across
+ * the page. It shows again at once, so focus can move in as it opens.
  */
 const dockPanelClassName =
-  'absolute inset-y-0 z-30 hidden w-(--dock-width,20rem) transition-[translate] duration-(--motion-layout-duration) ease-(--motion-layout-easing) data-[side=end]:end-0 data-[side=start]:start-0 motion-reduce:transition-none @3xl/dock:flex data-hidden:data-[side=end]:translate-x-full data-hidden:data-[side=start]:-translate-x-full rtl:data-hidden:data-[side=end]:-translate-x-full rtl:data-hidden:data-[side=start]:translate-x-full'
+  'absolute inset-y-0 z-30 hidden w-(--dock-width,20rem) transition-[translate] duration-(--motion-layout-duration) ease-(--motion-layout-easing) data-[side=end]:end-0 data-[side=start]:start-0 motion-reduce:transition-none @3xl/dock:flex data-hidden:invisible data-hidden:transition-[translate,visibility] motion-reduce:data-hidden:transition-none data-hidden:data-[side=end]:translate-x-[calc(var(--dir)*100%)] data-hidden:data-[side=start]:translate-x-[calc(var(--dir)*-100%)]'
 
 export type { Dock, DockSide }
 export {

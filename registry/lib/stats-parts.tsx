@@ -307,7 +307,7 @@ function StatsSource({
         phosphor='ArrowUpRightIcon'
         remixicon='RiArrowRightUpLine'
         aria-hidden
-        className='ms-1 inline-block size-4 align-[-0.1875rem] transition-transform duration-(--motion-press-duration) ease-(--motion-press-easing) group-hover/source:translate-x-0.5 group-hover/source:-translate-y-0.5 motion-reduce:transition-none rtl:-scale-x-100 rtl:group-hover/source:-translate-x-0.5'
+        className='ms-1 inline-block size-4 align-[-0.1875rem] transition-[translate] duration-(--motion-press-duration) ease-(--motion-press-easing) group-hover/source:translate-x-[calc(var(--dir)*--spacing(0.5))] group-hover/source:-translate-y-0.5 motion-reduce:transition-none [scale:var(--dir)_1]'
       />
     </a>
   )

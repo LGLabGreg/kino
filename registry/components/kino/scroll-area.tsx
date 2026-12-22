@@ -87,7 +87,7 @@ function ScrollAreaScrollToEnd({
     <ScrollAreaScrollToEndPrimitive
       render={<Button variant='outline' size='xs' />}
       className={cn(
-        'absolute start-1/2 bottom-2 z-20 -translate-x-1/2 opacity-0 shadow-xs transition-opacity duration-(--motion-exit-duration) ease-(--motion-exit-easing) data-visible:opacity-100 data-visible:duration-(--motion-enter-duration) data-visible:ease-(--motion-enter-easing) rtl:translate-x-1/2',
+        'absolute start-1/2 bottom-2 z-20 translate-x-[calc(var(--dir)*-50%)] opacity-0 shadow-xs transition-opacity duration-(--motion-exit-duration) ease-(--motion-exit-easing) data-visible:opacity-100 data-visible:duration-(--motion-enter-duration) data-visible:ease-(--motion-enter-easing)',
         className,
       )}
       {...props}

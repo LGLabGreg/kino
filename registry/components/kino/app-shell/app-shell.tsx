@@ -270,7 +270,7 @@ function AppShellHeader({
   // Beside the sidebar it opens: at the header's end when the sidebar docks there, its panel drawn on that side.
   const trigger = (
     <SidebarTrigger
-      className={cn(side === 'end' && '[&_svg]:-scale-x-100 rtl:[&_svg]:scale-x-100')}
+      className={cn(side === 'end' && '[&_svg]:[scale:calc(var(--dir)*-1)_1]')}
     />
   )
   const separator =

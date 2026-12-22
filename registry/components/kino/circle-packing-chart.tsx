@@ -1087,7 +1087,7 @@ function SizeKey({
         <svg
           width={height + 8}
           height={height}
-          className='shrink-0 overflow-visible rtl:-scale-x-100'
+          className='shrink-0 overflow-visible [scale:var(--dir)_1]'
         >
           {written.map((one) => (
             <g key={one.value}>

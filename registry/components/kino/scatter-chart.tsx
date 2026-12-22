@@ -551,7 +551,7 @@ function ScatterPlaceholder() {
           <span
             key={`${x}-${y}`}
             className={cn(
-              'absolute size-2.5 -translate-1/2 rounded-full rtl:translate-x-1/2',
+              'absolute size-2.5 translate-x-[calc(var(--dir)*-50%)] -translate-y-1/2 rounded-full',
               placeholderFillClassName,
             )}
             style={{ insetInlineStart: `${x * 100}%`, top: `${y * 100}%` }}

@@ -196,7 +196,7 @@ function BreadcrumbSeparator({ className, children, ...props }: ComponentProps<'
       role='presentation'
       aria-hidden
       className={cn(
-        "text-muted-foreground/70 inline-flex shrink-0 items-center data-collapsed:hidden [&_svg:not([class*='size-'])]:size-4 rtl:[&>svg]:rotate-180",
+        "text-muted-foreground/70 inline-flex shrink-0 items-center data-collapsed:hidden [&_svg:not([class*='size-'])]:size-4 [&>svg]:[scale:var(--dir)_1]",
         className,
       )}
       {...props}

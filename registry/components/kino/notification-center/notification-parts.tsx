@@ -810,7 +810,7 @@ function NotificationActions({
       className={cn(
         'relative z-10 flex shrink-0 items-center gap-0.5 transition-opacity duration-(--motion-enter-duration) ease-(--motion-enter-fade-easing)',
         // A short fade on its start edge, so the words it covers trail off under it.
-        '[@media(hover:hover)]:bg-popover [@media(hover:hover)]:absolute [@media(hover:hover)]:rounded-(--control-radius) [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-has-[:focus-visible]/notification:opacity-100 [@media(hover:hover)]:group-hover/notification:opacity-100 [@media(hover:hover)]:before:from-popover [@media(hover:hover)]:before:pointer-events-none [@media(hover:hover)]:before:absolute [@media(hover:hover)]:before:inset-y-0 [@media(hover:hover)]:before:-start-4 [@media(hover:hover)]:before:w-4 [@media(hover:hover)]:before:bg-linear-to-l rtl:[@media(hover:hover)]:before:bg-linear-to-r',
+        '[@media(hover:hover)]:bg-popover [@media(hover:hover)]:absolute [@media(hover:hover)]:rounded-(--control-radius) [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-has-[:focus-visible]/notification:opacity-100 [@media(hover:hover)]:group-hover/notification:opacity-100 [@media(hover:hover)]:before:from-popover [@media(hover:hover)]:before:pointer-events-none [@media(hover:hover)]:before:absolute [@media(hover:hover)]:before:inset-y-0 [@media(hover:hover)]:before:-start-4 [@media(hover:hover)]:before:w-4 [@media(hover:hover)]:before:bg-linear-to-l [@media(hover:hover)]:before:[scale:var(--dir)_1]',
         className,
       )}
     >

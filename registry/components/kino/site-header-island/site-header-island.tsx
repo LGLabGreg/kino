@@ -76,7 +76,7 @@ function SiteHeaderIsland({
             className={cn(
               'pointer-events-auto flex min-w-0 items-center justify-self-start',
               drawIn,
-              'group-data-drawn/header:translate-x-(--site-header-inset) rtl:group-data-drawn/header:-translate-x-(--site-header-inset)',
+              'group-data-drawn/header:translate-x-[calc(var(--dir)*var(--site-header-inset))]',
             )}
           >
             {logo}
@@ -86,7 +86,7 @@ function SiteHeaderIsland({
             className={cn(
               'pointer-events-auto min-w-0',
               drawIn,
-              'group-data-drawn/header:translate-x-(--site-header-nav-shift) rtl:group-data-drawn/header:-translate-x-(--site-header-nav-shift)',
+              'group-data-drawn/header:translate-x-[calc(var(--dir)*var(--site-header-nav-shift))]',
             )}
           >
             <SiteHeaderNav
@@ -100,7 +100,7 @@ function SiteHeaderIsland({
             className={cn(
               'pointer-events-auto flex items-center gap-2 justify-self-end',
               drawIn,
-              'group-data-drawn/header:-translate-x-(--site-header-inset) rtl:group-data-drawn/header:translate-x-(--site-header-inset)',
+              'group-data-drawn/header:translate-x-[calc(var(--dir)*var(--site-header-inset)*-1)]',
             )}
           >
             {actions ? (

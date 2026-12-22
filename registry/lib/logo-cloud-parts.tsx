@@ -135,7 +135,7 @@ function LogoCloudStoryArrow() {
       phosphor='ArrowUpRightIcon'
       remixicon='RiArrowRightUpLine'
       aria-hidden
-      className='text-muted-foreground group-hover/logo:text-foreground absolute end-3 top-3 size-4 transition-[color,translate] duration-(--motion-press-duration) ease-[var(--motion-press-fade-easing),var(--motion-press-easing)] group-hover/logo:translate-x-0.5 group-hover/logo:-translate-y-0.5 motion-reduce:transition-[color] rtl:-scale-x-100 rtl:group-hover/logo:-translate-x-0.5'
+      className='text-muted-foreground group-hover/logo:text-foreground absolute end-3 top-3 size-4 transition-[color,translate] duration-(--motion-press-duration) ease-[var(--motion-press-fade-easing),var(--motion-press-easing)] group-hover/logo:translate-x-[calc(var(--dir)*--spacing(0.5))] group-hover/logo:-translate-y-0.5 motion-reduce:transition-[color] [scale:var(--dir)_1]'
     />
   )
 }

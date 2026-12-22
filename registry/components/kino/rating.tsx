@@ -3,6 +3,7 @@
 import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
 import { choicePressingClassName } from '@/registry/lib/choice'
 import { numberFormatter } from '@/registry/lib/number-format'
+import { mirrorClassName } from '@/registry/lib/track'
 import { renderElement } from '@ui-sdk/react/primitive'
 import {
   Rating as RatingPrimitive,
@@ -73,9 +74,12 @@ const emptyStarClassName = cn(
 
 // The filled stars are one layer as wide as the row, clipped to the score, so
 // a new score wipes along the row from the old one in a single move and turns
-// back from wherever it is when the score changes again.
-const fillClassName =
-  'text-primary pointer-events-none absolute inset-0 flex transition-[clip-path] duration-(--motion-draw-duration) ease-(--motion-draw-easing) [clip-path:inset(0_calc(100%_-_var(--rating-reach))_0_0)] motion-reduce:transition-none rtl:[clip-path:inset(0_0_0_calc(100%_-_var(--rating-reach)))] forced-colors:text-[Highlight] [&_svg]:fill-current'
+// back from wherever it is when the score changes again. It lays out and wipes
+// left to right, mirrored by `--dir`, and each star is mirrored back.
+const fillClassName = cn(
+  mirrorClassName,
+  'text-primary pointer-events-none absolute inset-0 flex [direction:ltr] [&>*]:[scale:var(--dir)_1] transition-[clip-path] duration-(--motion-draw-duration) ease-(--motion-draw-easing) [clip-path:inset(0_calc(100%_-_var(--rating-reach))_0_0)] motion-reduce:transition-none forced-colors:text-[Highlight] [&_svg]:fill-current',
+)
 
 /** The star a press is on, by pointer or Space, for its stars to sink a little. */
 const PressContext = createContext<{

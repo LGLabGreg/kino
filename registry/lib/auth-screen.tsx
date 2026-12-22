@@ -233,7 +233,7 @@ function AuthOpening({ children = 'Opening your workspace' }: { children?: React
 /** A tick that draws along its stroke on `draw` once it arrives, never on load: the mark of someone signed in. */
 function AuthTick() {
   return (
-    <span className='flex transition-[clip-path] delay-[calc(var(--motion-enter-duration)*0.5)] duration-(--motion-draw-duration) ease-(--motion-draw-easing) [clip-path:inset(0_0_0_0)] in-data-mounted:starting:[clip-path:inset(0_100%_0_0)] motion-reduce:transition-none rtl:in-data-mounted:starting:[clip-path:inset(0_0_0_100%)]'>
+    <span className='flex transition-[clip-path] delay-[calc(var(--motion-enter-duration)*0.5)] duration-(--motion-draw-duration) ease-(--motion-draw-easing) [clip-path:inset(0_0_0_0)] in-data-mounted:starting:[clip-path:inset(0_calc(50%+50%*var(--dir))_0_calc(50%-50%*var(--dir)))] motion-reduce:transition-none'>
       <IconPlaceholder
         lucide='CheckIcon'
         tabler='IconCheck'

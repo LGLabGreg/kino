@@ -3,6 +3,7 @@
 import { reducesMotion } from '@/registry/lib/reduce-motion'
 import { FOLLOWS_TRANSITION, transitionTiming } from '@/registry/lib/resize'
 import { onScreen, type SceneSeen, useSeen } from '@/registry/lib/scene'
+import { mirrorClassName } from '@/registry/lib/track'
 import { mergeProps, type PartProps, renderElement } from '@ui-sdk/react/primitive'
 import {
   type ComponentProps,
@@ -134,7 +135,10 @@ function BeamField({
         // The layout's `x` runs from the start edge, so right to left draws the picture mirrored: by the
         // element's own direction, as `BeamSpot`'s `inset-inline-start` reads it, so a field held left to
         // right inside a right-to-left page stays the right way round.
-        className='pointer-events-none absolute inset-0 size-full overflow-visible [&:dir(rtl)]:-scale-x-100'
+        className={cn(
+          mirrorClassName,
+          'pointer-events-none absolute inset-0 size-full overflow-visible',
+        )}
       >
         {links.map((link, index) => {
           const d = beamPath(
@@ -265,7 +269,7 @@ function BeamSpot({
         'data-slot': 'beam-spot',
         style: { ...spotPlace(layout, node), ...style },
         className: cn(
-          'absolute -translate-x-1/2 -translate-y-1/2 [&:dir(rtl)]:translate-x-1/2',
+          'absolute translate-x-[calc(var(--dir)*-50%)] -translate-y-1/2',
           className,
         ),
       },

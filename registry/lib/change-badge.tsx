@@ -20,13 +20,15 @@ type ChangeDirection = 'up' | 'down' | 'flat' | 'none'
 /** Whether the change is good news. */
 type ChangeTone = 'positive' | 'warning' | 'negative' | 'neutral'
 
-/** The arrow's turn from pointing up and on: no change points on, down points down and on. */
-/** Mirrored in right to left, the arrow turns the other way to still point down or on. */
+/**
+ * The arrow's turn from pointing up and on: no change points on, down points
+ * down and on. Mirrored in right to left, it turns the other way to do so.
+ */
 const ARROW_TURN: Record<ChangeDirection, string> = {
   up: 'rotate-0',
-  flat: 'rotate-45 rtl:-rotate-45',
-  down: 'rotate-90 rtl:-rotate-90',
-  none: 'rotate-45 rtl:-rotate-45',
+  flat: 'rotate-[calc(var(--dir)*45deg)]',
+  down: 'rotate-[calc(var(--dir)*90deg)]',
+  none: 'rotate-[calc(var(--dir)*45deg)]',
 }
 
 /** The Badge variant that shows each tone. */
@@ -85,7 +87,7 @@ function ChangeBadge({
         aria-hidden
         className={cn(
           // Up and on is up and to the reading end, so right to left mirrors it.
-          'transition-[rotate] duration-(--motion-morph-duration) ease-(--motion-morph-easing) motion-reduce:transition-none rtl:-scale-x-100',
+          'transition-[rotate] duration-(--motion-morph-duration) ease-(--motion-morph-easing) motion-reduce:transition-none [scale:var(--dir)_1]',
           ARROW_TURN[direction],
         )}
       />

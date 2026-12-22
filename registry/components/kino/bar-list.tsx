@@ -879,7 +879,7 @@ const overClassName =
 
 /** The row's earlier value over its picked bar: the same line, in the words' colour. */
 const overPreviousClassName =
-  'absolute inset-x-0 bottom-0 h-0.5 origin-left rtl:origin-right bg-current/60 [transform:var(--bar-list-previous)] transition-transform duration-(--motion-layout-duration) ease-(--motion-layout-easing) motion-reduce:transition-none'
+  'absolute inset-x-0 bottom-0 h-0.5 origin-[calc(50%-50%*var(--dir))] bg-current/60 [transform:var(--bar-list-previous)] transition-transform duration-(--motion-layout-duration) ease-(--motion-layout-easing) motion-reduce:transition-none'
 
 /**
  * The line at a row's earlier value: along the foot of the row, under its
@@ -891,7 +891,7 @@ const overPreviousClassName =
  * foot, it runs along the top in the text colour.
  */
 const previousLineClassName =
-  'absolute inset-x-0 bottom-0 h-0.5 origin-left rtl:origin-right bg-muted-foreground [transform:var(--bar-list-previous)] group-data-mounted/chart:starting:[transform:scaleX(0)] transition-none group-data-mounted/chart:transition-[background-color,transform] duration-(--motion-layout-duration) ease-[var(--motion-layout-fade-easing),var(--motion-layout-easing)] data-entering:duration-(--motion-draw-duration) data-entering:ease-[var(--motion-draw-fade-easing),var(--motion-draw-easing)] motion-reduce:group-data-mounted/chart:transition-[background-color] motion-reduce:ease-(--motion-layout-fade-easing) forced-colors:top-0 forced-colors:bottom-auto forced-colors:bg-[CanvasText]! forced-colors:data-dim:bg-[GrayText]!'
+  'absolute inset-x-0 bottom-0 h-0.5 origin-[calc(50%-50%*var(--dir))] bg-muted-foreground [transform:var(--bar-list-previous)] group-data-mounted/chart:starting:[transform:scaleX(0)] transition-none group-data-mounted/chart:transition-[background-color,transform] duration-(--motion-layout-duration) ease-[var(--motion-layout-fade-easing),var(--motion-layout-easing)] data-entering:duration-(--motion-draw-duration) data-entering:ease-[var(--motion-draw-fade-easing),var(--motion-draw-easing)] motion-reduce:group-data-mounted/chart:transition-[background-color] motion-reduce:ease-(--motion-layout-fade-easing) forced-colors:top-0 forced-colors:bottom-auto forced-colors:bg-[CanvasText]! forced-colors:data-dim:bg-[GrayText]!'
 
 /**
  * A row's name: cut short (`truncate`) with the rest of it in a tooltip. It
