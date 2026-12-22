@@ -12,4 +12,9 @@ function capitalise(text: string, locale?: string): string {
   return text.charAt(0).toLocaleUpperCase(locale) + text.slice(1)
 }
 
-export { capitalise, inSentence }
+/** Text to search in, or for, with its case and accents aside: `Tomás` becomes `tomas`. */
+function foldText(text: string): string {
+  return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+}
+
+export { capitalise, foldText, inSentence }

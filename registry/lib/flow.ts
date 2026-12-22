@@ -1088,16 +1088,32 @@ export function useFlowList<List extends HTMLElement>(
   items = ':scope > [data-flow-key]',
 ) {
   const list = useRef<List>(null)
+  const followed = useRef<{ node: List; items: string; stop: () => void } | null>(null)
+  // After every render, since the list can come and go: it isn't there while the page loads, or has nothing to show.
   useEffect(() => {
     const node = list.current
+    if (followed.current?.node === node && followed.current?.items === items) return
+    followed.current?.stop()
+    followed.current = null
     if (!node) return
     const stopMounted = markMounted(node)
     const stopFlow = followFlow(node, items, { key: 'data-flow-key' })
-    return () => {
-      stopFlow()
-      stopMounted?.()
+    followed.current = {
+      node,
+      items,
+      stop: () => {
+        stopFlow()
+        stopMounted?.()
+      },
     }
-  }, [items])
+  })
+  useEffect(
+    () => () => {
+      followed.current?.stop()
+      followed.current = null
+    },
+    [],
+  )
   return list
 }
 

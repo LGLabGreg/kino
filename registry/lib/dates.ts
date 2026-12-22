@@ -1561,6 +1561,14 @@ export function bareMoment(
   return `${date} at ${clockTime(instant, locale, timeZone)}`
 }
 
+/** A moment as briefly as it stays clear, after a word of the sentence's own: 14:20 today, else tomorrow at 14:20, 29 Dec at 14:20. */
+export function shortMoment(instant: string | number, clock: Clock): string {
+  const { now, locale, timeZone } = clock
+  return dayOf(instant, timeZone) === today(timeZone, now)
+    ? clockTime(instant, locale, timeZone)
+    : bareMoment(instant, clock)
+}
+
 /** When something happens, to the minute, as an English sentence holds it: tomorrow at 14:20, on 29 Dec at 14:20. */
 export function momentWords(instant: string | number, clock: Clock): string {
   const { now, locale, timeZone } = clock

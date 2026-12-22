@@ -658,8 +658,8 @@ function TimelineHeading({
 /**
  * One field that changed, from its old value to its new one, on a line that
  * wraps: "Amount $29,400 → $35,280", which a screen reader hears as the
- * sentence "Amount changed from $29,400 to $35,280.". Both values are
- * required: an empty one is the caller's word for it, such as "None".
+ * sentence "Amount changed from $29,400 to $35,280.". A value that was empty is
+ * the caller's word for it, such as "None".
  */
 function TimelineChange({
   field,
@@ -671,7 +671,8 @@ function TimelineChange({
 }: Omit<PartProps<'span'>, 'className' | 'children'> & {
   /** What changed: "Amount". */
   field: ReactNode
-  from: ReactNode
+  /** The old value. Left out when there was none to change, such as for an email sent. */
+  from?: ReactNode
   to: ReactNode
   className?: string
 }) {
@@ -683,24 +684,30 @@ function TimelineChange({
         className: cn('text-muted-foreground block wrap-anywhere', className),
         children: (
           <>
-            {field}
-            <span className='sr-only'> changed from</span> {from}
-            <span className='sr-only'> to</span>{' '}
-            {/* The arrow and the new value never part: a line breaks before the arrow, or inside the value. */}
-            <span className='whitespace-nowrap'>
-              {/* The offset sits the 16px arrow on the middle of the 20px line. */}
-              <span className='me-1 inline-flex align-[-0.1875rem] [scale:var(--dir)_1] [&_svg]:size-4'>
-                <IconPlaceholder
-                  lucide='ArrowRightIcon'
-                  tabler='IconArrowRight'
-                  hugeicons='ArrowRight02Icon'
-                  phosphor='ArrowRightIcon'
-                  remixicon='RiArrowRightLine'
-                  aria-hidden
-                />
-              </span>
-              <span className='text-foreground whitespace-normal'>{to}</span>
-            </span>
+            {field}{' '}
+            {from === undefined ? (
+              <span className='text-foreground'>{to}</span>
+            ) : (
+              <>
+                <span className='sr-only'>changed from</span> {from}
+                <span className='sr-only'> to</span>{' '}
+                {/* The arrow and the new value never part: a line breaks before the arrow, or inside the value. */}
+                <span className='whitespace-nowrap'>
+                  {/* The offset sits the 16px arrow on the middle of the 20px line. */}
+                  <span className='me-1 inline-flex align-[-0.1875rem] [scale:var(--dir)_1] [&_svg]:size-4'>
+                    <IconPlaceholder
+                      lucide='ArrowRightIcon'
+                      tabler='IconArrowRight'
+                      hugeicons='ArrowRight02Icon'
+                      phosphor='ArrowRightIcon'
+                      remixicon='RiArrowRightLine'
+                      aria-hidden
+                    />
+                  </span>
+                  <span className='text-foreground whitespace-normal'>{to}</span>
+                </span>
+              </>
+            )}
             {/* Changes one after another are heard as sentences, not run together. */}
             <span className='sr-only'>. </span>
           </>
