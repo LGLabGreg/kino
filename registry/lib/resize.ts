@@ -5,6 +5,7 @@
  * Compiler drops a forced reflow written inside one, and then the size jumps.
  */
 
+import type { MotionRole } from '@/registry/lib/motion-tokens'
 import { commitStyles } from '@/registry/lib/refs'
 
 const runs = new WeakMap<object, number>()
@@ -52,11 +53,7 @@ export function cssTime(value: string, fallback: number) {
 }
 
 /** A motion role's duration where `element` is, in ms, as the feel sets it; `fallback` outside a Kino theme. */
-export function roleDuration(
-  element: Element,
-  role: 'press' | 'enter' | 'exit' | 'layout' | 'morph' | 'draw',
-  fallback = 0,
-) {
+export function roleDuration(element: Element, role: MotionRole, fallback = 0) {
   return cssTime(
     getComputedStyle(element).getPropertyValue(`--motion-${role}-duration`),
     fallback,

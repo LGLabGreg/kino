@@ -50,7 +50,7 @@ This repository holds the source of every free component, chart and block, as th
 
 ## Why Kino
 
-- **One motion system.** Every movement plays one of six roles: press, enter, exit, layout, morph and draw. Pick the Calm, Crisp or Lively feel and every component changes pace together.
+- **One motion system.** Every movement plays one of seven roles: press, enter, exit, layout, morph, draw and camera. Pick the Calm, Crisp or Lively feel and every component changes pace together.
 - **No animation library.** Components move with CSS transitions, mostly on transform and opacity, so a movement keeps running while the page's script is busy, and no motion package lands in your bundle.
 - **Every movement can be interrupted.** Close a menu while it opens and it turns back from where it is. Exits are faster than entrances.
 - **Reduced motion keeps every state.** When the system asks for less motion, travel and spin go, and every state and announcement stays.

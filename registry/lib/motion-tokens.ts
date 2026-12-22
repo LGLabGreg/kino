@@ -3,7 +3,15 @@
  * duration or a spring, so editing a feel here re-times every component.
  */
 
-export const MOTION_ROLES = ['press', 'enter', 'exit', 'layout', 'morph', 'draw'] as const
+export const MOTION_ROLES = [
+  'press',
+  'enter',
+  'exit',
+  'layout',
+  'morph',
+  'draw',
+  'camera',
+] as const
 
 /**
  * What a movement is for; each has one spring in every feel.
@@ -14,6 +22,9 @@ export const MOTION_ROLES = ['press', 'enter', 'exit', 'layout', 'morph', 'draw'
  * - `morph`: one shape becoming another (a highlight moving to the picked tab).
  * - `draw`: a mark appearing along its length (a tick, a bar filling). Never
  *   bounces: an overshoot would cut the start of the mark.
+ * - `camera`: the whole view moving to show another part of the same picture (a
+ *   globe turning), far enough that a person has to follow it: the one role
+ *   slower than 500ms. Never bounces, and never a panel, a card or a page.
  *
  * Every role also has a fade easing, the same curve held at its end, for
  * colours: an overshoot would carry a colour past its end, to another colour.
@@ -40,6 +51,11 @@ export function springOf({ visualDuration, bounce }: MotionSpring) {
 /** How far from its end, and how slow, a spring may be and count as at rest. */
 const REST_DELTA = 0.005
 const REST_SPEED = 0.01
+/**
+ * The same speed over one of the spring's own periods, so a slow spring ends
+ * as near as a quick one: `camera` stopped a pixel or two short, then jumped.
+ */
+const REST_PACE = 0.006
 /** The step, in ms, at which a spring is checked for rest. */
 const REST_STEP = 50
 /** About how many ms apart the points of a `linear()` easing sit. */
@@ -74,9 +90,10 @@ export function springAt(spring: MotionSpring, t: number) {
 
 /** A spring as a CSS duration and `linear()` easing, from settle time to rest. */
 export function cssTiming(spring: MotionSpring) {
+  const restSpeed = Math.min(REST_SPEED, REST_PACE / springOf(spring).period)
   const at = (t: number) => {
     const { value, velocity } = springAt(spring, t)
-    return Math.abs(velocity) <= REST_SPEED && Math.abs(1 - value) <= REST_DELTA
+    return Math.abs(velocity) <= restSpeed && Math.abs(1 - value) <= REST_DELTA
       ? 1
       : value
   }
@@ -113,6 +130,7 @@ export const feels = {
     layout: { visualDuration: 0.45, bounce: 0 },
     morph: { visualDuration: 0.48, bounce: 0 },
     draw: { visualDuration: 0.4, bounce: 0 },
+    camera: { visualDuration: 1.2, bounce: 0 },
   },
   /** Quick with no overshoot. The default. */
   crisp: {
@@ -122,6 +140,7 @@ export const feels = {
     layout: { visualDuration: 0.34, bounce: 0 },
     morph: { visualDuration: 0.38, bounce: 0 },
     draw: { visualDuration: 0.3, bounce: 0 },
+    camera: { visualDuration: 0.9, bounce: 0 },
   },
   /** Quicker than Crisp, with an overshoot you can see on everything that arrives or changes shape. */
   lively: {
@@ -131,6 +150,7 @@ export const feels = {
     layout: { visualDuration: 0.3, bounce: 0.25 },
     morph: { visualDuration: 0.34, bounce: 0.35 },
     draw: { visualDuration: 0.26, bounce: 0 },
+    camera: { visualDuration: 0.8, bounce: 0 },
   },
 } as const satisfies Record<string, Feel>
 
