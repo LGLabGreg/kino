@@ -6,8 +6,8 @@ import {
   gaugeText,
   slidingFillClassName,
   slidingFillStyle,
+  slidingPieceClassName,
   trackClassName,
-  trackFillClassName,
   trackHeaderClassName,
   trackLabelClassName,
   trackRootClassName,
@@ -124,10 +124,7 @@ function Progress({
           <span
             aria-hidden
             data-slot='progress-indeterminate'
-            className={cn(
-              trackFillClassName,
-              'start-0 w-2/5 animate-[kino-progress-slide_calc(var(--motion-layout-duration)*4)_ease-in-out_infinite] rounded-full opacity-0 transition-opacity duration-(--motion-exit-duration) ease-(--motion-exit-easing) [animation-play-state:paused] group-data-indeterminate/progress:opacity-100 group-data-indeterminate/progress:duration-(--motion-enter-duration) group-data-indeterminate/progress:[animation-play-state:running] motion-reduce:w-full motion-reduce:animate-none motion-reduce:group-data-indeterminate/progress:animate-pulse',
-            )}
+            className={slidingPieceClassName}
           />
         </ProgressTrackPrimitive>
       )}

@@ -144,7 +144,9 @@ function RollingNumber({
   ...props
 }: NumberProps & { spin: boolean }) {
   const [seen, setSeen] = useState({ value, trend: 1 })
-  if (seen.value !== value) setSeen({ value, trend: value < seen.value ? -1 : 1 })
+  // `Object.is`, since NaN never equals itself and would set state forever.
+  if (!Object.is(seen.value, value))
+    setSeen({ value, trend: value < seen.value ? -1 : 1 })
   const formatter = numberFormatter(locale, format)
   const { text, sign, prefix, number, suffix, tail } = numberParts(formatter, value)
   const direction = localeDirection(formatter)

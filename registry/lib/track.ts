@@ -118,6 +118,18 @@ export function slidingFillStyle(percent: number): CSSProperties {
   }
 }
 
+/** A notch cut through a track and its fill at a mark, such as where a meter starts to warn. */
+export const trackMarkClassName =
+  'bg-background absolute inset-y-0 w-0.5 [translate:calc(var(--dir)*-50%)_0]'
+
+/**
+ * A piece of the fill that slides across a track while how far along it is
+ * isn't known, inside an element marked `group/progress`: it shows while that
+ * has `data-indeterminate`, then pauses where it is and fades as the real
+ * fill draws in.
+ */
+export const slidingPieceClassName = `${trackFillClassName} start-0 w-2/5 animate-[kino-progress-slide_calc(var(--motion-layout-duration)*4)_ease-in-out_infinite] opacity-0 transition-opacity duration-(--motion-exit-duration) ease-(--motion-exit-easing) [animation-play-state:paused] group-data-indeterminate/progress:opacity-100 group-data-indeterminate/progress:duration-(--motion-enter-duration) group-data-indeterminate/progress:[animation-play-state:running] motion-reduce:w-full motion-reduce:animate-none motion-reduce:group-data-indeterminate/progress:animate-pulse`
+
 /**
  * A mark that glides along a track to its place, such as a target's notch or
  * a score's marker: a layer as wide as the track, placed with

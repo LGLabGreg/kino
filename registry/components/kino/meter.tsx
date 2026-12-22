@@ -7,6 +7,7 @@ import {
   trackClassName,
   trackHeaderClassName,
   trackLabelClassName,
+  trackMarkClassName,
   trackRootClassName,
   valuePercent,
 } from '@/registry/lib/track'
@@ -93,7 +94,7 @@ function Meter({
               aria-hidden
               data-slot='meter-mark'
               style={{ insetInlineStart: `${valuePercent(mark, min, max)}%` }}
-              className='bg-background absolute inset-y-0 w-0.5 [translate:calc(var(--dir)*-50%)_0]'
+              className={trackMarkClassName}
             />
           ),
         )}
