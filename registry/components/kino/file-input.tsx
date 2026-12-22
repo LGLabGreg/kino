@@ -102,6 +102,7 @@ const TYPE_NAMES: Record<string, string> = {
   'image/webp': 'WebP',
   'text/plain': 'TXT',
   'text/csv': 'CSV',
+  'text/tab-separated-values': 'TSV',
   'application/zip': 'ZIP',
 }
 

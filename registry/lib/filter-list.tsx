@@ -282,7 +282,7 @@ function FilterListBody({
         {/* Above the header ui-sdk puts the input in. */}
         <PanelHandle className='-order-1' />
         {/* A sheet spans the screen: a width the popover takes isn't its. */}
-        <div className={cn('flex min-h-0 flex-1 flex-col', className, 'w-auto')}>
+        <div className={cn('flex min-h-0 flex-1 flex-col', className, 'w-auto min-w-0')}>
           {children}
         </div>
       </>

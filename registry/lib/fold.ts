@@ -50,9 +50,9 @@ function useFoldMove(ref: RefObject<HTMLElement | null>, folded: boolean) {
 }
 
 /**
- * Before a box folds: if its top has scrolled away, or sits under a sticky
- * header its scroll margin clears, brings it back, so whoever folded it
- * isn't left below what they were reading.
+ * Before a box folds, or swaps what it shows: if its top has scrolled away,
+ * or sits under a sticky header its scroll margin clears, brings it back, so
+ * whoever changed it isn't left below what they were reading.
  */
 function bringTopBack(root: HTMLElement) {
   if (
