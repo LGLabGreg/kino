@@ -18,6 +18,7 @@ import {
   useScrollRegion,
 } from '@/registry/lib/panel'
 import { mergeRefs } from '@/registry/lib/refs'
+import { SavingLayerContext, useLayerSaving, useSavingLayer } from '@/registry/lib/saving'
 import type { DialogContentState } from '@ui-sdk/react/dialog'
 import {
   Dialog as DialogPrimitive,
@@ -34,16 +35,48 @@ import { type ComponentProps, type ReactNode, useMemo, useRef } from 'react'
 
 import { cn } from '@/lib/utils'
 
-function Dialog(props: ComponentProps<typeof DialogPrimitive>) {
-  return <DialogPrimitive {...props} />
+/** The ways a person closes a dialog, refused while a form in it saves. A close your code asks for still goes through. */
+const byPerson: ReadonlySet<string> = new Set([
+  'close-press',
+  'escape-key',
+  'outside-press',
+  'back',
+  'swipe',
+  'shortcut',
+  'trigger-press',
+])
+
+function Dialog({ onOpenChange, ...props }: ComponentProps<typeof DialogPrimitive>) {
+  const layer = useSavingLayer()
+  return (
+    <SavingLayerContext value={layer}>
+      <DialogPrimitive
+        onOpenChange={(open, details) => {
+          if (!open && layer.savingRef.current > 0 && byPerson.has(details.reason)) {
+            details.cancel()
+            return
+          }
+          onOpenChange?.(open, details)
+        }}
+        {...props}
+      />
+    </SavingLayerContext>
+  )
 }
 
 function DialogTrigger(props: ComponentProps<typeof DialogTriggerPrimitive>) {
   return <DialogTriggerPrimitive {...props} />
 }
 
+/** Closes the dialog. It can't be pressed while a form in the dialog saves. */
 function DialogClose(props: ComponentProps<typeof DialogClosePrimitive>) {
-  return <DialogClosePrimitive {...props} />
+  const saving = useLayerSaving()
+  return (
+    <DialogClosePrimitive
+      {...(saving ? { 'aria-disabled': true, 'data-disabled': '' } : null)}
+      {...props}
+    />
+  )
 }
 
 /**
@@ -127,7 +160,7 @@ function DialogContent<Payload = unknown>({
           <PanelSurface
             closeButton={
               showCloseButton ? (
-                <DialogClosePrimitive
+                <DialogClose
                   render={
                     <Button
                       variant='ghost'
@@ -138,7 +171,7 @@ function DialogContent<Payload = unknown>({
                   aria-label='Close'
                 >
                   <PanelCloseIcon />
-                </DialogClosePrimitive>
+                </DialogClose>
               ) : null
             }
           >

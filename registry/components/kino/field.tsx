@@ -4,6 +4,7 @@ import { labelVariants } from '@/registry/components/kino/label'
 import { commitStyles, markMounted, mergeRefs } from '@/registry/lib/refs'
 import { withoutTransition } from '@/registry/lib/resize'
 import { sameValue } from '@/registry/lib/same-value'
+import { useHoldLayer } from '@/registry/lib/saving'
 import { settle } from '@/registry/lib/settle'
 import {
   Field as FieldPrimitive,
@@ -162,7 +163,8 @@ function formValues(form: HTMLFormElement, data = new FormData(form)): FormValue
  * what the form sends and may return a promise: the form is saving until it
  * settles, and a second submit meanwhile is ignored. What it gives back may
  * be errors by field, which those fields show, and the first takes focus, as
- * a server turns down a value.
+ * a server turns down a value. A Dialog around it can't be closed while it
+ * saves.
  */
 function Form({
   onFormSubmit,
@@ -186,6 +188,7 @@ function Form({
   const [saved, setSaved] = useState<FormSubmission['saved']>(null)
   const [revision, setRevision] = useState(0)
   const saving = useRef(false)
+  useHoldLayer(status === 'saving')
   const formRef = useRef<HTMLFormElement>(null)
   const ownId = useId()
   const formId = idProp ?? ownId
@@ -726,6 +729,28 @@ function FieldGroup({
   )
 }
 
+/**
+ * Says the form's last submit failed for a reason no field can show, such as
+ * a server that didn't answer: `children` are its words, read out as they
+ * show. Empty until then.
+ */
+function FormError({
+  className,
+  children,
+  ...props
+}: Omit<ComponentProps<'p'>, 'className'> & { className?: string }) {
+  const failed = useFormSubmission()?.status === 'failed'
+  return (
+    <p
+      role='alert'
+      className={cn('text-destructive text-sm empty:hidden', className)}
+      {...props}
+    >
+      {failed ? children : null}
+    </p>
+  )
+}
+
 export {
   Field,
   FieldDescription,
@@ -735,6 +760,7 @@ export {
   FieldLegend,
   FieldSet,
   Form,
+  FormError,
   useFormSubmission,
 }
 export { firstProblem, formValues, isFormErrors }

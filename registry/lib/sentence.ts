@@ -7,4 +7,9 @@ function inSentence(label: string): string {
   return /^\p{Lu}\p{Ll}/u.test(label) ? label[0]!.toLowerCase() + label.slice(1) : label
 }
 
-export { inSentence }
+/** Words as a sentence or a label starts with them, in `locale`'s capitals: yesterday becomes Yesterday. */
+function capitalise(text: string, locale?: string): string {
+  return text.charAt(0).toLocaleUpperCase(locale) + text.slice(1)
+}
+
+export { capitalise, inSentence }

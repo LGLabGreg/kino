@@ -1,5 +1,6 @@
 import { useClientValue } from '@/registry/lib/client-value'
 import { numberFormatter } from '@/registry/lib/number-format'
+import { capitalise } from '@/registry/lib/sentence'
 import * as plain from '@ui-sdk/core/date'
 import { useSyncExternalStore } from 'react'
 
@@ -1363,11 +1364,6 @@ function relativeFormatter(locale: string | undefined, style: 'long' | 'narrow')
   return format
 }
 
-/** The first letter as `locale` writes it at the start of a heading: yesterday becomes Yesterday. */
-function capitalise(text: string, locale: string | undefined): string {
-  return text.charAt(0).toLocaleUpperCase(locale) + text.slice(1)
-}
-
 /**
  * A day as a list of what happened heads it, seen from `now` (both
  * `yyyy-mm-dd`): Today, Yesterday, the weekday for the rest of the last
@@ -1404,6 +1400,34 @@ export function nearDay(date: string, now: string, locale?: string): string | nu
   return relativeFormatter(locale, 'long').format(ahead, 'day')
 }
 
+/** A count of days in words: 1 day, 6 days. */
+export function dayCount(days: number, locale?: string): string {
+  return numberFormatter(locale, {
+    style: 'unit',
+    unit: 'day',
+    unitDisplay: 'long',
+  }).format(days)
+}
+
+/** A day seen from `now` (both `yyyy-mm-dd`): tomorrow, in 16 days, yesterday, 3 days ago, today. */
+export function relativeDay(date: string, now: string, locale?: string): string {
+  return relativeFormatter(locale, 'long').format(daysBetween(now, date), 'day')
+}
+
+function agoIn(
+  style: 'narrow' | 'long',
+  instant: string | number,
+  now: number,
+  locale?: string,
+): string | null {
+  const seconds = Math.max(0, (now - instantTime(instant)) / 1000)
+  const words = relativeFormatter(locale, style)
+  if (seconds < 60) return words.format(0, 'second')
+  if (seconds < 3600) return words.format(-Math.floor(seconds / 60), 'minute')
+  if (seconds < 86_400) return words.format(-Math.floor(seconds / 3600), 'hour')
+  return null
+}
+
 /**
  * How long ago `instant` was at `now`, in a word or two: now, 5m ago, 2h ago,
  * as `locale` writes it narrow. Null once it was a day or more ago, when a
@@ -1414,12 +1438,7 @@ export function timeAgo(
   now: number,
   locale?: string,
 ): string | null {
-  const seconds = Math.max(0, (now - instantTime(instant)) / 1000)
-  const words = relativeFormatter(locale, 'narrow')
-  if (seconds < 60) return words.format(0, 'second')
-  if (seconds < 3600) return words.format(-Math.floor(seconds / 60), 'minute')
-  if (seconds < 86_400) return words.format(-Math.floor(seconds / 3600), 'hour')
-  return null
+  return agoIn('narrow', instant, now, locale)
 }
 
 /**
@@ -1467,6 +1486,25 @@ export function agoOrDate(
   const on = today(timeZone, now)
   if (daysBetween(day, on) <= 1) return dayHeading(day, on, locale)
   return dayAndMonth(day, on, locale)
+}
+
+/**
+ * The same moment as an English sentence ends with it: just now, 5 minutes
+ * ago, 2 hours ago under a day, then yesterday, then on 19 Sept, with the
+ * year once it isn't this year's.
+ */
+export function agoInSentence(
+  instant: string | number,
+  now: number,
+  locale?: string,
+  timeZone?: string,
+): string {
+  if (now - instantTime(instant) < 60_000) return 'just now'
+  const ago = agoIn('long', instant, now, locale)
+  if (ago) return ago
+  const day = dayOf(instant, timeZone)
+  const on = today(timeZone, now)
+  return nearDay(day, on, locale) ?? `on ${dayAndMonth(day, on, locale)}`
 }
 
 /** The time of day `instant` falls on in `timeZone`, as `locale` tells it: 2:05 PM, 14:05. */

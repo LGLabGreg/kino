@@ -23,6 +23,7 @@ import { useObjectUrl } from '@/registry/lib/object-url'
 import { markMounted, mergeRefs } from '@/registry/lib/refs'
 import { transitionsSettled } from '@/registry/lib/resize'
 import { RetryIcon } from '@/registry/lib/retry'
+import { capitalise } from '@/registry/lib/sentence'
 import { Swap, SwapText } from '@/registry/lib/swap'
 import {
   rowProgress,
@@ -127,10 +128,6 @@ function typesText(accept: FileRules['accept'], locale?: string) {
   return listFormatter(locale, { type: 'disjunction' }).format(names)
 }
 
-function capitalize(text: string) {
-  return text.charAt(0).toUpperCase() + text.slice(1)
-}
-
 /** Whether these rules hold one file at most. */
 function holdsOne({ multiple, maxFiles }: FileRules) {
   return !multiple || maxFiles === 1
@@ -140,7 +137,7 @@ function holdsOne({ multiple, maxFiles }: FileRules) {
 function limitsText(rules: FileRules, locale?: string) {
   const { accept, maxSize, maxFiles } = rules
   const one = holdsOne(rules)
-  return capitalize(
+  return capitalise(
     [
       typesText(accept, locale),
       maxSize === undefined
