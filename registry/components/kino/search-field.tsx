@@ -171,6 +171,17 @@ function SearchField({
         }}
         onKeyDown={(event: InputEvent<'onKeyDown'>) => {
           onKeyDown?.(event)
+          // With no name it filters what is on screen and is no part of the
+          // form around it, so Enter doesn't send that form half filled.
+          if (
+            event.key === 'Enter' &&
+            !props.name &&
+            !isComposing(event) &&
+            event.currentTarget.form?.role !== 'search'
+          ) {
+            event.preventDefault()
+            return
+          }
           // ui-sdk's own Escape needs its Clear part, which unmounts at once
           // and so can't fade out as the button here does.
           // With text, Escape empties the field and stops there, so the dialog

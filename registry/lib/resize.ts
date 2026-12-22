@@ -266,14 +266,55 @@ export function transitionsWithout(
   return list.map((name) => (properties.includes(name) ? '--held' : name))
 }
 
+/** Whether `element`'s size is part of `content`'s: nothing from it up to `content` is laid out on its own, as a mark that slides behind a list is. */
+function inFlow(element: Element | null, content: HTMLElement): boolean {
+  for (let node = element; node && node !== content; node = node.parentElement) {
+    const { position } = getComputedStyle(node)
+    if (position === 'absolute' || position === 'fixed') return false
+  }
+  return true
+}
+
+/**
+ * Returns a check of whether something laid out in `content` is moving its own
+ * size, read as each new size comes. The frame a move ends on still counts: its
+ * transition is over by then, and its last step would start a move of its own.
+ */
+function watchMoves(content: HTMLElement, size: Size): () => boolean {
+  const moves = () =>
+    runningTransitions(content, { property: size, subtree: true }).filter(
+      ({ effect }) => effect instanceof KeyframeEffect && inFlow(effect.target, content),
+    )
+  let moving = false
+  const release = () => {
+    // The first of the two comes before that last size is read, in the same frame.
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        moving = false
+      })
+    })
+  }
+  return () => {
+    const running = moves()
+    if (!moving && running.length > 0) {
+      moving = true
+      void Promise.allSettled(running.map((move) => move.finished)).then(release)
+    }
+    return moving || running.length > 0
+  }
+}
+
 /**
  * Moves `surface` to `inner`'s height, or width, whenever that changes, on
  * the surface's own transition, then hands the size back to layout: a dialog
  * whose content grows, a list that filters, a number that gains a digit. A
- * change mid-way goes on from where it is. `moving` is called as each move
- * starts, with the sizes it moves between, and may return an `alongside` for
- * it (see `animateSize`); `settled` runs once a move has ended and no newer
- * one has started. Returns a function that stops following.
+ * change mid-way goes on from where it is. Content that is itself moving, such
+ * as an Alert opening in a dialog, is followed frame by frame: a move of the
+ * surface's own would start again at each frame and end long after it.
+ * `moving` is called as each move starts, with the sizes it moves between, and
+ * may return an `alongside` for it (see `animateSize`); `settled` runs once a
+ * move has ended and no newer one has started. Returns a function that stops
+ * following.
  */
 export function followSize(
   surface: HTMLElement,
@@ -316,6 +357,7 @@ export function followSize(
   // way is dropped, and once drawn again it takes its size at once, rather
   // than growing from nothing each time a tab around it opens.
   let hidden = false
+  const innerMoves = watchMoves(inner, size)
   const observer = new ResizeObserver(() => {
     if (!inner.checkVisibility()) {
       if (hidden) return
@@ -332,7 +374,7 @@ export function followSize(
       return
     }
     if (inside === last) return
-    if (instant?.()) {
+    if (instant?.() || innerMoves()) {
       last = inside
       // A move under way is dropped, and layout has the size.
       startRun(surface)
@@ -579,6 +621,7 @@ export function followPanelContent(
   const write = (value: string) => panel.style.setProperty(variable, value)
   // The size the panel last followed, so steps too small to act on add up.
   let last: { width: number; height: number } | null = null
+  const contentMoves = watchMoves(content, 'height')
   const observer = new ResizeObserver(([entry]) => {
     const [{ inlineSize: width, blockSize: height }] = entry.borderBoxSize
     const previous = last
@@ -591,7 +634,7 @@ export function followPanelContent(
     const open =
       panel.hasAttribute('data-open') && !panel.hasAttribute('data-starting-style')
     if (!open) return
-    if (runningTransitions(content, { property: 'height', subtree: true }).length > 0) {
+    if (contentMoves()) {
       // A move of the panel's own that is still running stops where it is.
       startRun(panel)
       write('auto')

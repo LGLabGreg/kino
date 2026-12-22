@@ -232,3 +232,22 @@ export function spokenTime(seconds: number, locale?: string) {
   )
   return listFormatter(locale, { type: 'unit', style: 'long' }).format(spans)
 }
+
+/** How long a request took, from its milliseconds: `96ms`, `1.2s`, `15s`. */
+export function formatLatency(ms: number, locale?: string) {
+  const whole = Math.round(ms)
+  // Seconds to a tenth under 10, so a slow answer still tells 1.2 from 1.8.
+  const tenths = Math.round(ms / 100) / 10
+  const [value, unit, digits] =
+    whole < 1000
+      ? [whole, 'millisecond', 0]
+      : tenths < 10
+        ? [tenths, 'second', 1]
+        : [Math.round(ms / 1000), 'second', 0]
+  return numberFormatter(locale, {
+    style: 'unit',
+    unit,
+    unitDisplay: 'narrow',
+    maximumFractionDigits: digits,
+  }).format(value)
+}

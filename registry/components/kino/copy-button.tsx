@@ -194,7 +194,10 @@ function CopyButton({
       <Tooltip
         closeOnPress={false}
         open={tipAsked && result !== undefined}
-        onOpenChange={setTipAsked}
+        onOpenChange={(next, details) => {
+          setTipAsked(next)
+          if (next && result === undefined) details.cancel()
+        }}
       >
         {/* The status region says how it went, so the tooltip neither names nor describes it. */}
         <TooltipTrigger render={undescribed(button)} />

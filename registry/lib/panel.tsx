@@ -179,19 +179,27 @@ export function PanelSurface({
 }
 
 /**
- * The header ends 6px short of the close button, by the room its surface
- * keeps for one (`panelCloseRoomClassName`), and sits closer under a
- * drawer's handle. Above a body it gives back the ring's room the body keeps.
- */
-/**
  * The room a surface's header leaves for its close button. Every surface sets
  * it, so a dialog opened inside another takes its own, never its parent's.
  */
 export const panelCloseRoomClassName =
   '[--panel-close-room:0px] data-close-button:[--panel-close-room:calc(var(--control-height-sm)-4px)]'
 
+/**
+ * A row of its own above the header, such as Previous and Next between
+ * records: its controls line up with the close button at its end, and the
+ * header under it takes its whole width back.
+ */
+export const panelBarClassName =
+  'flex shrink-0 items-center gap-1 ps-[calc(var(--surface-padding-lg)_-_10px)] pe-[calc(var(--surface-padding-lg)+var(--panel-close-room,0px))] pt-[calc(var(--surface-padding-lg)_-_10px)] [[data-panel=handle]+&]:pt-[max(0px,var(--surface-padding-lg)_-_18px)]'
+
+/**
+ * The header ends 6px short of the close button, by the room its surface
+ * keeps for one (`panelCloseRoomClassName`), and sits closer under a
+ * drawer's handle or a bar. Above a body it gives back the ring's room the body keeps.
+ */
 export const panelHeaderClassName =
-  'flex shrink-0 flex-col gap-1.5 p-(--surface-padding-lg) pe-[calc(var(--surface-padding-lg)+var(--panel-close-room,0px))] [[data-panel=handle]+&]:pt-2 [&:has(+[data-panel=body])]:pb-[calc(var(--surface-padding-lg)_-_--spacing(0.75))]'
+  'flex shrink-0 flex-col gap-1.5 p-(--surface-padding-lg) pe-[calc(var(--surface-padding-lg)+var(--panel-close-room,0px))] [[data-panel=handle]+&]:pt-2 [[data-panel=bar]+&]:pt-3 [[data-panel=bar]+&]:pe-(--surface-padding-lg) [&:has(+[data-panel=body])]:pb-[calc(var(--surface-padding-lg)_-_--spacing(0.75))]'
 
 /** A long unbroken word breaks rather than run out of the panel. `sm` sits in a bar beside smaller text, such as a chat's header. */
 export const panelTitleVariants = cva(

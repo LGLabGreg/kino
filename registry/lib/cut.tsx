@@ -24,6 +24,8 @@ import {
   useState,
 } from 'react'
 
+import { cn } from '@/lib/utils'
+
 /*
  * Text cut short shows whole, one way: a label that truncates is marked
  * `data-cut`, and the control it sits in shows the cut labels' text in a
@@ -257,6 +259,69 @@ function CutTooltip({
   return plain ? <TooltipUngrouped>{tooltip}</TooltipUngrouped> : tooltip
 }
 
+/** A line that cuts short in its column and shows whole in a tip. */
+function CutLine({ children, className }: { children: string; className?: string }) {
+  return (
+    <CutTooltip
+      text={children}
+      render={
+        <span data-cut className={cn('block truncate', className)}>
+          {children}
+        </span>
+      }
+    />
+  )
+}
+
+/**
+ * `text` as its two halves: what a middle cut may shorten, and the last `tail`
+ * characters, which always show. Text no longer than its tail is all start.
+ */
+function middleParts(text: string, tail: number): [start: string, end: string] {
+  const letters = Array.from(text)
+  if (letters.length <= tail) return [text, '']
+  return [letters.slice(0, -tail).join(''), letters.slice(-tail).join('')]
+}
+
+/**
+ * A line whose middle gives way, for a URL or an ID, where both ends say
+ * which one it is: hooks.acme.com/int…/webhooks/kino. It shows whole in a
+ * tip while it is cut, and reads whole to a screen reader. It reads left to
+ * right in any page, as an address does.
+ */
+function CutMiddle({
+  children,
+  tail = 14,
+  className,
+}: {
+  children: string
+  /** How many of its last characters always show. */
+  tail?: number
+  className?: string
+}) {
+  const [start, end] = middleParts(children, tail)
+  return (
+    <CutTooltip
+      text={children}
+      render={
+        <span className={cn('block min-w-0', className)}>
+          <span className='sr-only'>{children}</span>
+          <span aria-hidden dir='ltr' className='flex w-fit max-w-full'>
+            <span
+              data-cut
+              // However narrow the box, a few letters and the ellipsis show.
+              className={cn('truncate', start.length > 6 ? 'min-w-10' : 'min-w-0')}
+            >
+              {start}
+            </span>
+            {end ? <span className='shrink-0'>{end}</span> : null}
+          </span>
+        </span>
+      }
+    />
+  )
+}
+
 /** The part a shared tooltip shows the cut labels of. */
 type CutOwner = RefObject<HTMLElement | null>
 
@@ -394,7 +459,9 @@ function undescribed(render: ReactElement, plain = false): RenderProp {
 }
 
 export {
+  CutLine,
   CutLines,
+  CutMiddle,
   CutTooltip,
   CutTooltipGroup,
   CutTooltipItem,
@@ -402,6 +469,7 @@ export {
   cutsAcross,
   foldedAway,
   isCut,
+  middleParts,
   undescribed,
   useClamped,
   useCut,

@@ -825,11 +825,12 @@ export function dayPeriodNames(locale?: string): [string, string] {
   return [name('01:00', 'AM'), name('13:00', 'PM')]
 }
 
-/** How `locale` writes an `HH:mm` or `HH:mm:ss` time on `hourCycle`: 9:00 AM, 09:00. Its seconds show when it has any. */
+/** How `locale` writes an `HH:mm` or `HH:mm:ss` time on `hourCycle`: 9:00 AM, 09:00. Its seconds show when it has any, or always with `seconds`, for a list of times that keeps one length. */
 export function formatTime(
   value: string,
   locale: string | undefined,
   hourCycle: HourCycle,
+  seconds = false,
 ): string {
   const time = timeParts(value)
   if (!time) return value
@@ -839,7 +840,7 @@ export function formatTime(
     // on the server fails to hydrate.
     hour: hourCycle === 12 ? 'numeric' : '2-digit',
     minute: '2-digit',
-    ...(time.seconds ? { second: '2-digit' } : {}),
+    ...(seconds || time.seconds ? { second: '2-digit' } : {}),
     hourCycle: hourCycle === 12 ? 'h12' : 'h23',
   })
 }
@@ -1380,6 +1381,22 @@ export function dayHeading(date: string, now: string, locale?: string): string {
   return dayAndMonth(date, now, locale)
 }
 
+/** The day a row of a log shows (both `yyyy-mm-dd`): Today, Yesterday or Tomorrow, else as `shortDay`, which is all it can say with no `now`, as on the server. */
+export function logDay(date: string, now: string | null, locale?: string): string {
+  const near = now === null ? null : nearDay(date, now, locale)
+  return near === null ? shortDay(date, now, locale) : capitalise(near, locale)
+}
+
+/** A day with its weekday, for a narrow column: “Mon 7 Dec”, with its year once it isn't `now`'s. */
+export function shortDay(date: string, now: string | null, locale?: string): string {
+  return formatDate(date, locale, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    ...(now === null || date.slice(0, 4) === now.slice(0, 4) ? {} : { year: 'numeric' }),
+  })
+}
+
 /** A day as its day and month, with its year once it isn't `now`'s (24 Nov, 3 Mar 2025). */
 export function dayAndMonth(date: string, now: string, locale?: string): string {
   return formatDate(date, locale, {
@@ -1514,6 +1531,46 @@ export function clockTime(
   timeZone?: string,
 ): string {
   return formatTime(timeOf(instant, timeZone), locale, localeHourCycle(locale))
+}
+
+/** Where and how a part writes its instants. */
+export interface Clock {
+  /** Epoch ms. */
+  now: number
+  locale?: string
+  timeZone?: string
+}
+
+/** The day `instant` falls on, written out as a sentence holds it: 22 March 2027. */
+export function fullDay(instant: string | number, { locale, timeZone }: Clock): string {
+  return formatDate(dayOf(instant, timeZone), locale, {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  })
+}
+
+/** A moment to the minute, after a word of the sentence's own such as “by” or “since”: tomorrow at 14:20, 29 Dec at 14:20. */
+export function bareMoment(
+  instant: string | number,
+  { now, locale, timeZone }: Clock,
+): string {
+  const day = dayOf(instant, timeZone)
+  const on = today(timeZone, now)
+  const date = nearDay(day, on, locale) ?? dayAndMonth(day, on, locale)
+  return `${date} at ${clockTime(instant, locale, timeZone)}`
+}
+
+/** When something happens, to the minute, as an English sentence holds it: tomorrow at 14:20, on 29 Dec at 14:20. */
+export function momentWords(instant: string | number, clock: Clock): string {
+  const { now, locale, timeZone } = clock
+  const near = nearDay(dayOf(instant, timeZone), today(timeZone, now), locale)
+  return `${near ? '' : 'on '}${bareMoment(instant, clock)}`
+}
+
+/** How long something lasts, to the minute, as an English sentence holds it: until tomorrow at 14:20, until 29 Dec at 14:20. */
+export function untilWords(instant: string | number, clock: Clock): string {
+  return `until ${bareMoment(instant, clock)}`
 }
 
 /** `instant` in full on `timeZone`'s wall clock: 17 Nov 2026, 09:42. */
