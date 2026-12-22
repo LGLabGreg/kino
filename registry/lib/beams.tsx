@@ -49,13 +49,6 @@ interface BeamLayout {
   at: Record<string, BeamPoint>
 }
 
-/**
- * A beam's shape: `level` leaves and arrives level, bending halfway, as a
- * diagram's lines do; `arc` bows up, more the further apart its ends are, as
- * a route drawn on a map does.
- */
-type BeamCurve = 'level' | 'arc'
-
 /** Which way data travels a beam: from `from` to `to`, back, or both ways. */
 type BeamFlow = 'forward' | 'back' | 'both'
 
@@ -84,7 +77,6 @@ const PULSE_HEAD = 0.05
 function BeamField({
   layout,
   links,
-  curve = 'level',
   lit = [],
   pulses = {},
   className,
@@ -94,7 +86,6 @@ function BeamField({
 }: ComponentProps<'div'> & {
   layout: BeamLayout
   links: BeamLink[]
-  curve?: BeamCurve
   /** The beams brought forward, by `id`, such as the one whose node is hovered. */
   lit?: string[]
   /** A count for each beam, by `id`: each time one goes up, a pulse runs along that beam. */
@@ -141,13 +132,12 @@ function BeamField({
         viewBox={`0 0 ${layout.width * drawn} ${layout.height * drawn}`}
         preserveAspectRatio='none'
         // The layout's `x` runs from the start edge, so right to left draws the picture mirrored: by the
-        // element's own direction, as `BeamSpot`'s `inset-inline-start` reads it, so a map held left to
+        // element's own direction, as `BeamSpot`'s `inset-inline-start` reads it, so a field held left to
         // right inside a right-to-left page stays the right way round.
         className='pointer-events-none absolute inset-0 size-full overflow-visible [&:dir(rtl)]:-scale-x-100'
       >
         {links.map((link, index) => {
-          const shape = curve === 'arc' ? arcPath : beamPath
-          const d = shape(
+          const d = beamPath(
             scaledBy(spotOf(layout, link.from), drawn),
             scaledBy(spotOf(layout, link.to), drawn),
           )
@@ -178,8 +168,7 @@ function BeamField({
 
 /**
  * A beam: a hairline in `--beam-line`, the line colour unless the picture
- * sets its own, such as a map whose land is darker than a line, and in
- * `--beam-line-lit`, darker, while it is lit.
+ * sets its own, and in `--beam-line-lit`, darker, while it is lit.
  * It is dashed as long as itself, so moving the dash draws it: undrawn while
  * the field waits to be seen, and drawn in on `draw`, each beam a share of
  * the role later than the one before, once it is.
@@ -337,38 +326,17 @@ function beamPath(from: BeamPoint, to: BeamPoint): string {
   return `M${at(from)} C${at(c1)} ${at(c2)} ${at(to)}`
 }
 
-/** How far an arc bows, as a share of the distance between its ends. */
-const ARC_BOW = 0.22
-
 /** How long the beams take to start drawing in, from the first to the last, in `draw` durations. */
 const DRAW_SPAN = 1.75
 
 /**
  * When beam `index` of `count` starts drawing in, in `draw` durations: a
  * quarter of one after the one before, or less when there are so many that
- * they would take longer than `DRAW_SPAN` to start, so a map of fifty lines
+ * they would take longer than `DRAW_SPAN` to start, so a field of fifty beams
  * draws in as quickly as a hub of eight.
  */
 function drawDelay(index: number, count: number): number {
   return round(index * Math.min(0.25, DRAW_SPAN / Math.max(1, count - 1)))
-}
-
-/**
- * A beam from `from` to `to` that bows up, away from the line between them,
- * by `ARC_BOW` of their distance, as a route drawn on a map does.
- */
-function arcPath(from: BeamPoint, to: BeamPoint): string {
-  const dx = to.x - from.x
-  const dy = to.y - from.y
-  const distance = Math.hypot(dx, dy)
-  // The normal to the line that points up the field; a line straight up and down bows towards its start edge.
-  const sign = dx > 0 ? -1 : 1
-  const control = {
-    x: (from.x + to.x) / 2 + ((sign * -dy) / distance || 0) * distance * ARC_BOW,
-    y: (from.y + to.y) / 2 + ((sign * dx) / distance || 0) * distance * ARC_BOW,
-  }
-  const at = (point: BeamPoint) => `${round(point.x)} ${round(point.y)}`
-  return `M${at(from)} Q${at(control)} ${at(to)}`
 }
 
 /**
@@ -403,7 +371,6 @@ function round(value: number): number {
 }
 
 export {
-  type BeamCurve,
   type BeamFlow,
   BeamField,
   type BeamLayout,
@@ -411,4 +378,4 @@ export {
   type BeamPoint,
   BeamSpot,
 }
-export { arcPath, beamPath, beamsPhase, drawDelay, drawScale, pulseDash, spotPlace }
+export { beamPath, beamsPhase, drawDelay, drawScale, pulseDash, spotPlace }

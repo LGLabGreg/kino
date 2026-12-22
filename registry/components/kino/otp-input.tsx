@@ -85,7 +85,7 @@ function OTPInputSlot({
           >
             {mask && char ? '•' : char}
           </span>
-          <span className='bg-foreground pointer-events-none absolute hidden h-5 w-px animate-pulse group-data-fake-caret/slot:block motion-reduce:animate-none' />
+          <span className='bg-foreground forced-colors:bg-[CanvasText] pointer-events-none absolute hidden h-5 w-px animate-pulse group-data-fake-caret/slot:block motion-reduce:animate-none' />
         </>
       )}
     </OTPInputSlotPrimitive>
