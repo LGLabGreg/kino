@@ -158,7 +158,7 @@ function Input({
   return (
     <InputGroupPrimitive
       onPointerDown={focusControl}
-      className={cn(inputBoxVariants({ size }), 'cursor-text', className)}
+      className={cn(inputBoxVariants({ size }), 'cursor-text text-start', className)}
     >
       <InputControl {...props} />
       <InputInvalidIcon />

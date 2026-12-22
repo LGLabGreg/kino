@@ -38,7 +38,7 @@ function InputGroup({
       onPointerDown={focusControl}
       className={cn(
         inputBoxVariants({ size }),
-        'cursor-text has-[>[data-align=block-end]]:flex-col has-[>[data-align=block-end]]:items-stretch has-[textarea]:items-stretch',
+        'cursor-text text-start has-[>[data-align=block-end]]:flex-col has-[>[data-align=block-end]]:items-stretch has-[textarea]:items-stretch',
         'has-[textarea]:rounded-(--control-radius-capped)',
         className,
       )}

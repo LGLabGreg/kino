@@ -19,6 +19,7 @@ import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
 import { choicePressHandlers } from '@/registry/lib/choice'
 import { useClientValue } from '@/registry/lib/client-value'
 import { swatchClassName } from '@/registry/lib/swatch'
+import { matchParentAlignClassName } from '@/registry/lib/text-align'
 import {
   mirrorClassName,
   thumbDotClassName,
@@ -573,11 +574,12 @@ function ColorPickerPreview({ className, ...props }: ComponentProps<'div'>) {
 // ---------------------------------------------------------------------------
 // Typing a colour
 
-/** The text the colour's inputs share: written left to right in any language, at the start right to left. */
+/** The text the colour's inputs share: written left to right in any language, on the side its box says. */
 const colorTextClassName = cn(
   inputControlClassName,
   inputGroupBesideStart,
-  'tabular-nums rtl:text-right',
+  'tabular-nums',
+  matchParentAlignClassName,
 )
 
 /**
@@ -629,10 +631,10 @@ function ColorPickerChannelInput({
   children?: ReactNode
 }) {
   return (
-    <InputGroup size='sm' className={cn('w-24 shrink-0', className)}>
+    <InputGroup size='sm' className={cn('w-24 shrink-0 text-end', className)}>
       <ColorPickerChannelInputPrimitive
         dir='ltr'
-        className={cn(colorTextClassName, 'text-end rtl:text-left')}
+        className={colorTextClassName}
         {...props}
       />
       {children}

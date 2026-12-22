@@ -60,6 +60,7 @@ import {
 } from '@/registry/lib/placeholder'
 import { markMounted, mergeRefs, useEntered } from '@/registry/lib/refs'
 import { Roll } from '@/registry/lib/roll'
+import { matchParentAlignClassName } from '@/registry/lib/text-align'
 import { mirrorClassName } from '@/registry/lib/track'
 import type { OptionsOf } from '@ui-sdk/core'
 import {
@@ -1483,14 +1484,20 @@ function WaterfallSpanRow({ item }: Placed) {
                 )}
                 <span className='flex min-w-0 flex-1 items-center gap-2'>
                   {/* Its own direction, so a name in another script reads and cuts short at its end, on the row's start. */}
-                  <span dir='auto' className='min-w-0 truncate text-left rtl:text-right'>
+                  <span
+                    dir='auto'
+                    className={cn('min-w-0 truncate', matchParentAlignClassName)}
+                  >
                     {item.label}
                   </span>
                   {/* Takes only the room the name leaves, so it is cut short first. */}
                   {detail !== undefined && (
                     <span
                       dir='auto'
-                      className='text-muted-foreground min-w-0 flex-1 truncate text-left rtl:text-right'
+                      className={cn(
+                        'text-muted-foreground min-w-0 flex-1 truncate',
+                        matchParentAlignClassName,
+                      )}
                     >
                       {detail}
                     </span>

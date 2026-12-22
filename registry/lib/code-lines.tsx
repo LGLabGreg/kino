@@ -14,6 +14,7 @@ import {
   lineSet,
   plainTokens,
 } from '@/registry/lib/syntax'
+import { matchParentAlignClassName } from '@/registry/lib/text-align'
 import {
   type ComponentProps,
   type CSSProperties,
@@ -526,14 +527,14 @@ const codeTextClassName = 'font-mono text-[0.8125rem] leading-6'
 const codeCardClassName =
   'bg-card text-card-foreground flex min-w-0 flex-col overflow-clip rounded-(--surface-radius) border text-sm'
 const codeHeaderClassName =
-  'flex min-h-(--control-height-lg) min-w-0 items-center gap-2 border-b ps-(--surface-padding) pe-1.5'
+  'flex min-h-(--control-height-lg) min-w-0 items-center gap-2 border-b text-start ps-(--surface-padding) pe-1.5'
 
 // A line's band fades as its mark changes, held at its end once there.
 const lineFadeClassName =
   'transition-[background-color] duration-(--motion-layout-duration) ease-(--motion-layout-fade-easing)'
 
 // A file's path, cut from its start so its name stays.
-const pathCutClassName = 'text-end font-mono [direction:rtl] rtl:text-start'
+const pathCutClassName = cn('font-mono [direction:rtl]', matchParentAlignClassName)
 
 /** What a code card's header names: a file with its icon, or else the language. */
 function CodeTitle({

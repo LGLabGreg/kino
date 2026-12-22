@@ -31,6 +31,7 @@ import { KinoMark } from '@/registry/lib/kino-mark'
 import { formatClock } from '@/registry/lib/number-format'
 import { markMounted } from '@/registry/lib/refs'
 import { Swap } from '@/registry/lib/swap'
+import { matchParentAlignClassName } from '@/registry/lib/text-align'
 import { type ComponentProps, type ReactNode, useEffect, useState } from 'react'
 
 import { cn } from '@/lib/utils'
@@ -267,7 +268,7 @@ function AuthEmailInput({
         inputMode='email'
         placeholder='name@company.com'
         dir='ltr'
-        className={cn('text-ellipsis rtl:text-end', className)}
+        className={cn('text-ellipsis', matchParentAlignClassName, className)}
         {...props}
       />
       {end ? <InputGroupAddon align='inline-end'>{end}</InputGroupAddon> : null}

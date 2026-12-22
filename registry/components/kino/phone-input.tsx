@@ -28,6 +28,7 @@ import {
   wholeNumber,
 } from '@/registry/lib/phone-number'
 import { markMounted, mergeRefs } from '@/registry/lib/refs'
+import { matchParentAlignClassName } from '@/registry/lib/text-align'
 import type { ChangeDetails } from '@ui-sdk/core'
 import { Input as InputPrimitive } from '@ui-sdk/react/input'
 import { type CountryCode, getCountries } from 'libphonenumber-js/min'
@@ -301,7 +302,8 @@ function PhoneInput({
         className={cn(
           inputControlClassName,
           inputGroupBesideStart,
-          'tabular-nums rtl:text-right rtl:placeholder:text-right',
+          'tabular-nums',
+          matchParentAlignClassName,
         )}
       />
       <FieldCheck
