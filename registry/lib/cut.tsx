@@ -10,12 +10,17 @@ import {
 import { overflows } from '@/registry/lib/scroll'
 import { SwapTextTitleContext } from '@/registry/lib/swap'
 import { mergeProps, type RenderProp } from '@ui-sdk/react/primitive'
+import { createTooltipController, type TooltipController } from '@ui-sdk/react/tooltip'
 import {
   cloneElement,
+  createContext,
   type ReactElement,
+  type ReactNode,
   type RefObject,
+  use,
   useEffect,
   useLayoutEffect,
+  useRef,
   useState,
 } from 'react'
 
@@ -108,6 +113,36 @@ function cutLines(
   return labels.map((label) => label.textContent?.trim() ?? '').filter(Boolean)
 }
 
+/** Reports `owner`'s cut lines as its labels' sizes or text change, the first time once they are laid out. */
+function watchCut(
+  owner: HTMLElement,
+  selector: string,
+  options: { hidden?: boolean },
+  report: (lines: readonly string[]) => void,
+) {
+  const sizes = new ResizeObserver(() => report(cutLines(owner, selector, options)))
+  const watch = () => {
+    sizes.disconnect()
+    sizes.observe(owner)
+    for (const label of owner.querySelectorAll(selector)) sizes.observe(label)
+  }
+  // Observed afresh, each label is reported once the change is laid out, which measures it.
+  const changes = new MutationObserver(watch)
+  changes.observe(owner, {
+    subtree: true,
+    childList: true,
+    characterData: true,
+    attributes: true,
+    attributeFilter: ['data-cut'],
+  })
+  // Measured here, every label on a page forced a layout as it mounted.
+  watch()
+  return () => {
+    sizes.disconnect()
+    changes.disconnect()
+  }
+}
+
 /**
  * The text of the labels cut short in `owner`, each on its own line, such as
  * a name over an email; none while they all fit. It follows each label's size
@@ -121,31 +156,9 @@ function useCut(
   const [lines, setLines] = useState<readonly string[]>([])
   useEffect(() => {
     if (!owner) return
-    const sizes = new ResizeObserver(() => measure())
-    const watch = () => {
-      sizes.disconnect()
-      sizes.observe(owner)
-      for (const label of owner.querySelectorAll(selector)) sizes.observe(label)
-    }
-    const measure = () => {
-      const next = cutLines(owner, selector, { hidden })
-      setLines((current) => (sameLines(current, next) ? current : next))
-    }
-    // Observed afresh, each label is reported once the change is laid out, which measures it.
-    const changes = new MutationObserver(watch)
-    changes.observe(owner, {
-      subtree: true,
-      childList: true,
-      characterData: true,
-      attributes: true,
-      attributeFilter: ['data-cut'],
-    })
-    // Measured here, every label on a page forced a layout as it mounted.
-    watch()
-    return () => {
-      sizes.disconnect()
-      changes.disconnect()
-    }
+    return watchCut(owner, selector, { hidden }, (next) =>
+      setLines((current) => (sameLines(current, next) ? current : next)),
+    )
   }, [owner, selector, hidden])
   return lines
 }
@@ -244,6 +257,97 @@ function CutTooltip({
   return plain ? <TooltipUngrouped>{tooltip}</TooltipUngrouped> : tooltip
 }
 
+/** The part a shared tooltip shows the cut labels of. */
+type CutOwner = RefObject<HTMLElement | null>
+
+const CutTooltipGroupContext = createContext<TooltipController<CutOwner> | null>(null)
+
+/**
+ * One tooltip for many parts whose labels can be cut short, such as a grid's
+ * cells: each is a `CutTooltipItem`, measured only as the tooltip opens on it,
+ * so a part drawn as the grid scrolls brings no tooltip and no observer.
+ */
+function CutTooltipGroup({ children }: { children: ReactNode }) {
+  const [controller] = useState(() => createTooltipController<CutOwner>())
+  const [owner, setOwner] = useState<HTMLElement | null>(null)
+  const [lines, setLines] = useState<readonly string[]>([])
+  // Shows `item`, or says it has nothing cut to show.
+  const show = (item: CutOwner | undefined) => {
+    const next = item?.current ? cutLines(item.current) : []
+    if (!item || next.length === 0) return false
+    setOwner(item.current)
+    setLines(next)
+    return true
+  }
+  // Opened by focus, ui-sdk's tooltip stays open when the pointer that took it over leaves, so that leave closes it.
+  const byFocus = useRef(false)
+  const closeOnLeave = (item: CutOwner) =>
+    item.current?.addEventListener(
+      'pointerleave',
+      () => {
+        if (controller.getPayload() !== item) return
+        if (!item.current?.contains(document.activeElement)) controller.close()
+      },
+      { once: true },
+    )
+  // A value changed while its tooltip is open shows its new words, or closes it once it fits.
+  useEffect(() => {
+    if (!owner) return
+    return watchCut(owner, cutLabels, {}, (next) => {
+      if (next.length === 0) controller.close()
+      else setLines((current) => (sameLines(current, next) ? current : next))
+    })
+  }, [owner, controller])
+  return (
+    <CutTooltipGroupContext value={controller}>
+      {children}
+      <TooltipUngrouped>
+        <Tooltip
+          controller={controller}
+          onOpenChange={(open, details) => {
+            byFocus.current = open && details.reason === 'trigger-focus'
+            if (!open) setOwner(null)
+            else if (!show(controller.getPayload())) details.cancel()
+          }}
+          onPayloadChange={(item, details) => {
+            if (!controller.isOpen()) return
+            if (!show(item as CutOwner)) {
+              details.cancel()
+              controller.close()
+            } else if (byFocus.current && details.reason === 'trigger-hover')
+              closeOnLeave(item as CutOwner)
+          }}
+        >
+          {/* One popup for many parts has no one name an agent could find it by, and each part's own name holds the whole text. */}
+          <TooltipContent data-agent-hidden>
+            <CutLines lines={lines} />
+          </TooltipContent>
+        </Tooltip>
+      </TooltipUngrouped>
+    </CutTooltipGroupContext>
+  )
+}
+
+/**
+ * `render`, such as a grid's cell, which the `CutTooltipGroup` around it shows
+ * the cut labels of, as a `CutTooltip` does on its own. `render` needs a role
+ * or a name of its own.
+ */
+function CutTooltipItem({ render }: { render: ReactElement }) {
+  const controller = use(CutTooltipGroupContext)
+  if (!controller) throw new Error('CutTooltipItem needs a CutTooltipGroup around it.')
+  // ui-sdk types a trigger as a button, whatever it renders.
+  const owner = useRef<HTMLButtonElement>(null)
+  return (
+    <TooltipTrigger
+      ref={owner}
+      controller={controller}
+      payload={owner}
+      render={undescribed(render)}
+    />
+  )
+}
+
 /** Elements named by their own text or by what a person does with them, so a tooltip never names them. */
 const namedElements = new Set([
   'a',
@@ -292,6 +396,8 @@ function undescribed(render: ReactElement, plain = false): RenderProp {
 export {
   CutLines,
   CutTooltip,
+  CutTooltipGroup,
+  CutTooltipItem,
   cutLines,
   cutsAcross,
   foldedAway,
