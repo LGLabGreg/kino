@@ -26,8 +26,9 @@ const SAMPLE = 20
 const SEPARATOR_LINE = /^sep=([,;\t|])(?:\r\n|\r|\n|$)/i
 
 /**
- * The rows of a CSV file's text. A blank row is left out but counted, so each
- * row keeps the number a spreadsheet gives it. Without a `separator`, the
+ * The rows of a CSV file's text. A row with nothing in its cells, such as the
+ * `,,,` a spreadsheet leaves at its end, is left out but counted, so each row
+ * keeps the number a spreadsheet gives it. Without a `separator`, the
  * file's own `sep=` line names it, else its first rows do. A `sep=` line is
  * never a row, a `separator` given or not. The `'` that `csvOf` puts before a
  * formula is taken off.
@@ -62,7 +63,6 @@ function readRows(
   let number = firstNumber
   let at = 0
   while (at < text.length && rows.length < limit) {
-    const start = at
     const cells: string[] = []
     for (;;) {
       let cell = ''
@@ -82,7 +82,7 @@ function readRows(
       if (text[at] !== separator) break
       at++
     }
-    if (at > start) rows.push({ number, cells })
+    if (cells.some((cell) => cell.trim() !== '')) rows.push({ number, cells })
     at += text.startsWith('\r\n', at) ? 2 : 1
     number++
   }

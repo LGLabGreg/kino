@@ -8,6 +8,7 @@ import {
   StatsItem,
   statsSectionClassName,
   type StatsWordsProps,
+  widestFigure,
 } from '@/registry/lib/stats-parts'
 import { type ComponentProps, type CSSProperties, type ReactNode, useId } from 'react'
 
@@ -49,7 +50,13 @@ function Stats({
       data-slot='stats'
       aria-labelledby={titleId}
       className={cn(statsSectionClassName, className)}
-      style={{ '--stats-columns': stats.length, ...style } as CSSProperties}
+      style={
+        {
+          '--stats-columns': stats.length,
+          '--stats-figure': widestFigure(stats, locale),
+          ...style,
+        } as CSSProperties
+      }
       {...props}
     >
       <StatsArrival locale={locale}>

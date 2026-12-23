@@ -4,6 +4,7 @@ import { Button } from '@/registry/components/kino/button'
 import {
   PanelCloseIcon,
   PanelSurface,
+  panelAboveKeyboardClassName,
   panelBodyClassName,
   panelBodyContentClassName,
   panelBodyFrameClassName,
@@ -150,6 +151,7 @@ function DialogContent<Payload = unknown>({
         inline={inline}
         className={cn(
           panelDialogClassName,
+          !inline && panelAboveKeyboardClassName,
           panelFooterTint,
           'data-instant:transition-none',
           className,

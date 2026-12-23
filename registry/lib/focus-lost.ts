@@ -22,6 +22,48 @@ export function focusLost(from: Element) {
 }
 
 /**
+ * Hands focus on when the control that was pressed goes because its action
+ * worked, such as a Resume whose plan is resumed. `press` runs the action:
+ * once `changed` is another value and `from` has gone with the focus, focus
+ * lands on what `land` gives. An action that fails hands nothing on: one that
+ * throws, or whose result `failed` says so.
+ */
+export function useFocusHandOver(changed: string) {
+  const pressedRef = useRef<{ from: Element; land: () => Element | null } | null>(null)
+  useEffect(() => {
+    const pressed = pressedRef.current
+    pressedRef.current = null
+    if (!pressed || !focusLost(pressed.from)) return
+    const next = pressed.land()
+    if (next instanceof HTMLElement) next.focus()
+  }, [changed])
+  return function press<Value>(
+    from: Element | null,
+    land: () => Element | null,
+    action: () => Value,
+    failed: (result: Awaited<Value>) => boolean = () => false,
+  ): Value {
+    const pressed = from && { from, land }
+    pressedRef.current = pressed
+    const drop = () => {
+      if (pressedRef.current === pressed) pressedRef.current = null
+    }
+    try {
+      const result = action()
+      if (result instanceof Promise)
+        result.then((settled) => {
+          if (failed(settled)) drop()
+        }, drop)
+      else if (failed(result as Awaited<Value>)) drop()
+      return result
+    } catch (error) {
+      drop()
+      throw error
+    }
+  }
+}
+
+/**
  * Once a panel beside the page's content closes with focus inside it, or
  * with focus lost to the page, focus goes back to what had it as the panel
  * opened. With nothing to go back to, such as a panel the page opened while

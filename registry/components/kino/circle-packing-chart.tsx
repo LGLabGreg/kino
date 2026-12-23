@@ -254,7 +254,8 @@ function CirclePackingChart(props: CirclePackingChartProps) {
     state,
     load,
     {
-      rows: inside.length,
+      // The part's own rows, hidden or not: with every group hidden there is still data.
+      rows: view.children.length,
       shown: state.series.filter((key) => !hidden.includes(key)).length,
       drawn: stops.length,
     },

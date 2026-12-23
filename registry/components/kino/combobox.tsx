@@ -92,6 +92,7 @@ import {
   use,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -117,8 +118,10 @@ type ComboboxContextValue = {
   setGroup: (element: HTMLElement | null) => void
   /** Where focus goes back to as a list with its search inside closes: its trigger, or what it opens from. */
   setReturnTo: (element: HTMLElement | null) => void
-  /** Whether the input sits in the popup, as the list's search. */
-  setSearchInPopup: (inPopup: boolean) => void
+  /** The list's own popup. */
+  setPopup: (element: HTMLElement | null) => void
+  /** The input on the page; without one, the input is the list's search, in the popup. */
+  setField: (element: HTMLInputElement | null) => void
   /** The highlight, for a long list that draws only the rows in view. */
   reveal: RowReveal
   /**
@@ -132,12 +135,15 @@ type ComboboxContextValue = {
 
 const ComboboxContext = createContext<ComboboxContextValue | null>(null)
 
-/** Whether a part sits in the popup, where an input is the list's search. */
-const InPopupContext = createContext(false)
+/** The popup a part sits in, where an input is the list's search; null outside one. */
+const PopupContext = createContext<{ open: boolean } | null>(null)
+const openPopup = { open: true }
+const closingPopup = { open: false }
 
 /**
- * The root. As you type, the first match is highlighted, so Enter picks it;
- * pass `autoHighlight={false}` to leave the highlight to the arrow keys.
+ * The root. The list opens on the picked row, and as you type, the first
+ * match is highlighted, so Enter picks it; pass `autoHighlight={false}` to
+ * leave the highlight to the arrow keys.
  * With `presentation='auto'`, a small touch screen opens the list as a
  * sheet, unless motion is reduced (`popupPresentation`). With the value in
  * its trigger (`ComboboxTrigger` with children), the input sits at the top
@@ -150,10 +156,14 @@ function Combobox<Value = string, Multiple extends boolean | undefined = false>(
   const [shown, setControl] = usePopupPresentation(props.presentation ?? 'popover')
   const [button, setButton] = useState<HTMLElement | null>(null)
   const [group, setGroup] = useState<HTMLElement | null>(null)
-  const [searchInPopup, setSearchInPopup] = useState(false)
+  const [field, setField] = useState<HTMLInputElement | null>(null)
   const returnTo = useRef<HTMLElement | null>(null)
   const [setReturnTo] = useState(() => (element: HTMLElement | null) => {
     returnTo.current = element
+  })
+  const popup = useRef<HTMLElement | null>(null)
+  const [setPopup] = useState(() => (element: HTMLElement | null) => {
+    popup.current = element
   })
   // Untouched until the text first changes, so ui-sdk starts it at the picked item's label.
   const [ownQuery, setOwnQuery] = useState(props.defaultQuery)
@@ -173,18 +183,19 @@ function Combobox<Value = string, Multiple extends boolean | undefined = false>(
       group,
       setGroup,
       setReturnTo,
-      setSearchInPopup,
+      setPopup,
+      setField,
       reveal,
       count,
       itemToValue,
     }),
-    [setControl, button, group, setReturnTo, reveal, count, itemToValue],
+    [setControl, button, group, setReturnTo, setPopup, reveal, count, itemToValue],
   )
   return (
     <ComboboxContext value={context}>
       <ComboboxPrimitive<Value, Multiple>
-        // With the value on a trigger, as a select, the picked row is highlighted as it opens.
-        autoHighlight={button ? 'selected' : true}
+        // The picked row is highlighted, and in view, as the list opens, as a select's is.
+        autoHighlight={props.multiple && !button ? true : 'selected'}
         {...props}
         presentation={shown}
         // Held here, so a search in the popup starts from nothing each time it opens.
@@ -203,19 +214,27 @@ function Combobox<Value = string, Multiple extends boolean | undefined = false>(
           if (details.canceled) return
           if (open) {
             setOpenedByAgent(details.source === 'agent')
-            if (searchInPopup) setOwnQuery('')
             // ui-sdk hands focus back, as it closes, to what had it as it
             // opened: the button it opens from, even when a press opened it.
             button?.focus({ preventScroll: true })
+            if (!field) setOwnQuery('')
+            // A press on a field that shows the picked name selects it, so
+            // what the person types takes its place.
+            else if (
+              details.reason === 'trigger-press' &&
+              field === document.activeElement &&
+              field.selectionStart === field.selectionEnd
+            )
+              field.select()
             return
           }
-          if (!searchInPopup) return
+          if (field) return
           // Back where it opened from as it closes, unless focus went on
           // somewhere else, such as where the callback sent it. Once the
           // pick has rendered, so the button reads the new value as focus lands.
           queueMicrotask(() => {
             const left = document.activeElement
-            if (left === document.body || left?.closest('[data-filter-list-content]'))
+            if (left === document.body || popup.current?.contains(left))
               returnTo.current?.focus({ preventScroll: true })
           })
         }}
@@ -259,12 +278,20 @@ function ComboboxInput({
   className?: string
 }) {
   const context = use(ComboboxContext)
-  const inPopup = use(InPopupContext)
-  const refs = useMemo(() => mergeRefs(ref, context?.setControl), [ref, context])
-  const setSearchInPopup = context?.setSearchInPopup
-  useEffect(() => {
-    if (inPopup) setSearchInPopup?.(true)
-  }, [inPopup, setSearchInPopup])
+  const popup = use(PopupContext)
+  const search = useRef<HTMLInputElement>(null)
+  const inPopup = popup !== null
+  const setField = context?.setField
+  const setControl = context?.setControl
+  const refs = useMemo(
+    () => mergeRefs(ref, setControl, inPopup ? search : setField),
+    [ref, setControl, setField, inPopup],
+  )
+  // In the popup, it takes focus as the popup opens, so what you type after a press lands in it.
+  const searching = popup?.open
+  useLayoutEffect(() => {
+    if (searching) search.current?.focus({ preventScroll: true })
+  }, [searching])
   const input = (
     <ComboboxInputPrimitive
       ref={refs}
@@ -278,17 +305,12 @@ function ComboboxInput({
         'in-data-[slot=combobox-chips]:[transition:translate_var(--motion-layout-duration)_var(--motion-layout-easing)] data-[flow=start]:transition-none motion-reduce:transition-none',
         className,
       )}
-      // In the popup, it takes focus as the popup opens, so what you type after a press lands in it.
-      // oxlint-disable-next-line jsx-a11y/no-autofocus -- it mounts only as its popup opens, never with the page.
-      autoFocus={inPopup || undefined}
       {...props}
     />
   )
   // In the popup it is the list's search, a field of its own: the Field
   // around the combobox names its trigger.
-  if (context?.button)
-    return <FieldPrimitive className='contents'>{input}</FieldPrimitive>
-  return input
+  return inPopup ? <FieldPrimitive className='contents'>{input}</FieldPrimitive> : input
 }
 
 /** Empties the value; it shows only while there is one. */
@@ -921,6 +943,7 @@ function ComboboxStatus({
  * the box's content; every other prop goes to ui-sdk's content.
  */
 function ComboboxContent({
+  ref,
   className,
   children,
   side = 'bottom',
@@ -934,6 +957,8 @@ function ComboboxContent({
 }) {
   const context = use(ComboboxContext)
   const opener = anchor ?? context?.group ?? context?.button ?? null
+  const setPopup = context?.setPopup
+  const refs = useMemo(() => mergeRefs(ref, setPopup), [ref, setPopup])
   useEffect(() => {
     context?.setReturnTo(
       context.button ?? (anchor instanceof HTMLElement ? anchor : null),
@@ -941,6 +966,7 @@ function ComboboxContent({
   })
   return (
     <ComboboxContentPrimitive
+      ref={refs}
       data-filter-list-content=''
       side={side}
       align={align}
@@ -951,9 +977,9 @@ function ComboboxContent({
       className={filterListContentClassName}
       {...props}
     >
-      {({ presentation }) => (
+      {({ presentation, open }) => (
         <FilterListBody presentation={presentation} className={className}>
-          <InPopupContext value>{children}</InPopupContext>
+          <PopupContext value={open ? openPopup : closingPopup}>{children}</PopupContext>
         </FilterListBody>
       )}
     </ComboboxContentPrimitive>

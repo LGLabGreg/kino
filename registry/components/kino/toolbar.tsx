@@ -89,6 +89,7 @@ function Toolbar({
   className,
   orientation = 'horizontal',
   overflow = 'wrap',
+  size = 'default',
   children,
   ...props
 }: Omit<
@@ -102,6 +103,8 @@ function Toolbar({
    * or the items at its end leave for a More menu at the end.
    */
   overflow?: 'wrap' | 'menu'
+  /** The More button's size: `sm` in a row of `icon-sm` buttons, so the row keeps its height as it folds. */
+  size?: 'default' | 'sm'
   children?: ReactNode
 }) {
   const rowRef = useRef<HTMLDivElement>(null)
@@ -187,6 +190,7 @@ function Toolbar({
               })}
               {hidden.size > 0 ? (
                 <ToolbarMore
+                  size={size === 'sm' ? 'icon-sm' : 'icon'}
                   onOpenChange={(open) => {
                     moreOpen.current = open
                     if (!open && latest.current) fold(latest.current)
@@ -221,16 +225,18 @@ function useHeldContexts(store: HeldStore) {
 
 /** Opens the items that left the row, as menu rows. */
 function ToolbarMore({
+  size,
   onOpenChange,
   children,
 }: {
+  size: 'icon' | 'icon-sm'
   onOpenChange: (open: boolean) => void
   children: ReactNode
 }) {
   return (
     <Menu onOpenChange={(open) => onOpenChange(open)}>
       <MenuTrigger
-        render={<ToolbarButton size='icon' aria-label='More' data-toolbar-more='' />}
+        render={<ToolbarButton size={size} aria-label='More' data-toolbar-more='' />}
       >
         <IconPlaceholder
           lucide='EllipsisIcon'

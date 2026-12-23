@@ -74,6 +74,8 @@ interface CalendarLook {
   full: ((date: string) => boolean) | null
   /** The first and last days that can be picked, as `yyyy-mm-dd`. */
   bounds: { min?: string; max?: string }
+  /** The fewest days a range takes. */
+  minDays?: number
   /** Today, as `yyyy-mm-dd`; null while the server renders. */
   today: string | null
   /** Shows `month` (`yyyy-mm`) first, as a pick in a heading's popover does. */

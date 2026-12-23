@@ -6,6 +6,9 @@ export { scrubTo, valueAt } from '@ui-sdk/core/number'
 /** The number in text typed or pasted in `locale`'s format, its currency, percent and unit text included, or null. */
 export { parseNumber } from '@ui-sdk/core/number'
 
+/** The highest step of a scale that starts at `min`, at or under its `max`. */
+export { maxOnGrid } from '@ui-sdk/core/number'
+
 /*
  * One `Intl.NumberFormat` for each locale and set of options, however often
  * they are passed anew, so every part that writes numbers (a rolling number,

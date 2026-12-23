@@ -517,6 +517,9 @@ function TextRun({
         >
           {text}
         </span>
+      ) : /^\s+$/.test(inline.value.slice(from - inline.from, to - inline.from)) ? (
+        // A line break that arrives before the word after it: in a span of its own, Chromium would leave it out for good.
+        <Fragment key={from}>{text}</Fragment>
       ) : (
         <span key={from} className='contents'>
           {text}

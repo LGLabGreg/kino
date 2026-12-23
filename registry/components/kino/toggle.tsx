@@ -85,7 +85,11 @@ function toggleVariants({
     buttonVariants({ variant: 'ghost', size: size ?? 'default' }),
     toggleMinWidth[size ?? 'default'],
     variant === 'outline' &&
-      'border-foreground/15 bg-background dark:border-foreground/25 dark:bg-input/30',
+      cn(
+        'border-foreground/15 dark:border-foreground/25',
+        // Left out once pressed: the dark fill would win over the sunk grey.
+        !pressed && 'bg-background dark:bg-input/30',
+      ),
     pressed
       ? cn(
           sunkClassName,
@@ -429,7 +433,7 @@ function ToggleGroup<Value extends string>({
           data-slot='toggle-group-scroller'
           className={cn(
             'min-w-0',
-            orientation === 'horizontal' && 'scrollbar-thin overflow-x-auto',
+            orientation === 'horizontal' && 'scrollbar-none overflow-x-auto',
           )}
         >
           <ToggleGroupPrimitive<Value>

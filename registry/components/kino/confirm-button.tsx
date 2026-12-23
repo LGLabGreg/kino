@@ -8,8 +8,10 @@ import { noticeIcon } from '@/registry/lib/notice'
 import { transitionsQuiet } from '@/registry/lib/resize'
 import { settle } from '@/registry/lib/settle'
 import { Swap, useSwapFocus } from '@/registry/lib/swap'
+import { isRTL } from '@ui-sdk/core'
 import {
   type ComponentProps,
+  type CSSProperties,
   type FocusEvent,
   type KeyboardEvent,
   type MouseEvent,
@@ -17,6 +19,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react'
@@ -103,8 +106,10 @@ function ConfirmButton({
   timeout?: number
   /**
    * Keeps the button's rest size in the layout: the question, its spinner and
-   * the result grow from its end over what sits before it, on one line, on
-   * `--confirm-button-surface` (the page's background), so nothing beside it moves.
+   * the result grow from its end over what sits before it, on
+   * `--confirm-button-surface` (the page's background), so nothing beside it
+   * moves. Near an edge that would cut them, they grow the other way; too long
+   * for the room, the question takes its own line, with the buttons below it.
    */
   over?: boolean
 }) {
@@ -116,6 +121,22 @@ function ConfirmButton({
   // From the press until the button is back at its rest size, so what the question grew over stays hidden while it shrinks.
   const [grown, setGrown] = useState(false)
   if (status !== 'rest' && !grown) setGrown(true)
+  // Where an `over` question goes, measured at the press.
+  const [place, setPlace] = useState<OverPlace>({
+    from: 'end',
+    room: 0,
+    above: 0,
+    below: 0,
+  })
+  const [up, setUp] = useState(false)
+  // Which edge of a button that grows in its row stays put, measured at the press.
+  const [held, setHeld] = useState<'start' | 'center' | 'end'>('start')
+  const askRef = useRef<HTMLSpanElement>(null)
+  // Which way it grows needs the question's own height, which is known once it has wrapped.
+  useLayoutEffect(() => {
+    if (!over || status !== 'asking' || !askRef.current) return
+    setUp(growsUp(askRef.current.offsetHeight, place))
+  }, [over, status, place])
   const questionId = useId()
   const rootRef = useRef<HTMLSpanElement>(null)
   // Focus follows the change when it was inside, so it never falls to the page.
@@ -218,7 +239,13 @@ function ConfirmButton({
         data-focus-target=''
         variant={variant}
         size={size}
-        onClick={() => go('press', true)}
+        onClick={() => {
+          if (rootRef.current) {
+            if (over) setPlace(measurePlace(rootRef.current))
+            else setHeld(heldEdge(rootRef.current))
+          }
+          go('press', true)
+        }}
         // Focus that returns here after the result keeps its place, even once the action is unavailable.
         focusableWhenDisabled
         {...props}
@@ -229,20 +256,20 @@ function ConfirmButton({
   } else if (status === 'asking' || status === 'working') {
     view = (
       <span
+        ref={askRef}
         role='group'
         aria-labelledby={questionId}
-        // A question too long for one line takes its own, and the buttons go below it; over its neighbours, it stays on one.
+        // A question too long for one line takes its own, and the buttons go below it.
         className={cn(
-          'inline-flex min-w-0 items-center gap-x-1.5 gap-y-2',
-          over ? 'flex-nowrap' : 'flex-wrap',
+          'inline-flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-2',
+          over && place.from === 'end' && 'justify-end',
         )}
       >
         <span
           id={questionId}
           className={cn(
             // It wraps, never truncates: what it asks is the point of the step.
-            'min-w-0 flex-[1_1_auto] pe-0.5 font-medium',
-            over ? 'whitespace-nowrap' : 'break-words text-pretty',
+            'min-w-0 flex-[1_1_auto] pe-0.5 font-medium break-words whitespace-normal text-pretty',
             shownSize === 'xs' ? 'text-xs' : 'text-sm',
           )}
         >
@@ -340,6 +367,11 @@ function ConfirmButton({
       data-slot='confirm-button'
       data-status={status}
       data-grown={grown ? '' : undefined}
+      style={
+        over
+          ? ({ '--confirm-button-room': `${place.room}px` } as CSSProperties)
+          : undefined
+      }
       className={cn('inline-flex max-w-full min-w-0', over && 'relative', className)}
       onKeyDown={keyDown}
       // A press on the question or a gap, such as a double click's second,
@@ -363,18 +395,99 @@ function ConfirmButton({
       ) : null}
       {/* A block, so a question that wraps onto a second line grows the height on `layout` too. */}
       <Swap
-        align={over ? 'end' : 'start'}
+        align={over ? place.from : held}
         block
         id={viewOf(status)}
         className={cn(
-          over ? 'absolute end-0 top-0 rounded-(--control-radius)' : 'max-w-full',
-          over && grown && 'z-1 bg-(--confirm-button-surface,var(--background))',
+          over ? 'absolute w-max rounded-(--control-radius)' : 'max-w-full',
+          over && (up ? 'bottom-0' : 'top-0'),
+          over && (place.from === 'end' ? 'end-0' : 'start-0'),
+          over &&
+            grown &&
+            'z-1 max-w-(--confirm-button-room) bg-(--confirm-button-surface,var(--background))',
         )}
       >
         {view}
       </Swap>
     </span>
   )
+}
+
+/** Which side of the button an `over` question grows from and how wide it can be, with the room above and below it, in px. */
+type OverPlace = { from: 'start' | 'end'; room: number; above: number; below: number }
+
+/** The room round a button up to the edges that would cut its question, in px, each measured from the button's far side. */
+type OverRoom = { before: number; after: number; above: number; below: number }
+
+/** The most a question on one line, with its buttons, is likely to need, in px. */
+const QUESTION_WIDTH = 320
+
+/**
+ * An `over` question grows from the button's end, over what sits before it,
+ * unless that is too little room for it and there is more the other way.
+ */
+function overPlace({ before, after, above, below }: OverRoom): OverPlace {
+  const start = before < QUESTION_WIDTH && after > before
+  return {
+    from: start ? 'start' : 'end',
+    room: start ? after : before,
+    above,
+    below,
+  }
+}
+
+/** Whether a question `height` tall grows up from its button's foot: it does when down would cut it and up has more room. */
+function growsUp(height: number, { above, below }: Pick<OverPlace, 'above' | 'below'>) {
+  return height > below && above > below
+}
+
+/** The space kept between a question and the edge that would cut it, in px. */
+const EDGE_GAP = 8
+
+function measurePlace(root: HTMLElement) {
+  const button = root.getBoundingClientRect()
+  const page = root.ownerDocument.documentElement
+  let [left, top, right, bottom] = [0, 0, page.clientWidth, page.clientHeight]
+  for (let box = root.parentElement; box; box = box.parentElement) {
+    if (getComputedStyle(box).overflowX !== 'visible') {
+      const edges = box.getBoundingClientRect()
+      left = Math.max(left, edges.left)
+      top = Math.max(top, edges.top)
+      right = Math.min(right, edges.right)
+      bottom = Math.min(bottom, edges.bottom)
+    }
+    // A popup is in the top layer, where nothing around it cuts it.
+    if (box.hasAttribute('popover')) break
+  }
+  const toLeft = button.right - left - EDGE_GAP
+  const toRight = right - button.left - EDGE_GAP
+  const rtl = isRTL(root)
+  return overPlace({
+    before: rtl ? toRight : toLeft,
+    after: rtl ? toLeft : toRight,
+    above: button.bottom - top,
+    below: bottom - button.top,
+  })
+}
+
+/**
+ * Which edge of `root` stays put as it grows, by growing it for a moment
+ * before anything is drawn: its row decides, and a row that ends with it moves
+ * its start.
+ */
+function heldEdge(root: HTMLElement) {
+  const rtl = isRTL(root)
+  const start = () => {
+    const box = root.getBoundingClientRect()
+    return rtl ? -box.right : box.left
+  }
+  const rest = start()
+  const own = root.style.paddingInlineEnd
+  root.style.paddingInlineEnd = '4px'
+  const moved = rest - start()
+  root.style.paddingInlineEnd = own
+  if (moved > 3) return 'end'
+  return moved > 1 ? 'center' : 'start'
 }
 
 /** The status after `event`; an event that doesn't apply where the button is changes nothing. */
@@ -403,15 +516,21 @@ function viewOf(status: ConfirmStatus) {
 /** Marks what holds an `over` ConfirmButton and the things its question grows over. */
 const confirmAskingGroupClassName = 'group/confirm-asking'
 
-/** Hides what an `over` ConfirmButton grows over until it is back at its rest size, inside `confirmAskingGroupClassName`. */
+/**
+ * Hides what an `over` ConfirmButton grows over until it is back at its rest
+ * size, inside `confirmAskingGroupClassName`. The opacity is for a child that
+ * sets its own `visibility`, such as a Progress's fill.
+ */
 const hiddenWhileAskingClassName =
-  'group-has-[[data-slot=confirm-button][data-grown]]/confirm-asking:invisible'
+  'group-has-[[data-slot=confirm-button][data-grown]]/confirm-asking:invisible group-has-[[data-slot=confirm-button][data-grown]]/confirm-asking:opacity-0'
 
 export {
   ConfirmButton,
   confirmAskingGroupClassName,
   confirmStatus,
+  growsUp,
   hiddenWhileAskingClassName,
+  overPlace,
   viewOf,
 }
 export type { ConfirmEvent, ConfirmStatus }

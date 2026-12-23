@@ -71,6 +71,7 @@ import {
   type ComponentProps,
   createContext,
   type CSSProperties,
+  type RefObject,
   use,
   useEffect,
   useId,
@@ -311,6 +312,7 @@ function RadarChart(props: RadarChartProps) {
   const measured = state.plotSize.width > 0 && state.plotSize.height > 0
   const turns = useAxisTurns(stops, current)
   const rotations = useAxisRotations(turns)
+  const beside = useRoomBeside(state.plot)
   // The names' room sets the radius, and the radius how many rings it has room for, all worked
   // out as the chart renders: until the plot is measured, it waits unseen.
   const fit = radarFit({
@@ -417,7 +419,7 @@ function RadarChart(props: RadarChartProps) {
         return null
       return axisAt(turnOf(x, y), current.length)
     },
-    // The tooltip sits past the axis's name, so it covers neither the name nor the shapes.
+    // The tooltip sits past the axis's name, beside it only where the page has room, so it covers neither the name nor the shapes.
     anchor: (stop) => {
       if (width === 0 || height === 0) return null
       const turn = turns.get(stop.key) ?? 0
@@ -429,7 +431,10 @@ function RadarChart(props: RadarChartProps) {
         box.width,
         box.height,
       )
-      const side = nameSide(turn)
+      const side = nameSide(turn, {
+        left: beside.left + centre.x + left >= TOOLTIP_ROOM,
+        right: beside.right + width - centre.x - right >= TOOLTIP_ROOM,
+      })
       const x = side === 'left' ? left : side === 'right' ? right : (left + right) / 2
       const y = side === 'top' ? top : side === 'bottom' ? bottom : (top + bottom) / 2
       return { x: (centre.x + x) / width, y: (centre.y + y) / height, side }
@@ -1360,13 +1365,41 @@ function outlinePath(
 /**
  * The side a tooltip opens on past an axis's name at `turn`: outward, so it
  * covers neither the name nor the shapes; beside the name for the axes at
- * the sides, above or below it for those at the top and bottom.
+ * the sides, above or below it for those at the top and bottom. A side with
+ * no `fits` for it, such as a phone's edge, takes above or below too, since
+ * the tooltip would flip across the shapes.
  */
-function nameSide(turn: number): 'top' | 'bottom' | 'left' | 'right' {
-  const angle = turn * Math.PI * 2
-  const sin = Math.sin(angle)
-  if (Math.abs(sin) > Math.SQRT1_2) return sin > 0 ? 'right' : 'left'
-  return tooltipSide(turn)
+function nameSide(
+  turn: number,
+  fits: { left: boolean; right: boolean },
+): 'top' | 'bottom' | 'left' | 'right' {
+  const sin = Math.sin(turn * Math.PI * 2)
+  const side = sin > 0 ? 'right' : 'left'
+  return Math.abs(sin) > Math.SQRT1_2 && fits[side] ? side : tooltipSide(turn)
+}
+
+/** The room a tooltip takes beside a name, in px: its widest, 18rem, and 8px on each side of it. */
+const TOOLTIP_ROOM = 304
+
+/** The room between each side of the plot and the page's edge, in px. */
+function useRoomBeside(plot: RefObject<HTMLElement | null>) {
+  const [room, setRoom] = useState({ left: 0, right: 0 })
+  useEffect(() => {
+    const element = plot.current
+    if (!element) return
+    const page = element.ownerDocument.documentElement
+    const observer = new ResizeObserver(() => {
+      const box = element.getBoundingClientRect()
+      const left = Math.round(box.left)
+      const right = Math.round(page.clientWidth - box.right)
+      setRoom((was) => (was.left === left && was.right === right ? was : { left, right }))
+    })
+    // The page too, since a plot of a set width moves in it without changing size.
+    observer.observe(element)
+    observer.observe(page)
+    return () => observer.disconnect()
+  }, [plot])
+  return room
 }
 
 /** The axis nearest `turn`, among `count` axes evenly round from the top. */

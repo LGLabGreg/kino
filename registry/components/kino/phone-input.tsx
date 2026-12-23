@@ -19,6 +19,7 @@ import {
   caretAt,
   deleteAcross,
   examplePhone,
+  mainCountry,
   phoneChars,
   phoneProblem,
   type PhoneReading,
@@ -73,7 +74,7 @@ interface PhoneInputProps extends Omit<
   defaultCountry?: CountryCode
   /** Called with the country, from a pick or a number typed with another's code; `details.cancel()` keeps the last one. */
   onCountryChange?: (country: CountryCode, details: ChangeDetails) => void
-  /** The countries the list offers, when not every one. */
+  /** The countries the list offers and a number can come from, when not every one. */
   countries?: readonly CountryCode[]
   /** The language of the countries' names; the browser's by default. */
   locale?: string
@@ -140,7 +141,11 @@ function PhoneInput({
     caret.current = null
   })
 
-  const problem = phoneProblem(reading.value)
+  // A number typed or pasted with its code can come from a country the list leaves out.
+  const refused = reading.value !== '' && countries?.includes(country) === false
+  const problem = refused
+    ? 'Enter a number from a country in the list.'
+    : phoneProblem(reading.value)
   const field = useField()
   const inputRef = useMemo(
     () => mergeRefs<HTMLInputElement>(input, markMounted, ref),
@@ -195,10 +200,10 @@ function PhoneInput({
   }
 
   /** Back to the number it started with, as a form's reset does. */
-  function reset(event: Event) {
+  function reset() {
     if (keptOnReset(valueProp, defaultValue)) return
     const initial = readValue(defaultValue ?? '', countryProp ?? defaultCountry)
-    told(initial, changeDetails('reset', event))
+    told(initial, changeDetails('reset'))
     // A reset can't be turned down: the form has already put its fields back.
     setReading(initial)
   }
@@ -212,13 +217,21 @@ function PhoneInput({
   const options = useMemo(() => {
     const collator = new Intl.Collator(locale)
     return (countries ?? getCountries())
-      .map((code): AddonPickerOption => ({
-        value: code,
-        label: countryName(code, locale),
-        detail: `+${callingCode(code)}`,
-        visual: <CountryFlag country={code} />,
-        keywords: [code, ...countryAliases(code)],
-      }))
+      .map((code): AddonPickerOption => {
+        const dial = callingCode(code)
+        return {
+          value: code,
+          label: countryName(code, locale),
+          detail: `+${dial}`,
+          visual: <CountryFlag country={code} />,
+          keywords: [
+            code,
+            ...countryAliases(code),
+            // Countries that share a code list the one it mostly means first: 44 is the United Kingdom before Guernsey.
+            ...(mainCountry(dial) === code ? [dial, `+${dial}`] : []),
+          ],
+        }
+      })
       .sort((a, b) => collator.compare(a.label, b.label))
   }, [countries, locale])
 

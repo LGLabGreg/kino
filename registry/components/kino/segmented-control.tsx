@@ -112,7 +112,7 @@ function SegmentedControl<Value extends string>({
         className={cn(
           'min-w-0',
           // A row wider than its column scrolls; a column grows down the page.
-          orientation === 'horizontal' && 'scrollbar-thin overflow-x-auto',
+          orientation === 'horizontal' && 'scrollbar-none overflow-x-auto',
         )}
       >
         <SegmentedControlPrimitive<Value>

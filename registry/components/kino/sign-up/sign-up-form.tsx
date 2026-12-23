@@ -155,8 +155,8 @@ function SignUpFields({
         : visits[name] === 'left' && shown[name]
           ? true
           : undefined,
-    onInputCapture: () => visit(name, 'editing'),
-    onChangeCapture: () => visit(name, 'editing'),
+    onInput: () => visit(name, 'editing'),
+    onChange: () => visit(name, 'editing'),
     onBlur: (event: FocusEvent<HTMLDivElement>) => {
       if (!event.currentTarget.contains(event.relatedTarget)) visit(name, 'left')
     },

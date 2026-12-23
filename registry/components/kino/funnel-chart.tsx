@@ -500,7 +500,6 @@ function Funnel(props: FunnelProps) {
                   entering={entering}
                   delay={delay}
                   color={`color-mix(in oklab, ${own} calc(var(--funnel-chart-drop-opacity, 0.22) * 100%), transparent)`}
-                  images=''
                   slot={slot}
                   forced='forced-colors:bg-[GrayText]'
                   track={undefined}
@@ -514,7 +513,6 @@ function Funnel(props: FunnelProps) {
                 entering={entering}
                 delay={delay}
                 color={own}
-                images=''
                 slot={slot}
                 track={undefined}
                 missing={

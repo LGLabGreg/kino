@@ -294,9 +294,9 @@ function PopoverScroller({
         <div
           ref={contentRef}
           className={cn(
-            'flex max-w-full flex-col gap-(--surface-gap) p-(--popover-edge)',
+            'flex max-w-full flex-col gap-(--surface-gap) p-(--popover-edge) wrap-break-word',
             shown === 'sheet'
-              ? 'w-full [--popover-edge:var(--surface-padding-lg)]'
+              ? '[--popover-edge:var(--surface-padding-lg)]'
               : cn(
                   'w-(--popover-width,--spacing(72)) [--popover-edge:var(--surface-padding)]',
                   shown === 'glide'
@@ -307,6 +307,8 @@ function PopoverScroller({
                     : popupPlacedContentClassName,
                 ),
             className,
+            // A sheet is as wide as the screen, whatever width the popover has.
+            shown === 'sheet' && 'w-full max-w-none',
           )}
         >
           {children}

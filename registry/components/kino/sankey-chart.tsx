@@ -16,6 +16,7 @@ import {
   useIndexFocus,
   useLeavingItems,
 } from '@/registry/lib/chart-base'
+import { seriesVariable } from '@/registry/lib/chart-colour'
 import { flowItem, type FlowStop, flowReader } from '@/registry/lib/chart-flow-reader'
 import {
   type FlowAlign,
@@ -32,6 +33,7 @@ import {
   flowShapes,
   flowShapesAt,
   type LaidNode,
+  linkOutline,
   linkPath,
   stepNode,
 } from '@/registry/lib/chart-flows'
@@ -562,7 +564,7 @@ function nodeColor(config: ChartConfig, key: string, layer: number, columns: num
   const ramp = `var(--chart-${slot + 1})`
   // Only a colour of its own: a node the config names for its label keeps its column's.
   const own = config[key]
-  return own?.color || own?.theme ? `var(--color-${key}, ${ramp})` : ramp
+  return own?.color || own?.theme ? `var(${seriesVariable(key)}, ${ramp})` : ramp
 }
 
 /** Which side of its node a label stands, physically: outside the outer columns where they have room, else after the node. */
@@ -744,9 +746,14 @@ function placeNode(element: SVGElement, node: LaidNode) {
 }
 
 function placeLink(element: SVGElement, link: Extract<FlowShape, { kind: 'link' }>) {
-  const path = element.querySelector('path')
+  const path = element.querySelector(':scope > path')
   path?.setAttribute('d', linkPath(link))
   path?.setAttribute('stroke-width', String(Math.max(1, link.width)))
+  const cut = element.querySelector('clipPath')
+  const outline = linkOutline(link)
+  cut?.querySelector('path')?.setAttribute('d', outline ?? '')
+  if (cut && outline) path?.setAttribute('clip-path', `url(#${cut.id})`)
+  else path?.removeAttribute('clip-path')
   const gradient = element.querySelector('linearGradient')
   gradient?.setAttribute('x1', String(link.x0))
   gradient?.setAttribute('x2', String(link.x1))
@@ -785,6 +792,7 @@ const SankeyLink = memo(function SankeyLink({
   dim: boolean
   leaving: boolean
 }) {
+  const outline = linkOutline(shape)
   const stopClassName = cn(
     fadeClassName,
     '[stop-color:var(--mark-ink)] forced-colors:[stop-color:GrayText]',
@@ -818,8 +826,12 @@ const SankeyLink = memo(function SankeyLink({
           />
         </linearGradient>
       )}
+      <clipPath id={`${id}-cut`}>
+        <path d={outline ?? ''} />
+      </clipPath>
       <path
         d={linkPath(shape)}
+        clipPath={outline ? `url(#${id}-cut)` : undefined}
         pathLength={1}
         strokeWidth={Math.max(1, shape.width)}
         className={cn(
@@ -976,14 +988,23 @@ function SankeyPlaceholder() {
         height={size.height}
         className={cn('absolute inset-0 size-full', placeholderInkClassName)}
       >
-        {layout.links.map((link) => (
-          <path
-            key={link.key}
-            d={linkPath(link)}
-            strokeWidth={Math.max(1, link.width)}
-            className='fill-none stroke-current [stroke-opacity:0.6]'
-          />
-        ))}
+        {layout.links.map((link, index) => {
+          const outline = linkOutline(link)
+          const cut = `${chart.id}-placeholder-${index}`
+          return (
+            <g key={link.key}>
+              <clipPath id={cut}>
+                <path d={outline ?? ''} />
+              </clipPath>
+              <path
+                d={linkPath(link)}
+                clipPath={outline ? `url(#${cut})` : undefined}
+                strokeWidth={Math.max(1, link.width)}
+                className='fill-none stroke-current [stroke-opacity:0.6]'
+              />
+            </g>
+          )
+        })}
         {layout.nodes.map((node) => (
           <rect
             key={node.key}

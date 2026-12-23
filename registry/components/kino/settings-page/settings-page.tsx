@@ -330,9 +330,9 @@ function SettingsPage({
 }
 
 /**
- * Calls `onInvalid` a frame after the form is sent, once its checks have
- * run, and again when a save comes back with errors by field, which land
- * on fields that may be out of sight.
+ * Calls `onInvalid` a frame after the browser turns a field down, which stops
+ * the save before the form's `submit`, and again when a save comes back with
+ * errors by field: either may land on a field that is out of sight.
  */
 function RevealInvalid({ onInvalid }: { onInvalid: () => void }) {
   const latest = useRef(onInvalid)
@@ -344,14 +344,14 @@ function RevealInvalid({ onInvalid }: { onInvalid: () => void }) {
     const form = marker.current?.closest('form')
     if (!form) return undefined
     let frame = 0
-    const onSubmit = () => {
+    const onInvalidField = () => {
       cancelAnimationFrame(frame)
       frame = requestAnimationFrame(() => latest.current())
     }
-    form.addEventListener('submit', onSubmit, true)
+    form.addEventListener('invalid', onInvalidField, true)
     return () => {
       cancelAnimationFrame(frame)
-      form.removeEventListener('submit', onSubmit, true)
+      form.removeEventListener('invalid', onInvalidField, true)
     }
   }, [])
   const status = useFormSubmission()?.status

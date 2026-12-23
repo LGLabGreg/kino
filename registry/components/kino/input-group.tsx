@@ -10,6 +10,8 @@ import {
   type InputBoxSize,
 } from '@/registry/components/kino/input'
 import { TextareaControl } from '@/registry/components/kino/textarea'
+import { CutTooltip } from '@/registry/lib/cut'
+import { flattenChildren } from '@/registry/lib/swap'
 import { InputGroup as InputGroupPrimitive } from '@ui-sdk/react/input'
 import { cva, type VariantProps } from 'class-variance-authority'
 import type { ComponentProps, ReactNode } from 'react'
@@ -53,6 +55,8 @@ function InputGroup({
 const inputGroupAddonVariants = cva(
   cn(
     'text-muted-foreground flex shrink-0 items-center gap-1.5 select-none',
+    // Text gives way before the value does, and cuts short.
+    'has-[>[data-slot=input-group-text]>[data-cut]]:min-w-0 has-[>[data-slot=input-group-text]>[data-cut]]:shrink',
     fieldAsideTextClassName,
   ),
   {
@@ -88,18 +92,32 @@ function InputGroupAddon({
   )
 }
 
-function InputGroupText({ className, ...props }: ComponentProps<'span'>) {
-  return (
+/** Text beside the value, such as an address's start or a unit: on its line it takes the value's size. */
+function InputGroupText({ className, children, ...props }: ComponentProps<'span'>) {
+  const isText = flattenChildren(children).every(
+    (child) => typeof child === 'string' || typeof child === 'number',
+  )
+  const text = (
     <span
       data-slot='input-group-text'
       className={cn(
-        'text-muted-foreground flex items-center gap-1.5',
+        'text-muted-foreground flex min-w-0 items-center gap-1.5',
         fieldAsideTextClassName,
+        'in-data-[align^=inline]:text-[length:var(--field-text)]/[var(--field-leading)]',
         className,
       )}
       {...props}
-    />
+    >
+      {isText ? (
+        <span data-cut className='truncate'>
+          {children}
+        </span>
+      ) : (
+        children
+      )}
+    </span>
   )
+  return isText ? <CutTooltip render={text} /> : text
 }
 
 function InputGroupButton({
@@ -125,7 +143,17 @@ const inputGroupBesideStart =
   'group-has-[>[data-align=inline-start]]/input:ps-1.5 group-has-[>[data-align=inline-start]>[data-slot=input-group-text]:last-child]/input:ps-0'
 
 function InputGroupInput({ className, ...props }: ComponentProps<typeof InputControl>) {
-  return <InputControl className={cn(inputGroupBesideStart, className)} {...props} />
+  return (
+    <InputControl
+      className={cn(
+        inputGroupBesideStart,
+        // Beside long text, the value keeps room to be read.
+        'group-has-[>[data-align]>[data-slot=input-group-text]]/input:min-w-2/5',
+        className,
+      )}
+      {...props}
+    />
+  )
 }
 
 function InputGroupTextarea({

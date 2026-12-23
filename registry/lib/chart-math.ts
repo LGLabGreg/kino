@@ -383,13 +383,15 @@ export function columnOf(
 
 /**
  * The change from `previous` to `value` as a share of `previous`'s size,
- * such as 0.25 for a quarter up, or null when there is nothing to compare
- * with: no previous value, or a previous value of zero.
+ * such as 0.25 for a quarter up, or null when a share says nothing: no
+ * previous value, or one of zero, or one across zero from it, as a loss that
+ * turns into a profit is no percentage of it.
  */
 export function changeSince(value: unknown, previous: unknown): number | null {
   const now = numberOf(value)
   const before = numberOf(previous)
   if (now === null || before === null || before === 0) return null
+  if (Math.sign(now) === -Math.sign(before)) return null
   return (now - before) / Math.abs(before)
 }
 

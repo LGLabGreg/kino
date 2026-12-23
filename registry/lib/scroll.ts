@@ -3,7 +3,14 @@
 import { reducesMotion } from '@/registry/lib/reduce-motion'
 import { roleDuration, runningTransitions, transitionsQuiet } from '@/registry/lib/resize'
 import { isRTL } from '@ui-sdk/core'
-import { type RefObject, useEffect, useLayoutEffect, useState } from 'react'
+import {
+  type RefObject,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 
 /*
  * What a box that scrolls shows about it: which sides hide content past
@@ -340,6 +347,24 @@ export async function revealOnceStill(element: HTMLElement): Promise<void> {
     inline: 'nearest',
     behavior: revealBehavior(element),
   })
+}
+
+/**
+ * Returns a function that scrolls the element with an id into sight, as
+ * `revealOnceStill` does, once it is on the page: `find` looks for it after
+ * every render until it is there. Null calls it off.
+ */
+export function useReveal(find: (id: string) => HTMLElement | null | undefined) {
+  const [asked, setAsked] = useState<{ id: string } | null>(null)
+  const revealed = useRef(asked)
+  useEffect(() => {
+    if (asked === null || asked === revealed.current) return
+    const element = find(asked.id)
+    if (!element) return
+    revealed.current = asked
+    void revealOnceStill(element)
+  })
+  return useCallback((id: string | null) => setAsked(id === null ? null : { id }), [])
 }
 
 function reveal(scroller: HTMLElement, item: Element | null, behavior: ScrollBehavior) {

@@ -10,6 +10,7 @@ import {
   useConsent,
 } from '@/registry/lib/consent'
 import { panelDescriptionClassName } from '@/registry/lib/panel'
+import { transitionsSettled } from '@/registry/lib/resize'
 import { revealBehavior } from '@/registry/lib/scroll'
 import {
   type ReactNode,
@@ -89,24 +90,32 @@ function useCookieConsent<Id extends string>(
   }, [opened, surfaceRef])
 
   // Customise takes focus to the first switch, so the settings are next by
-  // keyboard and a screen reader lands in them. Folding them back, or a
-  // button that went away with them, as the Island's pill does, leaves focus
-  // on the banner itself.
+  // keyboard and a screen reader lands in them. The switch is brought into
+  // view only once the settings have grown, or the page jumps to where it was.
   const focusSwitch = useRef(false)
   useLayoutEffect(() => {
     const surface = surfaceRef.current
-    if (!surface) return
-    const first = focusSwitch.current
-      ? surface.querySelector<HTMLElement>('[role="switch"]:not([data-disabled])')
-      : null
+    if (!surface || !customising || !focusSwitch.current) return
     focusSwitch.current = false
-    if (first) return first.focus()
-    const active = document.activeElement
-    if (active === document.body || active?.closest('[inert]'))
-      surface.focus({ preventScroll: true })
+    const first = surface.querySelector<HTMLElement>(
+      '[role="switch"]:not([data-disabled])',
+    )
+    if (!first) {
+      // None to take it, and the button that had it may have gone, as the Island's does.
+      const active = document.activeElement
+      if (active === document.body || active?.closest('[inert]'))
+        surface.focus({ preventScroll: true })
+      return
+    }
+    first.focus({ preventScroll: true })
+    void transitionsSettled(surface, { subtree: true }).then(() => {
+      if (document.activeElement === first)
+        first.scrollIntoView({ block: 'nearest', behavior: revealBehavior(first) })
+    })
   }, [customising, surfaceRef])
 
-  // Escape folds the settings back; it never counts as an answer.
+  // Escape folds the settings back; it never counts as an answer. The Bar's
+  // surface goes with its answer and comes back new, so `shown` listens again.
   useEffect(() => {
     const surface = surfaceRef.current
     if (!surface || !customising) return
@@ -118,7 +127,7 @@ function useCookieConsent<Id extends string>(
     }
     surface.addEventListener('keydown', onKeyDown)
     return () => surface.removeEventListener('keydown', onKeyDown)
-  }, [customising, surfaceRef])
+  }, [customising, shown, surfaceRef])
 
   const answer = (next: readonly Id[], said: string) => {
     const surface = surfaceRef.current
@@ -268,9 +277,40 @@ function CookieConsentCategory<Id extends string>({
   )
 }
 
+/**
+ * The surface of a banner that floats over the page, as the card and the
+ * Island do: never taller than the box the page places it in, so its title
+ * is always in reach, and scrolling inside where it has no room. A switch
+ * that takes focus stops above the answers, at their height stacked.
+ */
+const cookieConsentFloatClassName =
+  'scrollbar-thin max-h-full scroll-pb-[calc(var(--control-height)*3+--spacing(4)+var(--surface-gap)+var(--surface-padding))] overflow-x-clip overflow-y-auto'
+
+/** The answers of a banner that floats, kept in view at its foot while the rest scrolls. */
+const cookieConsentAnswersClassName =
+  'bg-popover sticky bottom-0 -mx-(--surface-padding) -mb-(--surface-padding) flex flex-col gap-2 px-(--surface-padding) pt-(--surface-gap) pb-(--surface-padding)'
+
+/** The categories in a banner that floats over the page, one under the other. */
+function CookieConsentCategories<Id extends string>({
+  model,
+}: {
+  model: CookieConsentModel<Id>
+}) {
+  return (
+    <div className='-mx-(--surface-padding) mt-(--surface-gap) flex flex-col gap-4 border-t px-(--surface-padding) pt-(--surface-gap) pb-1'>
+      {model.categories.map((category) => (
+        <CookieConsentCategory key={category.id} category={category} model={model} />
+      ))}
+    </div>
+  )
+}
+
 export {
+  CookieConsentCategories,
   CookieConsentCategory,
   CookieConsentDescription,
+  cookieConsentAnswersClassName,
+  cookieConsentFloatClassName,
   cookieConsentFocusClassName,
   cookieConsentPresenceClassName,
   cookieConsentStatesClassName,

@@ -353,7 +353,8 @@ export function followSize(
   // Under `display: none` it has no size to move from or to: a move under
   // way is dropped, and once drawn again it takes its size at once, rather
   // than growing from nothing each time a tab around it opens.
-  let hidden = false
+  let hidden =
+    typeof inner.checkVisibility === 'function' ? !inner.checkVisibility() : false
   const innerMoves = watchMoves(inner, size)
   const observer = new ResizeObserver(() => {
     if (!inner.checkVisibility()) {

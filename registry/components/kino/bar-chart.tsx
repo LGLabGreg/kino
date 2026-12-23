@@ -104,7 +104,6 @@ import {
   type ChartPoint,
   type ChartRootState,
   formatterOf,
-  patternImage,
   plotLayerClassName,
   seriesColor,
   signedWriter,
@@ -1093,12 +1092,10 @@ function Bar(props: BarProps) {
   if (chart.status === 'empty') return null
   const slot = chart.series.indexOf(dataKey)
   const zero = bar.model.valueAxisOf(dataKey).baseline
-  const pattern = patternImage(chart.patternOf(dataKey))
   const gradient =
     fill === 'gradient'
-      ? `linear-gradient(${orientation === 'vertical' ? 'to top' : chart.direction === 'rtl' ? 'to left' : 'to right'}, color-mix(in oklab, var(--mark-ink) 35%, transparent), var(--mark-ink))`
+      ? `linear-gradient(${orientation === 'vertical' ? 'to top' : chart.direction === 'rtl' ? 'to left' : 'to right'}, transparent, color-mix(in oklab, var(--chart-surface,var(--card)) 50%, transparent) ${zero * 100}%, transparent)`
       : undefined
-  const images = [pattern, gradient].filter(Boolean).join(', ')
   const live = chart.frame.live
   // A stop lit steps the others back, unless the pointer lights a series across every stop.
   const dimmed = (stop: CartesianStop) => barDimmed(chart, bar, spotlit, stop, dataKey)
@@ -1147,7 +1144,8 @@ function Bar(props: BarProps) {
                 entering={bar.phase === 'entering'}
                 delay={delay}
                 color={own ?? seriesColor(dataKey)}
-                images={images}
+                pattern={chart.patternOf(dataKey)}
+                gradient={gradient}
                 slot={slot}
                 still={isStill(chart.frame.range, stop)}
                 track={track ? trackClip(chart, place.band) : undefined}

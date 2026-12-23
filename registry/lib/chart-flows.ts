@@ -453,6 +453,54 @@ function linkPath(link: Pick<LaidLink, 'x0' | 'x1' | 'y0' | 'y1'>) {
   return `M${round(link.x0)},${round(link.y0)}C${round(middle)},${round(link.y0)} ${round(middle)},${round(link.y1)} ${round(link.x1)},${round(link.y1)}`
 }
 
+/** Points along each edge of a flow's outline. */
+const EDGE_STEPS = 24
+
+/** How much of the way to its next point an edge may lose to the band's turn. */
+const TURN_ROOM = 0.6
+
+/**
+ * The outline a thick flow over a short, steep way is cut to, or null where
+ * its stroke needs no cut. A stroke turning tighter than half its width
+ * folds over itself and spikes out past its nodes. So each edge's offset
+ * from the middle leans from square to it towards straight up and down, by
+ * just enough that the edge never turns back.
+ */
+function linkOutline(link: Pick<LaidLink, 'x0' | 'x1' | 'y0' | 'y1' | 'width'>) {
+  const half = Math.max(link.width, 1) / 2
+  const across = Math.abs(link.x1 - link.x0)
+  const down = link.y1 - link.y0
+  if (across === 0 || down === 0) return null
+  const points = Array.from({ length: EDGE_STEPS + 1 }, (_, index) => {
+    const t = index / EDGE_STEPS
+    const run = across * (1.5 - 3 * t + 3 * t * t)
+    const rise = down * (6 * t - 6 * t * t)
+    const length = Math.hypot(run, rise)
+    return {
+      x: across * (1.5 * t - 1.5 * t * t + t * t * t),
+      y: link.y0 + down * (3 * t * t - 2 * t * t * t),
+      sin: rise / length,
+      cos: run / length,
+    }
+  })
+  let square = 1
+  for (const [index, point] of points.entries()) {
+    const next = points[index + 1]
+    if (!next) continue
+    const turn = half * Math.abs(next.sin - point.sin)
+    if (turn > 0) square = Math.min(square, (TURN_ROOM * (next.x - point.x)) / turn)
+  }
+  if (square === 1) return null
+  const way = Math.sign(link.x1 - link.x0)
+  const edge = (side: 1 | -1) =>
+    points.map(({ x, y, sin, cos }) => {
+      const over = x - side * half * square * sin
+      const under = y + side * half * (square * cos + 1 - square)
+      return `${round(link.x0 + way * over)},${round(under)}`
+    })
+  return `M${[...edge(-1), ...edge(1).reverse()].join('L')}Z`
+}
+
 function round(value: number) {
   return Math.round(value * 100) / 100
 }
@@ -688,6 +736,7 @@ export {
   flowShapesAt,
   type LaidLink,
   type LaidNode,
+  linkOutline,
   linkPath,
   stepNode,
 }

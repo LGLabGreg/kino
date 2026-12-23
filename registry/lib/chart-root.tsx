@@ -8,7 +8,7 @@ import {
   chart as chartPrimitive,
   stillChart,
 } from '@/registry/lib/chart-agent'
-import { chartColor } from '@/registry/lib/chart-colour'
+import { chartColor, ruleColor, seriesVariable } from '@/registry/lib/chart-colour'
 import {
   type ChartConfig,
   type ChartDatum,
@@ -287,7 +287,7 @@ type ChartFormat = Intl.NumberFormatOptions | ((value: number) => string)
 
 /** The series' colour as a CSS value, set on the chart as `--color-<key>`. */
 function seriesColor(key: string) {
-  return `var(--color-${key})`
+  return `var(${seriesVariable(key)})`
 }
 
 /**
@@ -309,8 +309,8 @@ function ChartStyle({
     series
       .map((key, slot) => {
         const entry = config[key]
-        const color = entry?.theme?.[theme] ?? entry?.color ?? chartColor(slot)
-        return `--color-${key}: ${color};`
+        const color = ruleColor(entry?.theme?.[theme] ?? entry?.color) ?? chartColor(slot)
+        return `${seriesVariable(key)}: ${color};`
       })
       .join(' ')
   return (
@@ -370,9 +370,10 @@ const patternOrder: readonly ChartPattern[] = [
 /**
  * A pattern's ink: the page's background, a little see-through, so it reads
  * as a lighter tone of a series' colour in light mode and a darker one in
- * dark.
+ * dark. A mark with a label over its pattern sets `--pattern-ink`
+ * (`patternUnderLabelClassName`).
  */
-const ink = 'color-mix(in oklab, var(--background) 42%, transparent)'
+const ink = 'var(--pattern-ink,color-mix(in oklab, var(--background) 42%, transparent))'
 
 /** A pattern's tile, in px: its lines are a px wide, this far apart. */
 const PATTERN_TILE = 6
@@ -380,23 +381,74 @@ const PATTERN_TILE = 6
 /** A swatch's tile, in px: finer, so a swatch shows a few of its lines. */
 const SWATCH_TILE = 3
 
-/**
- * The pattern as a `background-image` over the series' colour, or none, its
- * lines `tile` px apart: a swatch takes a finer one, so a few show in it.
- */
-function patternImage(pattern: ChartPattern, tile = PATTERN_TILE): string | undefined {
+/** One layer of a pattern: its image, and where its tiles start and their size, for one that repeats by them. */
+interface PatternLayer {
+  image: string
+  place?: string
+  size?: string
+}
+
+/** The layers of `pattern`, its lines `tile` px apart. */
+function patternLayers(pattern: ChartPattern, tile: number): PatternLayer[] {
+  const size = `${tile}px ${tile}px`
+  const dot = `radial-gradient(${ink} 0.9px, transparent 1.2px)`
   switch (pattern) {
     case 'stripes':
-      return `repeating-linear-gradient(90deg, ${ink} 0 1px, transparent 1px ${tile}px)`
+      return [
+        {
+          image: `repeating-linear-gradient(90deg, ${ink} 0 1px, transparent 1px ${tile}px)`,
+        },
+      ]
     case 'diagonal':
-      return `repeating-linear-gradient(45deg, ${ink} 0 1px, transparent 1px ${tile / Math.SQRT2}px)`
+      return [
+        {
+          image: `repeating-linear-gradient(45deg, ${ink} 0 1px, transparent 1px ${tile / Math.SQRT2}px)`,
+        },
+      ]
     case 'dots':
       // Two dots a tile, staggered, so they sit evenly rather than in rows.
-      return `radial-gradient(${ink} 0.9px, transparent 1.2px) 0 0 / ${tile}px ${tile}px, radial-gradient(${ink} 0.9px, transparent 1.2px) ${tile / 2}px ${tile / 2}px / ${tile}px ${tile}px`
+      return [
+        { image: dot, place: '0 0', size },
+        { image: dot, place: `${tile / 2}px ${tile / 2}px`, size },
+      ]
     case 'grid':
-      return `linear-gradient(${ink} 1px, transparent 1px) 0 0 / ${tile}px ${tile}px, linear-gradient(90deg, ${ink} 1px, transparent 1px) 0 0 / ${tile}px ${tile}px`
+      return [
+        { image: `linear-gradient(${ink} 1px, transparent 1px)`, place: '0 0', size },
+        {
+          image: `linear-gradient(90deg, ${ink} 1px, transparent 1px)`,
+          place: '0 0',
+          size,
+        },
+      ]
     default:
-      return undefined
+      return []
+  }
+}
+
+/**
+ * The pattern as the images of a `background`, or none, its lines `tile` px
+ * apart: a swatch takes a finer one, so a few show in it. A mark whose
+ * colour is its `background-color` takes `patternStyle` instead.
+ */
+function patternImage(pattern: ChartPattern, tile = PATTERN_TILE): string | undefined {
+  const layers = patternLayers(pattern, tile).map(({ image, place, size }) =>
+    size ? `${image} ${place} / ${size}` : image,
+  )
+  return layers.join(', ') || undefined
+}
+
+/**
+ * The pattern over a mark's `background-color`, which it leaves alone, with
+ * `under`, such as a gradient, between the two.
+ */
+function patternStyle(pattern: ChartPattern, under?: string): CSSProperties | undefined {
+  const layers = patternLayers(pattern, PATTERN_TILE)
+  if (under) layers.push({ image: under })
+  if (layers.length === 0) return undefined
+  return {
+    backgroundImage: layers.map((layer) => layer.image).join(', '),
+    backgroundPosition: layers.map((layer) => layer.place ?? '0 0').join(', '),
+    backgroundSize: layers.map((layer) => layer.size ?? 'auto').join(', '),
   }
 }
 
@@ -706,6 +758,10 @@ const chartFrameClassName = cn(
 const tooltipQuietClassName =
   'text-background/75 transition-colors duration-(--motion-layout-duration) ease-(--motion-layout-fade-easing) group-data-lit/row:text-background forced-colors:text-[CanvasText]'
 
+/** Reads `--label-on`: its luminance, `--label-y`, and whether white reads on it best, `--label-white`, 1 or 0. */
+const labelReadClassName =
+  '[--label-y:(0.2126_*_pow((max(0,_r)_+_0.055)_/_1.055,_2.4)_+_0.7152_*_pow((max(0,_g)_+_0.055)_/_1.055,_2.4)_+_0.0722_*_pow((max(0,_b)_+_0.055)_/_1.055,_2.4))] [--label-white:clamp(0,_(0.179_-_var(--label-y))_*_1000,_1)]'
+
 /**
  * Text written on a mark, such as a slice's or a tile's label: white or near
  * black, whichever reads on the mark's colour, `--label-on`, at 4.5:1 or
@@ -717,8 +773,14 @@ const tooltipQuietClassName =
  * mode). The switch sits where white and black read alike, and the black
  * deepens to pure black on the marks just past it.
  */
-const labelOnClassName =
-  '[--label-y:(0.2126_*_pow((max(0,_r)_+_0.055)_/_1.055,_2.4)_+_0.7152_*_pow((max(0,_g)_+_0.055)_/_1.055,_2.4)_+_0.0722_*_pow((max(0,_b)_+_0.055)_/_1.055,_2.4))] [--label-white:clamp(0,_(0.179_-_var(--label-y))_*_1000,_1)] [--label-v:calc(var(--label-white)_+_(1_-_var(--label-white))_*_clamp(0,_(var(--label-y)_-_0.179)_*_0.4,_0.044))] text-[color(from_var(--label-on)_srgb_var(--label-v)_var(--label-v)_var(--label-v))] forced-colors:rounded-(--control-radius-xs) forced-colors:bg-[Canvas] forced-colors:px-1 forced-colors:text-[CanvasText] forced-colors:[paint-order:stroke] forced-colors:stroke-[Canvas] forced-colors:[stroke-width:3px] forced-colors:[stroke-linejoin:round]'
+const labelOnClassName = `${labelReadClassName} [--label-v:calc(var(--label-white)_+_(1_-_var(--label-white))_*_clamp(0,_(var(--label-y)_-_0.179)_*_0.4,_0.044))] text-[color(from_var(--label-on)_srgb_var(--label-v)_var(--label-v)_var(--label-v))] forced-colors:rounded-(--control-radius-xs) forced-colors:bg-[Canvas] forced-colors:px-1 forced-colors:text-[CanvasText] forced-colors:[paint-order:stroke] forced-colors:stroke-[Canvas] forced-colors:[stroke-width:3px] forced-colors:[stroke-linejoin:round]`
+
+/**
+ * A mark whose label, `labelOnClassName`, sits over its pattern: the pattern
+ * is drawn away from the label's colour, dark under white and white under
+ * black, so it never takes contrast from the words. It reads `--label-on`.
+ */
+const patternUnderLabelClassName = `${labelReadClassName} [--pattern-ink:color(from_var(--label-on)_srgb_calc(1_-_var(--label-white))_calc(1_-_var(--label-white))_calc(1_-_var(--label-white))_/_0.42)]`
 
 /** A series' colour beside its name in a tooltip, on its `--swatch` (`swatchStyle`). */
 const swatchClassName =
@@ -2298,6 +2360,8 @@ export {
   type MoveRole,
   type MoveRun,
   patternImage,
+  patternStyle,
+  patternUnderLabelClassName,
   percent,
   plotLayerClassName,
   plotNoteClassName,

@@ -55,8 +55,10 @@ function PasswordStrength({
   /** Read after a rule that is met. */
   metLabel?: string
 }) {
+  // Never the top level while a rule is unmet: "Strong" over a rule still to meet would say it's done.
+  const best = rules?.every((rule) => rule.met(value)) === false ? 2 : 3
   const level = value
-    ? strengthLevel(score ?? estimatePasswordScore(value, userInputs))
+    ? Math.min(strengthLevel(score ?? estimatePasswordScore(value, userInputs)), best)
     : null
   const word = level === null ? null : levels[level]
 
@@ -244,6 +246,185 @@ const COMMON_WORDS = [
   'harley',
   'ninja',
   'blink',
+  'chocolate',
+  'butterfly',
+  'liverpool',
+  'arsenal',
+  'chelsea',
+  'barcelona',
+  'yankees',
+  'cowboys',
+  'lakers',
+  'rangers',
+  'softball',
+  'volleyball',
+  'spiderman',
+  'fortnite',
+  'playstation',
+  'nintendo',
+  'google',
+  'samsung',
+  'facebook',
+  'instagram',
+  'youtube',
+  'microsoft',
+  'windows',
+  'android',
+  'ferrari',
+  'porsche',
+  'mercedes',
+  'corvette',
+  'yamaha',
+  'metallica',
+  'blessed',
+  'jesus',
+  'heaven',
+  'forever',
+  'beautiful',
+  'sweetheart',
+  'babygirl',
+  'princesa',
+  'america',
+  'australia',
+  'england',
+  'london',
+  'phoenix',
+  'diamond',
+  'silver',
+  'golden',
+  'rainbow',
+  'unicorn',
+  'tiger',
+  'panther',
+  'eagle',
+  'dolphin',
+  'puppy',
+  'kitty',
+  'snoopy',
+  'scooby',
+  'peanut',
+  'coffee',
+  'strawberry',
+  'company',
+  'business',
+  'office',
+  'manager',
+  'server',
+  'system',
+  'database',
+  'support',
+  'service',
+  'temporary',
+  'example',
+  'january',
+  'february',
+  'march',
+  'april',
+  'june',
+  'july',
+  'august',
+  'september',
+  'october',
+  'november',
+  'december',
+  'monday',
+  'tuesday',
+  'wednesday',
+  'thursday',
+  'friday',
+  'saturday',
+  'sunday',
+  'alexander',
+  'alexandra',
+  'alexis',
+  'amanda',
+  'andrea',
+  'andrew',
+  'angela',
+  'anthony',
+  'antonio',
+  'austin',
+  'barbara',
+  'benjamin',
+  'brandon',
+  'brittany',
+  'caroline',
+  'catherine',
+  'charlotte',
+  'christian',
+  'christina',
+  'christopher',
+  'courtney',
+  'danielle',
+  'david',
+  'dennis',
+  'dylan',
+  'edward',
+  'elizabeth',
+  'emily',
+  'fernando',
+  'francisco',
+  'gabriel',
+  'george',
+  'hannah',
+  'heather',
+  'isabella',
+  'jackson',
+  'james',
+  'jasmine',
+  'jason',
+  'jeremy',
+  'johnny',
+  'jonathan',
+  'joseph',
+  'joshua',
+  'justin',
+  'katherine',
+  'kevin',
+  'kimberly',
+  'laura',
+  'lauren',
+  'leonardo',
+  'madison',
+  'margaret',
+  'maria',
+  'martin',
+  'matthew',
+  'melissa',
+  'michelle',
+  'mohammed',
+  'muhammad',
+  'natalie',
+  'natasha',
+  'nathan',
+  'nicholas',
+  'nicole',
+  'oliver',
+  'olivia',
+  'patricia',
+  'patrick',
+  'rachel',
+  'rebecca',
+  'richard',
+  'roberto',
+  'samantha',
+  'samuel',
+  'sandra',
+  'sarah',
+  'sophia',
+  'sophie',
+  'stephanie',
+  'stephen',
+  'steven',
+  'taylor',
+  'theresa',
+  'tiffany',
+  'vanessa',
+  'veronica',
+  'victoria',
+  'vincent',
+  'william',
+  'zachary',
 ] as const
 
 const KEYBOARD_ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm', '1234567890'] as const
@@ -284,12 +465,44 @@ function follows(a: string, b: string) {
   })
 }
 
-/** The words of three letters or more in what the person typed elsewhere, read as `readAsLetters` reads a password. */
+/**
+ * The words of three letters or more in what the person typed elsewhere, read
+ * as `readAsLetters` reads a password. An email address gives its name and
+ * its domain's, never the ending ("com", "co.uk"), which would refuse every
+ * password with "comfortable" in it.
+ */
 function ownWords(userInputs: readonly string[]) {
   return userInputs
-    .flatMap((input) => input.split(/[^\p{L}\p{N}]+/u))
+    .flatMap((input) => {
+      const [, name, domain] = /^\s*([^\s@]+)@([^\s@]+)\s*$/.exec(input) ?? []
+      if (!name || !domain) return [input]
+      const labels = domain.split('.').slice(0, -1)
+      if (labels.length > 1 && labels.at(-1)!.length <= 3) labels.pop()
+      return [name, ...labels]
+    })
+    .flatMap((part) => part.split(/[^\p{L}\p{N}]+/u))
     .filter((part) => graphemes(part).length >= 3)
     .map((part) => readAsLetters(part).join(''))
+}
+
+/**
+ * Where one of the person's own words starts in a password, at `from` or
+ * later, or -1. Three letters count only where they stand apart from other
+ * letters: "Ian" is in "ian-2026", but not in "giant".
+ */
+function findOwnWord(password: string, word: string, from = 0) {
+  const read = readAsLetters(password).join('')
+  if (graphemes(word).length > 3) return read.indexOf(word, from)
+  const typed = lowerChars(password).join('')
+  let at = read.indexOf(word, from)
+  while (at !== -1) {
+    const apart =
+      !/\p{L}$/u.test(typed.slice(0, at)) &&
+      !/^\p{L}/u.test(typed.slice(at + word.length))
+    if (apart) return at
+    at = read.indexOf(word, at + 1)
+  }
+  return -1
 }
 
 /**
@@ -298,8 +511,7 @@ function ownWords(userInputs: readonly string[]) {
  * name, with look-alikes read as letters ("M@yaCh3n" holds "maya").
  */
 function usesUserInputs(password: string, userInputs: readonly string[]) {
-  const read = readAsLetters(password).join('')
-  return ownWords(userInputs).some((word) => read.includes(word))
+  return ownWords(userInputs).some((word) => findOwnWord(password, word) !== -1)
 }
 
 /** What a character no pattern explains costs a guesser, in bits: one of ten, as zxcvbn counts it, so mixing in capitals and symbols earns nothing on its own. */
@@ -321,8 +533,8 @@ function passwordBits(password: string, userInputs: readonly string[] = []) {
 
   const own = ownWords(userInputs)
   const words = [
-    ...own.map((word) => ({ word, bits: 4 })),
-    ...COMMON_WORDS.map((word) => ({ word, bits: 8 })),
+    ...own.map((word) => ({ word, bits: 4, own: true })),
+    ...COMMON_WORDS.map((word) => ({ word, bits: 8, own: false })),
   ]
   // Longest first, so "password" is found before "pass" could be.
   words.sort((a, b) => b.word.length - a.word.length)
@@ -338,9 +550,11 @@ function passwordBits(password: string, userInputs: readonly string[] = []) {
   }
 
   // Words are found with look-alikes read as letters, and as typed, for keyboard walks such as "1q2w3e4r".
-  for (const { word, bits: wordBits } of words) {
+  for (const { word, bits: wordBits, own: isOwn } of words) {
     for (const text of [read, asTyped]) {
-      let from = text.indexOf(word)
+      const find = (at: number) =>
+        isOwn ? findOwnWord(text, word, at) : text.indexOf(word, at)
+      let from = find(0)
       while (from !== -1) {
         const span = graphemes(text.slice(0, from)).length
         const length = graphemes(word).length
@@ -348,7 +562,7 @@ function passwordBits(password: string, userInputs: readonly string[] = []) {
           counted.fill(true, span, span + length)
           bits += wordBits
         }
-        from = text.indexOf(word, from + 1)
+        from = find(from + 1)
       }
     }
   }

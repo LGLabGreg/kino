@@ -4,7 +4,12 @@ import { formatOptionsOf, numberFormatter } from '@/registry/lib/number-format'
 import { followSize } from '@/registry/lib/resize'
 import { Roll } from '@/registry/lib/roll'
 import { registerProgress, runProgress, stopProgress } from '@/registry/lib/run-progress'
-import { Swap } from '@/registry/lib/swap'
+import {
+  drawnTextClassName,
+  movesItself,
+  Swap,
+  underTextClassName,
+} from '@/registry/lib/swap'
 import { mergeProps, type PartProps, renderElement } from '@ui-sdk/react/primitive'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
@@ -155,11 +160,18 @@ function RollingNumber({
     mergeProps(
       {
         'data-slot': 'animated-number',
-        className: cn('whitespace-nowrap tabular-nums', className),
+        className: cn('relative whitespace-nowrap tabular-nums', className),
         children: (
           <>
+            {/* The number as text, clear and under the digits, for a screen reader and for a person who selects it to copy. */}
+            <span className={underTextClassName}>{text}</span>
             {/* The digits read left to right in every language; the parts around them follow the locale. An agent reads the row's text, where every digit of each reel would show. */}
-            <span aria-hidden data-agent-hidden dir={direction} className='select-none'>
+            <span
+              aria-hidden
+              data-agent-hidden
+              dir={direction}
+              className={drawnTextClassName}
+            >
               {/* Only the number rolls, so the words around it keep their letters joined. A sign or prefix that leaves stays on the number's start edge while its box narrows, never pushed out past it. */}
               <Swap roll align='start'>
                 {sign}
@@ -172,7 +184,6 @@ function RollingNumber({
                 {keepSpaces(suffix)}
               </Swap>
             </span>
-            <span className='sr-only'>{text}</span>
           </>
         ),
       },
@@ -194,22 +205,18 @@ function CountingNumber({
   const text = formatter.format(value)
   const [surface, setSurface] = useState<HTMLSpanElement | null>(null)
   const live = useRef<HTMLSpanElement>(null)
+  const room = useRef<HTMLSpanElement>(null)
   const shown = useRef(value)
   const target = useRef(value)
 
   useEffect(() => registerProgress(PROGRESS), [])
-  // The box glides to each width the count reaches, so what follows it never jumps.
+  // The box glides to the wider of what the count shows and where it ends, so
+  // what follows it never jumps. It never clips: a digit the count gains before
+  // its room has opened shows whole.
   useEffect(() => {
     const box = surface
-    if (!box || !live.current) return
-    // It clips only while it catches up, so a box narrower than the number at rest still shows all of it.
-    return followSize(box, live.current, 'width', {
-      moving: () => {
-        box.dataset.following = ''
-        return undefined
-      },
-      settled: () => delete box.dataset.following,
-    })
+    if (!box || !room.current) return
+    return followSize(box, room.current, 'width')
   }, [surface])
 
   // Before the first paint of the new value, so it never shows before the count.
@@ -248,22 +255,30 @@ function CountingNumber({
         'data-slot': 'animated-number',
         ref: setSurface,
         className: cn(
-          // While the box catches up with a wider number, it clips it, so nothing after it is drawn over.
-          'inline-flex whitespace-nowrap data-following:overflow-x-clip tabular-nums transition-[width] duration-(--motion-layout-duration) ease-(--motion-layout-easing) motion-reduce:transition-none',
+          'inline-flex whitespace-nowrap tabular-nums transition-[width] duration-(--motion-layout-duration) ease-(--motion-layout-easing) motion-reduce:transition-none',
           className,
         ),
         children: (
           <>
             <span
-              ref={live}
+              ref={room}
               aria-hidden
               data-agent-hidden
               dir={localeDirection(formatter)}
-              className='shrink-0 select-none transition-[--animated-number-progress] duration-(--motion-draw-duration) ease-(--motion-draw-easing) motion-reduce:transition-none'
+              className='grid shrink-0'
             >
-              {text}
+              <span
+                ref={live}
+                className='col-start-1 row-start-1 transition-[--animated-number-progress] duration-(--motion-draw-duration) ease-(--motion-draw-easing) motion-reduce:transition-none'
+              >
+                {text}
+              </span>
+              {/* The room for where the count ends, so the digits it gains have it before they show. */}
+              <span className='invisible col-start-1 row-start-1 select-none'>
+                {text}
+              </span>
             </span>
-            <span className='sr-only'>{text}</span>
+            <span className='sr-only select-none'>{text}</span>
           </>
         ),
       },
@@ -286,5 +301,7 @@ function AnimatedNumber({
     <RollingNumber {...props} spin={variant === 'spin'} />
   )
 }
+
+movesItself(AnimatedNumber)
 
 export { AnimatedNumber, countAt, countFormat, keepSpaces, localeDirection, numberParts }

@@ -2,11 +2,11 @@
 
 import { announce } from '@/registry/lib/announce'
 import { translateOf } from '@/registry/lib/highlight'
+import { holdToDrag } from '@/registry/lib/hold-drag'
 import { commitStyles } from '@/registry/lib/refs'
 import { transitionsQuiet } from '@/registry/lib/resize'
-import { revealOnceStill } from '@/registry/lib/scroll'
+import { revealBehavior, revealOnceStill } from '@/registry/lib/scroll'
 import {
-  bindHold,
   type ChangeDetails,
   createChange,
   createReorder,
@@ -221,9 +221,6 @@ const controls = sortControls.join(',')
 
 /** How near an edge, in px, a drag scrolls what it is in, and how far it scrolls each frame at most. */
 const EDGE_SCROLL = { edge: 40, speed: 14 }
-/** How long, in ms, a finger holds an item before it is picked up, and how far, in px, it may move meanwhile. */
-const HOLD_DELAY = 300
-const HOLD_TOLERANCE = 8
 
 /** The handle's mark: a press on it drags, whatever the pointer. */
 const HANDLE = 'data-sortable-handle'
@@ -267,44 +264,9 @@ function ownPress(event: Event, item: Element | null | undefined): boolean {
   return !(target instanceof Element) || target.closest(ITEMS) === item
 }
 
-/**
- * A finger held still on `el` for `HOLD_DELAY` starts `drag` with the press
- * it began with. While pressed, `el` has `data-holding`; once held, and
- * while the drag lasts, the page no longer scrolls under the finger, so the
- * drag follows it.
- */
-function holdToDrag(
-  el: HTMLElement,
-  drag: (down: PointerEvent) => void,
-  dragging: () => boolean,
-): () => void {
-  let held = false
-  // On the element from the start, so the browser waits for it before it scrolls.
-  const block = (event: TouchEvent) => {
-    if (held || dragging()) event.preventDefault()
-  }
-  el.addEventListener('touchmove', block, { passive: false })
-  const unbind = bindHold(el, {
-    delay: HOLD_DELAY,
-    tolerance: HOLD_TOLERANCE,
-    keys: [],
-    onPress: ({ event, input }) =>
-      input === 'touch' &&
-      dragsFrom(event.target) &&
-      !onHandle(event.target) &&
-      ownPress(event, el),
-    onHold: ({ event }) => {
-      held = true
-      drag(event as PointerEvent)
-    },
-    onEnd: () => {
-      held = false
-    },
-  })
-  return () => {
-    unbind()
-    el.removeEventListener('touchmove', block)
-  }
+/** Whether a finger held on `item` picks it up: the handle drags at once instead. */
+function holdsItem(event: Event, item: Element): boolean {
+  return dragsFrom(event.target) && !onHandle(event.target) && ownPress(event, item)
 }
 
 /** Says each step in our words, politely: ui-sdk's own announcements are urgent, so they get none. */
@@ -483,7 +445,11 @@ function itemSlots<State extends object & SortState, Api extends SortParts<State
       bind: (el, { api, key, props }) => {
         const cleanups = [
           api.bindItem(el, { key, props }),
-          holdToDrag(el, (down) => api.pointerdown(down, key), api.dragging),
+          holdToDrag(el, {
+            takes: (press) => holdsItem(press, el),
+            drag: (press) => api.pointerdown(press, key),
+            dragging: api.dragging,
+          }),
         ]
         return () => cleanups.forEach((cleanup) => cleanup())
       },
@@ -823,6 +789,7 @@ const sortGroup = definePrimitive({
       follow: (el) => {
         const stops = [
           followDrag(el, store, held, GROUP_ITEM),
+          followSnap(el, store, GROUP_ITEM),
           // Outside every box that takes it, a drop puts it back.
           followOutside(
             el,
@@ -1105,6 +1072,82 @@ function followDrag(
     doc.removeEventListener('pointerup', end, true)
     doc.removeEventListener('pointercancel', end, true)
     doc.removeEventListener('keydown', end, true)
+  }
+}
+
+/** The nearest box around `item` in `root` that a scroll snaps to. */
+function snapAreaOf(item: Element | null, root: HTMLElement): Element | null {
+  for (let el = item; el && el !== root; el = el.parentElement)
+    if (getComputedStyle(el).scrollSnapAlign !== 'none') return el
+  return null
+}
+
+/**
+ * Where a `root` that scrolls sideways rests when it snaps to `area` at its
+ * start, past its `scroll-padding` and within its length.
+ */
+function snapPlace(root: HTMLElement, area: Element): number {
+  const { direction, scrollPaddingInlineStart } = getComputedStyle(root)
+  const rtl = direction === 'rtl'
+  const box = root.getBoundingClientRect()
+  const at = area.getBoundingClientRect()
+  const gutter = Number.parseFloat(scrollPaddingInlineStart) || 0
+  const away = rtl ? at.right - (box.right - gutter) : at.left - (box.left + gutter)
+  // Right to left, a box scrolls from 0 down to minus its length.
+  const length = root.scrollWidth - root.clientWidth
+  const [first, last] = rtl ? [-length, 0] : [0, length]
+  return Math.min(last, Math.max(first, root.scrollLeft + away))
+}
+
+/**
+ * Turns the snap of a `root` that scrolls sideways, such as a board of
+ * columns on a phone, off while an item moves in it: a snap undoes each step
+ * of the scroll at its edge, and jumps in one frame at the drop. It snaps
+ * again once it has glided to the list the item landed in.
+ */
+function followSnap(root: HTMLElement, store: SortStore, items: string): () => void {
+  let was: string | null = null
+  let snaps = false
+  let frame = 0
+  let glide: AbortController | null = null
+  const release = () => {
+    cancelAnimationFrame(frame)
+    glide?.abort()
+    root.style.scrollSnapType = ''
+  }
+  const land = (key: string) => {
+    const area = snapAreaOf(itemIn(root, items, key), root)
+    if (!area) return release()
+    const to = snapPlace(root, area)
+    const there = () => Math.abs(to - root.scrollLeft) < 1
+    // Only the end of the scroll says when to snap again.
+    const behavior = 'onscrollend' in root ? revealBehavior(root) : 'instant'
+    if (!there()) root.scrollTo({ left: to, behavior })
+    if (there() || behavior === 'instant') return release()
+    glide = new AbortController()
+    const { signal } = glide
+    // The scroll at the edge can end after the drop too, short of the list.
+    root.addEventListener('scrollend', () => there() && release(), { signal })
+    root.addEventListener('pointerdown', release, { signal })
+    root.addEventListener('wheel', release, { signal, passive: true })
+  }
+  const stop = store.subscribe(() => {
+    const now = store.get().moving?.key ?? null
+    if (now === was) return
+    const ended = was
+    was = now
+    if (now && !ended) {
+      release()
+      snaps = getComputedStyle(root).scrollSnapType !== 'none'
+      if (snaps) root.style.scrollSnapType = 'none'
+    } else if (!now && ended && snaps) {
+      // Once the item has rendered where it landed.
+      frame = requestAnimationFrame(() => land(ended))
+    }
+  })
+  return () => {
+    stop()
+    release()
   }
 }
 

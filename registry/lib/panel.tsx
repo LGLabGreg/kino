@@ -70,7 +70,17 @@ export const panelStackDimClassName =
  * `z-50`. Holds a `PanelSurface`.
  */
 export const panelDialogClassName =
-  'group/panel fixed inset-0 z-51 m-auto flex h-fit w-[calc(100%-(--spacing(8)))] max-w-md min-w-0 flex-col transition-[translate,scale,opacity] duration-(--motion-enter-duration) ease-(--motion-enter-easing) focus-visible:outline-hidden data-ending-style:translate-y-[calc(var(--dialog-rise,1rem)/2)] data-ending-style:scale-98 data-ending-style:opacity-0 data-ending-style:duration-(--motion-exit-duration) data-ending-style:ease-(--motion-exit-easing) data-nested-open:scale-(--dialog-recede-scale,0.95) data-starting-style:translate-y-[var(--dialog-rise,1rem)] data-starting-style:scale-97 data-starting-style:opacity-0 motion-reduce:transition-[opacity] motion-reduce:data-ending-style:translate-y-0! motion-reduce:data-ending-style:scale-100! motion-reduce:data-ending-style:opacity-0! motion-reduce:data-starting-style:translate-y-0! motion-reduce:data-starting-style:scale-100! motion-reduce:data-starting-style:opacity-0! max-sm:mb-0 max-sm:w-full max-sm:max-w-none max-sm:origin-bottom max-sm:after:absolute max-sm:after:inset-x-0 max-sm:after:top-full max-sm:after:h-24 max-sm:after:bg-background max-sm:has-data-[panel=footer]:after:bg-(--panel-footer) max-sm:data-ending-style:translate-y-full max-sm:data-ending-style:scale-100 max-sm:data-ending-style:opacity-100 max-sm:data-starting-style:translate-y-full max-sm:data-starting-style:scale-100 max-sm:data-starting-style:opacity-100'
+  'group/panel fixed inset-0 z-51 m-auto flex h-fit w-[calc(100%-(--spacing(8)))] max-w-md min-w-0 flex-col [--panel-covered:0px] [--panel-lift:0px] transition-[translate,scale,opacity] duration-(--motion-enter-duration) ease-(--motion-enter-easing) focus-visible:outline-hidden data-ending-style:translate-y-[calc(var(--dialog-rise,1rem)/2-var(--panel-lift))] data-ending-style:scale-98 data-ending-style:opacity-0 data-ending-style:duration-(--motion-exit-duration) data-ending-style:ease-(--motion-exit-easing) data-nested-open:scale-(--dialog-recede-scale,0.95) data-starting-style:translate-y-[calc(var(--dialog-rise,1rem)-var(--panel-lift))] data-starting-style:scale-97 data-starting-style:opacity-0 motion-reduce:transition-[opacity] motion-reduce:data-ending-style:-translate-y-(--panel-lift)! motion-reduce:data-ending-style:scale-100! motion-reduce:data-ending-style:opacity-0! motion-reduce:data-starting-style:-translate-y-(--panel-lift)! motion-reduce:data-starting-style:scale-100! motion-reduce:data-starting-style:opacity-0! max-sm:mb-0 max-sm:w-full max-sm:max-w-none max-sm:origin-bottom max-sm:after:absolute max-sm:after:inset-x-0 max-sm:after:top-full max-sm:after:h-24 max-sm:after:bg-background max-sm:has-data-[panel=footer]:after:bg-(--panel-footer) max-sm:data-ending-style:translate-y-full max-sm:data-ending-style:scale-100 max-sm:data-ending-style:opacity-100 max-sm:data-starting-style:translate-y-full max-sm:data-starting-style:scale-100 max-sm:data-starting-style:opacity-100'
+
+/**
+ * Such a box on the screen, not `inline`, keeps clear of a soft keyboard,
+ * which ui-sdk measures on it: a sheet sits on the keyboard, a centred dialog
+ * is centred in what is left, and neither grows past it. What is left starts
+ * lower where the browser has scrolled the page to show the field. The box
+ * leaves from where the keyboard put it.
+ */
+export const panelAboveKeyboardClassName =
+  'data-keyboard:[--panel-covered:calc(var(--keyboard-inset,0px)+var(--visual-viewport-top,0px))] data-keyboard:[--panel-lift:calc((var(--keyboard-inset,0px)-var(--visual-viewport-top,0px))/2)] data-keyboard:not-data-ending-style:not-data-starting-style:-translate-y-(--panel-lift) max-sm:data-keyboard:[--panel-lift:var(--keyboard-inset,0px)]'
 
 /**
  * A panel's box on the bottom edge, as wide as the screen up to 40rem, its
@@ -169,7 +179,7 @@ export function PanelSurface({
       <div
         ref={innerRef}
         {...scrollRegion}
-        className='focus-visible:ring-ring/50 relative flex max-h-[calc(100cqh-(--spacing(8)))] scrollbar-thin flex-col overscroll-contain rounded-[inherit] focus-visible:ring-3 focus-visible:outline-hidden focus-visible:-outline-offset-2 focus-visible:ring-inset max-sm:max-h-[calc(100cqh-(--spacing(12)))] max-sm:pb-[env(safe-area-inset-bottom)] not-has-data-[panel=body]:overflow-y-auto *:[form]:contents [@media(height<28rem)]:overflow-y-auto [@container_(height<28rem)]:overflow-y-auto'
+        className='focus-visible:ring-ring/50 relative flex max-h-[calc(100cqh-(--spacing(8))-var(--panel-covered,0px))] scrollbar-thin flex-col overscroll-contain rounded-[inherit] focus-visible:ring-3 focus-visible:outline-hidden focus-visible:-outline-offset-2 focus-visible:ring-inset max-sm:max-h-[calc(100cqh-(--spacing(12))-var(--panel-covered,0px))] max-sm:pb-[env(safe-area-inset-bottom)] not-has-data-[panel=body]:overflow-y-auto *:[form]:contents [@media(height<28rem)]:overflow-y-auto [@container_(height<28rem)]:overflow-y-auto'
       >
         {children}
         {closeButton}
@@ -217,8 +227,9 @@ export const panelTitleVariants = cva(
 
 export const panelTitleClassName = panelTitleVariants()
 
+/** A long unbroken word breaks, as in the title. */
 export const panelDescriptionClassName =
-  'text-muted-foreground *:[a]:hover:text-foreground text-sm text-pretty *:[a]:underline *:[a]:underline-offset-3'
+  'text-muted-foreground *:[a]:hover:text-foreground text-sm text-pretty wrap-anywhere *:[a]:underline *:[a]:underline-offset-3'
 
 /**
  * The box around what scrolls between the header and the footer. It draws
@@ -290,6 +301,7 @@ export function useFollowHeight(
     // The footer is already laid out at the new bottom edge, so it starts at
     // the old one and moves with the edge; where the whole panel scrolls, the
     // footer is inside what scrolls and stays.
+    let parts: HTMLElement | null = null
     return followHeight(surface, inner, {
       moving: (from, to) => {
         inner.style.overflow = ''
@@ -300,15 +312,21 @@ export function useFollowHeight(
                 ':scope > [data-panel=footer], :scope > :is(form, [data-panel=parts]) > [data-panel=footer]',
               )
         if (!footer) return undefined
+        parts = footer.closest<HTMLElement>('[data-panel=parts]')
         return (start) => {
-          // The old bottom edge can be outside what scrolls on a short screen.
-          if (start) inner.style.overflow = 'visible'
+          // The old bottom edge can be outside what scrolls on a short screen,
+          // and outside parts that clip, such as a Command's.
+          if (start) {
+            inner.style.overflow = 'visible'
+            if (parts) parts.style.overflow = 'visible'
+          }
           footer.style.transition = start ? 'none' : ''
           footer.style.translate = start ? `0 ${from - to}px` : ''
         }
       },
       settled: () => {
         inner.style.overflow = ''
+        if (parts) parts.style.overflow = ''
       },
     })
   }, [surfaceRef, innerRef, follows])

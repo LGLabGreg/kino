@@ -3,6 +3,7 @@
 import { Tooltip } from '@/registry/components/kino/tooltip'
 import { numberFormatter, scrubTo, valueAt } from '@/registry/lib/number-format'
 import { markResizing } from '@/registry/lib/resize'
+import { createTouchHold } from '@/registry/lib/touch-hold'
 import {
   thumbDotClassName,
   trackBoxClassName,
@@ -133,7 +134,7 @@ const trackInvalidClassName =
 
 /** The control the track sits in: a line's is a thumb tall, a waveform's a field's height, which its bars fill. */
 const sliderControlVariants = cva(
-  'group/control @container relative flex w-full touch-none items-center select-none data-disabled:pointer-events-none data-disabled:opacity-50',
+  'group/control @container relative flex w-full items-center select-none data-disabled:pointer-events-none data-disabled:opacity-50',
   {
     variants: {
       variant: { line: 'h-(--control-height-xs)', waveform: 'h-(--control-height)' },
@@ -339,6 +340,56 @@ function waveMask(bars: readonly number[]) {
     .join('')
   const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ${width} 100' preserveAspectRatio='none'><path d='${path}'/></svg>`
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`
+}
+
+/**
+ * The control's box. A finger's swipe up or down that starts here scrolls the
+ * page, so a finger's press waits, with nothing changed, until it moves
+ * sideways or lifts, and only then reaches ui-sdk.
+ */
+function ControlBox({
+  onRelease,
+  onPointerDown,
+  onPointerMove,
+  onPointerUp,
+  onPointerCancel,
+  ...props
+}: ComponentProps<'div'> & {
+  /** A finger's press ended before it became a drag. */
+  onRelease: () => void
+}) {
+  const [hold] = useState(() => createTouchHold<ReactPointerEvent<HTMLDivElement>>())
+  return (
+    // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- the thumbs inside answer the keys; the box only takes presses
+    <div
+      {...props}
+      // ui-sdk's own style would stop the scroll.
+      style={{ touchAction: 'pan-y' }}
+      // A Drawer asks as the finger lands whether the press is a control's.
+      data-drawer-no-drag=''
+      onPointerDown={(event) => {
+        if (!hold.down(event)) onPointerDown?.(event)
+      }}
+      onPointerMove={(event) => {
+        onPointerMove?.(event)
+        const press = hold.move(event)
+        if (press) onPointerDown?.(press)
+      }}
+      onPointerUp={(event) => {
+        onPointerUp?.(event)
+        const press = hold.end(event)
+        if (!press) return
+        onPointerDown?.(press)
+        onRelease()
+      }}
+      onPointerCancel={(event) => {
+        onPointerCancel?.(event)
+        if (hold.end(event)) onRelease()
+      }}
+      // The press a tap makes focuses the thumb, which the mouse events a browser sends after a tap would blur.
+      onMouseDown={(event) => event.preventDefault()}
+    />
+  )
 }
 
 /** The slider's label's id, for its thumbs or its group, and the text the visible value shows. */
@@ -586,9 +637,15 @@ function Slider<Value extends number | number[]>({
                 ref={controlRef}
                 onPointerDown={() => send({ type: 'press' })}
                 // A drag cut short with Escape ends with no commit, so the pill closes as ui-sdk lets the pointer go.
-                onLostPointerCapture={() => send({ type: 'release' })}
+                // A finger's capture passes from the thumb it landed on to the control, which isn't an end.
+                onLostPointerCapture={(event) => {
+                  if (event.target === event.currentTarget) send({ type: 'release' })
+                }}
                 onPointerMove={previewing.move}
                 onPointerLeave={previewing.leave}
+                render={(props) => (
+                  <ControlBox {...props} onRelease={() => send({ type: 'release' })} />
+                )}
                 className={sliderControlVariants({ variant })}
               >
                 <SliderTrackPrimitive className={sliderTrackVariants({ variant })}>

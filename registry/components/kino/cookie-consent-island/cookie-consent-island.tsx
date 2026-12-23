@@ -4,8 +4,10 @@ import { Button } from '@/registry/components/kino/button'
 import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
 import type { Consent } from '@/registry/lib/consent'
 import {
-  CookieConsentCategory,
+  CookieConsentCategories,
   CookieConsentDescription,
+  cookieConsentAnswersClassName,
+  cookieConsentFloatClassName,
   cookieConsentFocusClassName,
   cookieConsentStatesClassName,
   type CookieConsentText,
@@ -28,14 +30,15 @@ import { cn } from '@/lib/utils'
  * Customise, Reject all and Accept all, as easy as each other. Customise
  * opens the pill into a panel with a switch for each category, on the
  * `layout` role; Escape closes it back. In a column too narrow for one line,
- * the pill is a card. The page places it with its className, pinned across
- * the foot of the window above everything else: it centres itself there.
+ * the pill is a card. The page gives it a box with its className, such as
+ * the window less a gap on each side, above everything else: it sits centred
+ * at the box's foot, never grows past it, and lets the pointer through round it.
  *
  *   <CookieConsentIsland
  *     consent={consent}
  *     summary='Kino uses cookies for analytics and ads, with your OK.'
  *     policyHref='/cookies'
- *     className={foot}
+ *     className={box}
  *   />
  */
 
@@ -82,7 +85,7 @@ function CookieConsentIsland<Id extends string>({
   return (
     <div
       data-slot='cookie-consent'
-      className={cn(islandPlaceClassName, className)}
+      className={cn(islandPlaceClassName, 'items-end', className)}
       {...props}
     >
       <section
@@ -97,6 +100,7 @@ function CookieConsentIsland<Id extends string>({
           cookieConsentStatesClassName,
           islandMotionClassName,
           cookieConsentFocusClassName,
+          cookieConsentFloatClassName,
           // One line: its corner wraps the buttons' at its padding, a pill when they are. A card once it opens or wraps.
           'rounded-(--surface-radius) @2xl/island:rounded-(--island-pill) @2xl/island:data-customising:rounded-(--surface-radius)',
         )}
@@ -113,18 +117,13 @@ function CookieConsentIsland<Id extends string>({
                 description={description}
                 policyHref={policyHref}
               />
-              <div className='scrollbar-thin -mx-(--surface-padding) mt-(--surface-gap) max-h-72 overflow-y-auto border-t px-(--surface-padding) pt-(--surface-gap)'>
-                <div className='flex flex-col gap-4 pb-1'>
-                  {model.categories.map((category) => (
-                    <CookieConsentCategory
-                      key={category.id}
-                      category={category}
-                      model={model}
-                    />
-                  ))}
-                </div>
-              </div>
-              <div className='mt-(--surface-gap) flex flex-col gap-2 @xs/island:flex-row @xs/island:[&>:first-child]:me-auto'>
+              <CookieConsentCategories model={model} />
+              <div
+                className={cn(
+                  cookieConsentAnswersClassName,
+                  '@xs/island:flex-row @xs/island:[&>:first-child]:me-auto',
+                )}
+              >
                 {buttons}
               </div>
             </div>

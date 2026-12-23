@@ -54,7 +54,7 @@ export const choiceCheckboxCornerClassName =
  * the fill they give every ticked box.
  */
 const choiceReadOnlyClassName =
-  'data-readonly:bg-muted data-readonly:data-checked:border-muted-foreground/30 data-readonly:data-checked:bg-muted data-readonly:data-indeterminate:border-muted-foreground/30 data-readonly:data-indeterminate:bg-muted not-forced-colors:data-readonly:data-checked:text-foreground not-forced-colors:data-readonly:data-indeterminate:text-foreground'
+  'data-readonly:bg-muted data-readonly:data-checked:border-muted-foreground/30 data-readonly:data-checked:bg-muted data-readonly:data-indeterminate:border-muted-foreground/30 data-readonly:data-indeterminate:bg-muted dark:data-readonly:bg-muted dark:data-readonly:data-checked:bg-muted dark:data-readonly:data-indeterminate:bg-muted not-forced-colors:data-readonly:data-checked:text-foreground not-forced-colors:data-readonly:data-indeterminate:text-foreground'
 
 /**
  * A Checkbox's box: its corner, filled with the primary colour while ticked

@@ -79,7 +79,7 @@ import {
   timeLadder,
 } from '@/registry/lib/chart-scale'
 import { type ChartTarget, sameTarget } from '@/registry/lib/chart-state'
-import { timeTickLabel } from '@/registry/lib/dates'
+import { readTime, timeTickLabel } from '@/registry/lib/dates'
 import { GlideGroupMemory } from '@/registry/lib/glide'
 import {
   createHighlight,
@@ -1054,7 +1054,7 @@ function TimeAxis({
 /** A label is never squeezed narrower than this, in px: below it, labels are skipped instead. */
 const MIN_LABEL = 44
 
-/** Past this many categories, labels are skipped rather than cut short. */
+/** Past this many categories, labels are skipped rather than cut short, as dates always are. */
 const MANY_CATEGORIES = 12
 
 /** The room between two names on the axis, in px. */
@@ -1110,13 +1110,16 @@ function CategoryAxis({
   const nameOf = (name: ChartAxisName) => written.get(name.key) ?? ''
   // How wide a name is with its padding, measured in the chart's font.
   const nameLength = (name: ChartAxisName) => textWidth(write(name.value)) + 12
-  // A few categories each keep a name, cut short if they must; a long run, such as days,
-  // shows every few in full instead, as far apart as the longest of them all, in view or not,
-  // so the stride holds as a range slides.
-  const longest =
-    inView.length > MANY_CATEGORIES
-      ? Math.max(MIN_LABEL, ...current.map(nameLength))
-      : MIN_LABEL
+  // A few categories each keep a name, cut short if they must; a long run, or dates, which
+  // say nothing cut short, show every few in full instead, as far apart as the longest of
+  // them all, in view or not, so the stride holds as a range slides.
+  const isCut =
+    inView.length <= MANY_CATEGORIES &&
+    !inView.every(
+      // A bare number is as likely an id or a rating as a time.
+      ({ value }) => typeof value !== 'number' && readTime(value) !== null,
+    )
+  const longest = isCut ? MIN_LABEL : Math.max(MIN_LABEL, ...current.map(nameLength))
   // In the data's order, so no name's element moves in the page, which would make it jump.
   const drawn = range
     ? [...writtenNow, ...leaving.map((name) => ({ ...name, leaving: true }))].toSorted(
@@ -1300,12 +1303,7 @@ function CategoryAxis({
         )}
         {across && <AcrossAxisNames id={axisId} count={current.length} />}
         {!across && length === 0 && (
-          <UnmeasuredAxisNames
-            id={axisId}
-            names={axisNamed}
-            {...spacing}
-            cut={inView.length <= MANY_CATEGORIES}
-          />
+          <UnmeasuredAxisNames id={axisId} names={axisNamed} {...spacing} cut={isCut} />
         )}
         {/* One name's height under the plot, before any name is placed. */}
         {!across && <span className='invisible block py-0.5'>&nbsp;</span>}
@@ -1423,7 +1421,7 @@ function UnmeasuredAxisNames({
     ]
       .filter(Boolean)
       .join(' and ')
-    // Every few show, by their place in `--axis-name`. A long run's names show whole, as once measured; a few are cut short if they must.
+    // Every few show, by their place in `--axis-name`. A long run's names, and dates, show whole, as once measured; a few others are cut short if they must.
     const room = cut
       ? `; max-width: calc(100cqw * ${run.every * namePitch(names)} - ${gap}px)`
       : ''

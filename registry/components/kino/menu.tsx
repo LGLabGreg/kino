@@ -58,8 +58,11 @@ import {
   createContext,
   type ReactNode,
   type Ref,
+  type RefObject,
   use,
+  useLayoutEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react'
 
@@ -76,6 +79,9 @@ const TriggerContext = createContext<((element: HTMLElement | null) => void) | n
 
 /** Whether the menu opened as a sheet, on a touch screen, where there are no keys to show. */
 const SheetContext = createContext(false)
+
+/** The row that opens a submenu, which its box measures the room beside. */
+const SubTriggerContext = createContext<RefObject<HTMLElement | null> | null>(null)
 
 /*
  * In a list with a ticked row, a row without a tick keeps the tick's room at
@@ -482,20 +488,29 @@ function MenuShortcut({
 }
 
 function MenuSub(props: ComponentProps<typeof MenuSubPrimitive>) {
-  return <MenuSubPrimitive {...props} />
+  const trigger = useRef<HTMLElement | null>(null)
+  return (
+    <SubTriggerContext value={trigger}>
+      <MenuSubPrimitive {...props} />
+    </SubTriggerContext>
+  )
 }
 
 /** The row that opens a submenu beside it, with a chevron at its end. */
 function MenuSubTrigger({
   className,
   children,
+  ref,
   ...props
 }: Omit<ComponentProps<typeof MenuSubTriggerPrimitive>, 'className' | 'children'> & {
   className?: string
   children?: ReactNode
 }) {
+  const trigger = use(SubTriggerContext)
+  const refs = useMemo(() => mergeRefs(ref, trigger), [ref, trigger])
   return (
     <MenuSubTriggerPrimitive
+      ref={refs}
       data-menu-row=''
       data-variant='default'
       className={cn(
@@ -526,18 +541,49 @@ function MenuSubTrigger({
   )
 }
 
-/** A submenu's box: beside its row, with its first row level with it. */
+/** Whether a menu at its narrowest, 12rem, fits on neither side of `row`, as on a phone. */
+function lacksRoomBeside(row: HTMLElement, sideOffset: number) {
+  const { left, right } = row.getBoundingClientRect()
+  const page = document.documentElement
+  const narrowest = 12 * (Number.parseFloat(getComputedStyle(page).fontSize) || 16)
+  const room = Math.max(left, page.clientWidth - right)
+  return room - sideOffset - POPUP_COLLISION_PADDING < narrowest
+}
+
+/**
+ * A submenu's box: beside its row, with its first row level with it, or
+ * under the row where neither side has room, so it never leaves the screen.
+ */
 function MenuSubContent({
+  ref,
+  side,
   sideOffset = 2,
-  alignOffset = -5,
+  alignOffset,
   ...props
 }: MenuContentProps) {
+  const trigger = use(SubTriggerContext)
+  const [popup, setPopup] = useState<HTMLElement | null>(null)
+  const [under, setUnder] = useState(false)
+  const refs = useMemo(() => mergeRefs(ref, setPopup), [ref])
+  // Before the first paint, and again as the screen turns.
+  useLayoutEffect(() => {
+    if (!popup) return
+    const measure = () => {
+      const row = trigger?.current
+      if (row) setUnder(lacksRoomBeside(row, Number(sideOffset)))
+    }
+    measure()
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [popup, trigger, sideOffset])
   return (
     <MenuBox
+      ref={refs}
       Content={MenuSubContentPrimitive}
+      side={side ?? (under ? 'bottom' : undefined)}
       sideOffset={sideOffset}
-      // Up by the list's 4px margin and the surface's 1px ring, so its first row meets its trigger.
-      alignOffset={alignOffset}
+      // Beside its row, up by the list's 4px margin and the surface's 1px ring, so its first row meets its trigger.
+      alignOffset={alignOffset ?? (under ? 0 : -5)}
       {...props}
     />
   )

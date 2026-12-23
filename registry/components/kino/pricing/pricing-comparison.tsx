@@ -49,12 +49,22 @@ const stickyTop = 'top-(--pricing-top,0px)'
 /**
  * The plan you recommend, marked down its whole column as its card is: an
  * outline in the primary colour and a tint, from the header to the last row,
- * square where its cells meet and round at its two ends. Both fade in and
- * out as the mark moves to another plan. Muted text in it darkens, as in a
- * picked choice card, so it keeps 4.5:1 on the tint.
+ * square where its cells meet and round at its two ends. Between cells it
+ * reaches over the rows' lines; at its ends it stays inside the table, which
+ * clips what leaves it. Both fade in and out as the mark moves to another
+ * plan. Muted text in it darkens, as in a picked choice card, so it keeps
+ * 4.5:1 on the tint.
  */
 const bandClassName =
-  'relative after:pointer-events-none after:absolute after:inset-x-0 after:-inset-y-px after:border-x after:border-primary after:opacity-0 after:transition-opacity after:duration-(--motion-press-duration) after:ease-(--motion-press-fade-easing) data-band:after:opacity-100 [&_.text-muted-foreground]:transition-[color] [&_.text-muted-foreground]:duration-(--motion-press-duration) [&_.text-muted-foreground]:ease-(--motion-press-fade-easing) data-band:bg-primary/5 dark:data-band:bg-primary/10 data-band:[--muted-foreground:color-mix(in_oklab,var(--foreground)_70%,var(--background))] rounded-none! in-[thead>tr:first-child]:rounded-t-(--surface-radius)! in-[thead>tr:first-child]:after:rounded-t-(--surface-radius) in-[thead>tr:first-child]:after:border-t in-[tbody:last-of-type>tr:last-child]:rounded-b-(--surface-radius)! in-[tbody:last-of-type>tr:last-child]:after:rounded-b-(--surface-radius) in-[tbody:last-of-type>tr:last-child]:after:border-b'
+  'relative after:pointer-events-none after:absolute after:inset-x-0 after:-inset-y-px after:border-x after:border-primary after:opacity-0 after:transition-opacity after:duration-(--motion-press-duration) after:ease-(--motion-press-fade-easing) data-band:after:opacity-100 [&_.text-muted-foreground]:transition-[color] [&_.text-muted-foreground]:duration-(--motion-press-duration) [&_.text-muted-foreground]:ease-(--motion-press-fade-easing) data-band:bg-primary/5 dark:data-band:bg-primary/10 data-band:[--muted-foreground:color-mix(in_oklab,var(--foreground)_70%,var(--background))] rounded-none! in-[thead>tr:first-child]:after:rounded-t-(--surface-radius) in-[thead>tr:first-child]:after:top-0 in-[thead>tr:first-child]:after:border-t in-[tbody:last-of-type>tr:last-child]:rounded-b-(--surface-radius)! in-[tbody:last-of-type>tr:last-child]:after:rounded-b-(--surface-radius) in-[tbody:last-of-type>tr:last-child]:after:bottom-0 in-[tbody:last-of-type>tr:last-child]:after:border-b'
+
+/**
+ * The band's top cell, whose tint is a layer of its own: the header takes the
+ * page's colour in each cell's shape, so a cell with round corners would show
+ * the rows passing under them.
+ */
+const bandTopClassName =
+  'isolate before:absolute before:inset-0 before:-z-10 before:rounded-t-(--surface-radius) before:transition-colors before:duration-(--motion-press-duration) before:ease-(--motion-press-fade-easing) data-band:bg-transparent data-band:before:bg-primary/5 dark:data-band:bg-transparent dark:data-band:before:bg-primary/10'
 
 function PricingComparison({
   groups,
@@ -123,7 +133,8 @@ function PricingComparison({
         className={cn(
           narrowOnly,
           stickyTop,
-          'sticky z-30 flex justify-center bg-inherit py-2',
+          // As wide as the table, which reaches past the page's column by its cells' padding.
+          'sticky z-30 -mx-(--control-padding) flex justify-center bg-inherit px-(--control-padding) py-2',
         )}
       >
         <SegmentedControl
@@ -165,7 +176,10 @@ function PricingComparison({
                 </span>
               ),
               TableHead,
-              'text-foreground h-auto pt-4 pb-2 align-bottom text-base font-medium whitespace-normal border-b-0',
+              cn(
+                bandTopClassName,
+                'text-foreground h-auto border-b-0 pt-4 pb-2 align-bottom text-base font-medium whitespace-normal',
+              ),
             )}
           </TableRow>
           <TableRow>

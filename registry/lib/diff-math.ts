@@ -470,6 +470,87 @@ function pairLines(removed: DiffLine[], added: DiffLine[]) {
   }
 }
 
+type Kept = Piece & { kind: 'same' }
+
+/** A line's indent in columns, a tab taken as 8 as git does; the next line with text gives a blank one's. */
+function indentAt(lines: readonly string[], at: number): number {
+  for (let index = at; index < lines.length; index++) {
+    if (lines[index].trim() === '') continue
+    let columns = 0
+    for (const char of lines[index]) {
+      if (char === '\t') columns += 8 - (columns % 8)
+      else if (char.trim() === '') columns++
+      else break
+    }
+    return columns
+  }
+  return 0
+}
+
+/**
+ * A block added between two alike, such as a button among buttons, can be
+ * marked from more than one line, since the lines at its edges repeat. Each
+ * change that only adds or only removes moves to the edges with the least
+ * indent, then the most blank lines beside them, then the furthest down, as
+ * git places them, so a block is marked from its own first line to its last.
+ */
+function slideEdges(
+  pieces: Piece[],
+  a: readonly string[],
+  b: readonly string[],
+  growing: ReadonlySet<Piece>,
+): Piece[] {
+  for (let index = 0; index < pieces.length; index++) {
+    const piece = pieces[index]
+    if (piece.kind !== 'change' || growing.has(piece)) continue
+    if (piece.removed > 0 === piece.added > 0) continue
+    const [lines, from, length] =
+      piece.added > 0 ? [b, piece.b, piece.added] : [a, piece.a, piece.removed]
+    // Changes sit between kept stretches, and one between two changes keeps a line, or they would be one.
+    const before = pieces[index - 1] as Kept | undefined
+    const after = pieces[index + 1] as Kept | undefined
+    const upMost = (before?.length ?? 0) - (index > 1 ? 1 : 0)
+    const downMost = (after?.length ?? 0) - (index < pieces.length - 2 ? 1 : 0)
+    let up = 0
+    while (up < upMost && lines[from - up - 1] === lines[from + length - up - 1]) up++
+    let down = 0
+    while (down < downMost && lines[from + down] === lines[from + length + down]) down++
+    const isBlank = (at: number) => lines[at]?.trim() === ''
+    const score = (by: number) => {
+      const edges = [from + by, from + length + by]
+      const indent = edges.reduce((sum, edge) => sum + indentAt(lines, edge), 0)
+      const blanks = edges.filter((edge) => isBlank(edge - 1) || isBlank(edge)).length
+      return { indent, blanks }
+    }
+    let by = down
+    let best = score(down)
+    for (let to = down - 1; to >= -up; to--) {
+      const next = score(to)
+      if (
+        next.indent < best.indent ||
+        (next.indent === best.indent && next.blanks > best.blanks)
+      ) {
+        by = to
+        best = next
+      }
+    }
+    if (by === 0) continue
+    if (before) before.length += by
+    else pieces.splice(index++, 0, { kind: 'same', a: 0, b: 0, length: by })
+    piece.a += by
+    piece.b += by
+    if (after) {
+      after.a += by
+      after.b += by
+      after.length -= by
+    } else {
+      const [endA, endB] = [piece.a + piece.removed, piece.b + piece.added]
+      pieces.push({ kind: 'same', a: endA, b: endB, length: -by })
+    }
+  }
+  return pieces.filter((piece) => piece.kind === 'change' || piece.length > 0)
+}
+
 /** The changes between two texts by line, each pair of changed lines marked by word. */
 function diffCode(
   before: string,
@@ -478,12 +559,15 @@ function diffCode(
 ): CodeDiff {
   const a = before === '' ? [] : codeLines(before)
   const b = after === '' ? [] : codeLines(after)
-  const pieces = piecesOf(diffTokens(a, b, { anchors: true }))
+  const found = piecesOf(diffTokens(a, b, { anchors: true }))
   // A kept line with a word in it is taken as kept; a brace or a blank line may be the start of a rewrite.
   const trusted = (piece: Piece & { kind: 'same' }) =>
     a.slice(piece.a, piece.a + piece.length).some(meaningful)
-  const pending = holdTail(pieces, complete, trusted)
-  const growing = new Set(growingOf(pieces, complete, trusted))
+  const pending = holdTail(found, complete, trusted)
+  const growing = new Set<Piece>(growingOf(found, complete, trusted))
+  // Named before its edges move, so a decision holds while more of after arrives.
+  const ids = new Map(found.map((piece) => [piece, `line-${piece.a + 1}`]))
+  const pieces = slideEdges(found, a, b, growing)
   const rows: CodeDiffRow[] = []
   const changes: CodeChange[] = []
   const growingIds: string[] = []
@@ -500,7 +584,7 @@ function diffCode(
       continue
     }
     const change: CodeChange = {
-      id: `line-${piece.a + 1}`,
+      id: ids.get(piece)!,
       beforeLine: piece.a + 1,
       afterLine: piece.b + 1,
       removed: a

@@ -163,22 +163,27 @@ function ItemSeparator({ className, ...props }: ComponentProps<typeof Separator>
   )
 }
 
+// As tall as the row, up to a title and one line under it (20 + 4 + 20px, or
+// 20 + 2 + 16px in a small item), and never shorter than what it holds.
+const mediaLevelClassName =
+  'group-has-data-[slot=item-description]/item:self-stretch group-has-data-[slot=item-description]/item:max-h-11 group-has-data-[slot=item-description]/item:min-h-min group-data-[size=sm]/item:group-has-data-[slot=item-description]/item:max-h-9.5'
+
 const itemMediaVariants = cva(
-  // Level with the title when a description runs under it.
-  'flex shrink-0 items-center justify-center gap-2 group-has-data-[slot=item-description]/item:self-start [&_svg]:pointer-events-none',
+  // With a description, level with the title and its first line: in the middle of one line of each, and there as the text grows.
+  'flex shrink-0 items-center justify-center gap-2 [&_svg]:pointer-events-none',
   {
     variants: {
       variant: {
         /** Whatever it holds, as it is: an avatar, a logo. */
-        default: 'bg-transparent',
+        default: cn('bg-transparent', mediaLevelClassName),
         /** An icon in an Icon tile; put an `IconTile` in a default one for another tone. */
-        icon: '',
+        icon: mediaLevelClassName,
         /** A picture, cropped to a square. */
         image:
-          'size-10 overflow-hidden rounded-(--control-radius-sm) group-data-[size=sm]/item:size-8 [&_img]:size-full [&_img]:object-cover',
+          'group-has-data-[slot=item-description]/item:self-start group-has-data-[slot=item-description]/item:mt-0.5 group-data-[size=sm]/item:group-has-data-[slot=item-description]/item:mt-[0.1875rem] size-10 overflow-hidden rounded-(--control-radius-sm) group-data-[size=sm]/item:size-8 [&_img]:size-full [&_img]:object-cover',
         /** A product's photo, large enough to see what it is, as in a cart. */
         product:
-          'bg-muted size-16 overflow-hidden rounded-(--list-radius) group-data-[size=sm]/item:size-12 [&_img]:size-full [&_img]:object-cover',
+          'bg-muted group-has-data-[slot=item-description]/item:self-start size-16 overflow-hidden rounded-(--list-radius) group-data-[size=sm]/item:size-12 [&_img]:size-full [&_img]:object-cover',
       },
     },
     defaultVariants: { variant: 'default' },
@@ -292,7 +297,7 @@ function ItemActions({
     mergeProps(
       {
         'data-slot': 'item-actions',
-        className: cn('flex shrink-0 items-center gap-2', className),
+        className: cn('flex max-w-full shrink-0 items-center gap-2', className),
       },
       props,
     ),

@@ -226,7 +226,8 @@ function SunburstChart(props: SunburstChartProps) {
     state,
     load,
     {
-      rows: layout.arcs.length,
+      // The part's own rows, hidden or not: with every branch hidden there is still data.
+      rows: view.children.length,
       shown: state.series.filter((key) => !hidden.includes(key)).length,
       drawn: stops.length,
     },
@@ -461,10 +462,11 @@ function layoutSignature(layout: RingLayout) {
   return `${layout.view.key}#${layout.rings}#${arcs}`
 }
 
-/** An arc as the chart draws it: its place, and how far its label turns past the arc's direction. */
+/** An arc as the chart draws it: its place, how far its label turns past the arc's direction, and how much of the label shows, from 0 to 1. */
 interface ArcPoint extends ArcPlace {
   key: string
   spin: number
+  ink: number
 }
 
 /** An arc's move: where it is drawn now, and where it goes. */
@@ -487,6 +489,43 @@ function pointsSignature(points: readonly ArcPoint[]) {
 /** The middle of an arc's turn. */
 function middleTurn(place: ArcFractions) {
   return (place.start + place.end) / 2
+}
+
+/** The share of a move a label takes to fade out, and again to fade back in. */
+const LABEL_FADE = 0.35
+
+/** A label's angle on the page at `place`, in whole turns: 0 reads level, and past a quarter turn upside down. */
+function labelAngle(place: ArcFractions, spin: number) {
+  return middleTurn(place) + spin / 360
+}
+
+/** How much of a label shows at `turns`: all of it up to upright, then less, to none about 9° past. */
+function uprightInk(turns: number) {
+  return Math.min(1, Math.max(0, 1 + (Math.cos(turns * Math.PI * 2) + 0.001) / 0.15))
+}
+
+/** Whether a label carried from one place to the other would turn, or pass upside down on the way. */
+function labelTurns(from: ArcPoint, to: ArcPoint) {
+  if (from.spin !== to.spin) return true
+  const start = labelAngle(from, from.spin)
+  return (
+    uprightInk(start) < 1 || Math.round(start) !== Math.round(labelAngle(to, to.spin))
+  )
+}
+
+/**
+ * An arc's label `progress` of the way through its move: one that would turn
+ * or read upside down fades out, turns while it can't be seen, and fades in.
+ * One not yet shown, or cut short as it faded, fades in from there.
+ */
+function labelBetween(from: ArcPoint, to: ArcPoint, progress: number) {
+  if (!labelTurns(from, to))
+    return { spin: to.spin, ink: Math.min(1, from.ink + progress / LABEL_FADE) }
+  const spin = progress < 0.5 ? from.spin : to.spin
+  const out = from.ink * (1 - progress / LABEL_FADE)
+  const back = 1 - (1 - progress) / LABEL_FADE
+  const upright = uprightInk(labelAngle(placeBetween(from, to, progress), spin))
+  return { spin, ink: Math.min(upright, Math.max(0, out, back)) }
 }
 
 /**
@@ -541,7 +580,12 @@ function SunburstArcs({
     const place: ArcPlace = waiting
       ? { start: 0, end: 0, inner: arc.inner, outer: arc.outer }
       : arc
-    return { key: arc.key, ...placeOf(place), spin: spinOf(arc.key, arc) }
+    return {
+      key: arc.key,
+      ...placeOf(place),
+      spin: spinOf(arc.key, arc),
+      ink: waiting ? 0 : 1,
+    }
   })
   const gone: ArcPoint[] = leaving.map((arc) => {
     const place = arcTo(arc, layout)
@@ -549,6 +593,7 @@ function SunburstArcs({
       key: arc.key,
       ...placeOf(place),
       spin: arcLabelSpin('along', middleTurn(arc)),
+      ink: 1,
     }
   })
   const to = [...current, ...gone]
@@ -580,6 +625,8 @@ function SunburstArcs({
           'transform',
           arcLabelTransform(middleTurn(point), (box.inner + box.outer) / 2, point.spin),
         )
+        // Not its opacity, which fades in CSS when the label stops or starts to fit.
+        text.setAttribute('fill-opacity', `${round(point.ink)}`)
       }
     }
   }
@@ -593,6 +640,7 @@ function SunburstArcs({
       ...point,
       start: middleTurn(point),
       end: middleTurn(point),
+      ink: 0,
     })),
     `${round(room.hole)}:${round(room.edge)}`,
     {
@@ -605,6 +653,7 @@ function SunburstArcs({
             from: drawn.get(point.key) ?? {
               ...point,
               ...placeOf(place ? place : middleOf(point)),
+              ink: 0,
             },
             to: point,
           }
@@ -614,7 +663,7 @@ function SunburstArcs({
         moves.map(({ key, from, to: end }) => ({
           key,
           ...placeBetween(from, end, progress),
-          spin: from.spin + (end.spin - from.spin) * progress,
+          ...labelBetween(from, end, progress),
         })),
       draw,
     },
@@ -908,6 +957,7 @@ function SunburstChartPath(props: ComponentProps<'nav'>) {
 }
 
 export {
+  labelBetween,
   levelColor,
   levelLift,
   SunburstChart,

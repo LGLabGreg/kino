@@ -16,6 +16,7 @@ import {
   markResizing,
   runningTransitions,
 } from '@/registry/lib/resize'
+import { createTouchHold } from '@/registry/lib/touch-hold'
 import {
   spanClipClassName,
   spanGlideClassName,
@@ -1177,6 +1178,76 @@ function zoomEnds(state: CropperState, zoom: number) {
 }
 
 /**
+ * A finger's swipe up or down that starts on the zoom's track scrolls the
+ * page. The range input takes the value under a finger as soon as it lands,
+ * so that value waits, with nothing zoomed, until the finger moves sideways or
+ * lifts, and is put back to `zoom` when the browser takes the swipe to scroll.
+ */
+function holdZoomForSwipe(control: HTMLElement, zoom: () => number) {
+  const hold = createTouchHold<PointerEvent>()
+  let held: HTMLInputElement | null = null
+  let scrolled = false
+  const take = () => {
+    const input = held
+    held = null
+    return input
+  }
+  const go = () => take()?.dispatchEvent(new Event('input', { bubbles: true }))
+  const stop = new AbortController()
+  const options = { capture: true, signal: stop.signal }
+  control.addEventListener(
+    'pointerdown',
+    (event) => {
+      scrolled = false
+      hold.down(event)
+    },
+    options,
+  )
+  control.addEventListener(
+    'pointermove',
+    (event) => {
+      if (hold.move(event)) go()
+    },
+    options,
+  )
+  control.addEventListener(
+    'pointerup',
+    (event) => {
+      if (hold.end(event)) go()
+    },
+    options,
+  )
+  control.addEventListener(
+    'pointercancel',
+    (event) => {
+      if (!hold.end(event)) return
+      scrolled = true
+      const input = take()
+      if (input) input.value = String(zoom())
+    },
+    options,
+  )
+  control.addEventListener(
+    'input',
+    (event) => {
+      if (!hold.waiting) return
+      held = event.target as HTMLInputElement
+      event.stopPropagation()
+    },
+    options,
+  )
+  // The end of a swipe that scrolled changed nothing.
+  control.addEventListener(
+    'change',
+    (event) => {
+      if (scrolled) event.stopPropagation()
+    },
+    options,
+  )
+  return () => stop.abort()
+}
+
+/**
  * Zooms the crop in and out: ui-sdk's zoom, a range input, drawn as Kino's
  * Slider, with a button at each end.
  */
@@ -1207,6 +1278,10 @@ function ImageCropperZoom({
     paint()
     return feed.subscribe(paint)
   }, [feed, handle])
+  useEffect(() => {
+    const control = controlRef.current
+    if (control) return holdZoomForSwipe(control, () => handle.api.getZoom())
+  }, [handle])
   const inactive = ends === 'inactive'
   const step = (factor: number) => {
     handle.api.setZoom(handle.api.getZoom() * factor)
@@ -1238,7 +1313,7 @@ function ImageCropperZoom({
       <div
         ref={controlRef}
         className={cn(
-          'group/thumb group/track @container relative flex h-(--control-height-xs) min-w-0 flex-1 touch-none items-center select-none has-disabled:opacity-50',
+          'group/thumb group/track @container relative flex h-(--control-height-xs) min-w-0 flex-1 touch-pan-y items-center select-none has-disabled:opacity-50',
         )}
       >
         <span aria-hidden className={sliderTrackClassName}>

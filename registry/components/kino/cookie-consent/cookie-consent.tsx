@@ -4,8 +4,10 @@ import { Button } from '@/registry/components/kino/button'
 import { Collapsible, CollapsiblePanel } from '@/registry/components/kino/collapsible'
 import type { Consent } from '@/registry/lib/consent'
 import {
-  CookieConsentCategory,
+  CookieConsentCategories,
   CookieConsentDescription,
+  cookieConsentAnswersClassName,
+  cookieConsentFloatClassName,
   cookieConsentFocusClassName,
   cookieConsentPresenceClassName,
   type CookieConsentText,
@@ -21,10 +23,11 @@ import { cn } from '@/lib/utils'
  * A card in a corner of the page that asks about cookies: Customise, Reject
  * all and Accept all, as easy as each other. Customise grows the card in
  * place into a switch for each category, and turns into Save choices. The
- * page places it with its className, pinned to a corner of the window above
- * everything else, since a block lays out only inside the box it is given.
+ * page gives it a box with its className, such as the window less a gap on
+ * each side, above everything else: the card sits at the box's foot, never
+ * grows past it, and lets the pointer through round it.
  *
- *   <CookieConsent consent={consent} policyHref='/cookies' className={corner} />
+ *   <CookieConsent consent={consent} policyHref='/cookies' className={box} />
  */
 
 interface CookieConsentProps<Id extends string>
@@ -50,7 +53,7 @@ function CookieConsent<Id extends string>({
     <div
       data-slot='cookie-consent'
       className={cn(
-        '@container/cookie-consent pointer-events-none w-full max-w-sm',
+        '@container/cookie-consent pointer-events-none flex w-full max-w-sm flex-col justify-end',
         className,
       )}
       {...props}
@@ -64,52 +67,48 @@ function CookieConsent<Id extends string>({
         className={cn(
           cookieConsentPresenceClassName,
           cookieConsentFocusClassName,
-          'bg-popover text-popover-foreground pointer-events-auto flex flex-col rounded-(--surface-radius) border p-(--surface-padding) shadow-lg',
+          cookieConsentFloatClassName,
+          'bg-popover text-popover-foreground pointer-events-auto rounded-(--surface-radius) border shadow-lg',
         )}
       >
-        <h2 id={titleId} className={panelTitleClassName}>
-          {title}
-        </h2>
-        <CookieConsentDescription
-          className='mt-1'
-          description={description}
-          policyHref={policyHref}
-        />
-        {/* The Customise button opens it, so an agent presses that, as a person does. */}
-        <Collapsible
-          open={model.customising}
-          disabled
-          role='group'
-          aria-label='Cookie categories'
-        >
-          <CollapsiblePanel inset='none'>
-            <div className='scrollbar-thin -mx-(--surface-padding) mt-(--surface-gap) max-h-72 overflow-y-auto border-t px-(--surface-padding) pt-(--surface-gap)'>
-              <div className='flex flex-col gap-4 pb-1'>
-                {model.categories.map((category) => (
-                  <CookieConsentCategory
-                    key={category.id}
-                    category={category}
-                    model={model}
-                  />
-                ))}
-              </div>
-            </div>
-          </CollapsiblePanel>
-        </Collapsible>
-        <div className='mt-(--surface-gap) flex flex-col gap-2 @xs/cookie-consent:flex-row'>
-          <Button
-            variant={model.customising ? 'default' : 'ghost'}
-            className='@xs/cookie-consent:me-auto'
-            onClick={model.customiseOrSave}
+        {/* The padding is inside what scrolls, so the answers stick to its foot. */}
+        <div className='flex flex-col p-(--surface-padding)'>
+          <h2 id={titleId} className={panelTitleClassName}>
+            {title}
+          </h2>
+          <CookieConsentDescription
+            className='mt-1'
+            description={description}
+            policyHref={policyHref}
+          />
+          {/* The Customise button opens it, so an agent presses that, as a person does. */}
+          <Collapsible
+            open={model.customising}
+            disabled
+            role='group'
+            aria-label='Cookie categories'
           >
-            {model.customising ? 'Save choices' : 'Customise'}
-          </Button>
-          <Button variant={answerVariant} onClick={model.rejectAll}>
-            Reject all
-          </Button>
-          <Button variant={answerVariant} onClick={model.acceptAll}>
-            Accept all
-          </Button>
+            <CollapsiblePanel inset='none'>
+              <CookieConsentCategories model={model} />
+            </CollapsiblePanel>
+          </Collapsible>
+          <div
+            className={cn(cookieConsentAnswersClassName, '@xs/cookie-consent:flex-row')}
+          >
+            <Button
+              variant={model.customising ? 'default' : 'ghost'}
+              className='@xs/cookie-consent:me-auto'
+              onClick={model.customiseOrSave}
+            >
+              {model.customising ? 'Save choices' : 'Customise'}
+            </Button>
+            <Button variant={answerVariant} onClick={model.rejectAll}>
+              Reject all
+            </Button>
+            <Button variant={answerVariant} onClick={model.acceptAll}>
+              Accept all
+            </Button>
+          </div>
         </div>
       </section>
     </div>

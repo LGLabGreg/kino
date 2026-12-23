@@ -18,6 +18,7 @@ import {
 import {
   addsUp,
   type ChartOrientation,
+  type ChartPattern,
   numberOf,
   physicalStart,
   plotPoint,
@@ -30,6 +31,7 @@ import { ChartRangeLayer } from '@/registry/lib/chart-range-layer'
 import {
   type ChartRootState,
   forcedSeriesColor,
+  patternStyle,
   plotLayerClassName,
   stepBackInkClassName,
 } from '@/registry/lib/chart-root'
@@ -279,7 +281,8 @@ const BarShape = memo(function BarShape({
   entering,
   delay,
   color,
-  images,
+  pattern = 'solid',
+  gradient,
   slot,
   forced = forcedSeriesColor(slot),
   track,
@@ -293,8 +296,9 @@ const BarShape = memo(function BarShape({
   entering: boolean
   delay: string | undefined
   color: string
-  /** Its pattern and gradient, as CSS `background-image`s. */
-  images?: string
+  pattern?: ChartPattern
+  /** A gradient laid over its colour, as a CSS `background-image`. It lets the colour through, never paints it, so the bar still fades as it steps back. */
+  gradient?: string
   slot: number
   /** Its colour under forced colours, the series' own by default. */
   forced?: string
@@ -341,7 +345,7 @@ const BarShape = memo(function BarShape({
             '--bar-from': from,
             // A variable, not `clipPath`, so the class's starting shape isn't overruled by an inline style.
             '--bar-clip': clip,
-            backgroundImage: images || undefined,
+            ...patternStyle(pattern, gradient),
             transitionDelay: delay,
           } as CSSProperties
         }

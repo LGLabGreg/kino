@@ -15,6 +15,7 @@ import {
   collapseClassName,
   type CollapseGap,
   collapseGapClassNames,
+  followHeight,
   followPanelContent,
 } from '@/registry/lib/resize'
 import {
@@ -47,7 +48,7 @@ import { cn } from '@/lib/utils'
  */
 
 const alertVariants = cva(
-  'flex items-start gap-3 rounded-(--surface-radius) p-(--surface-padding) text-sm ring-1 ring-inset transition-[color,background-color,box-shadow] duration-(--motion-press-duration) ease-(--motion-press-fade-easing) has-data-alert-close:pe-[calc(var(--surface-padding)-(--spacing(2)))] forced-colors:outline forced-colors:-outline-offset-1',
+  'flex items-start gap-3 rounded-(--surface-radius) p-(--surface-padding) text-sm ring-1 ring-inset [transition:color_var(--motion-press-duration)_var(--motion-press-fade-easing),background-color_var(--motion-press-duration)_var(--motion-press-fade-easing),box-shadow_var(--motion-press-duration)_var(--motion-press-fade-easing),height_var(--motion-layout-duration)_var(--motion-layout-easing)] motion-reduce:transition-[color,background-color,box-shadow] motion-reduce:duration-(--motion-press-duration) motion-reduce:ease-(--motion-press-fade-easing) has-data-alert-close:pe-[calc(var(--surface-padding)-(--spacing(2)))] forced-colors:outline forced-colors:-outline-offset-1',
   {
     variants: {
       type: {
@@ -96,27 +97,41 @@ function useShown(next: Shown, open: boolean) {
 }
 
 /**
- * The alert's own box, which mounts with the panel. Text that grows or
- * shrinks moves the panel with it. The panel fades its child in and out, so
- * the box sits one level in, where its colours keep their own transition.
+ * The alert's own box, which mounts with the panel. When its text changes
+ * height the box glides to it, its bottom edge in view all the way, and the
+ * panel follows the box. The panel fades its child in and out, so the box
+ * sits one level in, where its colours keep their own transition.
  */
 function AlertSurface({
   gap,
   className,
+  children,
   ...props
 }: ComponentProps<'div'> & { gap: CollapseGap }) {
   const ref = useRef<HTMLDivElement>(null)
+  const surfaceRef = useRef<HTMLDivElement>(null)
+  const innerRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    const surface = ref.current
-    const panel = surface?.parentElement
-    if (!surface || !panel) return
-    return followPanelContent(panel, surface, '--collapsible-panel-height')
+    const outer = ref.current
+    const panel = outer?.parentElement
+    if (!outer || !panel || !surfaceRef.current || !innerRef.current) return
+    // The box first, so the panel finds it already moving.
+    const stopBox = followHeight(surfaceRef.current, innerRef.current)
+    const stopPanel = followPanelContent(panel, outer, '--collapsible-panel-height')
+    return () => {
+      stopBox()
+      stopPanel()
+    }
   }, [])
 
   return (
     <div ref={ref} className={collapseGapClassNames[gap]}>
-      <div className={className} {...props} />
+      <div ref={surfaceRef} className={cn('overflow-clip', className)} {...props}>
+        <div ref={innerRef} className='flex min-w-0 flex-1 items-start gap-3'>
+          {children}
+        </div>
+      </div>
     </div>
   )
 }

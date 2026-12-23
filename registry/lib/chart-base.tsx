@@ -1,7 +1,7 @@
 'use client'
 
 import { useSpinner } from '@/registry/components/kino/spinner'
-import { chartColor } from '@/registry/lib/chart-colour'
+import { chartColor, seriesVariable } from '@/registry/lib/chart-colour'
 import type { ChartLive } from '@/registry/lib/chart-live-clock'
 import {
   type ChartConfig,
@@ -1425,7 +1425,7 @@ function shareValue(datum: ChartDatum, dataKey: string) {
 /** A share's colour: its own, or the next of the chart's colours for one the config leaves out. */
 function shareColor(chart: Pick<ChartRootState, 'series'>, item: ChartItem) {
   const slot = chart.series.indexOf(item.key)
-  return `var(--color-${item.key}, ${chartColor(slot === -1 ? item.index : slot)})`
+  return `var(${seriesVariable(item.key)}, ${chartColor(slot === -1 ? item.index : slot)})`
 }
 
 /** A row of a share's tooltip: one of its values, and its share. */

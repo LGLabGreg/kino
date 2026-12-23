@@ -170,13 +170,20 @@ interface GlideMemory {
   strip: ScreenBox | null
   /** From `performance.now()`; infinite while it is still folding. */
   closedAt: number
+  /** The popup whose tracking stopped while it was still growing. */
+  growing: HTMLElement | null
 }
 
 const GlideMemoryContext = createContext<GlideMemory | null>(null)
 
 /** Lets the popups of one group carry on from where the last one was. */
 export function GlideGroupMemory({ children }: { children: ReactNode }) {
-  const [memory] = useState<GlideMemory>(() => ({ box: null, strip: null, closedAt: 0 }))
+  const [memory] = useState<GlideMemory>(() => ({
+    box: null,
+    strip: null,
+    closedAt: 0,
+    growing: null,
+  }))
   return <GlideMemoryContext value={memory}>{children}</GlideMemoryContext>
 }
 
@@ -340,6 +347,8 @@ function trackGlide(
   let phase: GlidePhase = 'waiting'
   let last = ''
   let popupBox: ScreenBox | null = null
+  // Strict Mode runs a ref twice: the same popup grows again, with no last one to slide from.
+  if (memory?.growing === popup) memory.closedAt = 0
   const scroll = watchScroll()
   const direction = () => getComputedStyle(popup).direction as ReadingDirection
 
@@ -579,14 +588,28 @@ function trackGlide(
     attributes: true,
     attributeFilter: ['data-ending-style', 'data-side', 'hidden'],
   })
+  // As a popup opens, ui-sdk (0.1.0-beta.26) finishes every transition running inside it, the
+  // clip's too, but for those in a part that has changed since. So each part is marked as it
+  // opens, whether that comes before or after the tracking starts.
+  const mark = () => {
+    if (!popup.hasAttribute('data-starting-style')) return
+    for (const part of popup.children) part.setAttribute('data-glide-part', '')
+  }
+  mark()
+  const opening = new MutationObserver(mark)
+  opening.observe(popup, { attributes: true, attributeFilter: ['data-starting-style'] })
   content.addEventListener('transitionend', settled)
   return () => {
     resize.disconnect()
+    opening.disconnect()
     style.disconnect()
     change.disconnect()
     content.removeEventListener('transitionend', settled)
     scroll.stop()
-    if (memory && popupBox) memory.closedAt = performance.now()
+    if (memory && popupBox) {
+      memory.closedAt = performance.now()
+      memory.growing = phase === 'open' ? popup : null
+    }
   }
 }
 
@@ -759,7 +782,7 @@ export const tooltipPlateClassName =
 
 /** A tooltip's label, inside `GlideContent`. */
 export const tooltipLabelClassName = cn(
-  'text-background max-w-64 px-2 py-1 text-xs leading-snug text-pretty forced-colors:text-[CanvasText]',
+  'text-background max-w-64 px-2 py-1 text-xs leading-snug text-pretty wrap-break-word forced-colors:text-[CanvasText]',
   popupGrowContentClassName,
   'group-data-instant/popup:transition-none',
 )

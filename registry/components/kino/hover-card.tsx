@@ -192,7 +192,7 @@ function HoverCardInside({
       <GlideContent>
         <div
           className={cn(
-            'scrollbar-thin flex max-h-(--popup-available-height) w-80 max-w-full flex-col gap-(--surface-gap) overflow-y-auto overscroll-contain p-(--surface-padding)',
+            'scrollbar-thin flex max-h-(--popup-available-height) w-80 max-w-full flex-col gap-(--surface-gap) overflow-y-auto overscroll-contain p-(--surface-padding) wrap-break-word',
             popupGrowContentClassName,
             'group-data-instant/popup:transition-none',
             className,

@@ -30,6 +30,7 @@ import {
   type SavedFile,
   savedFileOf,
   settledAnnouncement,
+  summarize,
   type Upload,
   type UploadFile,
   type UploadOptions,
@@ -261,6 +262,8 @@ interface FileInputContextValue {
   /** Each file's upload. */
   uploads: ReadonlyMap<File, Upload>
   summary: UploadSummary
+  /** The uploads since nothing was last going up, which a count of progress reads. */
+  batch: UploadSummary
   retry: (file: File) => void
   retryFailed: () => void
   /** Cancels every upload still waiting or going up, and takes those files out. */
@@ -400,6 +403,18 @@ function FileInput({
   const control = () =>
     rootRef.current?.querySelector<HTMLInputElement>(':scope > input[type=file]') ?? null
 
+  // What the bars count while files go up: those files, not the ones already there.
+  const [going, setGoing] = useState<ReadonlySet<File>>(() => new Set())
+  const nextGoing = batchOf(going, files, uploads.uploads)
+  if (nextGoing !== going) setGoing(nextGoing)
+  const batch =
+    nextGoing.size === 0
+      ? summary
+      : summarize(
+          files.filter((file) => nextGoing.has(file)),
+          uploads.uploads,
+        )
+
   // A file that failed to upload holds the form back, as an invalid field
   // does; the Field reads the input's message again whenever it changes.
   const failure = summary.failed > 0 ? failedMessage(summary.failed) : ''
@@ -475,6 +490,7 @@ function FileInput({
         uploading: upload !== undefined,
         uploads: uploads.uploads,
         summary,
+        batch,
         retry: uploads.retry,
         retryFailed: uploads.retryFailed,
         cancelActive,
@@ -1316,10 +1332,33 @@ const STATUS_FILES_ICON = (
  * is. A button that goes on its own, as uploads end, does the same.
  */
 
-/** The batch's state and summary, for a part drawn outside `FileInputStatus`, such as a tray's header. */
+/**
+ * The files of the uploads going now: each one that has waited or gone up
+ * since the list was last at rest, so the ones that finish stay counted and
+ * the ones uploaded before don't. Empty once nothing is going.
+ */
+function batchOf(
+  batch: ReadonlySet<File>,
+  files: readonly File[],
+  uploads: ReadonlyMap<File, Upload>,
+): ReadonlySet<File> {
+  const going = files.filter((file) => {
+    const status = uploads.get(file)?.status
+    return status !== undefined && status !== 'done' && status !== 'failed'
+  })
+  if (going.length === 0) return batch.size === 0 ? batch : new Set()
+  return going.every((file) => batch.has(file)) ? batch : new Set([...batch, ...going])
+}
+
+/**
+ * The list's state and summary, for a part drawn outside `FileInputStatus`,
+ * such as a tray's header. `batch` is the summary of the uploads going now
+ * alone, without the files the list already held; at rest it is the whole
+ * list's.
+ */
 function useFileInputBatch() {
-  const { summary, uploading, waiting } = useFileInput()
-  return { state: statusState(summary, uploading, waiting), summary }
+  const { summary, batch, uploading, waiting } = useFileInput()
+  return { state: statusState(summary, uploading, waiting), summary, batch }
 }
 
 function useBatchActions() {
@@ -1468,9 +1507,10 @@ function FileInputStatus({
   className,
   ...props
 }: Omit<ComponentProps<'div'>, 'children'>) {
-  const { summary, uploading, waiting, locale, disabled } = useFileInput()
+  const { summary: all, batch, uploading, waiting, locale, disabled } = useFileInput()
   const { cancel, retry, focusAfter } = useBatchActions()
-  const state = statusState(summary, uploading, waiting)
+  const state = statusState(all, uploading, waiting)
+  const summary = state === 'uploading' || state === 'waiting' ? batch : all
   // The last line, kept while it closes, so it leaves as it was.
   const [kept, setKept] = useState({ state, summary })
   const keptKey = (entry: typeof kept) =>

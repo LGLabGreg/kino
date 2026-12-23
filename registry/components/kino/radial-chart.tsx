@@ -515,6 +515,8 @@ function RadialChart(props: RadialChartProps) {
     maxKey === undefined
       ? state.valueText(ring.value)
       : state.messages.outOf(state.valueText(ring.value), state.valueText(ring.top))
+  // A share of the total beside a ring filled to a rounded-out top would read as its fill.
+  const shareText = (ring: RadialRing) => (ownTop ? percent.format(ring.share) : null)
   const reader = listReader({
     current: chart.current,
     walk: { kind: 'straight', orientation: 'vertical' },
@@ -547,7 +549,8 @@ function RadialChart(props: RadialChartProps) {
           chart.pick.picked === stop.key,
           state.messages,
         )
-        return `${name}: ${ring ? `${amountText(ring)}, ${percent.format(ring.share)}` : ''}`
+        const share = ring && shareText(ring)
+        return `${name}: ${ring ? amountText(ring) : ''}${share ? `, ${share}` : ''}`
       },
       tooltip: (stop) => {
         const ring = current[stop.index]
@@ -561,7 +564,7 @@ function RadialChart(props: RadialChartProps) {
               {
                 label: null,
                 value: amountText(ring),
-                share: percent.format(ring.share),
+                share: shareText(ring),
               },
             ]}
           />

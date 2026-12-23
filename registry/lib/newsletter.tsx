@@ -13,7 +13,7 @@ import { emailProblem } from '@/registry/lib/email'
 import { useFocusStep } from '@/registry/lib/focus-step'
 import { NoticeGlyph } from '@/registry/lib/notice'
 import { Swap } from '@/registry/lib/swap'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 
 import { cn } from '@/lib/utils'
 
@@ -44,14 +44,10 @@ function NewsletterForm({
   const [email, setEmail] = useState('')
   // The address last sent, so a failure shows only until the address changes.
   const [sent, setSent] = useState('')
-  const triedRef = useRef(false)
   return (
     <Form
       data-newsletter=''
       className={cn('@container/newsletter min-w-0', className)}
-      onSubmitCapture={() => {
-        triedRef.current = true
-      }}
       onFormSubmit={() => {
         setSent(email)
         return onSubscribe(email.trim())
@@ -61,7 +57,6 @@ function NewsletterForm({
         email={email}
         sent={sent}
         setEmail={setEmail}
-        triedRef={triedRef}
         submitLabel={submitLabel}
       />
     </Form>
@@ -72,13 +67,11 @@ function NewsletterFields({
   email,
   sent,
   setEmail,
-  triedRef,
   submitLabel,
 }: {
   email: string
   sent: string
   setEmail: (email: string) => void
-  triedRef: { current: boolean }
   submitLabel: string
 }) {
   const submission = useFormSubmission()
@@ -113,7 +106,6 @@ function NewsletterFields({
               size='sm'
               className='ps-7'
               onClick={() => {
-                triedRef.current = false
                 setEmail('')
                 submission?.reset()
               }}
@@ -123,11 +115,7 @@ function NewsletterFields({
           </div>
         ) : (
           <div className='flex w-full min-w-0 flex-col'>
-            <Field
-              name='email'
-              validate={() => (triedRef.current ? emailProblem(email) : null)}
-              className='w-full'
-            >
+            <Field name='email' validate={() => emailProblem(email)} className='w-full'>
               <FieldLabel className='sr-only'>Email</FieldLabel>
               {/* 21rem: room for the box and the button side by side, the width a 24rem footer leaves it. */}
               <div className='flex min-w-0 flex-col gap-2 [grid-area:control] @[21rem]/newsletter:flex-row [&>[data-slot=input-group]]:flex-1'>

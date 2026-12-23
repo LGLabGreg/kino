@@ -169,15 +169,18 @@ const CHANGE_DECIMALS = 1
  * to show at the decimals it is written with is flat, so a badge never reads
  * "0.0%" in red or "$0" in green. With nothing to compare with (no value
  * before, or a zero before a share), the size is null and the direction `none`.
+ * A share means nothing across zero, so there the change is the difference:
+ * "Up $740", from -$260 to $480. `kind` is the one the size is written in.
  */
 function kpiChange(
   value: number | null,
   previous: number | null,
-  kind: KpiChangeKind,
+  measure: KpiChangeKind,
   better: KpiBetter,
   /** How the values are written, which sets the decimals an amount's change is written with. */
   format: Intl.NumberFormatOptions | undefined,
 ) {
+  const kind = measure === 'percent' && crossesZero(value, previous) ? 'amount' : measure
   const exact =
     value === null || previous === null
       ? null
@@ -186,8 +189,8 @@ function kpiChange(
           ? null
           : (value - previous) / Math.abs(previous)
         : kind === 'points'
-          ? (value - previous) * 100
-          : value - previous
+          ? kpiDifference(value, previous, kind, format) * 100
+          : kpiDifference(value, previous, kind, format)
   const decimals =
     exact === null
       ? 0
@@ -213,7 +216,42 @@ function kpiChange(
       : (direction === 'up') === (better === 'higher')
         ? 'positive'
         : 'negative'
-  return { size, direction, tone }
+  return { size, kind, direction, tone }
+}
+
+/** Whether the value turned from a loss to a gain, or the other way: -260 to 480. */
+function crossesZero(value: number | null, previous: number | null) {
+  return value !== null && previous !== null && value * previous < 0
+}
+
+/**
+ * `value` less `previous` as they are written, so the change subtracts on
+ * screen: $19,574 against $18,996 is $578, whatever the cents. A format that
+ * writes only a number's first digits, such as a compact one, keeps the exact
+ * difference, and so do points from a rate written with no decimals: both say
+ * more than the values beside them.
+ */
+function kpiDifference(
+  value: number,
+  previous: number,
+  kind: KpiChangeKind,
+  format: Intl.NumberFormatOptions | undefined,
+) {
+  const decimals = amountDecimals(format)
+  if (
+    format?.notation === 'compact' ||
+    format?.minimumSignificantDigits !== undefined ||
+    format?.maximumSignificantDigits !== undefined ||
+    (kind === 'points' && (format?.style !== 'percent' || decimals < 3))
+  )
+    return value - previous
+  // Intl's own rounding, since `toFixed` writes 1.005 as 1.00.
+  const plain = numberFormatter('en-US', {
+    maximumFractionDigits: decimals,
+    useGrouping: false,
+  })
+  const written = (number: number) => Number(plain.format(number))
+  return written(written(value) - written(previous))
 }
 
 /** The decimals an amount's change is written with: its format's, two more for a percentage, whose values are shares. */
@@ -235,11 +273,11 @@ function kpiChangeWords(
     KpiContextValue,
     'value' | 'previous' | 'locale' | 'format' | 'better' | 'messages'
   >,
-  kind: KpiChangeKind,
+  measure: KpiChangeKind,
 ): string | null {
   const { value, previous, locale, format, better, messages } = kpi
   if (value === null || previous === null) return null
-  const { size, direction } = kpiChange(value, previous, kind, better, format)
+  const { size, kind, direction } = kpiChange(value, previous, measure, better, format)
   if (direction === 'none' || size === null) return messages.none
   if (direction === 'flat') return messages.flat
   return `${messages[direction]} ${kpiChangeSizeText(Math.abs(size), kind, { locale, format, points: messages.points })}`
@@ -257,7 +295,7 @@ function kpiFromWords(
 ): string | null {
   const { value, previous, locale, format, messages } = kpi
   if (value === null || previous === null) return null
-  const difference = value - previous
+  const difference = kpiDifference(value, previous, kind, format)
   const write =
     kind === 'points'
       ? (size: number) =>
@@ -524,7 +562,8 @@ function KpiValue({
   return (
     <SkeletonContent
       loading={loading}
-      placeholder={<SkeletonText className={cn(sized, 'w-32')} />}
+      // As wide as about six digits at the value's size, so a small tile holds a small one.
+      placeholder={<SkeletonText className={cn(sized, 'w-[4em]')} />}
       className={cn(sized, className)}
     >
       {value === null ? (
@@ -566,7 +605,12 @@ function KpiChange({
     setParts((parts) => ({ ...parts, change: kind }))
     return () => setParts((parts) => ({ ...parts, change: null }))
   }, [kind, setParts])
-  const { size, direction, tone } = kpiChange(value, previous, kind, better, format)
+  const {
+    size,
+    kind: written,
+    direction,
+    tone,
+  } = kpiChange(value, previous, kind, better, format)
   const magnitude = size === null ? null : Math.abs(size)
   // With no value, or none before to compare with, there is no change to show.
   if ((value === null || previous === null) && !loading) return null
@@ -591,7 +635,7 @@ function KpiChange({
           renderSize={(size) => (
             <KpiChangeSize
               size={size}
-              kind={kind}
+              kind={written}
               format={format}
               locale={locale}
               points={messages.points}

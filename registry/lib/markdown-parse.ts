@@ -1545,7 +1545,13 @@ function bareLinks(inline: MarkdownInline): MarkdownInline[] {
       if (!/^(?:https?:\/\/|www\.)[\w-]+(?:\.[\w-]+)/.test(link)) continue
       if (/_[^.]*\.[^.]*$/.test(link.replace(/^(?:https?:\/\/)?/, '').split('/')[0]))
         continue
-    } else if (/[-_]/.test(value[match.index + link.length] ?? '')) continue
+    } else if (
+      /[-_]/.test(value[match.index + link.length] ?? '') ||
+      // A package's version, such as web@2.41.0, react@19.0.0-rc or web@2.x: no
+      // domain's last label starts with a digit, or is an x after numbers.
+      /@(?:.*\.\d[^.]*|\d[\d.]*\.x)$/i.test(link)
+    )
+      continue
     const start = match.index
     if (start > last)
       out.push({

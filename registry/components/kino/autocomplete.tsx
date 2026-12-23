@@ -382,9 +382,10 @@ function renderAutocompleteItem(item: ListItem<unknown>) {
 }
 
 /**
- * A suggestion: the menus' row. Picking it puts its text in the field, or
- * its `label` where it holds more than text. With an `AutocompleteItemImage`
- * first, it is as tall as the photo.
+ * A suggestion: the menus' row. Picking it puts its text in the field. With a
+ * `description`, give it the `label` the field takes, and the description in
+ * `keywords` for a search to find. With an `AutocompleteItemImage` first, it
+ * is as tall as the photo.
  */
 function AutocompleteItem({
   className,

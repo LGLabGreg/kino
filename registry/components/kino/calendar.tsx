@@ -55,6 +55,7 @@ import {
   monthLabel,
   monthOf,
   monthParts,
+  outsideBounds,
   useLocale,
   useToday,
   type Weekday,
@@ -96,6 +97,8 @@ import {
 import {
   type ComponentProps,
   createContext,
+  type KeyboardEventHandler,
+  type MouseEvent,
   type ReactNode,
   use,
   useCallback,
@@ -192,6 +195,55 @@ function dayText(look: CalendarLook, date: string) {
   return look.dayContent ? look.dayContent(date) : dayLabel(date, look.locale)
 }
 
+/** The Escapes `restartRange` sends, each with whether it dropped a start. */
+const restarts = new WeakMap<Event, boolean>()
+
+/**
+ * Lets a range started by mistake be left by touch, where there is no Escape
+ * key: a press on a day that can't end the range starts a new one there, and
+ * a second press on its start, too short to be a range, drops it. ui-sdk
+ * (0.1.0-beta.26) leaves both presses unanswered and drops a start on Escape
+ * alone, so the press sends it that key first, which the day keeps from
+ * everything else.
+ */
+function restartRange(
+  event: MouseEvent<HTMLElement>,
+  day: CalendarDayState,
+  { mode, disabled, bounds, minDays = 1 }: CalendarLook,
+) {
+  if (mode !== 'range' || disabled) return
+  // Its own start alone is lit: a range that is done is longer than that.
+  const again = minDays > 1 && day.rangeStart && day.rangeEnd
+  // Off, though nothing about the day itself is: the start it would end turns it down.
+  const refused =
+    day.disabled && !day.unavailable && !outsideBounds(day.date, bounds.min, bounds.max)
+  if (!again && !refused) return
+  const escape = new KeyboardEvent('keydown', {
+    key: 'Escape',
+    bubbles: true,
+    cancelable: true,
+  })
+  restarts.set(escape, false)
+  event.currentTarget.dispatchEvent(escape)
+  // A range of one day given by the app is lit the same, with no start to drop: the press starts one.
+  if (again && restarts.get(escape)) event.stopPropagation()
+}
+
+/**
+ * The day's own keys, which also answer `restartRange`: ui-sdk prevents its
+ * Escape only where it dropped a start, and a dialog around would close on one
+ * left as it is.
+ */
+function restartKeys(own: KeyboardEventHandler | undefined) {
+  const onKeyDown: KeyboardEventHandler = (event) => {
+    own?.(event)
+    if (!restarts.has(event.nativeEvent)) return
+    restarts.set(event.nativeEvent, event.isDefaultPrevented())
+    event.preventDefault()
+  }
+  return { onKeyDown }
+}
+
 /**
  * One of ui-sdk's days, in the Calendar's look. With content of the buyer's,
  * its name is the full date and then what they show.
@@ -214,6 +266,8 @@ function CalendarDay({
         return (
           <span
             {...own}
+            {...restartKeys(own.onKeyDown as KeyboardEventHandler | undefined)}
+            onClickCapture={(event) => restartRange(event, state, look)}
             aria-label={look.dayContent ? undefined : (own['aria-label'] as string)}
             aria-disabled={full ? 'true' : (own['aria-disabled'] as 'true' | undefined)}
             data-full={full ? '' : undefined}
@@ -1136,6 +1190,7 @@ function DayCalendar(allProps: CalendarDayProps) {
     dayContent,
     full,
     bounds,
+    minDays,
     today,
     showMonth: (shown: string) => controller.setMonth(shown),
   }

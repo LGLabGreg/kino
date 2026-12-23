@@ -184,7 +184,11 @@ function CodeBlock({
       className={cn(codeCardClassName, className)}
     >
       <FileSwitch tabbed={tabbed} value={fileValue(active)} onValueChange={setValue}>
-        <div data-slot='code-block-header' className={codeHeaderClassName}>
+        <div
+          data-slot='code-block-header'
+          data-tabs-rule={tabbed ? '' : undefined}
+          className={codeHeaderClassName}
+        >
           {tabbed ? (
             <TabsList
               variant='line'
@@ -244,7 +248,7 @@ function CodeBlock({
       {collapsible ? (
         <CodeFoldButton
           expanded={expanded}
-          lines={lineCount}
+          all={`${lineCount} lines`}
           controls={scrollerId}
           onToggle={toggle}
         />

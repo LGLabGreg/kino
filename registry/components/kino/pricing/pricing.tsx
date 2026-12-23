@@ -137,7 +137,7 @@ function Pricing({
       >
         <div
           className={cn(
-            'flex flex-1 flex-col gap-10',
+            'flex flex-1 flex-col gap-10 bg-inherit',
             pageGutterClassName,
             sectionPaddingClassName,
           )}

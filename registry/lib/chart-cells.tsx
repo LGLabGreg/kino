@@ -849,6 +849,18 @@ function cellLayerVariables(slot: string) {
   } as CSSProperties
 }
 
+/** One cell for each place, column by column: the one in the data, or else the last to leave there. */
+function cellsByPlace<Cell extends GridCell & { leaving: boolean }>(
+  cells: readonly Cell[],
+): Cell[] {
+  const places = new Map<string, Cell>()
+  for (const cell of cells) {
+    const place = `${cell.column}|${cell.row}`
+    if (!cell.leaving || (places.get(place)?.leaving ?? true)) places.set(place, cell)
+  }
+  return [...places.values()].toSorted((a, b) => a.column - b.column || a.row - b.row)
+}
+
 /**
  * The layer of every cell, which steps back as one while `dim`. Memoised,
  * so moving from cell to cell redraws none of it.
@@ -879,9 +891,10 @@ const CellLayer = memo(function CellLayer({
       }
       {...props}
     >
-      {grid.drawn.map((stop) => (
+      {cellsByPlace(grid.drawn).map((stop) => (
         <CellGridCell
-          key={stop.key}
+          // By its place, so a new range recolours the cells there are.
+          key={`${stop.column}|${stop.row}`}
           {...cellProps(grid, stop, labels)}
           leaving={stop.leaving}
         />
@@ -1029,10 +1042,9 @@ function CellText({
  * `fill`, or with none, a dashed outline, or a hollow hexagon. Its colour
  * fades on the `draw` role, later and quicker the further `along` it is,
  * its column by default, so a new range sweeps across and every cell lands
- * within one `draw`. One that arrives fades in the same way, over one that
- * leaves from its place, which waits below until the new one has landed. A
- * `still` one, a copy over the rest, is simply there. Memoised, so lighting
- * a cell redraws none of them.
+ * within one `draw`. One that arrives fades in the same way, and one whose
+ * place the new range doesn't have fades out. A `still` one, a copy over the
+ * rest, is simply there. Memoised, so lighting a cell redraws none of them.
  */
 const CellGridCell = memo(function CellGridCell({
   slot,
@@ -1088,8 +1100,8 @@ const CellGridCell = memo(function CellGridCell({
       data-empty={color === null ? '' : undefined}
       className={cn(
         'absolute z-1 bg-(--cell-fill) transition-none group-data-mounted/chart:[transition:background-color_var(--cell-span)_var(--motion-draw-fade-easing)_var(--cell-delay),opacity_var(--cell-span)_var(--motion-draw-fade-easing)_var(--cell-delay)] motion-reduce:group-data-mounted/chart:[transition:background-color_var(--motion-draw-duration)_var(--motion-draw-fade-easing),opacity_var(--motion-draw-duration)_var(--motion-draw-fade-easing)] group-data-mounted/chart:starting:opacity-0 data-still:transition-none!',
-        // A cell that leaves waits under the one arriving in its place, then goes.
-        'data-leaving:z-0 data-leaving:opacity-0 group-data-mounted/chart:data-leaving:[transition:opacity_var(--motion-exit-duration)_var(--motion-exit-fade-easing)_var(--motion-draw-duration)]',
+        // A cell that leaves goes in the colour it had, since a new range's scale isn't its own.
+        'data-leaving:opacity-0 group-data-mounted/chart:data-leaving:[transition:opacity_var(--motion-exit-duration)_var(--motion-exit-fade-easing),background-color_0s_var(--motion-exit-fade-easing)_var(--motion-exit-duration)]',
         // Forced colours take the fills away, so each cell is the text colour, as strong as its fill:
         // the page over it where it is weaker, so a value written on it keeps its contrast.
         "forced-colors:bg-[CanvasText] forced-colors:before:absolute forced-colors:before:inset-0 forced-colors:before:rounded-[inherit] forced-colors:before:bg-[Canvas] forced-colors:before:opacity-[calc(1-var(--cell-strength))] forced-colors:before:content-[''] forced-colors:data-empty:before:hidden",

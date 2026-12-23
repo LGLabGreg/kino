@@ -259,30 +259,36 @@ function DrawerContent<Payload = unknown>({
         ref={own}
         initialFocus={initialFocus}
         data-variant={variant}
-        className={cn(
-          /*
-           * A strip past the edge, in the colour the panel ends in, covers
-           * the gap when a spring overshoots or the panel is pulled past its
-           * size. While a drawer is open on top, this one dims, on that
-           * drawer's `enter` and `exit` roles.
-           */
-          'group/drawer bg-background text-foreground relative flex flex-col text-sm shadow-xl focus-visible:outline-hidden after:absolute after:bg-inherit forced-colors:outline',
-          'before:pointer-events-none before:absolute before:inset-0 before:z-20 before:rounded-[inherit] before:bg-black/10 before:opacity-0 before:transition-opacity before:duration-(--motion-exit-duration) before:ease-(--motion-exit-fade-easing) data-nested-open:before:opacity-100 data-nested-open:before:duration-(--motion-enter-duration) data-nested-open:before:ease-(--motion-enter-fade-easing) data-[variant=recede]:before:bg-black/15 dark:before:bg-black/40',
-          /*
-           * `recede`: it steps back and up the way a page does, lifted to the
-           * top of a taller drawer in front and past it by
-           * `--drawer-recede-offset`, so its top shows above that one.
-           */
-          'data-[variant=recede]:origin-top data-[variant=recede]:transition-transform data-[variant=recede]:duration-(--motion-exit-duration) data-[variant=recede]:ease-(--motion-exit-easing) data-[variant=recede]:data-nested-open:duration-(--motion-enter-duration) data-[variant=recede]:data-nested-open:ease-(--motion-enter-easing) data-[variant=recede]:data-nested-open:[transform:translateY(calc(min(0px,var(--drawer-height,0px)-var(--drawer-front-height,0px))-var(--drawer-recede-offset,0.75rem)))_scale(var(--drawer-recede,0.94))] motion-reduce:data-[variant=recede]:transition-none motion-reduce:data-[variant=recede]:data-nested-open:[transform:none]',
-          // A panel on a side is 26rem wide, never closer than 3rem to the far edge, one on the bottom edge no wider than 40rem, and one on the top edge as wide as the screen, unless `className` sets another width.
-          'w-[min(26rem,calc(100%-(--spacing(12))))] max-w-160',
-          'data-[side=left]:h-full data-[side=left]:border-e data-[side=left]:after:inset-y-0 data-[side=left]:after:right-full data-[side=left]:after:w-12',
-          'data-[side=right]:h-full data-[side=right]:border-s data-[side=right]:after:inset-y-0 data-[side=right]:after:left-full data-[side=right]:after:w-12',
-          'data-[side=bottom]:mx-auto data-[side=bottom]:w-full data-[side=bottom]:rounded-t-(--surface-radius-lg) data-[side=bottom]:border-t data-[side=bottom]:after:inset-x-0 data-[side=bottom]:after:top-full data-[side=bottom]:after:h-12 data-[side=bottom]:has-data-[panel=footer]:after:bg-(--panel-footer)',
-          'data-[side=top]:w-full data-[side=top]:max-w-none data-[side=top]:rounded-b-(--surface-radius-lg) data-[side=top]:border-b data-[side=top]:after:inset-x-0 data-[side=top]:after:bottom-full data-[side=top]:after:h-12',
-          panelFooterTint,
-          className,
-        )}
+        className={({ side }) =>
+          cn(
+            /*
+             * A strip past the edge, in the colour the panel ends in, covers
+             * the gap when a spring overshoots or the panel is pulled past its
+             * size. While a drawer is open on top, this one dims, on that
+             * drawer's `enter` and `exit` roles.
+             */
+            'group/drawer bg-background text-foreground relative flex flex-col text-sm shadow-xl focus-visible:outline-hidden after:absolute after:bg-inherit forced-colors:outline',
+            'before:pointer-events-none before:absolute before:inset-0 before:z-20 before:rounded-[inherit] before:bg-black/10 before:opacity-0 before:transition-opacity before:duration-(--motion-exit-duration) before:ease-(--motion-exit-fade-easing) data-nested-open:before:opacity-100 data-nested-open:before:duration-(--motion-enter-duration) data-nested-open:before:ease-(--motion-enter-fade-easing) data-[variant=recede]:before:bg-black/15 dark:before:bg-black/40',
+            /*
+             * `recede`: it steps back and up the way a page does, lifted to the
+             * top of a taller drawer in front and past it by
+             * `--drawer-recede-offset`, so its top shows above that one.
+             */
+            'data-[variant=recede]:origin-top data-[variant=recede]:transition-transform data-[variant=recede]:duration-(--motion-exit-duration) data-[variant=recede]:ease-(--motion-exit-easing) data-[variant=recede]:data-nested-open:duration-(--motion-enter-duration) data-[variant=recede]:data-nested-open:ease-(--motion-enter-easing) data-[variant=recede]:data-nested-open:[transform:translateY(calc(min(0px,var(--drawer-height,0px)-var(--drawer-front-height,0px))-var(--drawer-recede-offset,0.75rem)))_scale(var(--drawer-recede,0.94))] motion-reduce:data-[variant=recede]:transition-none motion-reduce:data-[variant=recede]:data-nested-open:[transform:none]',
+            // A panel on a side is 26rem wide, never closer than 3rem to the far edge, one on the bottom edge no wider than 40rem, and one on the top edge as wide as the screen, unless `className` sets another width.
+            side === 'top'
+              ? 'mx-auto w-full max-w-none'
+              : side === 'bottom'
+                ? 'mx-auto w-full max-w-160'
+                : 'w-[min(26rem,calc(100%-(--spacing(12))))] max-w-160',
+            'data-[side=left]:h-full data-[side=left]:border-e data-[side=left]:after:inset-y-0 data-[side=left]:after:right-full data-[side=left]:after:w-12',
+            'data-[side=right]:h-full data-[side=right]:border-s data-[side=right]:after:inset-y-0 data-[side=right]:after:left-full data-[side=right]:after:w-12',
+            'data-[side=bottom]:rounded-t-(--surface-radius-lg) data-[side=bottom]:border-t data-[side=bottom]:after:inset-x-0 data-[side=bottom]:after:top-full data-[side=bottom]:after:h-12 data-[side=bottom]:has-data-[panel=footer]:after:bg-(--panel-footer)',
+            'data-[side=top]:rounded-b-(--surface-radius-lg) data-[side=top]:border-b data-[side=top]:after:inset-x-0 data-[side=top]:after:bottom-full data-[side=top]:after:h-12',
+            panelFooterTint,
+            className,
+          )
+        }
         {...props}
       >
         {(state) => (

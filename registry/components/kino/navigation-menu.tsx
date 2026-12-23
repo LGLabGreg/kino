@@ -172,7 +172,7 @@ function NavigationMenu({
           className={cn(
             glidePopupClassName,
             // ui-sdk renders each panel into it and sizes it to the open one.
-            'text-popover-foreground h-(--viewport-height) w-(--viewport-width) max-w-(--available-width) text-sm outline-hidden [--glide-radius:var(--surface-radius)] [--popup-available-height:var(--available-height)] data-ending-style:delay-[calc(var(--motion-exit-duration)*0.35)]',
+            'text-popover-foreground h-(--viewport-height) w-(--viewport-width) max-w-(--available-width) text-sm outline-hidden [--glide-radius:var(--surface-radius)] [--popup-available-height:var(--available-height)] [--popup-available-width:var(--available-width)] data-ending-style:delay-[calc(var(--motion-exit-duration)*0.35)]',
           )}
         >
           <GlideSurface
@@ -331,7 +331,7 @@ function NavigationMenuContent({
       ref={ref}
       render={<ContentFrame />}
       className={cn(
-        'scrollbar-thin absolute start-0 top-0 max-h-(--popup-available-height) overflow-y-auto overscroll-contain',
+        'scrollbar-thin absolute start-0 top-0 max-h-(--popup-available-height) max-w-(--popup-available-width) overflow-y-auto overscroll-contain',
         'transition-[opacity,translate] duration-(--motion-layout-duration) ease-(--motion-layout-easing) group-data-[glide=open]/popup:data-open:delay-[calc(var(--motion-morph-duration)*0.15)] motion-reduce:transition-opacity',
         'data-starting-style:opacity-0 data-ending-style:opacity-0 data-ending-style:duration-[calc(var(--motion-exit-duration)*0.5)] data-ending-style:ease-(--motion-exit-easing)',
         // ui-sdk marks only the viewport as it closes, so the open panel fades with it.

@@ -16,7 +16,7 @@ import {
   useIndexFocus,
   useLeavingItems,
 } from '@/registry/lib/chart-base'
-import type { ChartConfig, ChartDatum } from '@/registry/lib/chart-math'
+import type { ChartConfig, ChartDatum, ChartPattern } from '@/registry/lib/chart-math'
 import {
   ChartFrame,
   type ChartRootValue,
@@ -24,7 +24,8 @@ import {
   forcedSeriesColor,
   isMeasured,
   labelOnClassName,
-  patternImage,
+  patternStyle,
+  patternUnderLabelClassName,
   plotLayerClassName,
   type PlotPoint,
   stepBackInkClassName,
@@ -401,6 +402,9 @@ function tileColor(
   return color?.(stop.datum, stop.index) || topColor(series, config, top)
 }
 
+/** The largest corner a tile takes on its own, in px, past which it would cut the label `LABEL_PADDING` in from it. */
+const MOST_RADIUS = 20
+
 /**
  * A box as the `clip-path` of a layer as large as the plot, which must be a
  * size container: inset by half the room between tiles on each side, its
@@ -413,7 +417,7 @@ function tileClip(box: TileBox): string {
   // A quarter of the smaller side at most, so a small tile stays a tile, never a pill.
   const across = round((box.x1 - box.x0) * 25)
   const down = round((box.y1 - box.y0) * 25)
-  const radius = `max(0.01px, min(var(--treemap-chart-radius, var(--control-radius-xs)), ${across}cqw - ${half}, ${down}cqh - ${half}))`
+  const radius = `max(0.01px, min(var(--treemap-chart-radius, min(var(--control-radius-xs), ${MOST_RADIUS}px)), ${across}cqw - ${half}, ${down}cqh - ${half}))`
   return `inset(calc(${round(box.y0 * 100)}cqh + ${half}) calc(${round((1 - box.x1) * 100)}cqw + ${half}) calc(${round((1 - box.y1) * 100)}cqh + ${half}) calc(${round(box.x0 * 100)}cqw + ${half}) round ${radius})`
 }
 
@@ -526,9 +530,7 @@ function TreemapTiles({
             labelAt={labelAt(shown, chart.direction)}
             labelFrom={labelAt(from, chart.direction)}
             color={colorOf(stop, top)}
-            image={
-              slot === -1 ? undefined : patternImage(chart.patternOf(top)) || undefined
-            }
+            pattern={slot === -1 ? 'solid' : chart.patternOf(top)}
             forced={forcedSeriesColor(slot === -1 ? 0 : slot)}
             dim={dim}
             leaving={stop.leaving}
@@ -554,7 +556,7 @@ const TreemapTile = memo(function TreemapTile({
   labelAt: at,
   labelFrom,
   color,
-  image,
+  pattern,
   forced,
   dim,
   leaving,
@@ -570,7 +572,7 @@ const TreemapTile = memo(function TreemapTile({
   labelAt: string
   labelFrom: string
   color: string
-  image: string | undefined
+  pattern: ChartPattern
   forced: string | undefined
   dim: boolean
   leaving: boolean
@@ -595,16 +597,18 @@ const TreemapTile = memo(function TreemapTile({
       className={cn(
         'absolute inset-0 [clip-path:var(--tile-clip)] bg-(--mark-ink) transition-none duration-(--motion-layout-duration) ease-[var(--motion-layout-fade-easing),var(--motion-layout-easing),var(--motion-layout-fade-easing)] group-data-mounted/chart:transition-[background-color,clip-path,opacity] group-data-mounted/chart:starting:[clip-path:var(--tile-from)] group-data-mounted/chart:starting:opacity-0 data-entering:duration-(--motion-draw-duration) data-entering:ease-[var(--motion-draw-fade-easing),var(--motion-draw-easing),var(--motion-draw-fade-easing)] data-waiting:opacity-0 data-leaving:opacity-0 data-leaving:duration-(--motion-exit-duration) data-leaving:ease-[var(--motion-exit-fade-easing),var(--motion-exit-easing),var(--motion-exit-fade-easing)] motion-reduce:group-data-mounted/chart:transition-[background-color,opacity] motion-reduce:ease-(--motion-layout-fade-easing) motion-reduce:data-entering:ease-(--motion-draw-fade-easing) motion-reduce:data-leaving:ease-(--motion-exit-fade-easing)',
         stepBackInkClassName,
+        patternUnderLabelClassName,
         forced,
       )}
       style={
         {
           zIndex: layer,
           '--mark-color': color,
+          '--label-on': color,
           // Variables, not `clipPath`, so the class's starting shape isn't overruled by an inline style.
           '--tile-clip': clip,
           '--tile-from': from,
-          backgroundImage: image,
+          ...patternStyle(pattern),
         } as CSSProperties
       }
     >
@@ -621,7 +625,6 @@ const TreemapTile = memo(function TreemapTile({
             )}
             style={
               {
-                '--label-on': color,
                 // Inside the room between tiles, so the words line up with their group's header.
                 margin: `calc(var(--treemap-chart-gap, 2px) / 2 + ${LABEL_PADDING}px)`,
               } as CSSProperties

@@ -41,7 +41,7 @@ import { cn } from '@/lib/utils'
 
 /**
  * How the edit reads and saves. `quiet`: plain text at rest, and a save that
- * shows at once, with a mark after the text. `actions`: a pencil at rest,
+ * shows at once, with a mark after the text. `actions`: a pencil under the pointer,
  * Save and Cancel in the field, which stays open until the save is done.
  */
 type InlineEditVariant = 'quiet' | 'actions'
@@ -98,6 +98,8 @@ const inlineEditBoxVariants = cva(
   [
     '[grid-area:control] not-data-editing:border-transparent not-data-editing:bg-transparent not-data-editing:shadow-none forced-colors:not-data-editing:border-[Canvas] dark:not-data-editing:bg-transparent',
     'not-data-editing:not-data-disabled:not-data-readonly:hover:bg-muted dark:not-data-editing:not-data-disabled:not-data-readonly:hover:bg-muted/50',
+    // A table's row is lit under the pointer too, so there the tint is the row's own again, laid over it.
+    'in-data-[slot=table-row]:not-data-editing:not-data-disabled:not-data-readonly:hover:bg-(--tint-lit) dark:in-data-[slot=table-row]:not-data-editing:not-data-disabled:not-data-readonly:hover:bg-(--tint-lit)',
     'not-data-editing:has-focus-visible:border-ring not-data-editing:has-focus-visible:bg-muted dark:not-data-editing:has-focus-visible:bg-muted/50 data-disabled:opacity-50',
   ],
   {
@@ -118,7 +120,7 @@ const inlineEditBoxVariants = cva(
  * border and padding at rest are the control's.
  */
 const ownControlClassName =
-  'relative flex min-w-0 items-center gap-1 [grid-area:control] *:min-w-0 *:not-data-inline-edit-aside:flex-1'
+  'relative flex min-w-0 items-center gap-1 [grid-area:control] *:not-data-presentation:min-w-0 *:not-data-presentation:not-data-inline-edit-aside:flex-1'
 
 /*
  * The text at rest and in the field share these, so they sit at the same

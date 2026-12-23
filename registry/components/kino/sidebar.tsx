@@ -54,6 +54,7 @@ import {
   type ComponentProps,
   createContext,
   type MouseEvent,
+  type MouseEventHandler,
   type PointerEvent as ReactPointerEvent,
   type ReactElement,
   type ReactNode,
@@ -620,11 +621,18 @@ function useCloseSheet() {
   }
 }
 
-/** Closes the Drawer when a link inside it is pressed, since the page it opens is under it. */
-function useCloseOnNavigate() {
+/**
+ * Closes the Drawer when a link inside it is pressed, since the page it opens
+ * is under it. It hears the press on its way down, because a link that cancels
+ * its click, to go to the page itself, stops ui-sdk running the row's `onClick`.
+ */
+function useCloseOnNavigate(onClickCapture?: MouseEventHandler<HTMLButtonElement>) {
   const closeSheet = useCloseSheet()
-  return (event: MouseEvent<HTMLElement>) => {
-    if (event.currentTarget.closest('a[href]')) closeSheet()
+  return (event: MouseEvent<HTMLButtonElement>) => {
+    const row = event.currentTarget
+    if (row.closest('a[href]') && row.getAttribute('aria-disabled') !== 'true')
+      closeSheet()
+    onClickCapture?.(event)
   }
 }
 
@@ -674,7 +682,7 @@ function SidebarMenuButton({
   size,
   className,
   children,
-  onClick,
+  onClickCapture,
   ...props
 }: Omit<ComponentProps<typeof ButtonPrimitive>, 'className' | 'children'> & {
   className?: string
@@ -684,7 +692,7 @@ function SidebarMenuButton({
   /** Its name in the rail, usually its label. */
   tooltip?: ReactNode
 } & VariantProps<typeof sidebarRowVariants>) {
-  const closeOnNavigate = useCloseOnNavigate()
+  const closeOnNavigate = useCloseOnNavigate(onClickCapture)
   const row = (
     <ButtonPrimitive
       // A disabled row still takes focus, so it can be read.
@@ -693,10 +701,7 @@ function SidebarMenuButton({
       data-size={size ?? 'default'}
       aria-current={isActive ? 'page' : undefined}
       className={cn(sidebarRowVariants({ size }), className)}
-      onClick={(event, details) => {
-        closeOnNavigate(event)
-        return onClick?.(event, details)
-      }}
+      onClickCapture={closeOnNavigate}
       {...props}
     >
       <span
@@ -1010,7 +1015,7 @@ function SidebarMenuSubButton({
   // A link, which takes the row's content and its `href` from ui-sdk's Button.
   // oxlint-disable-next-line jsx-a11y/anchor-is-valid, jsx-a11y/anchor-has-content
   render = <a />,
-  onClick,
+  onClickCapture,
   ...props
 }: Omit<ComponentProps<typeof ButtonPrimitive>, 'className' | 'children'> & {
   className?: string
@@ -1021,7 +1026,7 @@ function SidebarMenuSubButton({
   /** Its name, shown while a long label is cut short. */
   tooltip?: ReactNode
 }) {
-  const closeOnNavigate = useCloseOnNavigate()
+  const closeOnNavigate = useCloseOnNavigate(onClickCapture)
   const row = (
     <ButtonPrimitive
       render={render}
@@ -1031,10 +1036,7 @@ function SidebarMenuSubButton({
       data-sub=''
       aria-current={isActive ? 'page' : undefined}
       className={cn(sidebarRowVariants(), className)}
-      onClick={(event, details) => {
-        closeOnNavigate(event)
-        return onClick?.(event, details)
-      }}
+      onClickCapture={closeOnNavigate}
       {...props}
     >
       <span

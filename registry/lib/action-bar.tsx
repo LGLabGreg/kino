@@ -119,23 +119,33 @@ interface Box {
 }
 
 /**
- * How far a control must keep from the screen's edge to clear a fixed bar on
- * that edge, with a little room: the bar's edge and the scroll margin for it,
- * or `null` when the bar doesn't cover the control.
+ * The scroll margin that keeps a control clear of a bar at the bottom, with
+ * a little room, or `null` when the bar doesn't cover it. `edge` is the edge
+ * the bar sits on: the screen's bottom, or that of the box that holds it.
+ * `below` is what has to show with the control under it, such as its error.
  */
 export function clearance(
   control: Box,
   bar: Box,
-  screenHeight: number,
+  edge: number,
+  below: readonly Box[] = [],
   room = 8,
-): { side: 'top' | 'bottom'; size: number } | null {
+): number | null {
+  const bottom = Math.max(control.bottom, ...below.map((box) => box.bottom))
   const across = control.left < bar.right && control.right > bar.left
-  const down = control.top < bar.bottom && control.bottom > bar.top
+  const down = control.top < bar.bottom && bottom > bar.top
   if (!across || !down) return null
-  const onBottom = bar.top + bar.bottom > screenHeight
-  return onBottom
-    ? { side: 'bottom', size: screenHeight - bar.top + room }
-    : { side: 'top', size: bar.bottom + room }
+  return edge - bar.top + (bottom - control.bottom) + room
+}
+
+/** What describes `control` inside `owner` and shows on screen: its error, its hint. */
+function describedBy(control: HTMLElement, owner: HTMLElement | null) {
+  return (control.getAttribute('aria-describedby') ?? '')
+    .split(/\s+/)
+    .map((id) => (id ? control.ownerDocument.getElementById(id) : null))
+    .filter((element): element is HTMLElement =>
+      Boolean(element && owner?.contains(element) && element.getClientRects().length > 0),
+    )
 }
 
 /**
@@ -197,15 +207,21 @@ function restack() {
     const place = entry.frame.parentNode
     places.set(place, [...(places.get(place) ?? []), entry])
   }
-  for (const bars of places.values()) {
-    const lifts = stackLifts(
-      bars.map(({ frame, surface }) => {
-        if (getComputedStyle(frame).position !== 'fixed') return null
-        const { left, right } = surface.getBoundingClientRect()
-        return { left, right, height: surface.offsetHeight }
-      }),
-      STACK_GAP,
-    )
+  for (const [place, bars] of places) {
+    const boxes = bars.map(({ frame, surface }) => {
+      if (getComputedStyle(frame).position !== 'fixed') return null
+      const { left, right } = surface.getBoundingClientRect()
+      return { left, right, height: surface.offsetHeight }
+    })
+    const lifts = stackLifts(boxes, STACK_GAP)
+    // The room an element of its own leaves at its end (`actionBarRoomClassName`).
+    // It stays once the bars have gone, so what is scrolled to the end never drops.
+    if (place instanceof HTMLElement && place !== place.ownerDocument.body) {
+      const tops = bars.map(
+        ({ frame }, index) => (lifts[index] ?? 0) + frame.offsetHeight,
+      )
+      place.style.setProperty('--action-bar-room', `${Math.max(...tops)}px`)
+    }
     bars.forEach(({ frame }, index) => {
       const lift = lifts[index]
       if (lift === null) return
@@ -242,15 +258,18 @@ function useActionBar({ owner, open, container: containerProp }: ActionBarOption
 
   // Where it renders, known once the page has loaded (it starts hidden, so
   // nothing shows late): in place inside a popup, such as a Dialog, which
-  // ui-sdk opens in the top layer and which keeps focus in; otherwise away
-  // from its owner, at the end of the page or in `container`.
+  // ui-sdk opens in the top layer and which keeps focus in, unless the popup
+  // holds its `container`; otherwise away from its owner, at the end of the
+  // page or in `container`.
   const anchor = useRef<HTMLSpanElement | null>(null)
   const guard = useRef<HTMLSpanElement | null>(null)
   const [target, setTarget] = useState<HTMLElement | 'here' | null>(null)
   useLayoutEffect(() => {
     const here = anchor.current
     if (!here) return
-    setTarget(here.closest('[popover]') ? 'here' : (container ?? here.ownerDocument.body))
+    const popup = here.closest('[popover]')
+    if (popup) setTarget(container && popup.contains(container) ? container : 'here')
+    else setTarget(container ?? here.ownerDocument.body)
   }, [container])
   const into = target !== null && target !== 'here' ? target : null
   const away = into !== null
@@ -264,14 +283,21 @@ function useActionBar({ owner, open, container: containerProp }: ActionBarOption
   const clear = (control: Element) => {
     const box = frame.current?.getBoundingClientRect()
     if (!box || !(control instanceof HTMLElement)) return
-    const margin = clearance(control.getBoundingClientRect(), box, window.innerHeight)
-    if (!margin) return
-    const property =
-      margin.side === 'bottom' ? 'scroll-margin-bottom' : 'scroll-margin-top'
-    const before = control.style.getPropertyValue(property)
-    control.style.setProperty(property, `${margin.size}px`)
+    const lift =
+      Number.parseFloat(
+        frame.current?.style.getPropertyValue('--action-bar-stack') ?? '',
+      ) || 0
+    const margin = clearance(
+      control.getBoundingClientRect(),
+      box,
+      box.bottom + lift,
+      describedBy(control, owner.current).map((part) => part.getBoundingClientRect()),
+    )
+    if (margin === null) return
+    const before = control.style.scrollMarginBottom
+    control.style.scrollMarginBottom = `${margin}px`
     control.scrollIntoView({ block: 'nearest', behavior: revealBehavior(control) })
-    control.style.setProperty(property, before)
+    control.style.scrollMarginBottom = before
   }
   const clearRef = useRef(clear)
   useEffect(() => {
@@ -304,6 +330,19 @@ function useActionBar({ owner, open, container: containerProp }: ActionBarOption
     const active = document.activeElement
     if (open && active && owner.current?.contains(active)) clearRef.current(active)
   }, [open, owner])
+
+  // Grown to say more, such as why a save was turned down, it moves the
+  // control in use clear again, with the error that came under it.
+  useEffect(() => {
+    if (!open || !surface) return undefined
+    const observer = new ResizeObserver(() => {
+      const active = document.activeElement
+      if (active && active !== guard.current && owner.current?.contains(active))
+        clearRef.current(active)
+    })
+    observer.observe(surface)
+    return () => observer.disconnect()
+  }, [open, owner, surface])
 
   // Leaving with focus inside, it hands focus back to the owner's control
   // last used, or to its remounted self, so focus never falls to the page.
@@ -562,5 +601,21 @@ function ActionBar({
   )
 }
 
-export { ActionBar, ActionBarContainer, useActionBar }
+/**
+ * For a panel of its own height that a bar belongs to, passed to the bar as
+ * its `container`: the bar sits on the panel's bottom edge, not the
+ * screen's. What scrolls inside it takes `actionBarRoomClassName`.
+ */
+const actionBarPanelClassName = 'relative contain-content'
+
+/** For what scrolls inside `actionBarPanelClassName`: room at its end, so its last control scrolls clear of the bar. */
+const actionBarRoomClassName = 'pb-(--action-bar-room,0px)'
+
+export {
+  ActionBar,
+  ActionBarContainer,
+  actionBarPanelClassName,
+  actionBarRoomClassName,
+  useActionBar,
+}
 export type { ActionBarHandle, ActionBarOptions }

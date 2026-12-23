@@ -108,12 +108,49 @@ function TokenInput({
         renderToken={renderToken}
         onValueChange={(value, details) => {
           onValueChange?.(value, details)
-          if (!details.canceled) seeChange(flow, value, details.removed)
+          if (details.canceled) return
+          seeChange(flow, value, details.removed)
+          settleCaret(flow.box)
         }}
         {...props}
       />
     </TokenFlowContext>
   )
+}
+
+/** Where the caret is on screen. On an empty line a range has no box, so its line break's does. */
+function caretBox(caret: Range): DOMRect | null {
+  const { startContainer: node, startOffset: at } = caret
+  const box = [...caret.getClientRects()].at(-1)
+  if (box) return box
+  const beside = node.childNodes[at] ?? node.childNodes[at - 1]
+  return beside instanceof Element ? beside.getBoundingClientRect() : null
+}
+
+/**
+ * Scrolls the text to the caret once a change is drawn. The browser does it
+ * for what it writes itself, but ui-sdk writes a paste and a new line.
+ */
+function settleCaret(box: HTMLElement | null) {
+  const editor = box?.querySelector<HTMLElement>('[data-slot=token-input-editor]')
+  if (!editor) return
+  requestAnimationFrame(() => {
+    const selection = getSelection()
+    if (document.activeElement !== editor || !selection?.rangeCount) return
+    // Set anew in a box just cleared, or Chrome keeps the text that was selected there and writes an input method's first letters twice.
+    if (!editor.firstChild) selection.collapse(editor, 0)
+    if (editor.scrollHeight <= editor.clientHeight) return
+    const caret = selection.getRangeAt(0).cloneRange()
+    caret.collapse(false)
+    const at = editor.contains(caret.startContainer) ? caretBox(caret) : null
+    if (!at) return
+    const view = editor.getBoundingClientRect()
+    const room = Number.parseFloat(getComputedStyle(editor).paddingBlockEnd) || 0
+    const below = at.bottom - (view.bottom - room)
+    const above = at.top - (view.top + room)
+    if (below > 0) editor.scrollTop += below
+    else if (above < 0) editor.scrollTop += above
+  })
 }
 
 /** Notes which tokens a change brings in, and where each chip it removes is now. */
@@ -188,7 +225,7 @@ function focusEditor(event: PointerEvent<HTMLElement>) {
  */
 const tokenInputSurfaceClassName = cn(
   inputBoxVariants(),
-  'bg-background dark:bg-input/30 has-focus-visible:ring-ring/20 flex-col items-stretch overflow-clip rounded-(--surface-radius) shadow-sm',
+  'bg-background dark:bg-input/30 [--field-halo:20%] flex-col items-stretch overflow-clip rounded-(--surface-radius) shadow-sm',
 )
 
 const tokenInputEditorVariants = cva(

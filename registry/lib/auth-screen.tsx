@@ -189,7 +189,8 @@ function AuthEnd({
   const focusRef = useFocusStep<HTMLDivElement>(step ?? '')
   const words = (
     <>
-      <div className='flex flex-col gap-1'>
+      {/* As wide as the card, so a long address breaks inside it. */}
+      <div className='flex w-full min-w-0 flex-col gap-1'>
         <Heading
           data-focus-heading=''
           tabIndex={-1}

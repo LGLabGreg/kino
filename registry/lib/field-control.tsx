@@ -1,7 +1,7 @@
 'use client'
 
 import { mergeRefs } from '@/registry/lib/refs'
-import type { ChangeDetails, ChangeSource } from '@ui-sdk/core'
+import { type ChangeDetails, sourceOf } from '@ui-sdk/core'
 import { useFieldControl } from '@ui-sdk/react/field'
 import {
   createContext,
@@ -98,21 +98,6 @@ function keptOnReset(value: unknown, defaultValue: unknown) {
   return value !== undefined && defaultValue === undefined
 }
 
-/** How a person made a change, from the event behind it, as ui-sdk tells it: none is code's. */
-function sourceOf(event: Event | undefined): ChangeSource {
-  if (!event) return 'programmatic'
-  if (event.type.startsWith('key')) return 'keyboard'
-  if (
-    'pointerType' in event &&
-    typeof event.pointerType === 'string' &&
-    event.pointerType
-  )
-    return event.pointerType as ChangeSource
-  if ('detail' in event && event.type === 'click')
-    return event.detail === 0 ? 'virtual' : 'mouse'
-  return 'programmatic'
-}
-
 /**
  * The details of a change a control of our own makes, in ui-sdk's shape, so
  * its owner reads `details.source` and calls `details.cancel()` as on any
@@ -126,7 +111,8 @@ function changeDetails<Reason extends string>(
   return {
     reason,
     event,
-    source: sourceOf(event),
+    // No event is code's.
+    source: event ? sourceOf(event) : 'programmatic',
     cancel: () => {
       canceled = true
     },

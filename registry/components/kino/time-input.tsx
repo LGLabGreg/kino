@@ -2,12 +2,15 @@
 
 import type { InputBoxSize } from '@/registry/components/kino/input'
 import { useLocale } from '@/registry/lib/dates'
+import { mergeRefs } from '@/registry/lib/refs'
 import { SegmentedBody, segmentedBoxClassName } from '@/registry/lib/segmented-input'
+import { useSegmentTyping } from '@/registry/lib/segmented-typing'
 import {
+  createTimeInputController,
   TimeInput as TimeInputPrimitive,
   TimeInputSegment,
 } from '@ui-sdk/react/time-input'
-import type { ComponentProps } from 'react'
+import { type ComponentProps, useMemo, useState } from 'react'
 
 import { cn } from '@/lib/utils'
 
@@ -21,14 +24,22 @@ function TimeInput({
   locale,
   className,
   size,
+  controller: controllerProp,
+  ref,
   ...props
 }: Omit<ComponentProps<typeof TimeInputPrimitive>, 'className' | 'children'> & {
   className?: string
   size?: InputBoxSize
 }) {
   const resolved = useLocale(locale)
+  const [own] = useState(createTimeInputController)
+  const controller = controllerProp ?? own
+  const typing = useSegmentTyping(controller, resolved)
+  const refs = useMemo(() => mergeRefs(ref, typing), [ref, typing])
   return (
     <TimeInputPrimitive
+      ref={refs}
+      controller={controller}
       locale={resolved}
       className={cn(segmentedBoxClassName(size), className)}
       // A group's disabled state, which ui-sdk shows only on its segments, so its label reads as inactive too.

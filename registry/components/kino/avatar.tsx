@@ -16,10 +16,12 @@ import {
   createContext,
   use,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from 'react'
+import { flushSync } from 'react-dom'
 
 import { cn } from '@/lib/utils'
 
@@ -92,6 +94,18 @@ function AvatarImage({
 }: Omit<ComponentProps<typeof AvatarImagePrimitive>, 'className'> & {
   className?: string
 }) {
+  // A new source starts over from the initials, so the last person's face
+  // never shows beside a new name. ui-sdk (0.1.0-beta.26) keeps a loaded
+  // photo's status when its source changes, so the photo is taken out for a
+  // moment, before any paint.
+  const { src, srcSet } = props
+  const [shown, setShown] = useState({ src, srcSet })
+  const current = shown.src === src && shown.srcSet === srcSet
+  useLayoutEffect(() => {
+    // After ui-sdk's own microtask, which looks for a photo that has gone.
+    if (!current) queueMicrotask(() => flushSync(() => setShown({ src, srcSet })))
+  }, [current, src, srcSet])
+  if (!current) return null
   return (
     <AvatarImagePrimitive
       className={cn(

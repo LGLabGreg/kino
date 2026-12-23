@@ -430,7 +430,9 @@ function SelectContent({
               : cn(
                   // Over the trigger, it reaches past the trigger's start as
                   // far as it takes for its rows' text to line up with the value.
-                  'relative overflow-hidden rounded-(--list-radius) group-data-over-trigger/popup:-ms-(--select-reach,0px)',
+                  // Never by a margin, which a list as wide as its rows would
+                  // take off its own width, and so be placed again without end.
+                  'relative overflow-hidden rounded-(--list-radius) group-data-over-trigger/popup:-start-(--select-reach,0px) group-data-over-trigger/popup:w-[calc(100%+var(--select-reach,0px))]',
                   popupSurfaceClassName,
                   popupGrowBoxClassName,
                   selectUnfoldClassName,

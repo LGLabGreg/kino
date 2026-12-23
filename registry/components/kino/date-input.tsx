@@ -2,12 +2,15 @@
 
 import type { InputBoxSize } from '@/registry/components/kino/input'
 import { useLocale } from '@/registry/lib/dates'
+import { mergeRefs } from '@/registry/lib/refs'
 import { SegmentedBody, segmentedBoxClassName } from '@/registry/lib/segmented-input'
+import { useSegmentTyping } from '@/registry/lib/segmented-typing'
 import {
+  createDateInputController,
   DateInput as DateInputPrimitive,
   DateInputSegment,
 } from '@ui-sdk/react/date-input'
-import type { ComponentProps } from 'react'
+import { type ComponentProps, useMemo, useState } from 'react'
 
 import { cn } from '@/lib/utils'
 
@@ -22,15 +25,23 @@ function DateInput({
   locale,
   className,
   size,
+  controller: controllerProp,
+  ref,
   ...props
 }: Omit<ComponentProps<typeof DateInputPrimitive>, 'className' | 'children'> & {
   className?: string
   size?: InputBoxSize
 }) {
   const resolved = useLocale(locale)
+  const [own] = useState(createDateInputController)
+  const controller = controllerProp ?? own
+  const typing = useSegmentTyping(controller, resolved)
+  const refs = useMemo(() => mergeRefs(ref, typing), [ref, typing])
   const time = props.granularity !== undefined && props.granularity !== 'day'
   return (
     <DateInputPrimitive
+      ref={refs}
+      controller={controller}
       locale={resolved}
       className={cn(segmentedBoxClassName(size), className)}
       // A group's disabled state, which ui-sdk shows only on its segments, so its label reads as inactive too.

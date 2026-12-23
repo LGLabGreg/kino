@@ -365,7 +365,7 @@ function CodeLines({
   return (
     <code
       data-slot='code-lines'
-      className={cn('grid w-max min-w-full', className)}
+      className={cn('grid w-max min-w-full font-mono', className)}
       style={
         {
           '--code-gutter': gutterWidth(startLine + lines.length - 1),
@@ -477,20 +477,20 @@ function collapses(lineCount: number, collapsedLines: number | undefined) {
  */
 function CodeFoldButton({
   expanded,
-  lines,
+  all,
   controls,
   file,
   onToggle,
 }: {
   expanded: boolean
-  /** How many lines it shows open. */
-  lines: number
+  /** What Show all shows, in words: "104 lines", or "104 lines, 1 more change" when the fold hides something a person would miss. */
+  all: string
   /** The id of the box the lines scroll in. */
   controls: string
   file?: string
   onToggle: () => void
 }) {
-  const words = expanded ? 'Show fewer lines' : `Show all ${lines} lines`
+  const words = expanded ? 'Show fewer lines' : `Show all ${all}`
   return (
     <div data-slot='code-fold' className='border-t p-1'>
       <Button
@@ -498,7 +498,7 @@ function CodeFoldButton({
         size='sm'
         aria-expanded={expanded}
         aria-controls={controls}
-        aria-label={file === undefined ? undefined : `${words} of ${file}`}
+        aria-label={file === undefined ? undefined : `${words} in ${file}`}
         onClick={onToggle}
         className='text-muted-foreground hover:text-foreground w-full'
       >

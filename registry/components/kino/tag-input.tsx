@@ -197,7 +197,8 @@ function TagInput({
     setFlash((last) => ({ tag: repeated[0], key: (last?.key ?? 0) + 1 }))
   }
 
-  const add = (texts: readonly string[]) => {
+  /** Adds each text as a tag, and leaves `rest` in the field. */
+  const add = (texts: readonly string[], rest = '') => {
     const result = addTags(controller.getValue(), texts, suggestions)
     if (result.added.length === 0) {
       announce(announcement([], [], result.repeated))
@@ -206,7 +207,7 @@ function TagInput({
       repeatedRef.current = result.repeated
       controller.setValue(result.value)
     }
-    controller.setQuery('')
+    controller.setQuery(rest)
   }
 
   // Without suggestions there is no list in the field: Enter adds what was typed.
@@ -261,6 +262,19 @@ function TagInput({
         }}
         query={query}
         onQueryChange={(next, details) => {
+          // A delimiter ends a tag as it reaches the text, not at its key: a
+          // phone's keyboard types a comma with no key to hear, and what
+          // follows the caret stays to be typed. Never while an input method
+          // composes, which would lose its place.
+          const composing =
+            details.event && 'isComposing' in details.event && details.event.isComposing
+          const parts = next.split(delimiterPattern(delimiters))
+          const rest = parts.pop()?.trimStart() ?? ''
+          if (parts.length > 0 && !composing) {
+            details.cancel()
+            add(parts.map((part) => part.trim()).filter(Boolean), rest)
+            return
+          }
           onQueryChange?.(next, details)
           if (!details.canceled) setOwnQuery(next)
         }}
@@ -358,7 +372,7 @@ function TagInputInput({
           event.key === 'Enter' &&
           !event.currentTarget.hasAttribute('aria-activedescendant') &&
           findTag(tags, typed) !== undefined
-        if (!delimiters.includes(event.key) && !repeated) return
+        if (!repeated) return
         event.preventDefault()
         add([typed])
       }}

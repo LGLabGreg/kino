@@ -585,6 +585,10 @@ export function followFlow(
     row.querySelectorAll<HTMLElement>(
       `:scope > ${own}, :scope > [data-flow-group] > ${own}`,
     )
+  // Those that are laid out: one under `display: none`, such as a row folded
+  // away, has no place, so once shown it comes in where it lands rather than
+  // gliding from the row's corner.
+  const placed = () => [...matching()].filter((item) => item.checkVisibility())
   const isGroup = (node: Node): node is HTMLElement =>
     node instanceof HTMLElement && node.hasAttribute('data-flow-group')
   // The items a node taken out or put in brings: itself, or a group's.
@@ -616,9 +620,9 @@ export function followFlow(
       return
     }
     const box = row.getBoundingClientRect()
-    const all = matching()
+    const all = placed()
     // Every item's transitions in one read, not one read each: a whole rewrite has hundreds of words.
-    const mine = new Map<Element, CSSTransition[]>([...all].map((item) => [item, []]))
+    const mine = new Map<Element, CSSTransition[]>(all.map((item) => [item, []]))
     for (const transition of runningTransitions(row, { subtree: true })) {
       let at = (transition.effect as KeyframeEffect | null)?.target ?? null
       while (at && at !== row && !mine.has(at)) at = at.parentElement
@@ -643,7 +647,7 @@ export function followFlow(
     const box = row.getBoundingClientRect()
     const starts: [HTMLElement, readonly [number, number]][] = []
     const fades: [HTMLElement, { spot: Placed; running: Running[] }][] = []
-    for (const item of matching()) {
+    for (const item of placed()) {
       const was = seen.get(item)
       if (!was || item.hasAttribute('data-flow-held')) continue
       const [x, y] = translateOf(getComputedStyle(item).translate)
@@ -913,8 +917,10 @@ export function followFlow(
         for (const item of itemsIn(node)) {
           const was = seen.get(item)
           // One moved to another place in the row (a list that reorders) is still there.
-          if (!was || row.contains(item) || taken.has(item)) continue
+          if (row.contains(item) || taken.has(item)) continue
           resizes.unobserve(item)
+          // One not laid out, such as a row folded away, just goes.
+          if (!was) continue
           if (item.hasAttribute('data-flow-away')) continue
           // A copy no one could see isn't made: many rows going at once, such
           // as a long list cut back to a few, would each be styled and laid
@@ -925,7 +931,7 @@ export function followFlow(
       }
     }
     if (gone.length > 0) leaveAsCopies(gone)
-    glide(reordered([...seen.keys()], [...matching()]))
+    glide(reordered([...seen.keys()], placed()))
     // Handed back to their transitions, from where they were.
     for (const [part, property] of moved) part.style.removeProperty(property)
     for (const item of matching()) resizes.observe(item)

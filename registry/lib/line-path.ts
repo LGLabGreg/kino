@@ -2,7 +2,7 @@ import {
   curveBumpX,
   curveLinear,
   curveMonotoneX,
-  curveStep,
+  curveStepAfter,
   line as linePath,
 } from 'd3-shape'
 
@@ -17,7 +17,7 @@ import {
  * only draw what it returns.
  */
 
-/** How a line runs between its points: a smooth curve that never overshoots them, straight, or in steps. */
+/** How a line runs between its points: a smooth curve that never overshoots them, straight, or in steps, each value held until the next. */
 type LineCurve = 'monotone' | 'linear' | 'step'
 
 /**
@@ -98,7 +98,7 @@ function monotoneSlopes(
 
 /**
  * The height `share` of the way from `low` to `high` as `curve` draws it:
- * a straight line, a step halfway, or the cubic d3's monotone curve draws,
+ * a straight line, a step at `high`, or the cubic d3's monotone curve draws,
  * whose x runs evenly, with each end's slope.
  */
 function heightBetween(
@@ -109,7 +109,7 @@ function heightBetween(
   share: number,
   curve: PathCurve,
 ) {
-  if (curve === 'step') return share < 0.5 ? low : high
+  if (curve === 'step') return share < 1 ? low : high
   if (curve === 'linear') return low + (high - low) * share
   if (curve === 'bump') return bumpHeight(low, high, share)
   const third = width / 3
@@ -158,7 +158,10 @@ function sampleLine(points: readonly LinePoint[], curve: PathCurve): LineSampler
   return (place) => {
     const last = points.length - 1
     if (last <= 0) return { ...(points[0] ?? { x: 0, y: 0, defined: false }), key: null }
-    const at = Math.min(last, Math.max(0, place))
+    // A place that rounding left just beside a point is that point, or a step reads the one before.
+    const whole = Math.round(place)
+    const exact = Math.abs(place - whole) < 1e-9 ? whole : place
+    const at = Math.min(last, Math.max(0, exact))
     const below = Math.min(last - 1, Math.floor(at))
     const low = points[below]!
     const high = points[below + 1]!
@@ -311,7 +314,7 @@ function pointsAt(aligned: readonly AlignedPoint[], progress: number): LinePoint
 const curves = {
   monotone: curveMonotoneX,
   linear: curveLinear,
-  step: curveStep,
+  step: curveStepAfter,
   bump: curveBumpX,
 } as const
 

@@ -18,6 +18,8 @@ import {
 import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
 import { choicePressHandlers } from '@/registry/lib/choice'
 import { useClientValue } from '@/registry/lib/client-value'
+import { changeDetails } from '@/registry/lib/field-control'
+import { mergeRefs } from '@/registry/lib/refs'
 import { swatchClassName } from '@/registry/lib/swatch'
 import { matchParentAlignClassName } from '@/registry/lib/text-align'
 import {
@@ -25,7 +27,7 @@ import {
   thumbDotClassName,
   thumbGlideClassName,
 } from '@/registry/lib/track'
-import type { ChangeDetails } from '@ui-sdk/core'
+import { type ChangeDetails, sourceOf } from '@ui-sdk/core'
 import {
   type Color,
   type ColorFormat,
@@ -36,6 +38,7 @@ import {
   isInGamut,
   parseColor,
 } from '@ui-sdk/core/color'
+import { withSource } from '@ui-sdk/core/observe'
 import {
   type ColorChannel,
   ColorPickerArea as ColorPickerAreaPrimitive,
@@ -64,8 +67,11 @@ import {
   createContext,
   type CSSProperties,
   type ReactNode,
+  type SyntheticEvent,
   use,
+  useEffectEvent,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react'
@@ -81,6 +87,11 @@ import { cn } from '@/lib/utils'
 
 type FormatChangeDetails = ChangeDetails<SelectValueChangeReason>
 
+interface PickedFormat {
+  format: ColorFormat
+  source: FormatChangeDetails['source']
+}
+
 type ChangeListener = (value: string, details: ColorPickerValueChangeDetails) => void
 
 interface ColorPickerContextValue {
@@ -88,7 +99,15 @@ interface ColorPickerContextValue {
   format: ColorFormat
   setFormat: (format: ColorFormat, details: FormatChangeDetails) => void
   /** Sets a colour as a press on a member of the picker does: a change, then a commit. */
-  choose: (value: string, details: { event?: Event; source: CommitSource }) => void
+  choose: (
+    value: string,
+    details: {
+      /** A press when not given. */
+      reason?: 'item-press' | 'input-commit'
+      event?: Event
+      source: CommitSource
+    },
+  ) => void
   /** Hears every change, before the picker's own `onValueChange`. */
   listen: (listener: ChangeListener) => () => void
 }
@@ -135,8 +154,12 @@ function ColorPicker({
   'aria-label': ariaLabel = 'Colour picker',
   ...props
 }: ColorPickerProps) {
-  const [formatState, setFormatState] = useState(defaultFormat ?? formatOf(space))
-  const format = formatProp ?? formatState
+  // With who picked it, a person or an agent, so the value it rewrites says so too.
+  const [formatState, setFormatState] = useState<PickedFormat>(() => ({
+    format: defaultFormat ?? formatOf(space),
+    source: 'programmatic',
+  }))
+  const format = formatProp ?? formatState.format
   const [ownController] = useState(createColorPickerController)
   const controller: ColorPickerController = controllerProp ?? ownController
   // While a drag runs the thumbs follow it at once; a press, a key or a new colour glides.
@@ -149,27 +172,47 @@ function ColorPicker({
     commitRef.current = onValueCommit
   })
 
-  // A new format rewrites the value: ui-sdk writes it in the format it has once it renders.
+  const change = (next: string, details: ColorPickerValueChangeDetails) => {
+    for (const listener of listeners.current) listener(next, details)
+    if (details.reason === 'drag') setFollowing(true)
+    onValueChange?.(next, details)
+  }
+
+  // A new format rewrites the value. ui-sdk has a given value in it already, so the
+  // owner hears of it from here.
+  const rewrite = useEffectEvent(() => {
+    const source = formatState.format === format ? formatState.source : 'programmatic'
+    if (value === undefined) {
+      withSource(source, () =>
+        controller.setValue(inFormat(controller.getValue(), format)),
+      )
+      return
+    }
+    const next = inFormat(value, format)
+    const color = parseColor(next)
+    if (!color || next === value) return
+    change(next, Object.assign(changeDetails('imperative'), { source, color }))
+  })
   const written = useRef(format)
   useLayoutEffect(() => {
     if (written.current === format) return
     written.current = format
-    controller.setValue(controller.getValue())
-  }, [controller, format])
+    rewrite()
+  }, [format])
 
   const context = (state: ColorPickerState): ColorPickerContextValue => ({
     state,
     format,
     setFormat: (next, details) => {
       onFormatChange?.(next, details)
-      if (!details.canceled) setFormatState(next)
+      if (!details.canceled) setFormatState({ format: next, source: details.source })
     },
-    choose: (value, { event, source }) => {
-      if (!controller.setValue(value, { reason: 'item-press', event })) return
+    choose: (value, { reason = 'item-press', event, source }) => {
       const color = parseColor(value)
-      if (!color) return
-      commitRef.current?.(controller.getValue(), {
-        reason: 'item-press',
+      const next = inFormat(value, format)
+      if (!color || !controller.setValue(next, { reason, event })) return
+      commitRef.current?.(next, {
+        reason,
         event: event as MouseEvent | KeyboardEvent | undefined,
         source,
         color: convertColor(color, state.space),
@@ -193,11 +236,7 @@ function ColorPicker({
       controller={controller}
       aria-label={ariaLabel}
       data-following={following || undefined}
-      onValueChange={(value, details) => {
-        for (const listener of listeners.current) listener(value, details)
-        if (details.reason === 'drag') setFollowing(true)
-        onValueChange?.(value, details)
-      }}
+      onValueChange={change}
       onValueCommit={(value, details) => {
         setFollowing(false)
         onValueCommit?.(value, details)
@@ -586,18 +625,32 @@ const colorTextClassName = cn(
  * The colour as text, with its swatch at the start. ui-sdk reads what's
  * typed on Enter or when focus leaves, puts back the colour on Escape, and
  * puts it back too for text that isn't a colour. A colour's name, such as
- * `rebeccapurple`, reads too.
+ * `rebeccapurple`, reads too, and so does hex without its `#`.
  */
 function ColorPickerInput({
   className,
   children,
   'aria-label': ariaLabel = 'Colour',
+  onKeyDown,
+  onBlur,
   ...props
 }: Omit<ComponentProps<typeof ColorPickerInputPrimitive>, 'className' | 'children'> & {
   className?: string
   /** Buttons at the end of the box, such as `ColorPickerEyeDropper`. */
   children?: ReactNode
 }) {
+  const { choose } = useColorPicker()
+  /** Reads bare hex as a colour, which to ui-sdk is no colour yet. */
+  const readBareHex = (event: SyntheticEvent<HTMLInputElement>) => {
+    const text = event.currentTarget.value.trim()
+    if (!bareHex.test(text)) return
+    const { nativeEvent } = event
+    choose(`#${text}`, {
+      reason: 'input-commit',
+      event: nativeEvent,
+      source: sourceOf(nativeEvent),
+    })
+  }
   return (
     <InputGroup data-color-picker-input='' className={cn('w-full', className)}>
       <InputGroupAddon>
@@ -607,6 +660,14 @@ function ColorPickerInput({
         aria-label={ariaLabel}
         dir='ltr'
         className={colorTextClassName}
+        onKeyDown={(event) => {
+          onKeyDown?.(event)
+          if (event.key === 'Enter') readBareHex(event)
+        }}
+        onBlur={(event) => {
+          onBlur?.(event)
+          readBareHex(event)
+        }}
         {...props}
       />
       {children}
@@ -614,12 +675,16 @@ function ColorPickerInput({
   )
 }
 
+/** Hex typed or pasted without its `#`. */
+const bareHex = /^(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i
+
 /**
  * One channel as a number, in the units people read it in: 0 to 100 for
  * lightness and opacity, degrees for hue. Its children sit at the end of the
  * box, such as the unit.
  */
 function ColorPickerChannelInput({
+  ref,
   className,
   children,
   ...props
@@ -630,9 +695,25 @@ function ColorPickerChannelInput({
   className?: string
   children?: ReactNode
 }) {
+  // Read so the box renders with every new colour.
+  useColorPicker()
+  const boxRef = useRef<HTMLInputElement>(null)
+  const last = useRef<string>(undefined)
+  const refs = useMemo(() => mergeRefs(boxRef, ref), [ref])
+  // On Enter ui-sdk (0.1.0-beta.26) writes the value it has, which a controlled picker's new
+  // value comes after, and then leaves the box alone while it has focus. So a
+  // box that shows the last number takes the new one, and one being typed in
+  // keeps its text.
+  useLayoutEffect(() => {
+    const box = boxRef.current
+    if (!box) return
+    if (box.value === last.current) box.value = box.defaultValue
+    last.current = box.defaultValue
+  })
   return (
     <InputGroup size='sm' className={cn('w-24 shrink-0 text-end', className)}>
       <ColorPickerChannelInputPrimitive
+        ref={refs}
         dir='ltr'
         className={colorTextClassName}
         {...props}
@@ -783,9 +864,10 @@ function ColorPickerSwatchItem({
   ...props
 }: Omit<ComponentProps<typeof ColorPickerSwatchItemPrimitive>, 'className' | 'children'> &
   ColorPreset & { className?: string }) {
+  const { format } = useColorPicker()
   return (
     <ColorPickerSwatchItemPrimitive
-      value={value}
+      value={inFormat(value, format)}
       aria-label={label}
       className={cn(swatchItemClassName, swatchFillClassName, className)}
       {...choicePressHandlers({ onKeyDown, onKeyUp, onBlur })}
@@ -816,8 +898,8 @@ function ColorPickerPalette({
   className?: string
   'aria-label'?: string
 }) {
-  const { state, choose, listen } = useColorPicker()
-  const values = presets.map((preset) => preset.value)
+  const { state, format, choose, listen } = useColorPicker()
+  const values = presets.map((preset) => inFormat(preset.value, format))
   const [palette, setPalette] = useState<PaletteState>({ mode: 'preset', own: null })
   const custom = paletteShowsCustom(palette, state.value, values)
 
@@ -861,7 +943,7 @@ function ColorPickerPalette({
             // Custom puts your own colour back, if a preset was tried since. Before Custom's own
             // step, which the step that change makes as a preset would otherwise overwrite.
             if (palette.own !== null && palette.own !== state.value) {
-              choose(palette.own, details)
+              choose(palette.own, { event: details.event, source: details.source })
             }
             setPalette(paletteStep(palette, 'custom', state.value, values))
           }}
@@ -927,16 +1009,15 @@ function paletteStep(
 }
 
 /**
- * A colour given to the picker, written in its format, as the field shows
- * it: ui-sdk keeps a value as it is given until it changes. A colour the
- * format can't hold, such as one past sRGB in hex, stays as it is, since
- * ui-sdk reads the colour from the value and would clip it. So does text
- * that isn't a colour.
+ * A colour given to the picker, or one of its presets, written in its
+ * format, as the field shows it: ui-sdk keeps a value as it is given until it
+ * changes. A colour past sRGB becomes the nearest one hex, RGB or HSL can
+ * write, as a colour picked in that format does. Text that isn't a colour
+ * stays as it is.
  */
 function inFormat(value: string, format: ColorFormat) {
   const color = parseColor(value)
   if (!color) return value
-  if (format !== 'oklch' && !isInGamut(color, 'srgb')) return value
   return formatColor(color, format)
 }
 

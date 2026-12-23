@@ -10,11 +10,14 @@ import {
   StepMark,
   stepTiming,
 } from '@/registry/lib/step'
+import { stepper } from '@ui-sdk/core/stepper'
 import {
   type PartProps,
   type RenderProp,
   mergeProps,
   renderElement,
+  usePart,
+  usePrimitive,
 } from '@ui-sdk/react/primitive'
 import {
   StepperDescription as StepperDescriptionPrimitive,
@@ -24,7 +27,7 @@ import {
   StepperNext as StepperNextPrimitive,
   StepperPanel as StepperPanelPrimitive,
   StepperPrevious as StepperPreviousPrimitive,
-  Stepper as StepperPrimitive,
+  type Stepper as StepperPrimitive,
   StepperSeparator as StepperSeparatorPrimitive,
   StepperTitle as StepperTitlePrimitive,
   StepperTrigger as StepperTriggerPrimitive,
@@ -73,10 +76,17 @@ type StepperStatusOverride = 'complete' | 'error'
 
 type StepperOrientation = 'horizontal' | 'vertical'
 
+type StepProps = Pick<
+  ComponentProps<typeof StepperItemPrimitive>,
+  'value' | 'disabled' | 'completed'
+>
+
 interface StepperContextValue {
   orientation: StepperOrientation
   /** Times the lines and markers of a move, once a step's status has changed. */
   sync: () => void
+  /** Puts a step in ui-sdk's order for good, the first time it renders. */
+  enlist: (step: StepProps) => void
 }
 
 const StepperContext = createContext<StepperContextValue | null>(null)
@@ -120,12 +130,28 @@ function positionOf(items: readonly HTMLElement[]) {
 function Stepper({
   className,
   orientation = 'horizontal',
+  value,
+  defaultValue,
+  onValueChange,
+  linear,
+  loop,
+  controller,
   ref,
   ...props
 }: Omit<ComponentProps<typeof StepperPrimitive>, 'className'> & {
   className?: string
   orientation?: StepperOrientation
 }) {
+  const handle = usePrimitive(stepper, {
+    value,
+    defaultValue,
+    onValueChange,
+    orientation,
+    linear,
+    loop,
+    controller,
+  })
+  const { instance } = handle
   const root = useRef<HTMLDivElement>(null)
   const position = useRef<number | null>(null)
   // A move that starts while the last still runs takes no turns, so
@@ -181,26 +207,40 @@ function Stepper({
     }
   }, [])
 
-  const refs = useMemo(() => mergeRefs(root, ref), [ref])
-  const context = useMemo(() => ({ orientation, sync }), [orientation, sync])
-
-  return (
-    <StepperContext value={context}>
-      <StepperPrimitive
-        ref={refs}
-        orientation={orientation}
-        className={cn(
-          'group/stepper [--stepper-gap:var(--control-padding)] [--stepper-marker:var(--control-height-xs)]',
-          // Horizontal reads its own width, so it fills its parent's.
-          orientation === 'horizontal'
-            ? '@container/stepper w-full'
-            : 'flex flex-col [--stepper-gap:var(--surface-gap)]',
-          className,
-        )}
-        {...props}
-      />
-    </StepperContext>
+  const refs = useCallback(
+    (node: HTMLDivElement | null) => mergeRefs(root, ref)(node),
+    [ref],
   )
+  // ui-sdk (0.1.0-beta.26) forgets a step whose render hasn't reached the page when React
+  // pauses, and the steps after it then read as done, so the server's HTML and
+  // the page disagree. A step added outside a render stays.
+  const enlist = useCallback(
+    (step: StepProps) => void instance.part('item', step),
+    [instance],
+  )
+  const context = useMemo(
+    () => ({ orientation, sync, enlist }),
+    [orientation, sync, enlist],
+  )
+  const element = usePart(
+    handle,
+    'root',
+    {},
+    {
+      ref: refs,
+      className: cn(
+        'group/stepper [--stepper-gap:var(--control-padding)] [--stepper-marker:var(--control-height-xs)]',
+        // Horizontal reads its own width, so it fills its parent's.
+        orientation === 'horizontal'
+          ? '@container/stepper w-full'
+          : 'flex flex-col [--stepper-gap:var(--surface-gap)]',
+        className,
+      ),
+      ...props,
+    },
+  )
+
+  return <StepperContext value={context}>{element}</StepperContext>
 }
 
 /** The `<ol>` of steps. */
@@ -267,6 +307,8 @@ function StepperItemElement({
  */
 function StepperItem({
   className,
+  value,
+  completed,
   status,
   disabled,
   render,
@@ -276,13 +318,15 @@ function StepperItem({
   status?: StepperStatusOverride
   render?: RenderProp
 }) {
-  const { orientation } = useStepper()
+  const { orientation, enlist } = useStepper()
   const [hasTrigger, setHasTrigger] = useState(false)
+  // A step with no trigger only shows where the flow is, so an agent's move to
+  // it is refused rather than taken and dropped.
+  const step = { value, completed, disabled: disabled || !hasTrigger }
+  useState(() => enlist(step))
   return (
     <StepperItemPrimitive
-      // A step with no trigger only shows where the flow is, so an agent's
-      // move to it is refused rather than taken and dropped.
-      disabled={disabled || !hasTrigger}
+      {...step}
       render={(itemProps, state) => (
         <StepperItemElement
           {...itemProps}

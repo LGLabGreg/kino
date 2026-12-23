@@ -14,7 +14,7 @@ import {
 } from '@/registry/components/kino/combobox'
 import { InputGroupAddon, InputGroupButton } from '@/registry/components/kino/input-group'
 import { FilterListChevron } from '@/registry/lib/filter-list'
-import { matchRanges } from '@ui-sdk/core/text-match'
+import { MATCH, matchScore } from '@/registry/lib/match-score'
 import { Field as FieldPrimitive, useFieldControl } from '@ui-sdk/react/field'
 import { type ReactNode, type RefObject, useId, useMemo, useRef, useState } from 'react'
 
@@ -39,30 +39,25 @@ interface AddonPickerOption {
   keywords?: readonly string[]
 }
 
-/** Where `query` first matches in `text`, ignoring case and accents, as ui-sdk's lists match. */
-function matchStart(text: string, query: string) {
-  return matchRanges(text, query, 'contains')[0]?.start ?? -1
-}
-
 /**
- * How well `option` matches what was typed, which ranks the list: 2 when
- * its name or a keyword starts with it, so Enter after "ger" picks Germany,
- * not Algeria; 1 when one holds it, or its detail starts with it, so "44"
- * finds +44 and not +244; 0 when nothing does.
+ * How well `option` matches what was typed, which ranks the list: its name or
+ * a keyword as `matchScore` scores them, so "uk" picks the United Kingdom, not
+ * Ukraine, and Enter after "ger" picks Germany, not Algeria. A detail counts
+ * least, and only from its start, so "44" finds +44 and not +244.
  */
 function optionScore(option: AddonPickerOption, query: string): number {
   const words = query.trim()
-  if (!words) return 1
-  const starts = [option.label, ...(option.keywords ?? [])].map((text) =>
-    matchStart(text, words),
-  )
-  if (starts.includes(0)) return 2
-  if (starts.some((start) => start > 0)) return 1
+  if (!words) return MATCH.inside
+  const names = [option.label, ...(option.keywords ?? [])]
+  const best = Math.max(...names.map((text) => matchScore(text, words)))
+  if (best > MATCH.none) return best
   // The detail from its start, past a sign such as + or $.
   const typed = words.replace(/^\W+/, '')
   const detail = (option.detail ?? '').replace(/^\W+/, '')
   // A sign alone, such as +, is the start of every detail.
-  return typed === '' || matchStart(detail.slice(0, typed.length), typed) === 0 ? 1 : 0
+  return typed === '' || matchScore(detail, typed) >= MATCH.start
+    ? MATCH.inside
+    : MATCH.none
 }
 
 /** The box the picker sits in (any built on the box every text control has), which its list opens under. */

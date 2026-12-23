@@ -34,7 +34,13 @@ function OTPInput({
   return (
     <MaskContext value={mask}>
       <OTPInputPrimitive
-        className={cn('group/otp flex min-w-0 items-center gap-2', className)}
+        // A code reads left to right in every language, so its boxes do too. As
+        // wide as they are, the row starts where the page's direction puts it.
+        dir='ltr'
+        className={cn(
+          'group/otp flex w-fit max-w-full min-w-0 items-center gap-2',
+          className,
+        )}
         {...props}
       />
     </MaskContext>
@@ -62,7 +68,7 @@ function OTPInputGroup({
  * is short of room, so a long code stays on one line.
  */
 const slotClassName =
-  'group/slot relative flex h-(--control-height-lg) w-[calc(var(--control-height-lg)*0.9)] min-w-6 items-center justify-center rounded-(--control-radius) border border-input bg-transparent shadow-xs transition-[color,background-color,border-color,box-shadow] duration-(--motion-press-duration) ease-(--motion-press-fade-easing) group-has-focus-visible/otp:data-active:border-ring group-has-focus-visible/otp:data-active:ring-3 group-has-focus-visible/otp:data-active:ring-ring/50 forced-colors:group-has-focus-visible/otp:data-active:outline-2 forced-colors:group-has-focus-visible/otp:data-active:outline-[Highlight] group-has-aria-invalid/otp:border-destructive group-has-aria-invalid/otp:group-has-focus-visible/otp:data-active:border-destructive group-has-aria-invalid/otp:group-has-focus-visible/otp:data-active:ring-destructive/20 forced-colors:group-has-aria-invalid/otp:outline-2 forced-colors:group-has-aria-invalid/otp:outline-offset-1 forced-colors:group-has-aria-invalid/otp:outline-dashed data-disabled:opacity-50 dark:bg-input/30 dark:group-has-aria-invalid/otp:border-destructive/70 dark:group-has-aria-invalid/otp:group-has-focus-visible/otp:data-active:ring-destructive/40'
+  'group/slot relative flex h-(--control-height-lg) w-[calc(var(--control-height-lg)*0.9)] min-w-4 items-center justify-center rounded-(--control-radius) border border-input bg-transparent shadow-xs transition-[color,background-color,border-color,box-shadow] duration-(--motion-press-duration) ease-(--motion-press-fade-easing) group-has-focus-visible/otp:data-active:border-ring group-has-focus-visible/otp:data-active:ring-3 group-has-focus-visible/otp:data-active:ring-ring/50 forced-colors:group-has-focus-visible/otp:data-active:outline-2 forced-colors:group-has-focus-visible/otp:data-active:outline-[Highlight] group-has-aria-invalid/otp:border-destructive group-has-aria-invalid/otp:group-has-focus-visible/otp:data-active:border-destructive group-has-aria-invalid/otp:group-has-focus-visible/otp:data-active:ring-destructive/20 forced-colors:group-has-aria-invalid/otp:outline-2 forced-colors:group-has-aria-invalid/otp:outline-offset-1 forced-colors:group-has-aria-invalid/otp:outline-dashed data-disabled:opacity-50 dark:bg-input/30 dark:group-has-aria-invalid/otp:border-destructive/70 dark:group-has-aria-invalid/otp:group-has-focus-visible/otp:data-active:ring-destructive/40'
 
 function OTPInputSlot({
   className,

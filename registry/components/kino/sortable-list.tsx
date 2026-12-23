@@ -258,8 +258,8 @@ function SortableItem({
     disabled,
     className: cn(
       'group/sortable-item bg-card text-card-foreground relative z-0 flex min-w-0 cursor-grab items-center gap-(--control-padding) rounded-(--list-radius) border p-(--control-padding) text-sm select-none [-webkit-touch-callout:none] data-disabled:cursor-default',
-      // Where a pointer would drop it: a dashed slot, its content hidden, tinted to read on a muted column too.
-      'data-dragging:bg-foreground/5 data-dragging:border-foreground/20 data-dragging:border-dashed data-dragging:*:invisible',
+      // Where a pointer would drop it: a dashed slot, its content hidden (a part that sets its own `visibility`, such as a progress bar's fill, by `opacity`), tinted to read on a muted column too.
+      'data-dragging:bg-foreground/5 data-dragging:border-foreground/20 data-dragging:border-dashed data-dragging:*:invisible data-dragging:*:opacity-0',
       // It glides to a new place on `layout` (`followFlow`), and stays above
       // its neighbours while it settles there from where it was let go or
       // from another list, its z-index held for the glide.

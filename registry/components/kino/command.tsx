@@ -20,7 +20,9 @@ import {
 } from '@/registry/lib/filter-list'
 import { leaveAsCopy } from '@/registry/lib/flow'
 import { RowShortcut } from '@/registry/lib/list-rows'
+import { MATCH, matchScore } from '@/registry/lib/match-score'
 import { panelFooterTint } from '@/registry/lib/panel'
+import { mergeRefs } from '@/registry/lib/refs'
 import { followHeight, withoutTransition } from '@/registry/lib/resize'
 import { Swap } from '@/registry/lib/swap'
 import {
@@ -44,8 +46,11 @@ import {
   type ComponentProps,
   createContext,
   type ReactNode,
+  useCallback,
   useContext,
   useEffect,
+  useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -69,6 +74,8 @@ interface CommandContextValue {
   back: () => void
   /** The pages have changed since the menu opened: a page that mounts now arrives. */
   moved: boolean
+  /** Lists a row while it is on the page, under the value the highlight takes for it. */
+  listRow: (row: HTMLElement, value: string) => () => void
 }
 
 const CommandContext = createContext<CommandContextValue | null>(null)
@@ -88,8 +95,9 @@ type CommandProps = Omit<CommandPrimitiveProps, 'className' | 'children'> & {
 
 /**
  * The menu. It keeps the commands whose name or keywords hold what was
- * typed, as the Combobox does (`filter`), and the best match is highlighted,
- * so Enter runs it.
+ * typed, as the Combobox does (`filter`), and the best match is highlighted
+ * where it stands, so Enter runs it: a name that is what was typed, then one
+ * that starts with it, then one with a word that does.
  * A command runs its `onSelect`, then the menu's `onAction`, from a click,
  * Enter or its shortcut.
  */
@@ -101,32 +109,77 @@ function Command({
   pages,
   defaultPages = [],
   onPagesChange,
+  query,
+  defaultQuery = '',
+  onQueryChange,
+  onValueChange,
   controller,
   children,
+  ref,
   ...props
 }: CommandProps) {
   const [ownPages, setOwnPages] = useState<string[]>(defaultPages)
   const shown = pages ?? ownPages
   const [ownController] = useState(createCommandController)
   const control = controller ?? ownController
+  const [ownQuery, setOwnQuery] = useState(defaultQuery)
+  const typed = query ?? ownQuery
+  // The rows on the page, each with the value the highlight takes for it. `listed` counts their comings
+  // and goings, since rows from a server can arrive after the query they answer.
+  const rows = useRef(new Map<HTMLElement, string>())
+  const [listed, setListed] = useState(0)
+  const listRow = useCallback((row: HTMLElement, value: string) => {
+    const list = rows.current
+    list.set(row, value)
+    setListed((count) => count + 1)
+    return () => {
+      list.delete(row)
+      setListed((count) => count + 1)
+    }
+  }, [])
   const page = shown.join('\u0000')
+  // ui-sdk (0.1.0-beta.26) keeps composed rows in their order and lights the
+  // first that matches, not the best. A list that filters for itself ranks its rows too.
+  const lightsBest = autoHighlight && filter === 'contains'
+  // The arrows or the pointer have moved the highlight in this search: it stays where they put it
+  // until the search or the page changes.
+  const search = `${page}\u0000${typed}`
+  const [highlight, setHighlight] = useState({ search, moved: false })
+  if (highlight.search !== search) setHighlight({ search, moved: false })
+  const { moved } = highlight
+  useLayoutEffect(() => {
+    if (!lightsBest || moved || typed.trim() === '') return
+    const best = bestMatch(rows.current, typed)
+    if (best !== undefined) control.setValue(best, { reason: 'input-change' })
+  }, [lightsBest, moved, typed, page, listed, control])
   // The page last seen, and whether it has changed since the menu opened:
   // a menu that opens on a page doesn't play a move.
   const [seen, setSeen] = useState({ page, moved: false })
   if (page !== seen.page) setSeen({ page, moved: true })
   const context = useMemo(
-    () => ({ pages: shown, back: () => void control.pop(), moved: seen.moved }),
-    [shown, control, seen.moved],
+    () => ({ pages: shown, back: () => void control.pop(), moved: seen.moved, listRow }),
+    [shown, control, seen.moved, listRow],
   )
   return (
     <CommandPrimitive
+      ref={ref}
       controller={control}
       autoHighlight={autoHighlight}
       filter={filter}
       pages={shown}
       onPagesChange={(next, details) => {
-        setOwnPages(next)
         onPagesChange?.(next, details)
+        if (!details.canceled) setOwnPages(next)
+      }}
+      onValueChange={(next, details) => {
+        if (details.reason !== 'input-change' && details.reason !== 'item-removed')
+          setHighlight({ search, moved: true })
+        onValueChange?.(next, details)
+      }}
+      query={typed}
+      onQueryChange={(next, details) => {
+        onQueryChange?.(next, details)
+        if (!details.canceled) setOwnQuery(next)
       }}
       // The filter-list lib’s rows look for the box they sit in, and their
       // highlight follows it while it is open, which a menu always is.
@@ -137,7 +190,9 @@ function Command({
       className={cn(
         'group/command bg-popover text-popover-foreground relative flex min-w-0 flex-col overflow-clip rounded-(--surface-radius) text-sm ring-1 ring-foreground/10 forced-colors:outline',
         panelFooterTint,
-        // In a dialog or a popover, that is the box.
+        // In a dialog or a popover, that is the box. A dialog clips at its own edge, which its footer rides
+        // from outside this box while the height changes.
+        'in-data-[slot=dialog-content]:overflow-visible',
         'in-data-[slot=dialog-content]:rounded-none in-data-[slot=dialog-content]:bg-transparent in-data-[slot=dialog-content]:ring-0 in-data-[slot=dialog-content]:forced-colors:outline-0',
         'in-data-[slot=popover-content]:rounded-none in-data-[slot=popover-content]:bg-transparent in-data-[slot=popover-content]:ring-0 in-data-[slot=popover-content]:forced-colors:outline-0',
         className,
@@ -154,6 +209,23 @@ function Command({
     </CommandPrimitive>
   )
 }
+
+/** The value of the row whose name best matches `query`, the first of equals; none when only keywords match. */
+function bestMatch(rows: ReadonlyMap<HTMLElement, string>, query: string) {
+  let best: { row: HTMLElement; value: string; score: number } | undefined
+  for (const [row, value] of rows) {
+    if (row.ariaDisabled === 'true') continue
+    const name = row.querySelector('[data-slot=command-item-text]') ?? row
+    const score = matchScore(name.textContent, query)
+    if (score === MATCH.none || score < (best?.score ?? 0)) continue
+    if (score === best?.score && !comesBefore(row, best.row)) continue
+    best = { row, value, score }
+  }
+  return best?.value
+}
+
+const comesBefore = (row: Node, other: Node) =>
+  (row.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
 
 /** The current page's name: a press on it goes back. */
 function CommandPageName({ page }: { page: string }) {
@@ -262,6 +334,23 @@ function CommandList({
     if (frame.closest('[data-slot=dialog-content]')) return
     return followHeight(frame, innerRef.current)
   }, [])
+  const leads = lead !== undefined && lead !== null
+  const heldRef = useRef(0)
+  useLayoutEffect(() => {
+    const inner = innerRef.current
+    if (!inner) return
+    if (leads) inner.style.setProperty('--command-held', `${heldRef.current}px`)
+    const observer = new ResizeObserver(() => {
+      const height = inner.offsetHeight
+      heldRef.current = leads ? Math.max(heldRef.current, height) : height
+      if (leads) inner.style.setProperty('--command-held', `${heldRef.current}px`)
+    })
+    observer.observe(inner)
+    return () => {
+      observer.disconnect()
+      inner.style.removeProperty('--command-held')
+    }
+  }, [leads])
   const list = (
     <CommandListPrimitive
       ref={ref}
@@ -289,8 +378,12 @@ function CommandList({
         ref={innerRef}
         className={cn(
           'flex flex-col',
-          // A page that leads with its own content, such as an answer, takes more of the screen.
-          lead ? 'max-h-[min(32rem,70dvh)]' : 'max-h-[min(24rem,60dvh)]',
+          // A page that leads with its own content, such as an answer, takes more of the screen. On a phone,
+          // where a dialog stands on the bottom edge, it keeps the height of the page before it and only
+          // grows, so the search stays under the finger while the answer comes in.
+          leads
+            ? 'max-h-[min(32rem,70dvh)] max-sm:in-data-[slot=dialog-content]:min-h-[min(var(--command-held,0px),70dvh)]'
+            : 'max-h-[min(24rem,60dvh)]',
         )}
       >
         {/*
@@ -457,12 +550,25 @@ function CommandGroupLabel({
 /** A command: the menus' row. It runs on a click, on Enter or on its `shortcut`. */
 function CommandItem({
   className,
+  value,
+  ref,
   ...props
 }: Omit<ComponentProps<typeof CommandItemPrimitive>, 'className'> & {
   className?: string
 }) {
+  const id = useId()
+  const name = value ?? id
+  const { listRow } = useCommand()
+  const rowRef = useRef<HTMLElement>(null)
+  const refs = useMemo(() => mergeRefs(rowRef, ref), [ref])
+  useLayoutEffect(
+    () => (rowRef.current ? listRow(rowRef.current, name) : undefined),
+    [listRow, name],
+  )
   return (
     <CommandItemPrimitive
+      ref={refs}
+      value={name}
       data-menu-row=''
       className={cn(
         filterListItemClassName,

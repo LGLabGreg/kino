@@ -49,12 +49,23 @@ function typeName(type: unknown): string {
   return `#${id}`
 }
 
+const selfMoving = new WeakSet<object>()
+
+/**
+ * Marks a component that moves its own `value`, such as the Animated number:
+ * a new value is no new content, so the component stays and plays it.
+ */
+function movesItself(component: object) {
+  selfMoving.add(component)
+}
+
 const KEY_DEPTH = 8
 
 /**
  * A string that changes when the content does: its text, which components its
  * elements are, their `key` and their plain props. Class names, styles and
- * handlers are left out, so rendering the same content again is no change.
+ * handlers are left out, so rendering the same content again is no change,
+ * and so is the `value` of a component that moves it itself.
  */
 function contentKey(value: unknown, depth = 0): string {
   if (typeof value === 'string' || typeof value === 'number') return String(value)
@@ -63,8 +74,12 @@ function contentKey(value: unknown, depth = 0): string {
   if (Array.isArray(value)) {
     return value.map((item) => contentKey(item, depth + 1)).join('')
   }
-  if (isValidElement(value)) {
-    const props = contentKey(value.props, depth + 1)
+  if (isValidElement<{ value?: unknown }>(value)) {
+    const moving = typeof value.type === 'function' && selfMoving.has(value.type)
+    const props = contentKey(
+      moving ? { ...value.props, value: null } : value.props,
+      depth + 1,
+    )
     return `<${typeName(value.type)} ${value.key ?? ''} ${props}>`
   }
   if (Object.getPrototypeOf(value) !== Object.prototype) return ''
@@ -741,6 +756,18 @@ function isTruncated(...elements: (Element | null | undefined)[]): boolean {
 }
 
 /**
+ * Text drawn in pieces, such as rolling digits, over one clear copy of it
+ * (`underTextClassName`), which a screen reader reads and a person selects:
+ * the pieces themselves would copy with a break between them. They sit above
+ * the copy, whose selection colour would cover them.
+ */
+export const drawnTextClassName = 'pointer-events-none relative select-none'
+
+/** The clear copy under such text. It comes first, in a `relative` box as wide as the text. */
+export const underTextClassName =
+  'absolute inset-0 text-transparent forced-color-adjust-none selection:text-transparent'
+
+/**
  * Text that keeps what two values share. From "Save changes" to "Saved",
  * "Save" stays put, " changes" fades out and "d" fades in, and the width
  * between them follows. Text too long for its box truncates, with the whole
@@ -827,17 +854,24 @@ function SwapText({ text, className }: { text: string; className?: string }) {
       data-slot='swap-text'
       title={truncated && titled ? text : undefined}
       data-cut={truncated ? 'cut' : 'whole'}
-      className={cn('inline-flex min-w-0 items-center whitespace-pre', className)}
+      className={cn(
+        // Holds the absolute copy below, which would otherwise be laid out against
+        // a frame further up on every step of the width's move.
+        'relative inline-flex min-w-0 items-center whitespace-pre',
+        className,
+      )}
     >
-      {/* Read as one piece of text: the pieces below would be read with a space at each seam. */}
-      {split ? <span className='sr-only'>{text}</span> : null}
+      {/* Read and copied as one piece of text: the pieces below would come with a space or a new line at each seam. */}
+      {split ? (
+        <span className={cn(underTextClassName, 'overflow-clip')}>{text}</span>
+      ) : null}
       <span
         ref={prefixRef}
         aria-hidden={split || undefined}
         // Empty, it would give the line its baseline at its bottom and push the text down.
         className={cn(
           'overflow-hidden text-ellipsis empty:hidden',
-          split ? 'shrink-0' : 'min-w-0',
+          split ? cn('shrink-0', drawnTextClassName) : 'min-w-0',
         )}
       >
         {view.prefix}
@@ -845,7 +879,7 @@ function SwapText({ text, className }: { text: string; className?: string }) {
       <span
         ref={middleRef}
         aria-hidden={split || undefined}
-        className='relative inline-flex min-w-0 self-stretch overflow-x-clip transition-[width] duration-(--motion-layout-duration) ease-(--motion-layout-easing) motion-reduce:transition-none'
+        className='pointer-events-none relative inline-flex min-w-0 self-stretch overflow-x-clip select-none transition-[width] duration-(--motion-layout-duration) ease-(--motion-layout-easing) motion-reduce:transition-none'
       >
         {view.parts.map((part) => (
           <span
@@ -866,7 +900,11 @@ function SwapText({ text, className }: { text: string; className?: string }) {
           </span>
         ))}
       </span>
-      <span ref={suffixRef} aria-hidden={split || undefined} className='shrink-0'>
+      <span
+        ref={suffixRef}
+        aria-hidden={split || undefined}
+        className={cn('shrink-0', drawnTextClassName)}
+      >
         {view.suffix}
       </span>
     </span>
@@ -952,6 +990,7 @@ export {
   dropLeft,
   flattenChildren,
   graphemes,
+  movesItself,
   nextView,
   seam,
   Swap,

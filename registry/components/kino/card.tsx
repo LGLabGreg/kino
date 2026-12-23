@@ -61,13 +61,16 @@ function Card({
   )
 }
 
-/** The title, the description and an action. With a `CardAction`, the action takes the end of the first row. */
+/**
+ * The title, the description and an action. With a `CardAction`, the action
+ * takes the end of the first row and leaves the title at least 5rem.
+ */
 function CardHeader({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       data-slot='card-header'
       className={cn(
-        'grid auto-rows-min grid-cols-[minmax(0,1fr)] items-start gap-x-(--surface-gap) gap-y-1.5 px-(--surface-padding) has-data-[slot=card-action]:grid-cols-[minmax(0,1fr)_auto] [.border-b]:pb-(--surface-padding)',
+        'grid auto-rows-min grid-cols-[minmax(0,1fr)] items-start gap-x-(--surface-gap) gap-y-1.5 px-(--surface-padding) has-data-[slot=card-action]:grid-cols-[minmax(min(5rem,50%),1fr)_minmax(0,auto)] [&>:not([data-slot=card-action])]:col-start-1 [.border-b]:pb-(--surface-padding)',
         className,
       )}
       {...props}
@@ -86,7 +89,11 @@ function CardTitle({
     mergeProps(
       {
         'data-slot': 'card-title',
-        className: cn(panelTitleClassName, className),
+        className: cn(
+          panelTitleClassName,
+          '[&:first-child:has(+[data-slot=card-action]:last-child)]:self-center',
+          className,
+        ),
       },
       props,
     ),
@@ -113,7 +120,9 @@ function CardAction({ className, ...props }: ComponentProps<'div'>) {
     <div
       data-slot='card-action'
       className={cn(
-        'relative z-1 col-start-2 group-has-data-[slot=card-link]/card:pointer-events-none group-has-data-[slot=card-link]/card:[&_:is(a,button,input,select,textarea,[tabindex])]:pointer-events-auto row-span-2 row-start-1 flex items-center gap-1 self-start justify-self-end',
+        'relative z-1 col-start-2 group-has-data-[slot=card-link]/card:pointer-events-none group-has-data-[slot=card-link]/card:[&_:is(a,button,input,select,textarea,[tabindex])]:pointer-events-auto row-span-2 row-start-1 flex max-w-full min-w-0 flex-wrap items-center justify-end-safe gap-1 self-start justify-self-end',
+        // Beside a title alone, it centres on it.
+        '[[data-slot=card-title]:first-child+&:last-child]:row-span-1 [[data-slot=card-title]:first-child+&:last-child]:self-center',
         className,
       )}
       {...props}
@@ -168,7 +177,7 @@ function CardFooter({ className, ...props }: ComponentProps<'div'>) {
     <div
       data-slot='card-footer'
       className={cn(
-        'bg-muted/50 relative z-1 group-has-data-[slot=card-link]/card:pointer-events-none group-has-data-[slot=card-link]/card:[&_:is(a,button,input,select,textarea,[tabindex])]:pointer-events-auto flex [[data-slot=card-section]+&]:-mt-(--surface-gap) min-w-0 items-center gap-2 border-t p-(--surface-padding) last:rounded-b-[calc(var(--surface-radius)-1px)]',
+        'bg-muted/50 relative z-1 group-has-data-[slot=card-link]/card:pointer-events-none group-has-data-[slot=card-link]/card:[&_:is(a,button,input,select,textarea,[tabindex])]:pointer-events-auto flex [[data-slot=card-section]+&]:-mt-(--surface-gap) min-w-0 items-center gap-2 border-t p-(--surface-padding) [&:not(:has(>:not(button,a)))]:flex-wrap last:rounded-b-[calc(var(--surface-radius)-1px)]',
         className,
       )}
       {...props}

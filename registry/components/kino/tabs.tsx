@@ -75,7 +75,9 @@ const tabsListVariants = cva('group/tabs-track max-w-full min-w-0 shrink-0', {
   variants: {
     variant: {
       default: cn(pillTrackClassName, 'self-start'),
-      line: 'self-stretch',
+      // Tabs on a box's own bottom border, which it marks with `data-tabs-rule`,
+      // draw no line of their own, and the picked tab's covers that border.
+      line: 'self-stretch in-data-tabs-rule:-mb-px',
       rows: '',
     },
   },
@@ -107,7 +109,7 @@ function TabsScroller({ className, ...props }: ComponentProps<'div'>) {
       ref={ref}
       data-slot='tabs-scroller'
       className={cn(
-        'min-w-0 scrollbar-thin group-data-[orientation=horizontal]/tabs:overflow-x-auto',
+        'min-w-0 scrollbar-none group-data-[orientation=horizontal]/tabs:overflow-x-auto',
         className,
       )}
       {...props}
@@ -221,7 +223,7 @@ function TabsList({
             'group/tabs-list relative isolate',
             tabsListLayout,
             variant === 'line' &&
-              'after:bg-border forced-colors:after:bg-[CanvasText] after:absolute after:inset-x-0 after:bottom-0 after:h-px data-[orientation=vertical]:after:inset-x-auto data-[orientation=vertical]:after:inset-y-0 data-[orientation=vertical]:after:end-0 data-[orientation=vertical]:after:h-auto data-[orientation=vertical]:after:w-px',
+              'in-data-tabs-rule:after:hidden after:bg-border forced-colors:after:bg-[CanvasText] after:absolute after:inset-x-0 after:bottom-0 after:h-px data-[orientation=vertical]:after:inset-x-auto data-[orientation=vertical]:after:inset-y-0 data-[orientation=vertical]:after:end-0 data-[orientation=vertical]:after:h-auto data-[orientation=vertical]:after:w-px',
           )}
           {...props}
         >

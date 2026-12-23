@@ -240,6 +240,7 @@ export {
   caretAt,
   deleteAcross,
   examplePhone,
+  mainCountry,
   phoneChars,
   phoneProblem,
   readForCountry,

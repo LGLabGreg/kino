@@ -399,6 +399,10 @@ function MoneyInput({
     },
     form,
   )
+  const resetTo =
+    keptOnReset(valueProp, defaultValueProp) || defaultValue === null
+      ? undefined
+      : toMajor(defaultValue, moneyFormat(locale, currencyProp ?? defaultCurrency).digits)
   const resetValue = (details: ChangeDetails) => {
     if (keptOnReset(valueProp, defaultValueProp)) details.cancel()
     else if (valueProp !== undefined) onValueChange?.(defaultValue, details)
@@ -455,6 +459,7 @@ function MoneyInput({
         locale={locale}
         format={{ minimumFractionDigits: digits, maximumFractionDigits: digits }}
         value={value === null ? null : toMajor(value, digits)}
+        defaultValue={resetTo}
         min={major(min)}
         max={major(max)}
         // ui-sdk snaps a committed amount to `step`, so it is the amount's
@@ -538,33 +543,38 @@ function MoneyInputInput({
   const nameId = useId()
   const refs = useMemo(() => mergeRefs(inputRef, ref), [inputRef, ref])
 
-  // Groups the digits as they're typed, keeping the caret beside the same digit.
+  // Groups the digits as they're typed, keeping the caret beside the same
+  // digit. The grouped text is an edit of its own, so this one isn't read.
   const regroupTyping = (event: ChangeEvent<HTMLInputElement>) => {
-    const input = event.currentTarget
-    const composing = isComposing(event)
-    // An undo or a redo brings back a text as it was; regrouping it would be a new edit, and undo would never get past it.
-    const history =
-      'inputType' in event.nativeEvent &&
-      typeof event.nativeEvent.inputType === 'string' &&
-      event.nativeEvent.inputType.startsWith('history')
-    // An undo leaves what it brought back selected; the caret goes after it, so the next key doesn't replace it.
-    if (history) input.setSelectionRange(input.selectionEnd, input.selectionEnd)
-    if (!composing && !history) {
-      const next = regroup(
-        input.value,
-        input.selectionStart ?? input.value.length,
-        format,
-        allowNegative,
-      )
-      if (next.text !== input.value) {
-        writeText(input, next.text)
-        input.setSelectionRange(next.caret, next.caret)
-      }
-    }
     onChange?.(event)
+    if (isComposing(event)) return
+    const input = event.currentTarget
+    // An undo or a redo brings back a text as it was; regrouping it would be a
+    // new edit, and undo would never get past it. It leaves what it brought
+    // back selected, and the caret goes after it, so the next key doesn't replace it.
+    const { nativeEvent } = event
+    if (
+      nativeEvent instanceof InputEvent &&
+      nativeEvent.inputType.startsWith('history')
+    ) {
+      input.setSelectionRange(input.selectionEnd, input.selectionEnd)
+      return
+    }
+    const next = regroup(
+      input.value,
+      input.selectionStart ?? input.value.length,
+      format,
+      allowNegative,
+    )
+    if (next.text === input.value) return
+    event.preventDefault()
+    writeText(input, next.text)
+    input.setSelectionRange(next.caret, next.caret)
   }
 
-  // Backspace or Delete beside a group separator removes the digit past it.
+  // Backspace or Delete beside a group separator removes the digit past it,
+  // and beside a point with decimals after it steps over the point, since
+  // removing it would make 1,234.00 a 123,400.
   const skipSeparator = (event: KeyboardEvent<HTMLInputElement>) => {
     onKeyDown?.(event)
     const input = event.currentTarget
@@ -588,6 +598,17 @@ function MoneyInputInput({
     const isGroup = (char: string | undefined) =>
       char !== undefined &&
       (char === format.group || (SPACE.test(char) && SPACE.test(format.group)))
+    const point = event.key === 'Backspace' ? start - 1 : start
+    if (
+      (event.key === 'Backspace' || event.key === 'Delete') &&
+      value[point] === format.decimal &&
+      point < value.length - 1
+    ) {
+      event.preventDefault()
+      const to = event.key === 'Backspace' ? point : point + 1
+      input.setSelectionRange(to, to)
+      return
+    }
     if (event.key === 'Backspace' && isGroup(value[start - 1])) {
       input.setSelectionRange(start - 1, start - 1)
     } else if (event.key === 'Delete' && isGroup(value[start])) {

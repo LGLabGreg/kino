@@ -56,8 +56,8 @@ function NativeSelect({
     disabled: props.disabled || field?.disabled || undefined,
     className: cn(
       inputControlClassName,
-      // A select matches `:read-only`, which would grey its value.
-      'appearance-none pe-9 read-only:text-foreground group-has-aria-invalid/input:pe-14 [&_option]:bg-[Canvas] [&_option]:font-[inherit] [&_option]:text-[CanvasText]',
+      // A select matches `:read-only`, which would grey its value; only an empty choice, such as "Select a country", is muted, as a Select's placeholder is.
+      'appearance-none pe-9 read-only:text-foreground has-[option[value=""]:checked]:text-muted-foreground group-has-aria-invalid/input:pe-14 [&_option]:bg-[Canvas] [&_option]:font-[inherit] [&_option]:text-[CanvasText]',
     ),
     children,
   }

@@ -5,6 +5,7 @@ import { DialogBody, DialogFooter, DialogHeader } from '@/registry/components/ki
 import { IconTile } from '@/registry/components/kino/icon-tile'
 import {
   PanelSurface,
+  panelAboveKeyboardClassName,
   panelDescriptionClassName,
   panelDialogClassName,
   panelFooterTint,
@@ -110,7 +111,11 @@ function AlertDialogContent<Payload = unknown>({
         ref={own}
         inline={inline}
         data-variant={variant}
-        className={cn(alertDialogBoxClassName, className)}
+        className={cn(
+          alertDialogBoxClassName,
+          !inline && panelAboveKeyboardClassName,
+          className,
+        )}
         {...props}
       >
         {(state) => (

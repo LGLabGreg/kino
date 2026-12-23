@@ -8,10 +8,12 @@ import {
   type StatFigure,
   StatsArrival,
   statsColumnClassName,
+  statsFigureSizeClassName,
   StatsNumber,
   statsSectionClassName,
   StatsSource,
   type StatsWordsProps,
+  widestFigure,
 } from '@/registry/lib/stats-parts'
 import { type ComponentProps, type CSSProperties, type ReactNode, useId } from 'react'
 
@@ -81,13 +83,17 @@ function StatsLead({
             {action}
           </SectionHeading>
           <div className='flex min-w-0 flex-col gap-10'>
-            <figure className='flex min-w-0 flex-col gap-3'>
+            <figure
+              style={{ '--stats-figure': widestFigure([lead], locale) } as CSSProperties}
+              className='@container flex min-w-0 flex-col gap-3'
+            >
               <StatsNumber
                 {...figureOf(lead)}
                 variant='count'
                 className={cn(
                   displayTitleClassName,
-                  'text-6xl leading-none @lg/stats:text-7xl @6xl/stats:text-8xl',
+                  statsFigureSizeClassName,
+                  '[--figure-size:var(--text-6xl)] @lg/stats:[--figure-size:var(--text-7xl)] @6xl/stats:[--figure-size:var(--text-8xl)]',
                 )}
               />
               <figcaption className='flex max-w-md min-w-0 flex-col gap-1'>
@@ -105,14 +111,23 @@ function StatsLead({
               ) : null}
             </figure>
             <ul
-              style={{ '--stats-columns': stats.length } as CSSProperties}
+              style={
+                {
+                  '--stats-columns': stats.length,
+                  '--stats-figure': widestFigure(stats, locale),
+                } as CSSProperties
+              }
               className='grid gap-x-8 gap-y-6 border-t pt-6 @xs/stats:grid-cols-2 @lg/stats:grid-cols-[repeat(var(--stats-columns),minmax(0,1fr))]'
             >
               {stats.map((stat, index) => (
-                <li key={index} className='flex min-w-0 flex-col gap-1'>
+                <li key={index} className='@container flex min-w-0 flex-col gap-1'>
                   <StatsNumber
                     {...figureOf(stat)}
-                    className={cn(displayTitleClassName, 'text-3xl')}
+                    className={cn(
+                      displayTitleClassName,
+                      statsFigureSizeClassName,
+                      '[--figure-leading:var(--text-3xl--line-height)] [--figure-size:var(--text-3xl)]',
+                    )}
                   />
                   <p className='text-muted-foreground text-sm text-pretty'>
                     <bdi>{stat.label}</bdi>

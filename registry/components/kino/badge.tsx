@@ -75,7 +75,7 @@ function Badge({
 /**
  * A label of words or a number crossfades to the next one, and the badge
  * glides to its width. An icon with words, such as a status, crossfades
- * whole, as the Button's label does.
+ * whole, as the Button's label does. An AnimatedNumber stays, and rolls.
  */
 function Label({ children }: { children: ReactNode }) {
   const parts = flattenChildren(children)

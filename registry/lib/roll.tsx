@@ -364,8 +364,9 @@ function Roll({
         } as CSSProperties
       }
       className={cn(
+        // Never narrower than its characters: a tight table cell would squeeze them over each other.
         // The clip keeps a character on its way in out of the line's measured height.
-        'inline-flex overflow-y-clip whitespace-pre select-none [clip-path:inset(0_-1em)]',
+        'inline-flex min-w-max overflow-y-clip whitespace-pre select-none [clip-path:inset(0_-1em)]',
         className,
       )}
       {...props}

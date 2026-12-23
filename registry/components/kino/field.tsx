@@ -6,6 +6,7 @@ import { withoutTransition } from '@/registry/lib/resize'
 import { sameValue } from '@/registry/lib/same-value'
 import { useHoldLayer } from '@/registry/lib/saving'
 import { settle } from '@/registry/lib/settle'
+import { validityChanged } from '@ui-sdk/core/renderer'
 import {
   Field as FieldPrimitive,
   FieldDescription as FieldDescriptionPrimitive,
@@ -20,6 +21,7 @@ import {
   type ComponentProps,
   createContext,
   type SubmitEvent,
+  type SyntheticEvent,
   type RefObject,
   useCallback,
   useContext,
@@ -343,13 +345,15 @@ function sentValues(field: HTMLElement) {
 /**
  * Sets the control's check: a control's own message, as a Phone input's for
  * a number it can't read, first, then what `validate` says of its values.
+ * Returns the control when what it says is wrong has changed.
  */
 function runCheck(
   field: HTMLElement,
   validate: (value: string, values: string[]) => string | null | undefined,
 ) {
   const control = checkedControl(field)
-  if (!control) return
+  if (!control) return null
+  const said = control.validationMessage
   const values = sentValues(field)
   control.setCustomValidity(
     control.dataset.fieldCheck || (validate(values[0] ?? '', values) ?? ''),
@@ -357,6 +361,7 @@ function runCheck(
   // Chrome reads a failing check as invalid; until the Field shows it, the control says it isn't.
   if (control.getAttribute('aria-invalid') !== 'true')
     control.setAttribute('aria-invalid', 'false')
+  return control.validationMessage === said ? null : control
 }
 
 /*
@@ -373,6 +378,8 @@ function Field({
   invalid,
   validate,
   ref,
+  onInput,
+  onChange,
   ...props
 }: Omit<ComponentProps<typeof FieldPrimitive>, 'className'> & {
   className?: string
@@ -395,20 +402,22 @@ function Field({
   // check that reads other state is up to date when the form submits.
   const root = useRef<HTMLDivElement>(null)
   const check = useRef(validate)
-  const clear = useRef(() => {})
   useLayoutEffect(() => {
     check.current = validate
-    clear.current = () => {
-      if (name && refused) formErrors?.clear(name)
-    }
-    if (root.current && validate) runCheck(root.current, validate)
+    if (!root.current || !validate) return
+    // ui-sdk reads validity on an edit in the field, so it is told of a check
+    // that turned on another field's change.
+    const changed = runCheck(root.current, validate)
+    if (changed) validityChanged(changed)
   })
   // On the element a Form's reset remounts too, by `revision`.
   useEffect(() => {
     const field = root.current
     if (!field) return undefined
+    // This runs before the control's own change reaches React, so it only sets
+    // the check: a render here would write the old value back into a controlled
+    // input, and lose the key just typed.
     const onEdit = () => {
-      clear.current()
       if (check.current) runCheck(field, check.current)
     }
     field.addEventListener('input', onEdit, true)
@@ -420,6 +429,14 @@ function Field({
   }, [revision])
   const refs = useMemo(() => mergeRefs(root, ref), [ref])
 
+  // An edit takes the Form's error back, in React's own event so that it
+  // renders with the control's change. React's events also come from a popup's
+  // own search, which is outside the field and edits nothing here yet.
+  const clear = (event: SyntheticEvent<HTMLDivElement>) => {
+    if (name && refused && event.currentTarget.contains(event.target as Node))
+      formErrors?.clear(name)
+  }
+
   return (
     <RefusedContext value={refused}>
       <FieldPrimitive
@@ -428,6 +445,14 @@ function Field({
         ref={refs}
         name={name}
         invalid={refused ? true : invalid}
+        onInput={(event) => {
+          onInput?.(event)
+          clear(event)
+        }}
+        onChange={(event) => {
+          onChange?.(event)
+          clear(event)
+        }}
         className={cn(
           "group/field grid min-w-0 grid-cols-1 content-start [grid-template-areas:'label'_'control'_'detail'_'message']",
           className,

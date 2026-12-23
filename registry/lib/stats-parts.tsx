@@ -149,6 +149,47 @@ function figureOf(stat: StatFigure): StatFigure {
     : { value: stat.value, format: stat.format, suffix: stat.suffix }
 }
 
+/** About how wide a digit, a separator or space, and any other character of a figure is, in its font size, tracked as display type. */
+const DIGIT_EM = 0.59
+const SEPARATOR_EM = 0.22
+const SYMBOL_EM = 0.85
+
+/**
+ * About how wide the widest number of `figures` is, in its own font size: a
+ * row's `--stats-figure`, which keeps a long number inside its column (see
+ * `statsFigureSizeClassName`). Words wrap, so they don't count.
+ */
+function widestFigure(
+  figures: readonly StatFigure[],
+  locale: Intl.LocalesArgument = 'en-US',
+) {
+  const widths = figures.map((figure) => {
+    if ('text' in figure) return 0
+    const parts = numberFormatter(locale, figure.format).formatToParts(figure.value)
+    return parts.reduce(
+      (width, { type, value }) => {
+        if (type === 'integer' || type === 'fraction')
+          return width + value.length * DIGIT_EM
+        if (type === 'group' || type === 'decimal' || type === 'literal')
+          return width + value.length * SEPARATOR_EM
+        return width + value.length * SYMBOL_EM
+      },
+      (figure.suffix?.length ?? 0) * SYMBOL_EM,
+    )
+  })
+  // Never less than one, so a row of words divides by a number that leaves them their size.
+  return Math.max(1, ...widths.map((width) => Math.round(width * 100) / 100))
+}
+
+/**
+ * A figure's type at `--figure-size`, or smaller where the row's widest
+ * number, `--stats-figure`, would leave its column, so a row's numbers never
+ * run into each other and keep one size. The column is the closest
+ * `@container`.
+ */
+const statsFigureSizeClassName =
+  'text-[length:min(var(--figure-size),calc(100cqi/var(--stats-figure,1)))]/(--figure-leading,1)'
+
 /**
  * Where a number is: standing at its value with nothing moving (`still`: it
  * was painted so, or motion is reduced), at zero waiting to be seen,
@@ -316,7 +357,8 @@ function StatsSource({
 /**
  * One stat in a list of them: a rule over it, the figure large, what it
  * counts, a line on why it matters and where it comes from. It is an `li`,
- * in an element marked `@container/stats`, whose width sets the figure's size.
+ * in an element marked `@container/stats`, whose width sets the figure's size,
+ * and its list's `--stats-figure` keeps a long number inside its column.
  */
 function StatsItem({
   stat,
@@ -324,12 +366,16 @@ function StatsItem({
   ...props
 }: Omit<ComponentProps<'li'>, 'children'> & { stat: Stat }) {
   return (
-    <li className={cn('flex min-w-0 flex-col gap-2 border-t pt-6', className)} {...props}>
+    <li
+      className={cn('@container flex min-w-0 flex-col gap-2 border-t pt-6', className)}
+      {...props}
+    >
       <StatsNumber
         {...figureOf(stat)}
         className={cn(
           displayTitleClassName,
-          'text-4xl break-words @3xl/stats:text-5xl @6xl/stats:text-6xl',
+          statsFigureSizeClassName,
+          'break-words [--figure-leading:var(--text-4xl--line-height)] [--figure-size:var(--text-4xl)] @3xl/stats:[--figure-leading:1] @3xl/stats:[--figure-size:var(--text-5xl)] @6xl/stats:[--figure-size:var(--text-6xl)]',
         )}
       />
       <p className='text-foreground font-medium text-pretty'>
@@ -357,9 +403,11 @@ export {
   type StatSource,
   StatsArrival,
   statsColumnClassName,
+  statsFigureSizeClassName,
   StatsItem,
   StatsNumber,
   statsSectionClassName,
   StatsSource,
   type StatsWordsProps,
+  widestFigure,
 }

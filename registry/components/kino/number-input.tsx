@@ -8,9 +8,12 @@ import {
   inputControlClassName,
 } from '@/registry/components/kino/input'
 import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
+import { changeDetails, useFormReset } from '@/registry/lib/field-control'
+import { maxOnGrid, parseNumber } from '@/registry/lib/number-format'
 import { mergeRefs } from '@/registry/lib/refs'
 import { runningTransitions } from '@/registry/lib/resize'
 import { Roll } from '@/registry/lib/roll'
+import { pageLocale } from '@ui-sdk/core'
 import {
   NumberInputControl as NumberInputControlPrimitive,
   NumberInputDecrement as NumberInputDecrementPrimitive,
@@ -22,6 +25,7 @@ import {
   type NumberInputValueChangeReason,
 } from '@ui-sdk/react/number-input'
 import {
+  type ChangeEvent,
   type ComponentProps,
   createContext,
   type ReactNode,
@@ -78,36 +82,65 @@ function rollTo(next: number | null, prev: number | null): RollState {
   return { phase: 'rolling', trend: next > prev ? 1 : -1 }
 }
 
-/** The roll, the input's text the copy shows (null until it has been read), and how the copy says it has landed. */
+/** The roll, the input's text the copy shows (null until it has been read), how the copy says it has landed, and what reads each typed edit. */
 const RollContext = createContext<{
   roll: RollState
   text: string | null
   settle: () => void
+  readTyped: (event: ChangeEvent<HTMLInputElement>) => void
 }>({
   roll: STILL,
   text: null,
   settle: () => {},
+  readTyped: () => {},
 })
+
+/** The step a number input snaps to: its own, or the finest its percent format shows, or 1. */
+function stepOf({ step, format }: Pick<NumberInputProps, 'step' | 'format'>) {
+  if (step && step > 0) return step
+  if (format?.style !== 'percent') return 1
+  return 10 ** -(2 + (format.maximumFractionDigits ?? format.minimumFractionDigits ?? 0))
+}
+
+type NumberInputProps = Omit<ComponentProps<typeof NumberInputPrimitive>, 'className'> & {
+  className?: string
+}
+
+type ChangeDetails = Parameters<NonNullable<NumberInputProps['onValueChange']>>[1]
 
 function NumberInput({
   className,
+  value: given,
   onValueChange,
   onInput,
   onBlur,
   onKeyUp,
   ref,
   ...props
-}: Omit<ComponentProps<typeof NumberInputPrimitive>, 'className'> & {
-  className?: string
-}) {
+}: NumberInputProps) {
+  const { min = -Infinity, max = Infinity } = props
   const [roll, setRoll] = useState<RollState>(STILL)
-  // The value it showed last. A parent that owns the value may change it on its own, as a pager's Next does: that rolls too.
-  const [shown, setShown] = useState<number | null>(
-    props.value === undefined ? (props.defaultValue ?? null) : props.value,
+  // Typed text can pass a limit. The parent hears the limit as it is passed,
+  // which ui-sdk (0.1.0-beta.26) tells only once the field is left, and ui-sdk
+  // keeps the value it `held`, since the limit's own text would replace what
+  // is being typed; leaving the field writes it.
+  const [passed, setPassed] = useState<{ limit: number; held: number | null } | null>(
+    null,
   )
-  if (props.value !== undefined && props.value !== shown) {
-    setShown(props.value)
-    setRoll(rollTo(props.value, shown))
+  const value = passed && given === passed.limit ? passed.held : given
+  // The value ui-sdk held last. A parent that owns the value may change it on its own, as a pager's Next does: that rolls too.
+  const [shown, setShown] = useState<number | null>(
+    value === undefined ? (props.defaultValue ?? null) : value,
+  )
+  if (value !== undefined && value !== shown) {
+    setShown(value)
+    setRoll(rollTo(value, shown))
+    setPassed(null)
+  }
+  const told = given === undefined ? (passed?.limit ?? shown) : given
+  const tell = (next: number | null, details: ChangeDetails) => {
+    if (next !== told) onValueChange?.(next, details)
+    return !details.canceled
   }
 
   // The input's text, which ui-sdk writes itself, read once it has: after
@@ -125,16 +158,38 @@ function NumberInput({
   }
   useLayoutEffect(readText)
 
+  // ui-sdk tells of a typed number while it is inside the limits and differs from the value it holds.
+  const readTyped = ({
+    currentTarget: input,
+    nativeEvent,
+  }: ChangeEvent<HTMLInputElement>) => {
+    const typed = input.value.trim()
+      ? parseNumber(input.value, props.locale ?? pageLocale(input), props.format)
+      : null
+    if (typed === null && input.value.trim()) return
+    const limit =
+      typed === null
+        ? null
+        : typed > max
+          ? maxOnGrid({ min, max, step: stepOf(props) })
+          : Math.max(typed, min)
+    if (limit === typed && typed !== shown) return
+    if (!tell(limit, changeDetails('input-change', nativeEvent))) return
+    setPassed(limit === null || limit === typed ? null : { limit, held: shown })
+  }
+  useFormReset(root, () => setPassed(null), props.form)
+
   return (
-    <RollContext value={{ roll, text, settle: () => setRoll(STILL) }}>
+    <RollContext value={{ roll, text, settle: () => setRoll(STILL), readTyped }}>
       <NumberInputPrimitive
         ref={refs}
         className={cn('flex min-w-0 flex-col', className)}
-        onValueChange={(value, details) => {
-          onValueChange?.(value, details)
-          if (details.canceled) return
-          setShown(value)
-          setRoll(rollOf(details.reason, value, shown))
+        value={value}
+        onValueChange={(next, details) => {
+          if (!tell(next, details)) return
+          setPassed(null)
+          setShown(next)
+          setRoll(rollOf(details.reason, next, shown))
         }}
         onInput={(event) => {
           onInput?.(event)
@@ -170,8 +225,9 @@ function NumberInputGroup({
   )
 }
 
+/** A stepper's line is on the side its neighbour is, so the parts can sit in any order. */
 const stepperClassName =
-  'flex size-(--field-height) shrink-0 items-center justify-center text-muted-foreground transition-[color,background-color] duration-(--motion-press-duration) ease-(--motion-press-fade-easing) select-none hover:bg-muted hover:text-foreground data-disabled:opacity-50 data-disabled:hover:bg-transparent'
+  'border-input flex not-first:border-s first:border-e size-(--field-height) shrink-0 items-center justify-center text-muted-foreground transition-[color,background-color] duration-(--motion-press-duration) ease-(--motion-press-fade-easing) select-none hover:bg-muted hover:text-foreground data-disabled:opacity-50 data-disabled:hover:bg-transparent'
 
 function NumberInputDecrement({
   className,
@@ -183,7 +239,7 @@ function NumberInputDecrement({
   return (
     <NumberInputDecrementPrimitive
       aria-label='Decrease'
-      className={cn(stepperClassName, 'border-e border-input', className)}
+      className={cn(stepperClassName, className)}
       {...props}
     >
       {children ?? (
@@ -210,7 +266,7 @@ function NumberInputIncrement({
   return (
     <NumberInputIncrementPrimitive
       aria-label='Increase'
-      className={cn(stepperClassName, 'border-s border-input', className)}
+      className={cn(stepperClassName, className)}
       {...props}
     >
       {children ?? (
@@ -241,12 +297,13 @@ type NumberInputControlProps = Omit<
 function RollingInput({
   decimal,
   className,
+  onChange,
   ...props
 }: NumberInputControlProps & {
   /** The locale's decimal point, so digits line up on it when a step adds decimals: 1,280 to 1,281.00 rolls one digit. */
   decimal?: string
 }) {
-  const { roll, text, settle } = use(RollContext)
+  const { roll, text, settle, readTyped } = use(RollContext)
   const rolling = roll.phase === 'rolling'
   const settleWhenStill = (event: TransitionEvent<HTMLSpanElement>) => {
     const moving = runningTransitions(event.currentTarget, { subtree: true }).some(
@@ -264,6 +321,10 @@ function RollingInput({
           className,
           rolling && 'text-transparent caret-transparent',
         )}
+        onChange={(event) => {
+          onChange?.(event)
+          if (!event.isDefaultPrevented()) readTyped(event)
+        }}
         {...props}
       />
       <span
@@ -299,11 +360,15 @@ function rollTail(value: string, decimal: string | undefined) {
   return at === -1 ? 0 : value.length - at
 }
 
-/** The number input's text box, centred, with the invalid mark at its end. `className` goes to the box around them. */
+/**
+ * The number input's text box, centred, with the invalid mark at its end.
+ * Inside an Inline edit the number starts where its text sat at rest, so it
+ * doesn't move as the field opens. `className` goes to the box around them.
+ */
 function NumberInputControl({ className, ...props }: NumberInputControlProps) {
   return (
     <span className={cn('flex min-w-0 flex-1 items-center', className)}>
-      <RollingInput className='text-center' {...props} />
+      <RollingInput className='text-center in-data-inline-edit:text-start' {...props} />
       <InputInvalidIcon />
     </span>
   )

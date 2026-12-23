@@ -22,6 +22,8 @@ import {
   datePlaceholder,
   formatDate,
   formatDateRange,
+  outsideBounds,
+  parseDate,
   useLocale,
   useToday,
   type Weekday,
@@ -63,10 +65,15 @@ import {
 import {
   type ComponentProps,
   createContext,
+  type KeyboardEvent,
   type ReactNode,
+  type SyntheticEvent,
   use,
+  useCallback,
+  useEffect,
   useId,
   useMemo,
+  useRef,
   useState,
 } from 'react'
 
@@ -99,6 +106,8 @@ interface DatePickerContextValue {
   labels: DatePickerLabels
   /** What the Calendar inside draws by, but for the parts the content sets. */
   look: Omit<CalendarLook, 'showWeekNumbers' | 'dayContent' | 'labels'>
+  /** Whether a range's start (0) or end (1) can't be `day`, unless the app gave it. */
+  refuses: (day: string, end: number) => boolean
   /** The field's box, where the popover hangs from. */
   box: HTMLElement | null
   setBox: (element: HTMLElement | null) => void
@@ -153,6 +162,27 @@ type DatePickerProps = Omit<
 } & (DatePickerSingle | DatePickerRange)
 
 /**
+ * Drops a range's start with no end when the calendar closes, however it
+ * closes: ui-sdk (0.1.0-beta.26) drops it on Escape alone, and the field
+ * would keep showing a start the app never got.
+ */
+function HalfRangeDropped({
+  state: { mode, open },
+  drop,
+}: {
+  state: DatePickerState
+  drop: () => void
+}) {
+  const wasOpen = useRef(open)
+  useEffect(() => {
+    if (open === wasOpen.current) return
+    wasOpen.current = open
+    if (!open && mode === 'range') drop()
+  }, [open, mode, drop])
+  return null
+}
+
+/**
  * Holds the date, whether the calendar is open and what a form sends.
  * Several months show side by side on a screen wider than a phone and one on
  * a phone. `presentation` is a popover by default; `auto` opens a sheet from
@@ -193,13 +223,31 @@ function DatePicker({
   const shown = roomy ? months : 1
   const [box, setBox] = useState<HTMLElement | null>(null)
   const words = useMemo(() => ({ ...ENGLISH, ...labels }), [labels])
+  const refuses = (day: string, end: number) =>
+    controller.getValue()?.[end] !== day && outsideBounds(day, bounds.min, bounds.max)
+  // ui-sdk clears the start before it asks for the new value, so asking for
+  // none and refusing it clears the start alone, whatever the range held is.
+  const dropping = useRef(false)
+  const drop = useCallback(() => {
+    dropping.current = true
+    controller.setValue(null)
+    dropping.current = false
+  }, [controller])
+  const change = (next: DatePickerValue, details: DatePickerChangeDetails) => {
+    if (dropping.current) return details.cancel()
+    // A range the browser filled in is read with no blur or Enter to wait on, so the
+    // field can't hold it back.
+    const typed = details.reason === 'input-commit' && Array.isArray(next)
+    if (typed && next.some(refuses)) return details.cancel()
+    ;(onValueChange as DatePickerPrimitiveProps['onValueChange'])?.(next, details)
+  }
 
   return (
     <DatePickerPrimitive
       {...props}
       value={value as DatePickerValue | undefined}
       defaultValue={defaultValue as DatePickerValue | undefined}
-      onValueChange={onValueChange as DatePickerPrimitiveProps['onValueChange']}
+      onValueChange={change}
       controller={controller}
       locale={locale}
       weekStartsOn={first}
@@ -228,13 +276,16 @@ function DatePicker({
               monthFormat,
               full: null,
               bounds,
+              minDays: props.minDays,
               today,
               showMonth: (month) => controller.setMonth(month),
             },
+            refuses,
             box,
             setBox,
           }}
         >
+          <HalfRangeDropped state={state} drop={drop} />
           {children}
         </DatePickerContext>
       )}
@@ -307,6 +358,9 @@ function DatePickerInput({
   'aria-label': ariaLabel,
   'aria-labelledby': ariaLabelledBy,
   size,
+  ref,
+  onBlur,
+  onKeyDown,
   ...props
 }: Omit<ComponentProps<typeof DatePickerInputPrimitive>, 'className' | 'end' | 'size'> & {
   className?: string
@@ -314,7 +368,8 @@ function DatePickerInput({
   /** The box's size, never the HTML attribute that sets an input's width in letters. */
   size?: InputBoxSize
 }) {
-  const { state, locale, labels, setBox } = useDatePicker('DatePickerInput')
+  const { state, locale, labels, look, refuses, setBox } =
+    useDatePicker('DatePickerInput')
   const range = state.mode === 'range'
   const hint = placeholder ?? datePlaceholder(locale)
   const endNameId = useId()
@@ -339,6 +394,29 @@ function DatePickerInput({
     'aria-invalid': state.invalid ? ('true' as const) : fieldProps['aria-invalid'],
   }
 
+  const start = useRef<HTMLInputElement>(null)
+  const end = useRef<HTMLInputElement>(null)
+  const startRefs = useMemo(() => mergeRefs(start, ref), [ref])
+  /** What an end's text says: a day the range can take, one it can't, or no day yet. */
+  const says = (at: number) => {
+    const text = (at ? end : start).current?.value ?? ''
+    const day = parseDate(text, locale, look.today ?? undefined)
+    return day ? (refuses(day, at) ? 'refused' : 'taken') : null
+  }
+  /**
+   * Blur and Enter make ui-sdk (0.1.0-beta.26) read both ends and check only
+   * the one left. While the other holds a day the range can't take, this one
+   * waits as it was typed.
+   */
+  const holdRead = (event: SyntheticEvent) => {
+    const at = event.currentTarget === end.current ? 1 : 0
+    if (says(at) === 'taken' && says(1 - at) === 'refused') event.preventDefault()
+  }
+
+  const holdEnter = (event: KeyboardEvent) => {
+    if (event.key === 'Enter') holdRead(event)
+  }
+
   return (
     <div
       ref={setBox}
@@ -358,6 +436,15 @@ function DatePickerInput({
           ],
         )}
         {...props}
+        ref={startRefs}
+        onBlur={(event) => {
+          holdRead(event)
+          onBlur?.(event)
+        }}
+        onKeyDown={(event) => {
+          holdEnter(event)
+          onKeyDown?.(event)
+        }}
       />
       {range && (
         <>
@@ -371,6 +458,9 @@ function DatePickerInput({
             end
             placeholder={hint}
             {...endNaming}
+            ref={end}
+            onBlur={holdRead}
+            onKeyDown={holdEnter}
             className={cn(
               inputControlClassName,
               rangeDateClassName,

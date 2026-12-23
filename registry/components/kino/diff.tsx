@@ -52,6 +52,7 @@ import { flowItemClassName, useFlow } from '@/registry/lib/flow'
 import { bringTopBack } from '@/registry/lib/fold'
 import { numberFormatter } from '@/registry/lib/number-format'
 import { markMounted, mergeRefs } from '@/registry/lib/refs'
+import { useNarrowerThan } from '@/registry/lib/roomy'
 import { type CodeLanguage, languageName } from '@/registry/lib/syntax'
 import { type PartProps, usePart } from '@ui-sdk/react/primitive'
 import { cva } from 'class-variance-authority'
@@ -846,17 +847,71 @@ function codeDiffItems(
   return items
 }
 
+/** The width in rem from which a split shows its two sides: the `50rem` of its container queries. */
+const SPLIT_FROM_REM = 50
+
+/** About how many lines tall a change's row of buttons is. */
+const BUTTONS_LINES = 1.5
+
+/**
+ * How many open changes start past the first `collapsedLines` lines, where
+ * the fold hides them: counted down the rows as they show, side by side or
+ * one side under the other, with each open change's buttons.
+ */
+function foldedChanges(
+  diff: CodeDiffResult,
+  resolved: Resolved,
+  {
+    collapsedLines,
+    sideBySide,
+    buttons,
+  }: { collapsedLines: number; sideBySide: boolean; buttons: boolean },
+) {
+  let line = 0
+  let folded = 0
+  for (const row of diff.rows) {
+    if (row.kind !== 'change') {
+      line++
+      continue
+    }
+    const { id, removed, added } = row.change
+    const decided = resolved[id]
+    const open = decided === undefined
+    // Side by side the buttons sit above the change, and before keeps its lines whatever was decided.
+    if (open && buttons && sideBySide) line += BUTTONS_LINES
+    if (open && line >= collapsedLines) folded++
+    if (sideBySide)
+      line += Math.max(removed.length, decided === 'rejected' ? 0 : added.length)
+    else {
+      if (decided !== 'accepted') line += removed.length
+      if (decided !== 'rejected') line += added.length
+      if (open && buttons) line += BUTTONS_LINES
+    }
+  }
+  return folded
+}
+
+/** What Show all shows, in words, with the open changes the fold hides. */
+function allWordsOf(lines: number, folded: number) {
+  const all = `${integer.format(lines)} lines`
+  if (folded === 0) return all
+  return `${all}, ${integer.format(folded)} more ${folded === 1 ? 'change' : 'changes'}`
+}
+
 // Split once the diff is 50rem wide: two columns with a rule between, each line wrapping at its side's width with a hanging indent past its own, and before on the start side of the diff's own direction. A selection stays on the side it starts in.
-const codeDiffLinesVariants = cva('group/flow relative isolate grid w-max min-w-full', {
-  variants: {
-    layout: {
-      unified: '',
-      split:
-        "@min-[50rem]/diff:w-full @min-[50rem]/diff:grid-cols-2 @min-[50rem]/diff:[--code-wrap:pre-wrap] @min-[50rem]/diff:[--code-break:anywhere] @min-[50rem]/diff:[--code-hang:1] @min-[50rem]/diff:data-[selecting=before]:*:data-[diff-side=after]:select-none @min-[50rem]/diff:data-[selecting=after]:*:data-[diff-side=before]:select-none @min-[50rem]/diff:before:absolute @min-[50rem]/diff:before:inset-y-0 @min-[50rem]/diff:before:start-1/2 @min-[50rem]/diff:before:z-1 @min-[50rem]/diff:before:w-px @min-[50rem]/diff:before:bg-border @min-[50rem]/diff:before:content-[''] forced-colors:before:bg-[CanvasText]",
+const codeDiffLinesVariants = cva(
+  'group/flow relative isolate grid w-max min-w-full font-mono',
+  {
+    variants: {
+      layout: {
+        unified: '',
+        split:
+          "@min-[50rem]/diff:w-full @min-[50rem]/diff:grid-cols-2 @min-[50rem]/diff:[--code-wrap:pre-wrap] @min-[50rem]/diff:[--code-break:anywhere] @min-[50rem]/diff:[--code-hang:1] @min-[50rem]/diff:data-[selecting=before]:*:data-[diff-side=after]:select-none @min-[50rem]/diff:data-[selecting=after]:*:data-[diff-side=before]:select-none @min-[50rem]/diff:before:absolute @min-[50rem]/diff:before:inset-y-0 @min-[50rem]/diff:before:start-1/2 @min-[50rem]/diff:before:z-1 @min-[50rem]/diff:before:w-px @min-[50rem]/diff:before:bg-border @min-[50rem]/diff:before:content-[''] forced-colors:before:bg-[CanvasText]",
+      },
     },
+    defaultVariants: { layout: 'unified' },
   },
-  defaultVariants: { layout: 'unified' },
-})
+)
 
 // An item placed on its side once split, before in the second column in right to left; a leaving copy (inert) sits where it was seen instead.
 const splitItemClassName =
@@ -964,21 +1019,26 @@ function CodeDiffLines({
       (row.kind === 'change' ? row.change.removed.length + row.change.added.length : 1),
     0,
   )
-  const collapsible = collapses(allLines, collapsedLines)
   const toggle = () => {
     if (expanded && root) bringTopBack(root)
     setExpanded(!expanded)
   }
   const split = layout === 'split'
+  const narrow = useNarrowerThan(split ? root : null, SPLIT_FROM_REM)
+  const sideBySide = split && !narrow
   const placed = (spot: SplitSpot | undefined) => ({
     'data-diff-side': spot?.side,
     style: spotStyle(spot),
   })
-  const lines = codeDiffItems(diff, resolved, {
-    split,
-    buttons: !readOnly,
-    startLine,
-  }).map((item) => {
+  const items = codeDiffItems(diff, resolved, { split, buttons: !readOnly, startLine })
+  // A new file rejected or a deleted one accepted leaves no line to show, unless a split keeps before's.
+  const gone =
+    diff.changes.length > 0 &&
+    items.every(
+      (item) => item.kind === 'fill' || (item.kind === 'line' && item.splitOnly),
+    )
+  const collapsible = collapses(allLines, collapsedLines) && !(gone && !sideBySide)
+  const lines = items.map((item) => {
     if (item.kind === 'fill') {
       return (
         <div
@@ -1118,6 +1178,19 @@ function CodeDiffLines({
                 }
               >
                 {lines}
+                {gone ? (
+                  <div
+                    data-diff-row=''
+                    data-diff-key='gone'
+                    className={cn(
+                      flowItemClassName,
+                      'text-muted-foreground px-(--surface-padding) font-sans text-sm',
+                      items.length > 0 && '@min-[50rem]/diff:hidden',
+                    )}
+                  >
+                    {before === '' ? 'Not added' : 'Deleted'}
+                  </div>
+                ) : null}
               </code>
             </div>
           </CodeScroller>
@@ -1126,7 +1199,14 @@ function CodeDiffLines({
       {collapsible ? (
         <CodeFoldButton
           expanded={expanded}
-          lines={allLines}
+          all={allWordsOf(
+            allLines,
+            foldedChanges(diff, resolved, {
+              collapsedLines: collapsedLines ?? 0,
+              sideBySide,
+              buttons: !readOnly,
+            }),
+          )}
           controls={scrollerId}
           file={title}
           onToggle={toggle}

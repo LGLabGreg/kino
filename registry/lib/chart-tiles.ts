@@ -1,4 +1,4 @@
-import { chartColor } from '@/registry/lib/chart-colour'
+import { chartColor, seriesVariable } from '@/registry/lib/chart-colour'
 import {
   type ChartConfig,
   type ChartDatum,
@@ -402,12 +402,11 @@ function centreOf(box: TileBox): TileBox {
 
 /**
  * A top's colour: its own from the config, or the next of the chart's
- * colours for a top the config leaves out, whose name may not be a CSS
- * variable's.
+ * colours for a top the config leaves out.
  */
 function topColor(series: readonly string[], config: ChartConfig, top: string) {
   const ramp = chartColor(Math.max(0, series.indexOf(top)))
-  return config[top] ? `var(--color-${top}, ${ramp})` : ramp
+  return config[top] ? `var(${seriesVariable(top)}, ${ramp})` : ramp
 }
 
 /** Whether `path` starts with `start`, or is it. */
