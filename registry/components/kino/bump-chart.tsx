@@ -454,7 +454,7 @@ function BumpChart(props: BumpChartProps) {
         // Each rank's row is at least `--bump-chart-row` tall; the chart is as tall as its rows,
         // unless a height of yours spreads them.
         className={cn(
-          'h-auto grid-rows-[auto_auto_minmax(calc(var(--bump-rows)*var(--bump-chart-row,2rem)),1fr)_auto_auto]',
+          'h-auto grid-rows-[auto_auto_auto_minmax(calc(var(--bump-rows)*var(--bump-chart-row,2rem)),1fr)_auto_auto_auto]',
           className,
         )}
         style={{ '--bump-rows': rows, ...style } as CSSProperties}

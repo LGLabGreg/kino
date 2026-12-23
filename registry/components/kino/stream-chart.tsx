@@ -363,7 +363,7 @@ function StreamChart(props: StreamChartProps) {
         placeholder={placeholder && <StreamPlaceholder />}
         // A row above the plot and one below it for the callouts, which take no room without them.
         className={cn(
-          'grid-rows-[auto_auto_auto_minmax(0,1fr)_auto_auto_auto] [grid-template-areas:"top_top_top"_"._top-axis_."_"._stream-above_."_"start-axis_plot_end-axis"_"._stream-below_."_"._bottom-axis_."_"bottom_bottom_bottom"]',
+          'grid-rows-[auto_auto_auto_auto_minmax(0,1fr)_auto_auto_auto_auto] [grid-template-areas:"top_top_top"_"._lane_."_"._top-axis_."_"._stream-above_."_"start-axis_plot_end-axis"_"._stream-below_."_"._bottom-axis_."_"._range_."_"bottom_bottom_bottom"]',
           className,
         )}
         ref={ref}

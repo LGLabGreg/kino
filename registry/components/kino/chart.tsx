@@ -16,6 +16,7 @@ import {
   plotOffset,
   shortFormat,
   slideLine,
+  StopNotesContext,
   stickTo,
   TICK_SPACING,
   TickSteps,
@@ -41,6 +42,7 @@ import {
   type ReadingDirection,
   summaryOf,
 } from '@/registry/lib/chart-math'
+import type { StopNote } from '@/registry/lib/chart-notes'
 import {
   bandInView,
   isWhole,
@@ -93,6 +95,7 @@ import {
   type CSSProperties,
   type ReactNode,
   type RefObject,
+  use,
   useCallback,
   useEffect,
   useId,
@@ -1932,10 +1935,49 @@ type ChartTooltipProps = Omit<
   children?: (item: ChartTooltipItem) => ReactNode
 }
 
+/** The most notes a tooltip shows, so a day with many never hides the marks around it. */
+const TOOLTIP_NOTES = 3
+
+/** What the chart's parts say of the stop a tooltip shows, such as the events on its date, under its values. */
+function TooltipNotes({ notes }: { notes: readonly StopNote[] }) {
+  const { messages } = useChartRootValue()
+  const more = notes.length - TOOLTIP_NOTES
+  return (
+    <div
+      data-chart-notes=''
+      className='border-background/20 mt-1.5 grid gap-1 border-t pt-1.5 forced-colors:border-[CanvasText]'
+    >
+      {notes.slice(0, TOOLTIP_NOTES).map(({ text, icon, date }, at) => (
+        <div key={at} className='flex min-w-0 items-start gap-1.5'>
+          {icon != null && (
+            <span
+              aria-hidden
+              className='text-background/75 grid h-[1lh] shrink-0 place-items-center forced-colors:text-[CanvasText] [&_svg]:size-3'
+            >
+              {icon}
+            </span>
+          )}
+          <span className='min-w-0 flex-1 wrap-anywhere'>{text}</span>
+          {date !== null && (
+            <span className='text-background/75 shrink-0 ps-2 forced-colors:text-[CanvasText]'>
+              {date}
+            </span>
+          )}
+        </div>
+      ))}
+      {more > 0 && (
+        <div className='text-background/75 forced-colors:text-[CanvasText]'>
+          {messages.moreNotes(more)}
+        </div>
+      )}
+    </div>
+  )
+}
+
 /**
  * The tooltip of the category under the pointer, the focus or the keys: its
  * name and each shown series' value, by default above the category's
- * marks. It opens at once, since it follows the pointer like a crosshair
+ * marks, then what the chart's parts say of it, such as its events. It opens at once, since it follows the pointer like a crosshair
  * rather than opening on a rest, slides from category to category, and goes
  * to where the marks are going when they move.
  */
@@ -1949,6 +1991,7 @@ function ChartTooltip({
 }: ChartTooltipProps) {
   const { reader, tooltip, status, plot } = useChartRootValue()
   const { focus, setFocus } = useChartFocus()
+  const notesAt = use(StopNotesContext)
   const { browse } = reader
   const open = browse !== null && focus !== null && status === 'ready'
   // What it last showed, which it keeps showing while it closes.
@@ -1963,6 +2006,7 @@ function ChartTooltip({
       : children && item
         ? children({ index: item.index, category: item })
         : browse.tooltip(target)
+  const notes = item === null ? [] : notesAt(item.key)
   const point = target === null ? null : browse.anchor(target)
   const showing = target !== null && (item !== null || content != null)
   return (
@@ -2010,7 +2054,10 @@ function ChartTooltip({
           {...props}
         >
           {showing ? (
-            <ChartTooltipTotal value={total}>{content}</ChartTooltipTotal>
+            <>
+              <ChartTooltipTotal value={total}>{content}</ChartTooltipTotal>
+              {notes.length > 0 && <TooltipNotes notes={notes} />}
+            </>
           ) : null}
         </ChartTooltipPopup>
       </TooltipPrimitive>

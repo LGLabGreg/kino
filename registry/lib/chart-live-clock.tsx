@@ -44,6 +44,9 @@ import { cn } from '@/lib/utils'
  * compositor and a row that arrives moves nothing.
  */
 
+/** What can be lit on a live plot: a stop, or a pin over it. */
+type LiveHolder = 'stop' | 'pin'
+
 /** What the parts of a chart with a window of time read. */
 interface ChartLive {
   /** How much time the plot shows, in ms. */
@@ -61,8 +64,8 @@ interface ChartLive {
   layer: (element: HTMLElement | null) => (() => void) | undefined
   /** How far the layer has moved toward the reading start right now, in plot widths, read from the clock. */
   offset: () => number
-  /** Holds the plot still while something on it is lit, and lets it go. */
-  hold: (held: boolean) => void
+  /** Holds the plot still while something on it is lit, and lets it go once nothing that held it still does. */
+  hold: (holder: LiveHolder, held: boolean) => void
 }
 
 interface LiveClockInput {
@@ -124,6 +127,7 @@ function createClock(start: ClockSnapshot) {
   let snapshot = start
   const listeners = new Set<() => void>()
   const layers = new Map<HTMLElement, Animation | null>()
+  const holders = new Set<LiveHolder>()
   let motion: Motion = {
     trajectory: heldAt(start.still ?? 0),
     anchor: start.anchor,
@@ -215,7 +219,10 @@ function createClock(start: ClockSnapshot) {
         layers.delete(element)
       }
     },
-    hold: (held: boolean) => {
+    hold: (holder: LiveHolder, holds: boolean) => {
+      if (holds) holders.add(holder)
+      else holders.delete(holder)
+      const held = holders.size > 0
       if (snapshot.held !== held) commit({ held })
     },
     cancel: () => {
@@ -493,7 +500,8 @@ function useLiveClock({
         return data !== undefined && quietAfter.get(key) !== data
       },
       layer: clock.layer,
-      offset: () => layerOffset(clock.edge(), clock.motion().anchor, length),
+      // Against the anchor the rows are drawn with, which the layers' moves take up only after a render.
+      offset: () => layerOffset(clock.edge(), anchor, length),
       hold: clock.hold,
     },
   }

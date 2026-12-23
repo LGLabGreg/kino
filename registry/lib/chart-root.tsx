@@ -224,6 +224,14 @@ interface ChartMessages {
   rangeShow: (rows: string) => string
   /** A range's rows by its first and last category; dates are written as the locale writes a stretch of them. */
   rangeRows: (from: string, to: string) => string
+  /** The data table's column for what the chart's parts say of its dates, such as its events. */
+  notes: string
+  /** The notes a tooltip leaves out past its first few. */
+  moreNotes: (count: number) => string
+  /** The name of the row of events over the plot, with the chart's `label`. */
+  eventsOf: (label: string) => string
+  /** Several events under one pin. */
+  eventCount: (count: number) => string
   loading: string
   /** Said when the data arrives, with the chart's `label`. */
   loaded: (label: string) => string
@@ -273,6 +281,10 @@ const defaultMessages: ChartMessages = {
   rangeJump: 'Jump to',
   rangeShow: (rows) => `Show ${rows}`,
   rangeRows: (from, to) => `${from} to ${to}`,
+  notes: 'Events',
+  moreNotes: (count) => `${count} more`,
+  eventsOf: (label) => `Events on ${label}`,
+  eventCount: (count) => `${count} events`,
   loading: 'Loading chart',
   loaded: (label) => `${label} loaded`,
   empty: 'No data for this range',
@@ -744,13 +756,14 @@ function useHeld<T>(value: T | null): T | null {
 
 /**
  * The chart's frame: an optional legend above and below, an axis on each
- * side of the plot, and the plot. Every part takes its own area, and the
- * plot's layers share one. A range brush adds a row under the axis, and
- * makes the chart that much taller, so its plot keeps its height.
+ * side of the plot, a lane over it all for its events, a row under the axis
+ * for a range brush, and the plot. Every part takes its own area, and the
+ * plot's layers share one. A row nothing is in has no height, and one in
+ * use makes the chart that much taller, so its plot keeps its height.
  */
 const chartFrameClassName = cn(
-  'group/chart @container/chart relative isolate grid h-(--chart-height,--spacing(72)) min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] grid-rows-[auto_auto_minmax(0,1fr)_auto_auto] [grid-template-areas:"top_top_top"_"._top-axis_."_"start-axis_plot_end-axis"_"._bottom-axis_."_"bottom_bottom_bottom"] text-xs',
-  'has-data-[slot=range-brush]:grid-rows-[auto_auto_minmax(0,1fr)_auto_auto_auto] has-data-[slot=range-brush]:[--chart-height:--spacing(93)] has-data-[slot=range-brush]:[grid-template-areas:"top_top_top"_"._top-axis_."_"start-axis_plot_end-axis"_"._bottom-axis_."_"._range_."_"bottom_bottom_bottom"]',
+  'group/chart @container/chart relative isolate grid h-(--chart-height,calc(--spacing(72)+var(--chart-lane-room)+var(--chart-range-room))) min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] grid-rows-[auto_auto_auto_minmax(0,1fr)_auto_auto_auto] [grid-template-areas:"top_top_top"_"._lane_."_"._top-axis_."_"start-axis_plot_end-axis"_"._bottom-axis_."_"._range_."_"bottom_bottom_bottom"] text-xs',
+  '[--chart-lane-room:0px] [--chart-range-room:0px] has-data-chart-events:[--chart-lane-room:var(--chart-lane,--spacing(9.5))] has-data-[slot=range-brush]:[--chart-range-room:var(--chart-range,--spacing(21))]',
   stepBackScopeClassName,
 )
 

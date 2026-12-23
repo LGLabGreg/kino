@@ -424,7 +424,7 @@ function GridChartFrame({
       data-scrolls={overflows ? '' : undefined}
       className={cn(
         scroller &&
-          'scrollbar-thin grid-cols-[auto_minmax(var(--plot-least),1fr)_auto] overflow-x-auto overflow-y-hidden [grid-template-areas:"top_top_top"_"._top-axis_."_"end-axis_plot_start-axis"_"._bottom-axis_."_"bottom_bottom_bottom"]',
+          'scrollbar-thin grid-cols-[auto_minmax(var(--plot-least),1fr)_auto] overflow-x-auto overflow-y-hidden grid-rows-[auto_auto_minmax(0,1fr)_auto_auto] [grid-template-areas:"top_top_top"_"._top-axis_."_"end-axis_plot_start-axis"_"._bottom-axis_."_"bottom_bottom_bottom"]',
         scroller &&
           (state.direction === 'rtl'
             ? '[direction:ltr] *:[direction:rtl]'
@@ -433,8 +433,8 @@ function GridChartFrame({
         // the chart. That room is flexible, so the names and the legend never take it.
         most !== null &&
           (scroller
-            ? 'grid-cols-[minmax(0,1fr)_auto_minmax(var(--plot-least),var(--plot-most))_auto_minmax(0,1fr)] [grid-template-areas:"top_top_top_top_top"_"._._top-axis_._."_"._end-axis_plot_start-axis_."_"._._bottom-axis_._."_"bottom_bottom_bottom_bottom_bottom"]'
-            : 'grid-cols-[minmax(0,1fr)_auto_minmax(0,var(--plot-most))_auto_minmax(0,1fr)] [grid-template-areas:"top_top_top_top_top"_"._._top-axis_._."_"._start-axis_plot_end-axis_."_"._._bottom-axis_._."_"bottom_bottom_bottom_bottom_bottom"]'),
+            ? 'grid-cols-[minmax(0,1fr)_auto_minmax(var(--plot-least),var(--plot-most))_auto_minmax(0,1fr)] grid-rows-[auto_auto_minmax(0,1fr)_auto_auto] [grid-template-areas:"top_top_top_top_top"_"._._top-axis_._."_"._end-axis_plot_start-axis_."_"._._bottom-axis_._."_"bottom_bottom_bottom_bottom_bottom"]'
+            : 'grid-cols-[minmax(0,1fr)_auto_minmax(0,var(--plot-most))_auto_minmax(0,1fr)] grid-rows-[auto_auto_minmax(0,1fr)_auto_auto] [grid-template-areas:"top_top_top_top_top"_"._._top-axis_._."_"._start-axis_plot_end-axis_."_"._._bottom-axis_._."_"bottom_bottom_bottom_bottom_bottom"]'),
         className,
       )}
       style={

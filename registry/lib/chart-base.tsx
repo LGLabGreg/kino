@@ -14,6 +14,7 @@ import {
   type Span,
   type XYValue,
 } from '@/registry/lib/chart-math'
+import type { StopNote } from '@/registry/lib/chart-notes'
 import type { ChartView } from '@/registry/lib/chart-range'
 import type { ChartRangeState } from '@/registry/lib/chart-range-layer'
 import {
@@ -1185,6 +1186,9 @@ const SeriesWordsContext = createContext<SeriesWordsInput | null>(null)
 /** Whether a stop's tooltip adds the total of its shown values: the tooltip's `total`, or undefined to follow the chart. */
 const ChartTooltipTotal = createContext<boolean | undefined>(undefined)
 
+/** The notes a chart's parts say at a stop, by its key, such as the events on its date; none on a chart with no dates. */
+const StopNotesContext = createContext<(stop: string) => readonly StopNote[]>(() => [])
+
 /**
  * The values of the stop at `index`: its name, then a row for each shown
  * series, with its change since the stop before when the stops run in
@@ -1637,6 +1641,7 @@ export {
   ChartTooltipRow,
   ChartTooltipSeries,
   ChartTooltipTotal,
+  StopNotesContext,
   tooltipRowClassName,
   tooltipRowLabelClassName,
   tooltipRowValueClassName,

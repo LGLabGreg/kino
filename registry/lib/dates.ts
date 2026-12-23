@@ -420,6 +420,29 @@ export function formatDateRange(
 }
 
 /**
+ * A range as `formatDateRange` writes it, cut at its dash, such as "10" and
+ * "12 November", for words to be said between the two. Null when both ends
+ * are written the same, as one date.
+ */
+export function formatDateRangeEnds(
+  start: string,
+  end: string,
+  locale: string | undefined,
+  options: Omit<Intl.DateTimeFormatOptions, 'timeZone'>,
+): readonly [from: string, to: string] | null {
+  const parts = formatter(locale, options).formatRangeToParts(
+    instant(start),
+    instant(end),
+  )
+  const last = parts.findLastIndex(({ source }) => source === 'startRange')
+  const next = parts.findIndex(({ source }) => source === 'endRange')
+  if (last === -1 || next === -1) return null
+  const written = (some: typeof parts) =>
+    plainSpaces(some.map(({ value }) => value).join('')).trim()
+  return [written(parts.slice(0, last + 1)), written(parts.slice(next))]
+}
+
+/**
  * Newer CLDR puts thin spaces around the dash and before AM and PM, and a
  * browser and Node seldom share a version: plain spaces, so a page's server
  * and browser agree.

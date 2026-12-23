@@ -24,6 +24,7 @@ import {
   type SeriesNear,
   SeriesWordsContext,
   type SeriesWordsInput,
+  StopNotesContext,
   useChartActive,
   useChartLife,
   useChartLoad,
@@ -52,7 +53,7 @@ import {
   type ValueAxisOptions,
 } from '@/registry/lib/chart-frame'
 import { usualGap } from '@/registry/lib/chart-live'
-import { useLiveClock } from '@/registry/lib/chart-live-clock'
+import { type ChartLive, useLiveClock } from '@/registry/lib/chart-live-clock'
 import {
   addsUp,
   changeSince,
@@ -65,6 +66,14 @@ import {
   partValues,
   seriesValue,
 } from '@/registry/lib/chart-math'
+import {
+  type ChartNote,
+  type NoteAxis,
+  notesAt,
+  type PlacedNote,
+  placeNotes,
+  type StopNote,
+} from '@/registry/lib/chart-notes'
 import {
   bandInView,
   isWhole,
@@ -154,6 +163,8 @@ interface ChartPartDeclaration {
   references?: readonly ChartReference[]
   /** The px it draws past the far end of the value axis, worked out from what the chart shows. */
   room?: (chart: ChartRoomState) => number
+  /** What it says of the chart's dates, such as a launch, which the tooltip, the data table and what is read out give at the stop each belongs to. */
+  notes?: readonly ChartNote[]
 }
 
 /** What a part's room is worked out from: the chart before its scales are made, and the rows it draws. */
@@ -174,13 +185,15 @@ type ChartRoomState = Pick<
  * nothing.
  */
 function cartesianSignature(declaration: ChartPartDeclaration) {
-  const { series, forecast, references, room } = declaration
-  if (!series?.length && !forecast && !references?.length && !room) return ''
+  const { series, forecast, references, room, notes } = declaration
+  if (!series?.length && !forecast && !references?.length && !room && !notes?.length)
+    return ''
   return JSON.stringify([
     series ?? null,
     forecast ?? null,
     references ?? null,
     room ? 'room' : null,
+    notes?.map(({ key, at, end, text }) => [key, at, end, text]) ?? null,
   ])
 }
 
@@ -196,6 +209,7 @@ interface CartesianParts extends ChartParts<ChartPartDeclaration> {
   references: readonly ChartReference[]
   /** The room each part keeps, with the series whose rows it is worked out from, or null for the chart's. */
   rooms: readonly { room: (chart: ChartRoomState) => number; series: string | null }[]
+  notes: readonly ChartNote[]
 }
 
 /** What `declarations` say, gathered by kind. */
@@ -228,6 +242,7 @@ function cartesianParts(
           ]
         : [],
     ),
+    notes: declarations.flatMap((part) => part.notes ?? []),
   }
 }
 
@@ -443,7 +458,20 @@ interface CartesianValue {
   rowsText: (first: CartesianStop, last: CartesianStop, short?: boolean) => string
   /** Each series as a small copy of the whole period draws it (`CartesianModel`). */
   overall: CartesianModel['overall']
+  /** What its parts say of its dates. */
+  notes: CartesianNotes
 }
+
+/** The notes of a cartesian chart's parts, on its x of times. */
+interface CartesianNotes {
+  placed: readonly PlacedNote[]
+  /** The axis they are placed on, its `times` the browsed stops'; null on an x that isn't times. */
+  axis: NoteAxis | null
+  /** The notes at a stop, by its key. */
+  at: (stop: string) => readonly StopNote[]
+}
+
+const NO_NOTES: CartesianNotes = { placed: [], axis: null, at: () => [] }
 
 /** What the cartesian parts read: the family's value and the root's state. */
 type CartesianChartValue = CartesianValue & ChartRootState
@@ -940,6 +968,33 @@ function useCartesianChart(
     Object.keys(own).length === 0
       ? current
       : current.filter((stop) => shown.some((key) => rowOf(key, stop) !== null))
+  if (parts.notes.length > 0 && !times) {
+    throw new Error(
+      'Events and other notes go on dates: give the chart `indexType="time"`.',
+    )
+  }
+  const notesOf = (): CartesianNotes => {
+    if (parts.notes.length === 0 || !timeline) return NO_NOTES
+    const gaps = [...datasets.values()].flatMap(({ gap }) => gap ?? [])
+    const axis: NoteAxis = {
+      times: browsed.map((stop) => timeline[stop.index]!.time),
+      gap: chartGap ?? (gaps.length > 0 ? Math.min(...gaps) : null),
+      rows: props.spacing === 'rows',
+      instants: readTime(browsed[0]?.value)?.instant ?? false,
+      timeZone,
+    }
+    const placed = placeNotes(parts.notes, axis)
+    return {
+      placed,
+      axis,
+      at: (key) =>
+        notesAt(
+          placed,
+          browsed.findIndex((stop) => stop.key === key),
+          { axis, locale: localeTag(props.locale), month: 'short' },
+        ),
+    }
+  }
   const nearOf = (key: string, stop: ChartItem) =>
     timeline ? (readNear(key, stop)?.near ?? null) : (current[stop.index] ?? null)
   const chart: CartesianChartValue = {
@@ -1001,6 +1056,7 @@ function useCartesianChart(
     forecasts: parts.forecasts,
     rowsText,
     overall: model.overall,
+    notes: notesOf(),
   }
   return {
     chart,
@@ -1171,6 +1227,32 @@ function cartesianTable(
   }
 }
 
+/**
+ * A chart's `words` with its parts' notes: after a stop's values in what is
+ * read out, and in the data table's last column. The tooltip draws them
+ * itself (`ChartTooltip`), under a content of yours too.
+ */
+function wordsWithNotes(words: ChartWords, chart: CartesianChartValue): ChartWords {
+  const { notes, messages } = chart
+  if (!notes.placed.some(({ stops }) => stops !== null)) return words
+  const told = (stop: string) =>
+    notes.at(stop).map(({ text, date }) => (date === null ? text : `${text}, ${date}`))
+  const { table } = words
+  return {
+    ...words,
+    describe: (item) => [words.describe(item), ...told(item.key)].join('; '),
+    table: {
+      ...table,
+      columns: [...table.columns, messages.notes],
+      rows: table.rows.map((row) => ({
+        ...row,
+        cells: [...row.cells, told(row.key).join('; ')],
+      })),
+      footer: table.footer.length > 0 ? [...table.footer, ''] : table.footer,
+    },
+  }
+}
+
 /* The frame. */
 
 interface CartesianChartFrameProps extends Omit<ComponentProps<'figure'>, 'children'> {
@@ -1225,7 +1307,7 @@ function CartesianChartFrame({
     orientation: chart.orientation,
     direction: chart.direction,
     anchor,
-    words,
+    words: wordsWithNotes(words, chart),
     // A window opens at its end, so the keys start there too.
     start: live ? 'last' : 'first',
     series: chart.series,
@@ -1255,18 +1337,20 @@ function CartesianChartFrame({
         <ChartPartsContext value={chart.parts}>
           <ChartAxesContext value={axes}>
             <SeriesWordsContext value={cartesianWords(chart, null)}>
-              <IndexActive items={reader.items} active={active} toldRef={toldRef}>
-                {live && <LiveHold hold={live.hold} />}
-                {children}
-                {placeholder}
-                {chart.frame.range && (
-                  <BlankRange
-                    blank={cartesian.model.blank && chart.status === 'ready'}
-                    held={chart.frame.range.held}
-                    empty={empty}
-                  />
-                )}
-              </IndexActive>
+              <StopNotesContext value={chart.notes.at}>
+                <IndexActive items={reader.items} active={active} toldRef={toldRef}>
+                  {live && <LiveHold hold={live.hold} />}
+                  {children}
+                  {placeholder}
+                  {chart.frame.range && (
+                    <BlankRange
+                      blank={cartesian.model.blank && chart.status === 'ready'}
+                      held={chart.frame.range.held}
+                      empty={empty}
+                    />
+                  )}
+                </IndexActive>
+              </StopNotesContext>
             </SeriesWordsContext>
           </ChartAxesContext>
         </ChartPartsContext>
@@ -1306,10 +1390,10 @@ function BlankRange({
 }
 
 /** Holds a live plot still while anything on it is lit, by the pointer or the keys, so it can be read. */
-function LiveHold({ hold }: { hold: (held: boolean) => void }) {
+function LiveHold({ hold }: Pick<ChartLive, 'hold'>) {
   const lit = useChartActive().spotlit !== null
   useLayoutEffect(() => {
-    hold(lit)
+    hold('stop', lit)
   }, [hold, lit])
   return null
 }

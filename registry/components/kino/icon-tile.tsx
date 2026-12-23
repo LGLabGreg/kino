@@ -7,8 +7,9 @@ import type { CSSProperties, ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
 /*
- * An icon, a number or a short glyph on a square of colour: a step on a rail,
- * a feature, a row's kind, an empty state, a status. It never has an outline:
+ * An icon, a number or a short glyph on a square of colour, or several in a
+ * row on a wide one: a step on a rail, a feature, a row's kind, an empty
+ * state, a status. It never has an outline:
  * weight comes from the background alone. Every weight is worked out from one
  * colour, `--icon-tile-color`, which a tone sets and `color` overrides, so a
  * brand's own colour takes the same tint and fill as the tones do. The corner
@@ -16,13 +17,20 @@ import { cn } from '@/lib/utils'
  * every size and turns round with the Round shape.
  */
 
+/** A tile's corner alone, for what stands round one, such as a button's focus ring, on its `--icon-tile-size`. */
+const iconTileCornerClassName =
+  'rounded-[min(calc(var(--icon-tile-size)*var(--mark-radius-share)),var(--control-radius))]'
+
+/** The ink a soft tile gives its icon, from `--icon-tile-color`, for one icon of several in a tile. */
+const iconTileInkClassName =
+  'text-(--icon-tile-ink,oklch(from_var(--icon-tile-color)_min(l,0.55)_c_h)) dark:text-(--icon-tile-ink,oklch(from_var(--icon-tile-color)_max(l,0.75)_c_h))'
+
 /**
  * A tile's size and corner, for a part that only takes its shape, such as a
  * logo's card: the corner is a share of the side, `--mark-radius-share`, and
  * never rounder than a control's, so it follows the Shape and the Radius.
  */
-const iconTileShapeClassName =
-  'size-(--icon-tile-size) rounded-[min(calc(var(--icon-tile-size)*var(--mark-radius-share)),var(--control-radius))]'
+const iconTileShapeClassName = `size-(--icon-tile-size) ${iconTileCornerClassName}`
 
 const iconTileVariants = cva(
   // Colours fade on `morph`, so a step that changes status changes colour in place, and nothing changes size.
@@ -49,7 +57,7 @@ const iconTileVariants = cva(
           'bg-[color-mix(in_oklab,var(--icon-tile-color)_calc(var(--icon-tile-tint,12%)*0.5),transparent)] text-foreground/70',
         // The colour's tint, with the icon in its ink: the colour itself, kept dark enough in
         // light mode and light enough in dark to read on its tint, so any colour holds 3:1.
-        soft: 'bg-[color-mix(in_oklab,var(--icon-tile-color)_var(--icon-tile-tint,12%),transparent)] text-(--icon-tile-ink,oklch(from_var(--icon-tile-color)_min(l,0.55)_c_h)) dark:text-(--icon-tile-ink,oklch(from_var(--icon-tile-color)_max(l,0.75)_c_h))',
+        soft: `bg-[color-mix(in_oklab,var(--icon-tile-color)_var(--icon-tile-tint,12%),transparent)] ${iconTileInkClassName}`,
         // The colour itself, for the one tile that matters now. A colour with no `--icon-tile-on`
         // takes white or near black, whichever its lightness can carry.
         solid:
@@ -62,6 +70,11 @@ const iconTileVariants = cva(
         lg: '[--icon-tile-icon:1.25rem] [--icon-tile-size:var(--control-height-lg)] text-sm',
         xl: '[--icon-tile-icon:1.5rem] [--icon-tile-size:calc(var(--control-height-lg)+0.5rem)] text-base',
       },
+      shape: {
+        square: '',
+        // As wide as several icons and a count, and never narrower than a square.
+        wide: 'h-(--icon-tile-size) w-auto min-w-(--icon-tile-size) gap-1.25 px-1.75',
+      },
     },
     compoundVariants: [
       // Neutral's fill is the text colour, so its tile is as dark as a primary button.
@@ -71,7 +84,7 @@ const iconTileVariants = cva(
         className: '[--icon-tile-on:var(--background)]',
       },
     ],
-    defaultVariants: { tone: 'neutral', weight: 'soft', size: 'sm' },
+    defaultVariants: { tone: 'neutral', weight: 'soft', size: 'sm', shape: 'square' },
   },
 )
 
@@ -81,6 +94,7 @@ function IconTile({
   tone,
   weight,
   size,
+  shape,
   color,
   label,
   style,
@@ -106,7 +120,7 @@ function IconTile({
         'data-tone': color ? 'custom' : (tone ?? 'neutral'),
         'data-weight': weight ?? 'soft',
         className: cn(
-          iconTileVariants({ tone: color ? 'custom' : tone, weight, size }),
+          iconTileVariants({ tone: color ? 'custom' : tone, weight, size, shape }),
           className,
         ),
         style: color
@@ -124,4 +138,10 @@ function IconTile({
   )
 }
 
-export { IconTile, iconTileShapeClassName, iconTileVariants }
+export {
+  IconTile,
+  iconTileCornerClassName,
+  iconTileInkClassName,
+  iconTileShapeClassName,
+  iconTileVariants,
+}

@@ -101,7 +101,8 @@ const popoverFooterClassName = cn(
 /** What every popup on Popover's look puts on ui-sdk's content: placed, and as a sheet, as wide as the screen up to 40rem, its backdrop aside. */
 const popoverContentClassName = cn(
   popupPlacedClassName,
-  'border-0 p-0',
+  // Drawn in place, it takes the pointer even inside a layer that lets it through.
+  'pointer-events-auto border-0 p-0',
   'flex max-h-(--available-height) max-w-(--available-width) flex-col text-sm',
   popupSheetClassName,
   popoverFooterClassName,
@@ -158,7 +159,8 @@ function PopoverBox({
  * inside the box, which is `--popover-width` wide (18rem); every other prop
  * goes to ui-sdk's content. Content taller than the space left on screen
  * scrolls. With `layout='panel'`, it holds a header, a body that scrolls on
- * its own and a footer, each padded to the box's edges.
+ * its own and a footer, each padded to the box's edges, and with
+ * `layout='list'`, rows with a padding of their own, close to its edges.
  */
 function PopoverContent({
   className,
@@ -178,10 +180,14 @@ function PopoverContent({
   children?: ReactNode
   motion?: PopoverMotion
   backdrop?: boolean
-  layout?: 'stack' | 'panel'
+  layout?: 'stack' | 'panel' | 'list'
 }) {
   const panel = layout === 'panel'
-  const inside = cn(panel && 'min-h-0 gap-0 p-0', className)
+  const inside = cn(
+    panel && 'min-h-0 gap-0 p-0',
+    layout === 'list' && 'gap-0 [--popover-edge:--spacing(1.5)]',
+    className,
+  )
   const [element, setElement] = useState<HTMLDivElement | null>(null)
   const own = useMemo(() => mergeRefs(ref, setElement), [ref])
   const { settled } = usePopupClose(element)
