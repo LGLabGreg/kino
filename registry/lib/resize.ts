@@ -156,6 +156,22 @@ export async function transitionsQuiet(
 
 type Size = 'height' | 'width'
 
+/**
+ * An element's layout size with the border, before any transform: unrounded where the
+ * styles give it, since a copy a fraction of a pixel narrower than its item
+ * cuts its label short (`offsetWidth` rounds).
+ */
+export function borderBoxOf(
+  item: HTMLElement,
+  style: CSSStyleDeclaration,
+): [number, number] {
+  const width = parseFloat(style.width)
+  const height = parseFloat(style.height)
+  return style.boxSizing === 'border-box' && width >= 0 && height >= 0
+    ? [width, height]
+    : [item.offsetWidth, item.offsetHeight]
+}
+
 /** The size `element` is at now if it is moving, or `rest` if it isn't: a change mid-way goes on from where it is. */
 export function sizeNow(element: HTMLElement, size: Size, rest: number): number {
   return runningTransitions(element, { property: size }).length > 0

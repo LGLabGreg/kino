@@ -263,8 +263,9 @@ function SortableItem({
       // It glides to a new place on `layout` (`followFlow`), and stays above
       // its neighbours while it settles there from where it was let go or
       // from another list, its z-index held for the glide.
-      '[transition:translate_var(--motion-layout-duration)_var(--motion-layout-easing),z-index_0s_var(--motion-layout-duration)] data-[flow=start]:[transition:z-index_0s_var(--motion-layout-duration)] data-moving:z-10 data-moving:[transition:translate_var(--motion-layout-duration)_var(--motion-layout-easing)] data-settling:z-10 data-settling:[transition:translate_var(--motion-layout-duration)_var(--motion-layout-easing)] data-settling:data-[flow=start]:transition-none motion-reduce:transition-none!',
-      // The copy a pointer drags is a clone of the item: it follows the pointer with no transition.
+      '[transition:translate_var(--motion-layout-duration)_var(--motion-layout-easing),z-index_0s_var(--motion-layout-duration)] data-[flow=start]:[transition:z-index_0s_var(--motion-layout-duration)] data-moving:z-10 data-moving:[transition:translate_var(--motion-layout-duration)_var(--motion-layout-easing)] data-settling:z-10 data-settling:[transition:translate_var(--motion-layout-duration)_var(--motion-layout-easing),rotate_var(--motion-layout-duration)_var(--motion-layout-easing)] data-settling:data-[flow=start]:[transition:rotate_var(--motion-layout-duration)_var(--motion-layout-easing)] motion-reduce:transition-none!',
+      // The copy a pointer drags is a clone of the item: it follows the pointer with no transition,
+      // and leans into its move by up to `--sortable-item-tilt` (the sort lib).
       'data-drag-preview:transition-none',
       // Forced colours drop the shadow: the raised item is outlined instead.
       'forced-colors:data-moving:outline-2 forced-colors:data-moving:outline-[Highlight] forced-colors:data-drag-preview:outline-2 forced-colors:data-drag-preview:outline-[Highlight]',

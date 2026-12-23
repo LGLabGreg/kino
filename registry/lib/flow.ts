@@ -36,6 +36,7 @@
 import { translateOf } from '@/registry/lib/highlight'
 import { commitStyles, markMounted } from '@/registry/lib/refs'
 import {
+  borderBoxOf,
   columnWidths,
   followHeight,
   inertCopy,
@@ -244,19 +245,6 @@ export function changesContent(record: Pick<MutationRecord, 'type' | 'attributeN
  */
 export function resizeJumps(change: Parameters<typeof resizeGlides>[0]): boolean {
   return change.narrowed && !resizeGlides(change)
-}
-
-/**
- * Its layout size with the border, before any transform: unrounded where the
- * styles give it, since a copy a fraction of a pixel narrower than its item
- * cuts its label short (`offsetWidth` rounds).
- */
-function borderBoxOf(item: HTMLElement, style: CSSStyleDeclaration): [number, number] {
-  const width = parseFloat(style.width)
-  const height = parseFloat(style.height)
-  return style.boxSizing === 'border-box' && width >= 0 && height >= 0
-    ? [width, height]
-    : [item.offsetWidth, item.offsetHeight]
 }
 
 /**

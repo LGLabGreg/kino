@@ -3,8 +3,10 @@
 import { announce } from '@/registry/lib/announce'
 import { translateOf } from '@/registry/lib/highlight'
 import { holdToDrag } from '@/registry/lib/hold-drag'
+import { feels, springOf } from '@/registry/lib/motion-tokens'
+import { feelAt, reducesMotion } from '@/registry/lib/reduce-motion'
 import { commitStyles } from '@/registry/lib/refs'
-import { transitionsQuiet } from '@/registry/lib/resize'
+import { borderBoxOf, transitionsQuiet } from '@/registry/lib/resize'
 import { revealBehavior, revealOnceStill } from '@/registry/lib/scroll'
 import {
   type ChangeDetails,
@@ -23,6 +25,7 @@ import {
   type TransferMessage,
   type TransferReason,
 } from '@ui-sdk/core'
+import { createVelocityTracker, solveSpring } from '@ui-sdk/core/gesture'
 import { usePrimitive } from '@ui-sdk/react/primitive'
 import {
   Children,
@@ -49,7 +52,8 @@ import {
  * page while the item shows where it would land as a dashed slot, its
  * neighbours glide aside on `layout` (the `flow` lib in each list, and a
  * glide of our own for an item that changes list), and let go, the item
- * glides from the copy into its slot. A finger holds an item still for a
+ * glides from the copy into its slot. A copy may lean into its move, more the
+ * faster it goes (`--sortable-item-tilt`). A finger holds an item still for a
  * moment to pick it up, so a card never blocks the page's scroll.
  */
 
@@ -404,7 +408,7 @@ interface SortParts<State> {
   /** Puts the item back if focus at `active` has left it while the keys move it. */
   leave: (key: string, active: Element | null) => void
   /** Where the copy of `key` was let go, once: the item glides from there into its place. */
-  settle: (key: string) => DOMRect | null
+  settle: (key: string) => LetGo | null
   /** Follows a pointer's drags from the root's element. */
   follow: (el: HTMLElement) => () => void
 }
@@ -918,29 +922,53 @@ function valuedChildren(children: ReactNode): Valued[] {
   })
 }
 
-/** The item's place in the viewport without any `translate`: where it is laid out. */
+/** Where an element is seen in the viewport: its box as it would be level, and how far `rotate` turns it around its centre, in deg. */
+interface Seen {
+  box: DOMRect
+  turn: number
+}
+
+/** Where `el` is seen now. Turned, as a copy that leans or an item righting itself is, its bounding box is larger than itself around the same centre. */
+function seenAt(el: HTMLElement): Seen {
+  const box = el.getBoundingClientRect()
+  const style = getComputedStyle(el)
+  const turn = Number.parseFloat(style.rotate) || 0
+  if (!turn) return { box, turn }
+  const [width, height] = borderBoxOf(el, style)
+  const left = box.left + (box.width - width) / 2
+  const top = box.top + (box.height - height) / 2
+  return { box: new DOMRect(left, top, width, height), turn }
+}
+
+/** The item's place in the viewport without any `translate` or `rotate`: where it is laid out. */
 function laidOut(item: HTMLElement): DOMRect {
-  const box = item.getBoundingClientRect()
+  const { box } = seenAt(item)
   const [x, y] = translateOf(getComputedStyle(item).translate)
   return new DOMRect(box.left - x, box.top - y, box.width, box.height)
 }
 
 /**
- * Glides `item` from `was`, a box in the viewport it was seen at, to where
- * it is laid out now, on its `translate` transition (`layout`): marked
- * `data-flow=start`, as the `flow` lib marks what it glides, while it is put
- * where it was.
+ * Glides `item` from where it `was` seen, turned as it was, to where it is
+ * laid out now, level, on its `translate` and `rotate` transitions
+ * (`layout`): marked `data-flow=start`, as the `flow` lib marks what it
+ * glides, while it is put where it was. That mark leaves `rotate` its
+ * transition, so an item the lib glides again goes on righting itself:
+ * here, both are held still.
  */
-function glideFrom(item: HTMLElement, was: DOMRect) {
+function glideFrom(item: HTMLElement, was: Seen) {
   const now = laidOut(item)
-  const x = was.left - now.left
-  const y = was.top - now.top
-  if (Math.abs(x) < 0.5 && Math.abs(y) < 0.5) return
+  const x = was.box.left - now.left
+  const y = was.box.top - now.top
+  if (Math.abs(x) < 0.5 && Math.abs(y) < 0.5 && !was.turn) return
   item.dataset.flow = 'start'
+  item.style.transition = 'none'
   item.style.translate = `${x}px ${y}px`
+  item.style.rotate = `${was.turn}deg`
   commitStyles(item)
   delete item.dataset.flow
+  item.style.transition = ''
   item.style.translate = ''
+  item.style.rotate = ''
 }
 
 /** The attributes that set a look for what is inside them, read from the nearest element that has each. */
@@ -983,10 +1011,82 @@ function copyOf(doc: Document): HTMLElement | null {
   return doc.body.querySelector<HTMLElement>(':scope > [data-drag-preview]')
 }
 
+/** The sideways speed, in px/ms, at which a copy leans three quarters of its most. */
+const TILT_SPEED = 1.2
+
+/**
+ * How far, in deg, a copy moving sideways at `speed` px/ms leans, `most` at
+ * the fastest: its foot trails behind the hand that holds it, so it turns
+ * clockwise as it goes right. It nears `most` softly, so a fling leans
+ * little more than a quick move.
+ */
+export function tiltAt(speed: number, most: number): number {
+  return most * Math.tanh(speed / TILT_SPEED)
+}
+
+/**
+ * Where to put something level so that, turned by `turn` deg about `point`,
+ * it looks as `seen` does, which is turned as far about its own centre.
+ */
+export function placeAbout(
+  { box, turn }: Seen,
+  point: { x: number; y: number },
+): { left: number; top: number } {
+  const back = (-turn * Math.PI) / 180
+  const x = box.left + box.width / 2 - point.x
+  const y = box.top + box.height / 2 - point.y
+  return {
+    left: point.x + x * Math.cos(back) - y * Math.sin(back) - box.width / 2,
+    top: point.y + x * Math.sin(back) + y * Math.cos(back) - box.height / 2,
+  }
+}
+
+/**
+ * Leans `copy` into its move about the point it is held at, `grab` in the
+ * viewport, by its own sideways speed, on the feel's `layout` spring, until
+ * it leaves the page. How far is `--sortable-item-tilt` where `item` is, in
+ * deg: none by default, and none under reduced motion. An item picked up
+ * again as it still rights itself goes on from there.
+ */
+function tiltCopy(copy: HTMLElement, item: HTMLElement, grab: { x: number; y: number }) {
+  const most = Number.parseFloat(
+    getComputedStyle(item).getPropertyValue('--sortable-item-tilt'),
+  )
+  if (!most || reducesMotion(item)) return
+  const seen = seenAt(item)
+  const { left, top } = placeAbout(seen, grab)
+  let angle = seen.turn
+  // ui-sdk gave the copy the item's bounding box, which is larger than an item still turned.
+  Object.assign(copy.style, {
+    left: `${left}px`,
+    top: `${top}px`,
+    width: `${seen.box.width}px`,
+    height: `${seen.box.height}px`,
+    rotate: `${angle}deg`,
+    transformOrigin: `${grab.x - left}px ${grab.y - top}px`,
+  })
+  const { period, dampingRatio } = springOf(feels[feelAt(item)].layout)
+  const tracker = createVelocityTracker()
+  let turning = 0
+  let last = performance.now()
+  const step = (now: number) => {
+    if (!copy.isConnected) return
+    tracker.add(now, translateOf(copy.style.translate)[0])
+    const to = tiltAt(tracker.velocity(now), most)
+    const spring = solveSpring(period, dampingRatio, angle - to, turning)
+    const passed = Math.max(0, now - last)
+    last = now
+    angle = to + spring.position(passed)
+    turning = spring.velocity(passed)
+    copy.style.rotate = `${angle.toFixed(3)}deg`
+    requestAnimationFrame(step)
+  }
+  requestAnimationFrame(step)
+}
+
 /** Where the copy was let go, and of which item, until that item is back in place. */
-interface LetGo {
+interface LetGo extends Seen {
   key: string
-  box: DOMRect
 }
 
 /** Holds where the copy was let go until its item takes it, once. */
@@ -997,7 +1097,7 @@ function createHeld() {
       const letGo = held.letGo
       if (letGo?.key !== key) return null
       held.letGo = null
-      return letGo.box
+      return letGo
     },
   }
   return held
@@ -1024,7 +1124,7 @@ interface SortStore {
 
 /**
  * Follows a pointer's drags from `root`, the list's or the group's element:
- * gives the copy its look, and as it is let go, holds where it was so the
+ * gives the copy its look and its lean, and as it is let go, holds where it was so the
  * item glides from there into its slot (`useSettle`).
  */
 function followDrag(
@@ -1035,6 +1135,10 @@ function followDrag(
 ): () => void {
   const doc = root.ownerDocument
   let was: string | null = null
+  let grab = { x: 0, y: 0 }
+  const press = (event: PointerEvent) => {
+    if (!draggedIn(store)) grab = { x: event.clientX, y: event.clientY }
+  }
   const stop = store.subscribe(() => {
     const now = draggedIn(store)
     if (now === was) return
@@ -1045,7 +1149,11 @@ function followDrag(
       queueMicrotask(() => {
         const copy = copyOf(doc)
         const item = itemIn(root, items, now)
-        if (copy && item) scopeCopy(copy, item)
+        if (!copy || !item) return
+        scopeCopy(copy, item)
+        // Cloned from an item still settling, it would trail the pointer on that glide.
+        copy.removeAttribute('data-settling')
+        tiltCopy(copy, item, grab)
       })
       return
     }
@@ -1060,15 +1168,17 @@ function followDrag(
     const key = draggedIn(store)
     const copy = copyOf(doc)
     if (!key || !copy) return
-    held.letGo = { key, box: copy.getBoundingClientRect() }
+    held.letGo = { key, ...seenAt(copy) }
     // Held, the `flow` lib leaves it to us: it glides from the copy.
     itemIn(root, items, key)?.setAttribute('data-flow-held', '')
   }
+  root.addEventListener('pointerdown', press, true)
   doc.addEventListener('pointerup', end, true)
   doc.addEventListener('pointercancel', end, true)
   doc.addEventListener('keydown', end, true)
   return () => {
     stop()
+    root.removeEventListener('pointerdown', press, true)
     doc.removeEventListener('pointerup', end, true)
     doc.removeEventListener('pointercancel', end, true)
     doc.removeEventListener('keydown', end, true)
@@ -1261,7 +1371,7 @@ function dropBoxOf(list: HTMLElement): HTMLElement {
  * hands it back to the `flow` lib the frame after, or from the list it left
  * (`across`).
  */
-function settleFrom(item: HTMLElement, was: DOMRect, settling: 'drop' | 'across') {
+function settleFrom(item: HTMLElement, was: Seen, settling: 'drop' | 'across') {
   if (settling === 'drop') {
     item.setAttribute('data-flow-held', '')
     requestAnimationFrame(() => item.removeAttribute('data-flow-held'))
@@ -1301,8 +1411,8 @@ function useSettle(
   useLayoutEffect(() => {
     const item = ref.current
     if (dragged || !item) return
-    const box = api.settle(value)
-    if (box) settleFrom(item, box, 'drop')
+    const letGo = api.settle(value)
+    if (letGo) settleFrom(item, letGo, 'drop')
   }, [dragged, api, ref, value])
 }
 
@@ -1495,12 +1605,12 @@ class ListsMove extends Component<{
   getSnapshotBeforeUpdate(previous: Readonly<{ lists: TransferLists }>) {
     const root = this.props.root.current
     if (!root || previous.lists === this.props.lists) return null
-    const seen = new Map<string, DOMRect>()
+    const seen = new Map<string, Seen>()
     for (const key of changedLists(previous.lists, this.props.lists)) {
       const item = itemIn(root, GROUP_ITEM, key)
       if (!item) continue
       item.setAttribute('data-flow-away', '')
-      if (key !== this.props.dragging) seen.set(key, item.getBoundingClientRect())
+      if (key !== this.props.dragging) seen.set(key, seenAt(item))
     }
     return seen
   }
@@ -1508,13 +1618,14 @@ class ListsMove extends Component<{
   componentDidUpdate(
     _previous: unknown,
     _state: unknown,
-    seen: Map<string, DOMRect> | null,
+    seen: Map<string, Seen> | null,
   ) {
     const root = this.props.root.current
     if (!root || !seen) return
-    for (const [key, box] of seen) {
+    for (const [key, was] of seen) {
       const item = itemIn(root, GROUP_ITEM, key)
-      if (item) settleFrom(item, box, 'across')
+      // Put back in the list it came from as it is let go, it already glides from its copy.
+      if (item && item.dataset.settling !== 'drop') settleFrom(item, was, 'across')
     }
   }
 
