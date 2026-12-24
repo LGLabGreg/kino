@@ -224,7 +224,7 @@ function focusEditor(event: PointerEvent<HTMLElement>) {
  * box takes `focusEditor` on a press.
  */
 const tokenInputSurfaceClassName = cn(
-  inputBoxVariants(),
+  inputBoxVariants({ variant: 'surface' }),
   'bg-background dark:bg-input/30 [--field-halo:20%] flex-col items-stretch overflow-clip rounded-(--surface-radius) shadow-sm',
 )
 

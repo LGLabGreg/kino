@@ -7,6 +7,7 @@ import {
   InputInvalidIcon,
   inputBoxVariants,
   type InputBoxSize,
+  type InputBoxVariant,
 } from '@/registry/components/kino/input'
 import { labelClassName } from '@/registry/components/kino/label'
 import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
@@ -480,17 +481,20 @@ const flowItems = '[data-slot=combobox-chip], [data-slot=combobox-input]'
  * of a combobox that takes many. Render each value as a `ComboboxChip` in a
  * `ComboboxValue`. A chip that comes or goes moves the others to their new
  * places, across lines too, and the field grows or shrinks a line at a time,
- * on `layout`; a chip that goes fades where it was.
+ * on `layout`; a chip that goes fades where it was. `inset`, it has no box of
+ * its own and takes the size of the one around it.
  */
 function ComboboxChips({
   className,
   children,
+  variant = 'box',
   size,
   ref,
   ...props
 }: Omit<ComponentProps<typeof ComboboxChipsPrimitive>, 'className' | 'children'> & {
   className?: string
   children?: ReactNode
+  variant?: InputBoxVariant
   size?: InputBoxSize
 }) {
   const refs = useMemo(() => mergeRefs(markMounted, ref), [ref])
@@ -499,15 +503,17 @@ function ComboboxChips({
       ref={refs}
       onPointerDown={focusControl}
       className={cn(
-        inputBoxVariants({ size }),
+        inputBoxVariants({ variant, size: variant === 'inset' ? null : size }),
+        'group/chips cursor-text',
         // It wraps, so its corner is capped.
-        'group/chips min-h-[calc(var(--field-height)+2px)] cursor-text rounded-(--control-radius-capped)',
+        variant === 'box' &&
+          'min-h-[calc(var(--field-height)+2px)] rounded-(--control-radius-capped)',
         className,
       )}
       {...props}
     >
-      <ChipsFlow>{children}</ChipsFlow>
-      <InputInvalidIcon className='pe-1' />
+      <ChipsFlow variant={variant}>{children}</ChipsFlow>
+      <InputInvalidIcon className={cn(variant === 'box' && 'pe-1')} />
     </ComboboxChipsPrimitive>
   )
 }
@@ -516,7 +522,13 @@ function ComboboxChips({
  * The frame moves to the row's height as it wraps, and the row's chips flow.
  * A component of its own, so the effect has its elements on the first render.
  */
-function ChipsFlow({ children }: { children: ReactNode }) {
+function ChipsFlow({
+  variant,
+  children,
+}: {
+  variant: InputBoxVariant
+  children: ReactNode
+}) {
   const { frame, row } = useFlow<HTMLDivElement, HTMLDivElement>(flowItems)
   return (
     <div
@@ -528,7 +540,13 @@ function ChipsFlow({ children }: { children: ReactNode }) {
         data-combobox-chips-row=''
         // A chip sits the same distance from every edge of the box as from
         // the next chip, at every density.
-        className='relative isolate flex min-h-(--field-height) flex-wrap items-center gap-1 p-[calc((var(--field-height)-var(--control-height-xs))/2)]'
+        className={cn(
+          'relative isolate flex min-h-(--field-height) flex-wrap items-center gap-1 p-[calc((var(--field-height)-var(--control-height-xs))/2)]',
+          // With no box to sit inside, the first chip, or the text before
+          // there is one, starts where an `inset` Input's text does.
+          variant === 'inset' &&
+            'px-(--control-padding) [&>[data-slot=combobox-input]:first-child]:ps-0',
+        )}
       >
         {children}
       </div>

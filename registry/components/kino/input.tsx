@@ -45,13 +45,30 @@ const fieldAsideTextClassName =
  * a chip, draws its own ring. `--field-ring` is the ring's colour and
  * `--field-halo` how strong the halo around it is.
  */
-const inputBoxVariants = cva(
-  "group/input relative flex min-w-0 items-center rounded-(--control-radius) border border-input bg-transparent shadow-xs transition-[color,background-color,border-color,box-shadow] duration-(--motion-press-duration) ease-(--motion-press-fade-easing) [--field-halo:50%] [--field-ring:var(--ring)] has-[:where(input,textarea,select,[contenteditable=true],[role=spinbutton],[data-slot=inline-edit-text]):focus-visible]:border-(color:--field-ring) has-[:where(input,textarea,select,[contenteditable=true],[role=spinbutton],[data-slot=inline-edit-text]):focus-visible]:ring-3 has-[:where(input,textarea,select,[contenteditable=true],[role=spinbutton],[data-slot=inline-edit-text]):focus-visible]:ring-(color:--field-ring)/(--field-halo) has-aria-invalid:border-destructive has-aria-invalid:[--field-halo:20%] has-aria-invalid:[--field-ring:var(--destructive)] forced-colors:has-aria-invalid:outline-2 forced-colors:has-aria-invalid:outline-offset-1 forced-colors:has-aria-invalid:outline-dashed has-[:is(input:not([aria-hidden=true]),textarea,select):disabled]:pointer-events-none has-[:is(input:not([aria-hidden=true]),textarea,select):disabled]:opacity-50 has-[:is(input,textarea,select)[aria-disabled=true]]:opacity-50 dark:bg-input/30 dark:has-aria-invalid:border-destructive/70 dark:has-aria-invalid:[--field-halo:40%] [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-']):not(:is(button,[data-slot=button]):is([data-variant=default],[data-variant=destructive],[data-variant=faint],[aria-pressed])_*)]:text-muted-foreground",
-  {
-    variants: { size: fieldSizes },
-    defaultVariants: { size: 'default' },
+const inputBoxLook =
+  "rounded-(--control-radius) border border-input bg-transparent shadow-xs transition-[color,background-color,border-color,box-shadow] duration-(--motion-press-duration) ease-(--motion-press-fade-easing) [--field-halo:50%] [--field-ring:var(--ring)] has-[:where(input,textarea,select,[contenteditable=true],[role=spinbutton],[data-slot=inline-edit-text]):focus-visible]:border-(color:--field-ring) has-[:where(input,textarea,select,[contenteditable=true],[role=spinbutton],[data-slot=inline-edit-text]):focus-visible]:ring-3 has-[:where(input,textarea,select,[contenteditable=true],[role=spinbutton],[data-slot=inline-edit-text]):focus-visible]:ring-(color:--field-ring)/(--field-halo) has-aria-invalid:border-destructive has-aria-invalid:[--field-halo:20%] has-aria-invalid:[--field-ring:var(--destructive)] forced-colors:has-aria-invalid:outline-2 forced-colors:has-aria-invalid:outline-offset-1 forced-colors:has-aria-invalid:outline-dashed dark:bg-input/30 dark:has-aria-invalid:border-destructive/70 dark:has-aria-invalid:[--field-halo:40%] [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-']):not(:is(button,[data-slot=button]):is([data-variant=default],[data-variant=destructive],[data-variant=faint],[aria-pressed])_*)]:text-muted-foreground"
+
+/** What a box with one control in it reads from that control: its invalid mark, and its disabled state. */
+const oneControlClassName =
+  'group/input has-[:is(input:not([aria-hidden=true]),textarea,select):disabled]:pointer-events-none has-[:is(input:not([aria-hidden=true]),textarea,select):disabled]:opacity-50 has-[:is(input,textarea,select)[aria-disabled=true]]:opacity-50'
+
+const inputBoxVariants = cva('relative flex min-w-0 items-center', {
+  variants: {
+    variant: {
+      /** One control, in its own border, fill and ring. */
+      box: cn(oneControlClassName, inputBoxLook),
+      /** One control with none of them, in a `surface`, which draws them once. */
+      inset: oneControlClassName,
+      /** The box around several controls, such as the Composer's: each shows its own mark and fades itself. */
+      surface: inputBoxLook,
+    },
+    size: fieldSizes,
   },
-)
+  defaultVariants: { variant: 'box', size: 'default' },
+})
+
+/** Whether a text control draws its own box, or sits `inset` in one around more. */
+type InputBoxVariant = 'box' | 'inset'
 
 /** A box's size: `lg` stands as tall as a large Button, with its value at `text-base`. */
 type InputBoxSize = NonNullable<VariantProps<typeof inputBoxVariants>['size']>
@@ -152,18 +169,27 @@ function InputControl({ className, font, ...props }: InputControlProps) {
 
 /**
  * The box the input sits in, with its invalid mark; the props go to the
- * input, `className` and `size` to the box. `size` is the box's, never the
- * HTML attribute that sets an input's width in letters.
+ * input, `className`, `variant` and `size` to the box. `size` is the box's,
+ * never the HTML attribute that sets an input's width in letters; an `inset`
+ * one takes the size of the box around it.
  */
 function Input({
   className,
+  variant = 'box',
   size,
   ...props
-}: Omit<InputControlProps, 'size'> & { size?: InputBoxSize }) {
+}: Omit<InputControlProps, 'size'> & {
+  variant?: InputBoxVariant
+  size?: InputBoxSize
+}) {
   return (
     <InputGroupPrimitive
       onPointerDown={focusControl}
-      className={cn(inputBoxVariants({ size }), 'cursor-text text-start', className)}
+      className={cn(
+        inputBoxVariants({ variant, size: variant === 'inset' ? null : size }),
+        'cursor-text text-start',
+        className,
+      )}
     >
       <InputControl {...props} />
       <InputInvalidIcon />
@@ -219,4 +245,4 @@ export {
   searchLineIcon,
   searchLineInputClassName,
 }
-export type { FieldFont, InputBoxSize }
+export type { FieldFont, InputBoxSize, InputBoxVariant }
