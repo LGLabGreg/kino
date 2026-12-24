@@ -120,6 +120,61 @@ const boxOf = ({
   matrix: new DOMMatrix(String(transform)),
 })
 
+/** The part of the page's own box, from its top left corner, that `edges` leaves in view, in the box's own pixels. */
+function shownIn(
+  page: Pick<DOMRect, 'top' | 'left' | 'width'>,
+  edges: { top: number; right: number; bottom: number; left: number },
+  width: number,
+) {
+  // Inside a scaled frame, such as a preview, the box is drawn smaller than it is.
+  const scale = page.width / width || 1
+  const x = [edges.left, edges.right].map((edge) => (edge - page.left) / scale)
+  const y = [edges.top, edges.bottom].map((edge) => (edge - page.top) / scale)
+  return `polygon(${x[0]}px ${y[0]}px, ${x[1]}px ${y[0]}px, ${x[1]}px ${y[1]}px, ${x[0]}px ${y[1]}px)`
+}
+
+/** What the scrollers around the page leave of it in view. A scroller's `scroll-padding-top` says how much a sticky header covers, never more than sits above the page when it is at its top. */
+function edgesAround(page: Element) {
+  const root = document.documentElement
+  const at = page.getBoundingClientRect()
+  const edges = { top: 0, right: innerWidth, bottom: innerHeight, left: 0 }
+  for (let around = page.parentElement; around; around = around.parentElement) {
+    const style = getComputedStyle(around)
+    if (around !== root && (style.overflowX === 'visible' || around === document.body))
+      continue
+    const box =
+      around === root
+        ? { top: 0, right: innerWidth, bottom: innerHeight, left: 0 }
+        : around.getBoundingClientRect()
+    const above = at.top - box.top + around.scrollTop
+    const covered = Math.min(parseFloat(style.scrollPaddingTop) || 0, Math.max(above, 0))
+    edges.top = Math.max(edges.top, box.top + covered)
+    edges.right = Math.min(edges.right, box.right)
+    edges.bottom = Math.min(edges.bottom, box.bottom)
+    edges.left = Math.max(edges.left, box.left)
+  }
+  return edges
+}
+
+/**
+ * The browser draws the move over everything, so a page longer than its
+ * scroller would show over the header it scrolls under and past the frame
+ * around it. It stays inside what the scrollers show of it instead.
+ */
+function keepInside({ group }: ViewTransitionInstance, name: string) {
+  // React tells the page that left, whose own refs are empty by now, so the page that arrived is found by its name.
+  const page = document.querySelector(
+    `[data-page-transition="${CSS.escape(name)}"]`,
+  )?.nextElementSibling
+  if (!(page instanceof HTMLElement)) return
+  const clipPath = shownIn(
+    page.getBoundingClientRect(),
+    edgesAround(page),
+    page.offsetWidth,
+  )
+  group.animate({ clipPath: [clipPath, clipPath] }, { fill: 'forwards' })
+}
+
 /**
  * A page left while scrolled down starts above the screen and the next one
  * opens at its top, so the browser would fly the next one in over that
@@ -153,14 +208,21 @@ function PageTransition({
   // One name for the page leaving and the page arriving pairs them in one box,
   // so they crossfade without the dip two boxes fading apart would show.
   return (
-    <ViewTransition
-      name={name}
-      share='page-transition-page'
-      default='none'
-      onShare={holdPlaces}
-    >
-      {children}
-    </ViewTransition>
+    <>
+      {/* React gives the move no element, so this one, which takes no room, says where the page is. */}
+      <span data-page-transition={name} hidden />
+      <ViewTransition
+        name={name}
+        share='page-transition-page'
+        default='none'
+        onShare={(move) => {
+          holdPlaces(move)
+          keepInside(move, name)
+        }}
+      >
+        {children}
+      </ViewTransition>
+    </>
   )
 }
 
@@ -208,4 +270,4 @@ function PageTransitionReveal({
   )
 }
 
-export { PageTransition, PageTransitionReveal, PageTransitionShared, placesOf }
+export { PageTransition, PageTransitionReveal, PageTransitionShared, placesOf, shownIn }

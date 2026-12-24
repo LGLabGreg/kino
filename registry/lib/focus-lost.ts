@@ -21,6 +21,27 @@ export function focusLost(from: Element) {
   return !reachable(from)
 }
 
+/** How long focus is kept off the page, in ms: past a menu that closes and hands focus back to a trigger that has gone. */
+const FOCUS_WATCH = 600
+let watch = 0
+
+/**
+ * Puts focus on what `land` gives whenever it falls to the page in the next
+ * moments, as it does when the control that had it goes, or the menu it was
+ * in closes. A later call takes over from an earlier one.
+ */
+export function keepFocusOn(land: () => HTMLElement | null | undefined) {
+  const own = ++watch
+  const until = performance.now() + FOCUS_WATCH
+  const check = () => {
+    if (own !== watch) return
+    const now = document.activeElement
+    if (!now || now === document.body) land()?.focus({ preventScroll: true })
+    if (performance.now() < until) requestAnimationFrame(check)
+  }
+  requestAnimationFrame(check)
+}
+
 /**
  * Hands focus on when the control that was pressed goes because its action
  * worked, such as a Resume whose plan is resumed. `press` runs the action:

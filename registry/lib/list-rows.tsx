@@ -186,12 +186,29 @@ function RowLines({
   )
 }
 
+// Letters that match in muted words take the text's colour, as in the row's text.
+const mutedMatchClassName =
+  'in-data-highlighted:[&_mark]:text-foreground [&_mark]:text-foreground forced-colors:in-data-highlighted:[&_mark]:text-[HighlightText]'
+
+/** A row's text with muted words after it on its line, such as a country: `aside` is the row's text part again, holding them. */
+function RowWords({ aside, children }: { aside?: ReactNode; children: ReactNode }) {
+  if (aside === undefined) return children
+  return (
+    // Wrapped, the aside starts on the next line flush with the text.
+    <span className='flex min-w-0 flex-wrap gap-x-2'>
+      {/* The space joins the aside to the text in the row's name. */}
+      {children} {aside}
+    </span>
+  )
+}
+
 export {
   menuRowHighlightClassName,
   MenuTick,
   RowLines,
   RowPicture,
   RowShortcut,
+  RowWords,
   rowAsideClassName,
   rowPictureFrameClassName,
   listIndicatorClassName,
@@ -203,4 +220,5 @@ export {
   menuRowVariants,
   menuSeparatorClassName,
   menuShortcutClassName,
+  mutedMatchClassName,
 }

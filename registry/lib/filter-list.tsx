@@ -239,6 +239,15 @@ function MatchText({
   )
 }
 
+/** What a list searches for, and how, for the words of a row `MatchText` marks. */
+type ListSearch = { query: string; mode: MatchMode | null }
+
+/** The search a list's `filter` makes of `query`: a filter of the buyer's own marks nothing, as in ui-sdk. */
+function listSearch(query: string, filter: unknown): ListSearch {
+  const known = filter === 'contains' || filter === 'startsWith' || filter === 'fuzzy'
+  return { query, mode: known ? filter : null }
+}
+
 const filterListGroupLabelClassName = menuLabelClassName
 const filterListSeparatorClassName = menuSeparatorClassName
 const filterListNoticeClassName = menuNoticeClassName
@@ -846,8 +855,9 @@ export {
   keptRows,
   listItemCount,
   listRows,
+  listSearch,
   rowEstimate,
   rowsOfItems,
   VIRTUAL_FROM,
 }
-export type { FilterListParts, ListRow, MatchMode, RowReveal }
+export type { FilterListParts, ListRow, ListSearch, MatchMode, RowReveal }

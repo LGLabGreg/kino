@@ -332,6 +332,7 @@ function AppShellSearch({
   open: openProp,
   defaultOpen = false,
   onOpenChange,
+  finalFocus,
   className,
   children,
 }: {
@@ -346,6 +347,10 @@ function AppShellSearch({
   open?: boolean
   defaultOpen?: boolean
   onOpenChange?: (open: boolean) => void
+  /** Where focus goes as the dialog closes, when not back to where it was: a pick that opens a page gives `'none'` and places it there. */
+  finalFocus?: NonNullable<
+    ComponentProps<typeof CommandDialog>['contentProps']
+  >['finalFocus']
   /** The Command it opens. */
   children: ReactNode
 }) {
@@ -429,7 +434,7 @@ function AppShellSearch({
         title={title}
         open={open}
         onOpenChange={setOpen}
-        contentProps={{ ref: setDialog }}
+        contentProps={{ ref: setDialog, finalFocus }}
       >
         {children}
       </CommandDialog>

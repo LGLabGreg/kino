@@ -18,6 +18,7 @@ import {
 } from '@/registry/lib/chart-root'
 import { tileAncestors, type TileNode, tileNodeAt } from '@/registry/lib/chart-tiles'
 import { useControllable } from '@/registry/lib/controllable'
+import { keepFocusOn } from '@/registry/lib/focus-lost'
 import { Button as ButtonPrimitive } from '@ui-sdk/react/button'
 import { type ComponentProps, createContext, Fragment, use } from 'react'
 
@@ -136,23 +137,6 @@ function useTreeZoom(part: string) {
   return zoom
 }
 
-/** How long focus is kept off the page after a crumb is pressed, in ms: past a menu that closes and hands focus back to "…". */
-const FOCUS_WATCH = 600
-
-/**
- * Puts focus on `target` whenever it falls to the page in the next moments,
- * as it does when the crumb or the menu that had it goes.
- */
-function keepFocusOn(target: { current: HTMLElement | null }) {
-  const until = performance.now() + FOCUS_WATCH
-  const check = () => {
-    const now = document.activeElement
-    if (!now || now === document.body) target.current?.focus({ preventScroll: true })
-    if (performance.now() < until) requestAnimationFrame(check)
-  }
-  requestAnimationFrame(check)
-}
-
 /**
  * Kino's Breadcrumb of the parts above the one in view, the whole first,
  * each a button that zooms out to it, and the part in view last. It sits
@@ -190,7 +174,7 @@ function TreeZoomPath({
                   zoomTo(node.path)
                   // The crumb pressed becomes the part in view, and "…" may fold away with it:
                   // focus goes to the plot rather than to the page.
-                  keepFocusOn(chart.plot)
+                  keepFocusOn(() => chart.plot.current)
                 }}
               >
                 {nameOf(node)}
@@ -208,7 +192,6 @@ function TreeZoomPath({
 }
 
 export {
-  keepFocusOn,
   TreeZoomContext,
   TreeZoomPath,
   type TreeZoomRootProps,

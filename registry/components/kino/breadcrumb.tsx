@@ -139,6 +139,8 @@ function BreadcrumbLink({
         mergeProps(
           {
             'data-slot': 'breadcrumb-link',
+            // Stays on a link or button whose own `data-slot` replaces that one.
+            'data-breadcrumb-link': '',
             className: cn(crumbClassName, crumbLinkClassName, className),
             children:
               typeof children === 'function'
@@ -216,7 +218,7 @@ function BreadcrumbSeparator({ className, children, ...props }: ComponentProps<'
 }
 
 /** What the highlight glides between: the links and "…". */
-const CRUMB_TARGETS = '[data-slot=breadcrumb-link],[data-breadcrumb-ellipsis]'
+const CRUMB_TARGETS = '[data-breadcrumb-link],[data-breadcrumb-ellipsis]'
 
 /** A folded crumb, as its row in the menu: its name, and the link or button it stands for. */
 interface FoldedCrumb {
@@ -353,14 +355,14 @@ function withOverflow(children: ComponentProps<'ol'>['children'], label: string)
   ]
 }
 
-/** The crumbs folded now, in order, read from the list. */
-function foldedCrumbs(list: Element): FoldedCrumb[] {
+/** The crumbs folded now, in order, read from the list. Exported for its unit test. */
+export function foldedCrumbs(list: Element): FoldedCrumb[] {
   return Array.from(
     list.querySelectorAll<HTMLElement>(
       ':scope > [data-slot=breadcrumb-item][data-collapsed]',
     ),
     (crumb) => {
-      const link = crumb.querySelector<HTMLElement>('[data-slot=breadcrumb-link]')
+      const link = crumb.querySelector<HTMLElement>('[data-breadcrumb-link]')
       return {
         label: (link?.getAttribute('aria-label') ?? crumb.textContent ?? '').trim(),
         href: link?.getAttribute('href') ?? null,

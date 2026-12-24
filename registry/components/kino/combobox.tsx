@@ -43,16 +43,21 @@ import {
   filterListValueTriggerClassName,
   listItemCount,
   type RowReveal,
+  MatchText,
+  listSearch,
+  type ListSearch,
 } from '@/registry/lib/filter-list'
 import { useFlow } from '@/registry/lib/flow'
 import {
   listIndicatorClassName,
   menuIndicatorSlot,
   MenuTick,
+  mutedMatchClassName,
   rowAsideClassName,
   RowLines,
   RowPicture,
   RowShortcut,
+  RowWords,
 } from '@/registry/lib/list-rows'
 import { POPUP_COLLISION_PADDING, usePopupPresentation } from '@/registry/lib/popup'
 import { markMounted, mergeRefs } from '@/registry/lib/refs'
@@ -135,6 +140,9 @@ type ComboboxContextValue = {
 
 const ComboboxContext = createContext<ComboboxContextValue | null>(null)
 
+/** What was typed and how it matches, for the words ui-sdk doesn't mark. */
+const ComboboxSearchContext = createContext<ListSearch>({ query: '', mode: null })
+
 /** The popup a part sits in, where an input is the list's search; null outside one. */
 const PopupContext = createContext<{ open: boolean } | null>(null)
 const openPopup = { open: true }
@@ -167,6 +175,11 @@ function Combobox<Value = string, Multiple extends boolean | undefined = false>(
   })
   // Untouched until the text first changes, so ui-sdk starts it at the picked item's label.
   const [ownQuery, setOwnQuery] = useState(props.defaultQuery)
+  // The field also holds the picked name, which is no search: only what was typed since the list opened is.
+  const [typed, setTyped] = useState('')
+  const query = props.multiple ? (props.query ?? ownQuery ?? '') : typed
+  const filter = props.filter ?? 'contains'
+  const searched = useMemo(() => listSearch(query, filter), [query, filter])
   const [reveal] = useState(createRowReveal)
   const [openedByAgent, setOpenedByAgent] = useState(false)
   const itemCount = useMemo(
@@ -193,52 +206,59 @@ function Combobox<Value = string, Multiple extends boolean | undefined = false>(
   )
   return (
     <ComboboxContext value={context}>
-      <ComboboxPrimitive<Value, Multiple>
-        // The picked row is highlighted, and in view, as the list opens, as a select's is.
-        autoHighlight={props.multiple && !button ? true : 'selected'}
-        {...props}
-        presentation={shown}
-        // Held here, so a search in the popup starts from nothing each time it opens.
-        query={props.query ?? ownQuery}
-        defaultQuery={undefined}
-        onQueryChange={(next, details) => {
-          setOwnQuery(next)
-          props.onQueryChange?.(next, details)
-        }}
-        onHighlight={(value, details) => {
-          props.onHighlight?.(value, details)
-          reveal.highlight(details.index)
-        }}
-        onOpenChange={(open, details) => {
-          props.onOpenChange?.(open, details)
-          if (details.canceled) return
-          if (open) {
-            setOpenedByAgent(details.source === 'agent')
-            // ui-sdk hands focus back, as it closes, to what had it as it
-            // opened: the button it opens from, even when a press opened it.
-            button?.focus({ preventScroll: true })
-            if (!field) setOwnQuery('')
-            // A press on a field that shows the picked name selects it, so
-            // what the person types takes its place.
-            else if (
-              details.reason === 'trigger-press' &&
-              field === document.activeElement &&
-              field.selectionStart === field.selectionEnd
-            )
-              field.select()
-            return
-          }
-          if (field) return
-          // Back where it opened from as it closes, unless focus went on
-          // somewhere else, such as where the callback sent it. Once the
-          // pick has rendered, so the button reads the new value as focus lands.
-          queueMicrotask(() => {
-            const left = document.activeElement
-            if (left === document.body || popup.current?.contains(left))
-              returnTo.current?.focus({ preventScroll: true })
-          })
-        }}
-      />
+      <ComboboxSearchContext value={searched}>
+        <ComboboxPrimitive<Value, Multiple>
+          // The picked row is highlighted, and in view, as the list opens, as a select's is.
+          autoHighlight={props.multiple && !button ? true : 'selected'}
+          {...props}
+          presentation={shown}
+          // Held here, so a search in the popup starts from nothing each time it opens.
+          query={props.query ?? ownQuery}
+          defaultQuery={undefined}
+          onQueryChange={(next, details) => {
+            setOwnQuery(next)
+            // Closing puts the picked name back, while the rows leave as they were. An agent's search is `imperative`.
+            if (details.reason === 'input-change' || details.reason === 'imperative')
+              setTyped(next)
+            if (details.reason === 'clear-press') setTyped('')
+            props.onQueryChange?.(next, details)
+          }}
+          onHighlight={(value, details) => {
+            props.onHighlight?.(value, details)
+            reveal.highlight(details.index)
+          }}
+          onOpenChange={(open, details) => {
+            props.onOpenChange?.(open, details)
+            if (details.canceled) return
+            if (open) {
+              setOpenedByAgent(details.source === 'agent')
+              if (details.reason !== 'input-change') setTyped('')
+              // ui-sdk hands focus back, as it closes, to what had it as it
+              // opened: the button it opens from, even when a press opened it.
+              button?.focus({ preventScroll: true })
+              if (!field) setOwnQuery('')
+              // A press on a field that shows the picked name selects it, so
+              // what the person types takes its place.
+              else if (
+                details.reason === 'trigger-press' &&
+                field === document.activeElement &&
+                field.selectionStart === field.selectionEnd
+              )
+                field.select()
+              return
+            }
+            if (field) return
+            // Back where it opened from as it closes, unless focus went on
+            // somewhere else, such as where the callback sent it. Once the
+            // pick has rendered, so the button reads the new value as focus lands.
+            queueMicrotask(() => {
+              const left = document.activeElement
+              if (left === document.body || popup.current?.contains(left))
+                returnTo.current?.focus({ preventScroll: true })
+            })
+          }}
+        />
+      </ComboboxSearchContext>
     </ComboboxContext>
   )
 }
@@ -697,47 +717,42 @@ function ComboboxItemText({
    */
   aside?: string
 }) {
-  const text = (
-    <ComboboxItemTextPrimitive
-      className={cn(filterListMatchClassName, className)}
-      {...props}
-    />
-  )
   return (
     <RowLines description={description}>
-      {aside === undefined ? (
-        text
-      ) : (
-        // Wrapped, the aside starts on the next line flush with the text.
-        <span className='flex min-w-0 flex-wrap gap-x-2'>
-          {text}{' '}
-          <ComboboxItemTextPrimitive
-            data-row-aside=''
-            className={cn(
-              filterListMatchClassName,
-              rowAsideClassName,
-              mutedMatchClassName,
-            )}
-          >
-            {aside}
-          </ComboboxItemTextPrimitive>
-        </span>
-      )}
+      <RowWords
+        aside={
+          aside === undefined ? undefined : (
+            <MarkedWords
+              data-row-aside=''
+              className={cn(rowAsideClassName, mutedMatchClassName)}
+            >
+              {aside}
+            </MarkedWords>
+          )
+        }
+      >
+        <ComboboxItemTextPrimitive
+          className={cn(filterListMatchClassName, className)}
+          {...props}
+        />
+      </RowWords>
     </RowLines>
   )
 }
 
-// Letters that match in muted words take the text's colour, as in the row's text.
-const mutedMatchClassName =
-  'in-data-highlighted:[&_mark]:text-foreground [&_mark]:text-foreground forced-colors:in-data-highlighted:[&_mark]:text-[HighlightText]'
-
-/** Marks what was typed in the words among `children`, with the list's own query and match mode. */
-function markedWords(children: ReactNode, className?: string) {
+/** `children` with what was typed marked in the words among them, for a row's words beside its text: ui-sdk keys that by the row, so a row holds one. */
+function MarkedWords({
+  children,
+  ...props
+}: Omit<ComponentProps<typeof MatchText>, 'children' | 'query' | 'mode' | 'ranges'> & {
+  children: ReactNode
+}) {
+  const { query, mode } = use(ComboboxSearchContext)
   return Children.map(children, (child) =>
     typeof child === 'string' && child.trim() !== '' ? (
-      <ComboboxItemTextPrimitive className={cn(filterListMatchClassName, className)}>
+      <MatchText query={query} mode={mode} {...props}>
         {child}
-      </ComboboxItemTextPrimitive>
+      </MatchText>
     ) : (
       child
     ),
@@ -766,7 +781,7 @@ function ComboboxItemEnd({
         )}
         {...props}
       >
-        {markedWords(children, mutedMatchClassName)}
+        <MarkedWords className={mutedMatchClassName}>{children}</MarkedWords>
       </RowShortcut>
     </>
   )
@@ -791,7 +806,7 @@ function ComboboxItemEndValue({
           'text-foreground in-data-highlighted:text-foreground ms-2 text-sm leading-none forced-colors:in-data-highlighted:text-[HighlightText]',
           className,
         ),
-        children: markedWords(children),
+        children: <MarkedWords>{children}</MarkedWords>,
       },
       props,
     ),

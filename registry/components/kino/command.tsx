@@ -17,9 +17,17 @@ import {
   filterListNoticeClassName,
   filterListScrollerClassName,
   filterListSeparatorClassName,
+  MatchText,
+  listSearch,
+  type ListSearch,
 } from '@/registry/lib/filter-list'
 import { leaveAsCopy } from '@/registry/lib/flow'
-import { RowShortcut } from '@/registry/lib/list-rows'
+import {
+  mutedMatchClassName,
+  rowAsideClassName,
+  RowShortcut,
+  RowWords,
+} from '@/registry/lib/list-rows'
 import { MATCH, matchScore } from '@/registry/lib/match-score'
 import { panelFooterTint } from '@/registry/lib/panel'
 import { mergeRefs } from '@/registry/lib/refs'
@@ -77,6 +85,9 @@ interface CommandContextValue {
   /** Lists a row while it is on the page, under the value the highlight takes for it. */
   listRow: (row: HTMLElement, value: string) => () => void
 }
+
+/** What was typed and how it matches, for the words ui-sdk doesn't mark. */
+const CommandSearchContext = createContext<ListSearch>({ query: '', mode: null })
 
 const CommandContext = createContext<CommandContextValue | null>(null)
 
@@ -160,6 +171,7 @@ function Command({
     () => ({ pages: shown, back: () => void control.pop(), moved: seen.moved, listRow }),
     [shown, control, seen.moved, listRow],
   )
+  const searched = useMemo(() => listSearch(typed, filter), [typed, filter])
   return (
     <CommandPrimitive
       ref={ref}
@@ -200,7 +212,7 @@ function Command({
       {...props}
     >
       <CommandContext value={context}>
-        {children}
+        <CommandSearchContext value={searched}>{children}</CommandSearchContext>
         {/* Says which page opened, since a name change on the search isn't read out. */}
         <div role='status' className='sr-only'>
           {seen.moved ? (shown.at(-1) ?? label) : null}
@@ -580,18 +592,44 @@ function CommandItem({
   )
 }
 
-/** A command's text, with the part that matched the search in bold. */
+/**
+ * A command's text, with the part that matched the search in bold. With an
+ * `aside`, give the item its `label`.
+ */
 function CommandItemText({
   className,
+  aside,
   ...props
 }: Omit<ComponentProps<typeof CommandItemTextPrimitive>, 'className'> & {
   className?: string
+  /**
+   * Muted words after the text on its line, such as a person's company, marked
+   * where they match the search. They count for it only in the item's `keywords`.
+   */
+  aside?: string
 }) {
+  const { query, mode } = useContext(CommandSearchContext)
   return (
-    <CommandItemTextPrimitive
-      className={cn(filterListMatchClassName, className)}
-      {...props}
-    />
+    <RowWords
+      aside={
+        aside === undefined ? undefined : (
+          // ui-sdk keys a row's text by the row, so a row holds one.
+          <MatchText
+            data-row-aside=''
+            query={query}
+            mode={mode}
+            className={cn(rowAsideClassName, mutedMatchClassName)}
+          >
+            {aside}
+          </MatchText>
+        )
+      }
+    >
+      <CommandItemTextPrimitive
+        className={cn(filterListMatchClassName, className)}
+        {...props}
+      />
+    </RowWords>
   )
 }
 
