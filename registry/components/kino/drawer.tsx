@@ -283,7 +283,7 @@ function DrawerContent<Payload = unknown>({
                 : 'w-[min(26rem,calc(100%-(--spacing(12))))] max-w-160',
             'data-[side=left]:h-full data-[side=left]:border-e border-border data-[side=left]:after:inset-y-0 data-[side=left]:after:right-full data-[side=left]:after:w-12',
             'data-[side=right]:h-full data-[side=right]:border-s border-border data-[side=right]:after:inset-y-0 data-[side=right]:after:left-full data-[side=right]:after:w-12',
-            'data-[side=bottom]:rounded-t-(--surface-radius-lg) data-[side=bottom]:border-t border-border data-[side=bottom]:after:inset-x-0 data-[side=bottom]:after:top-full data-[side=bottom]:after:h-12 data-[side=bottom]:has-data-[panel=footer]:after:bg-(--panel-footer)',
+            'data-[side=bottom]:rounded-t-(--surface-radius-lg) data-[side=bottom]:border-t border-border data-[side=bottom]:after:inset-x-0 data-[side=bottom]:after:top-full data-[side=bottom]:after:h-12 data-[side=bottom]:has-[[data-panel=footer]:not(:empty)]:after:bg-(--panel-footer)',
             'data-[side=top]:rounded-b-(--surface-radius-lg) data-[side=top]:border-b border-border data-[side=top]:after:inset-x-0 data-[side=top]:after:bottom-full data-[side=top]:after:h-12',
             panelFooterTint,
             className,
