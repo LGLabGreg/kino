@@ -34,6 +34,7 @@ import { VALUE_AXIS } from '@/registry/lib/chart-frame'
 import { ChartLiveLayer } from '@/registry/lib/chart-live-clock'
 import {
   axisNames,
+  type AxisStride,
   namePitch,
   labelBox,
   labelsMeet,
@@ -63,6 +64,7 @@ import {
   formatterOf,
   type ChartItem,
   type ChartPoint,
+  litNameClassName,
   plotLayerClassName,
   Swatch,
   useChartFocus,
@@ -765,7 +767,8 @@ function usePill() {
 
 const pillClassName = cn(
   highlightClassName,
-  'bg-foreground text-background z-10 forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:forced-color-adjust-none',
+  litNameClassName,
+  'z-10',
   // A pick in place before the chart has mounted, such as on an axis that changes side as the page loads, is there at once.
   'not-group-data-mounted/chart:transition-none!',
 )
@@ -1081,7 +1084,8 @@ function CategoryAxis({
 }: AxisProps & { side: AxisSide; names: AxisNames }) {
   const { direction, status, textWidth } = useChartRootValue()
   const across = side === 'start' || side === 'end'
-  const { all, current, spotlit, active, format, keepInside } = useAxisNames(axisNamesOf)
+  const { all, current, spotlit, active, format, keepInside, standing } =
+    useAxisNames(axisNamesOf)
   const { frame } = useChartAxes()
   const range = frame?.range ?? null
   const view = frame?.view ?? wholeView(current.length)
@@ -1151,7 +1155,7 @@ function CategoryAxis({
   const roomFor = (lit: number | null) =>
     across || length === 0
       ? { room: 0, skipped: new Set<number>() }
-      : axisNames(axisNamed, length, { ...spacing, lit })
+      : axisNames(axisNamed, length, { ...spacing, lit, standing: standing(length) })
   // Only a name under the pointer or the focus shows whole, and the names it would land on
   // step aside; a picked one keeps its room, so its neighbours keep theirs while it stays
   // picked, unless the axis skips it. A range's pill shows every name whole.
@@ -1184,7 +1188,10 @@ function CategoryAxis({
     }
     return range
       ? pinnedAt(bandCentre(name.band), view, direction).style
-      : { translate: `clamp(0px, ${centre}cqw - 50%, 100cqw - 100%) 0` }
+      : {
+          // `--axis-inset` keeps the names off the edge of a card whose chart runs to it.
+          translate: `clamp(var(--axis-inset, 0px), ${centre}cqw - 50%, 100cqw - 100% - var(--axis-inset, 0px)) 0`,
+        }
   }
 
   // The names, drawn twice: once on the axis, and once in the pill's colours inside the pill,
@@ -1306,7 +1313,13 @@ function CategoryAxis({
         )}
         {across && <AcrossAxisNames id={axisId} count={current.length} />}
         {!across && length === 0 && (
-          <UnmeasuredAxisNames id={axisId} names={axisNamed} {...spacing} cut={isCut} />
+          <UnmeasuredAxisNames
+            id={axisId}
+            names={axisNamed}
+            {...spacing}
+            standing={standing}
+            cut={isCut}
+          />
         )}
         {/* One name's height under the plot, before any name is placed. */}
         {!across && <span className='invisible block py-0.5'>&nbsp;</span>}
@@ -1402,6 +1415,7 @@ function UnmeasuredAxisNames({
   minLength,
   gap,
   first = null,
+  standing,
   cut,
 }: {
   id: string
@@ -1410,12 +1424,13 @@ function UnmeasuredAxisNames({
   gap: number
   /** The place among them all of the first name, on an axis that shows a range. */
   first?: number | null
+  standing: AxisNames['standing']
   /** Whether a name is cut short to its room, as a few are, rather than shown whole. */
   cut: boolean
 }) {
   const scope = `[data-axis='${id}'] [data-name]`
   const rules: string[] = []
-  let run: { from: number; every: number } | null = null
+  let run: { from: number; stride: AxisStride } | null = null
   const close = (to: number | null) => {
     if (!run) return
     const query = [
@@ -1426,9 +1441,9 @@ function UnmeasuredAxisNames({
       .join(' and ')
     // Every few show, by their place in `--axis-name`. A long run's names, and dates, show whole, as once measured; a few others are cut short if they must.
     const room = cut
-      ? `; max-width: calc(100cqw * ${run.every * namePitch(names)} - ${gap}px)`
+      ? `; max-width: calc(100cqw * ${run.stride.every * namePitch(names)} - ${gap}px)`
       : ''
-    const body = `${scope} { opacity: calc(1 - min(1, mod(var(--axis-name), ${run.every})))${room} }`
+    const body = `${scope} { opacity: calc(1 - min(1, mod(var(--axis-name) - ${run.stride.from}, ${run.stride.every})))${room} }`
     rules.push(query ? `@container ${query} { ${body} }` : body)
   }
   for (
@@ -1437,14 +1452,16 @@ function UnmeasuredAxisNames({
     width += NAMES_SAMPLE
   ) {
     // Each run of widths is laid out at its middle.
-    const { every } = axisNames(names, width + NAMES_SAMPLE / 2, {
+    const length = width + NAMES_SAMPLE / 2
+    const { every, from } = axisNames(names, length, {
       minLength,
       gap,
       first,
+      standing: standing(length),
     })
-    if (run && run.every === every) continue
+    if (run && run.stride.every === every && run.stride.from === from) continue
     close(width)
-    run = { from: width, every }
+    run = { from: width, stride: { every, from } }
   }
   close(null)
   // `hidden`: ui-sdk's agent reads a row's words, a style's rules included (chart-root.tsx).
@@ -2092,7 +2109,11 @@ function ChartTooltipPopup({
     <ChartTooltipBox
       sideOffset={8}
       anchor={anchor}
-      className={cn('max-w-72 px-2.5 py-2', className)}
+      // No wider than the room on its side, where neither side of the point holds it whole.
+      className={cn(
+        'max-w-[min(--spacing(72),var(--popup-available-width,100vw))] px-2.5 py-2',
+        className,
+      )}
       {...props}
     />
   )

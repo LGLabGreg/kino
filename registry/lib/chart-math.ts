@@ -438,7 +438,12 @@ export function labelStep(count: number, length: number, minLength: number): num
  * is known.
  */
 export function labelLength(text: string): number {
-  let length = 12
+  return 12 + textLength(text)
+}
+
+/** About how wide `text` is, in px, at the chart's 12px text, with no room around it. */
+export function textLength(text: string): number {
+  let length = 0
   for (const character of text) length += characterWidth(character)
   return length
 }
@@ -487,6 +492,12 @@ export function namePitch(names: readonly { centre: number }[]): number {
   return apart < even - 1e-9 ? apart : even
 }
 
+/** Every so many names along an axis, the first of them at `from`. */
+export interface AxisStride {
+  every: number
+  from: number
+}
+
 /**
  * The names a category axis `length` px long shows, as `skipped` indexes, and
  * the room each has, in px: every few in a long run, at one stride from the
@@ -501,6 +512,9 @@ export function namePitch(names: readonly { centre: number }[]): number {
  * the first one's place among them all: the stride counts from there, so it
  * holds as the range slides, and a name kept inside either end that would
  * meet the next steps aside rather than widening it.
+ *
+ * Where values stand over some of the stops (`standing`), an axis with no
+ * room for every name shows theirs, as long as those don't meet.
  */
 export function axisNames(
   names: readonly { centre: number; width: number }[],
@@ -510,8 +524,15 @@ export function axisNames(
     gap,
     lit = null,
     first = null,
-  }: { minLength: number; gap: number; lit?: number | null; first?: number | null },
-): { every: number; room: number; skipped: Set<number> } {
+    standing = null,
+  }: {
+    minLength: number
+    gap: number
+    lit?: number | null
+    first?: number | null
+    standing?: AxisStride | null
+  },
+): AxisStride & { room: number; skipped: Set<number> } {
   const pitch = namePitch(names) * length
   // Less a hair, so a name that fits exactly isn't pushed to the next step by the float's last digits.
   let every = pitch <= 0 ? 1 : Math.max(1, Math.ceil(minLength / pitch - 1e-9))
@@ -523,16 +544,23 @@ export function axisNames(
     return labelBox(name.centre, Math.min(name.width, room), length)
   }
   // The stride doesn't follow the lit name, so the names stay put while the pointer moves.
-  const stepMeets = (step: number) => {
-    for (let index = step; index < names.length; index += step)
+  const stepMeets = (step: number, from = 0) => {
+    for (let index = from + step; index < names.length; index += step)
       if (labelsMeet(boxAt(index, room), boxAt(index - step, room))) return true
     return false
   }
   while (first === null && every < names.length && stepMeets(every)) every += 1
-  const skipped = new Set<number>()
-  const onStride = names.flatMap((_, index) =>
-    (index + (first ?? 0)) % every === 0 ? [index] : [],
+  let from = 0
+  if (
+    first === null &&
+    every > 1 &&
+    standing &&
+    !stepMeets(standing.every, standing.from)
   )
+    ({ every, from } = standing)
+  const isNamed = (index: number) => (index + (first ?? 0) - from) % every === 0
+  const skipped = new Set<number>()
+  const onStride = names.flatMap((_, index) => (isNamed(index) ? [index] : []))
   const meets = (a: number | undefined, b: number | undefined) =>
     a !== undefined && b !== undefined && a !== b
       ? labelsMeet(boxAt(a, room), boxAt(b, room))
@@ -544,13 +572,10 @@ export function axisNames(
   const litBox = litName ? labelBox(litName.centre, litName.width, length) : null
   names.forEach((_, index) => {
     if (index === lit) return
-    if (
-      (index + (first ?? 0)) % every !== 0 ||
-      (litBox !== null && labelsMeet(boxAt(index, room), litBox))
-    )
+    if (!isNamed(index) || (litBox !== null && labelsMeet(boxAt(index, room), litBox)))
       skipped.add(index)
   })
-  return { every, room, skipped }
+  return { every, from, room, skipped }
 }
 
 /**

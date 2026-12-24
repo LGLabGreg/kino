@@ -55,6 +55,7 @@ import {
   useChartRoot,
   useChartRootValue,
   useHeld,
+  tooltipStackClassName,
 } from '@/registry/lib/chart-root'
 import {
   type ChartStatus,
@@ -509,6 +510,7 @@ function cellAxes(chart: CellsChart, axes: { x: CellAxis; y: CellAxis }): ChartA
       },
       format: own.format,
       keepInside,
+      standing: () => null,
     }
   }
   return {
@@ -1163,7 +1165,7 @@ function CellGridTooltipContent({ stop, name }: { stop: GridStop; name: ReactNod
   const fill = grid.fillOf(stop)
   return (
     // The tooltip sits outside the chart, so it carries the chart's id for its colours.
-    <div data-chart={id} className='grid min-w-36 gap-1'>
+    <div data-chart={id} className={tooltipStackClassName}>
       <div className='font-medium'>{grid.nameText(stop)}</div>
       <div className='flex items-center gap-2'>
         <span

@@ -771,8 +771,8 @@ function mirror(direction: ReadingDirection) {
 
 /**
  * The chart's first appearance with `entrance='draw'`, when it `draws`: the
- * marks are wiped in from the reading start on `draw`, and stay whole from
- * then on.
+ * marks are wiped in on `draw`, from the reading start or, where the stops
+ * run down the page, from the top, and stay whole from then on.
  */
 function EntranceWipe({ draws, children }: { draws: boolean; children: ReactNode }) {
   const chart = useCartesian()
@@ -782,9 +782,11 @@ function EntranceWipe({ draws, children }: { draws: boolean; children: ReactNode
       data-entered={chart.entered ? '' : undefined}
       className={cn(
         'absolute -inset-3 transition-[clip-path] duration-(--motion-draw-duration) ease-(--motion-draw-easing) motion-reduce:transition-none',
-        chart.direction === 'rtl'
-          ? '[clip-path:inset(0_0_0_100%)] data-entered:[clip-path:inset(0)]'
-          : '[clip-path:inset(0_100%_0_0)] data-entered:[clip-path:inset(0)]',
+        chart.orientation === 'horizontal'
+          ? '[clip-path:inset(0_0_100%_0)] data-entered:[clip-path:inset(0)]'
+          : chart.direction === 'rtl'
+            ? '[clip-path:inset(0_0_0_100%)] data-entered:[clip-path:inset(0)]'
+            : '[clip-path:inset(0_100%_0_0)] data-entered:[clip-path:inset(0)]',
       )}
     >
       <div className='absolute inset-3 [container-type:size]'>{children}</div>

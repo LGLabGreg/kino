@@ -4,6 +4,7 @@ import { useSpinner } from '@/registry/components/kino/spinner'
 import { chartColor, seriesVariable } from '@/registry/lib/chart-colour'
 import type { ChartLive } from '@/registry/lib/chart-live-clock'
 import {
+  type AxisStride,
   type ChartConfig,
   type ChartDatum,
   type ChartMark,
@@ -40,6 +41,7 @@ import {
   useChartRoot,
   useChartRootValue,
   useLeaving,
+  tooltipStackClassName,
 } from '@/registry/lib/chart-root'
 import {
   type Band,
@@ -68,6 +70,7 @@ import {
   type CSSProperties,
   Fragment,
   isValidElement,
+  type ReactElement,
   type ReactNode,
   type Ref,
   type RefObject,
@@ -416,34 +419,42 @@ interface ChartParts<Declaration> {
 }
 
 /**
- * What the parts in `children` declare: straight inside the chart, in a
+ * The parts in `children`, as a chart reads them: straight inside it, in a
  * fragment, or in an array. A part wrapped in a component of yours can't be
- * read, and says so when it renders (`useDeclared`). `signatureOf` tells one
+ * read.
+ */
+function partsIn(children: ReactNode): ReactElement[] {
+  const parts: ReactElement[] = []
+  Children.forEach(children, (node) => {
+    if (!isValidElement<{ children?: ReactNode }>(node)) return
+    if (node.type === Fragment) {
+      parts.push(...partsIn(node.props.children))
+      return
+    }
+    // A part a server component wrote reaches the chart not yet loaded, so it can't be read.
+    if ((node.type as { $$typeof?: symbol }).$$typeof === LAZY) {
+      throw new Error(
+        "A chart's parts are read as it renders, so it is written in a client component: put `'use client'` at the top of the file that composes it.",
+      )
+    }
+    parts.push(node)
+  })
+  return parts
+}
+
+/**
+ * What the parts in `children` declare (`partsIn`). One the chart can't read
+ * says so when it renders (`useDeclared`). `signatureOf` tells one
  * declaration from another; an empty signature says nothing to read.
  */
 function chartParts<Declaration>(
   children: ReactNode,
   signatureOf: (declaration: Declaration) => string,
 ): ChartParts<Declaration> {
-  const declarations: Declaration[] = []
-  const visit = (nodes: ReactNode) => {
-    Children.forEach(nodes, (node) => {
-      if (!isValidElement<{ children?: ReactNode }>(node)) return
-      if (node.type === Fragment) {
-        visit(node.props.children)
-        return
-      }
-      // A part a server component wrote reaches the chart not yet loaded, so it can't be read.
-      if ((node.type as { $$typeof?: symbol }).$$typeof === LAZY) {
-        throw new Error(
-          "A chart's parts are read as it renders, so it is written in a client component: put `'use client'` at the top of the file that composes it.",
-        )
-      }
-      const declare = (node.type as { declare?: (props: unknown) => Declaration }).declare
-      if (typeof declare === 'function') declarations.push(declare(node.props))
-    })
-  }
-  visit(children)
+  const declarations = partsIn(children).flatMap(({ type, props }) => {
+    const { declare } = type as { declare?: (props: unknown) => Declaration }
+    return typeof declare === 'function' ? [declare(props)] : []
+  })
   return { declarations, signatures: new Set(declarations.map(signatureOf)) }
 }
 
@@ -1225,7 +1236,7 @@ function ChartTooltipContent({
   const sum = tooltipTotal(words, item, own, told)
   return (
     // The tooltip sits outside the chart, so it carries the chart's id for its colours.
-    <div data-chart={id} className={cn('grid min-w-36 gap-1', className)} {...props}>
+    <div data-chart={id} className={cn(tooltipStackClassName, className)} {...props}>
       {!hideLabel && <div className='font-medium'>{words.stopText(item)}</div>}
       <TooltipStopContext value={{ words, item, before, sum }}>
         {children === undefined ? <ChartTooltipSeries /> : children}
@@ -1395,6 +1406,8 @@ interface AxisNames {
   format: (value: unknown) => string
   /** Whether a name at either end is kept inside the axis. A grid's rows are each a name's height or more, so they centre freely. */
   keepInside: boolean
+  /** The names whose stops have a value standing over them, on an axis `length` px long, which it shows when it has no room for them all; null with none. */
+  standing: (length: number) => AxisStride | null
 }
 
 /** What a chart's axes, grid and reference parts read, which each family with axes provides. */
@@ -1657,6 +1670,7 @@ export {
   localeTag,
   missingMarkClassName,
   numberAxis,
+  partsIn,
   pickedName,
   plotFraction,
   plotOffset,

@@ -70,6 +70,11 @@ interface MarkKind {
   /** Whether a mark runs on from one row to the next, as a line and an area do; bars and points stand in their rows alone. */
   runsOn: boolean
   /**
+   * What its marks stand on along a category or time axis: a `band` with
+   * room around it, as a bar does, or the `point` a line passes through.
+   */
+  stands: 'band' | 'point'
+  /**
    * Each of `series`' span at each of `count` stops, from its value there
    * (`valueOf`), in its axis's units: a hidden one where it would sit, so it
    * leaves from there and comes back to it. `extent` is what the `shown`
@@ -360,28 +365,28 @@ function cartesianModel(input: CartesianInput): CartesianModel {
           return x.scale === 'log' && value !== null && value <= 0 ? null : value
         })
       : []
-  const bars = series.filter((key) => markOf(key) === 'bar')
+  const banded = series.filter((key) => kindOf.get(markOf(key))?.stands === 'band')
   const times = joined?.stops.map((stop) => stop.time) ?? []
   const xScale =
     x.kind === 'time' && joined
       ? timeScale(times, {
           timeZone: joined.instants ? x.timeZone : 'UTC',
           firstDay: x.firstDay,
-          // The bars stand on the times their series have rows at, so a line's own rows
+          // The bands stand on the times their series have rows at, so a line's own rows
           // between them never make them thinner.
           bands:
-            bars.length > 0
+            banded.length > 0
               ? {
                   gaps: x.gaps ?? {},
                   times: times.filter((_, at) =>
-                    bars.some((key) => joined.rowOf(key, at) !== null),
+                    banded.some((key) => joined.rowOf(key, at) !== null),
                   ),
                 }
               : null,
           window: x.window,
           spacing: x.spacing,
         })
-      : xScaleOf(input, xValues, bars.length > 0)
+      : xScaleOf(input, xValues, banded.length > 0)
   const bandOf = (index: number): Band => {
     if (xScale.kind === 'time') return xScale.bandOf(times[index] ?? 0)
     return isNumberScale(xScale) ? NO_BAND : xScale.bandAt(index)

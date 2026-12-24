@@ -12,6 +12,7 @@ const pointMarks: MarkKind = {
   mark: 'point',
   stacks: false,
   runsOn: false,
+  stands: 'point',
   spans: ({ count, valueOf, series, shown }) => {
     const reached = valueExtent(count, valueOf, shown)
     return {

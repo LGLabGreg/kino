@@ -1129,6 +1129,7 @@ function cartesianAxes(
     },
     format: nameText,
     keepInside: true,
+    standing: () => null,
   }
   const numbersAlong = isNumberScale(frame.x.scale)
   return {

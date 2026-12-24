@@ -396,6 +396,12 @@ function missingMark(chart: BarLayout, band: Band, zero: number): CSSProperties 
       }
 }
 
+/** A line of the chart's 12px text, in px. */
+const TEXT_HEIGHT = 16
+
+/** The px between a bar's end and a label past it: `bottom-1`, or `left-1.5` on a lying bar. */
+const LABEL_GAP = { vertical: 4, horizontal: 6 }
+
 /** Where a label on the bar at `place` goes: the point it sits on, and which way is out from the bar's end. */
 function labelPlace(chart: BarLayout, place: BarPlace, position: BarLabelPosition) {
   const { orientation, direction } = chart
@@ -425,6 +431,7 @@ const BarLabel = memo(function BarLabel({
   shown,
   dim,
   entering = false,
+  plate = true,
   across,
   delay,
   children,
@@ -437,6 +444,8 @@ const BarLabel = memo(function BarLabel({
   dim: boolean
   /** Its bar is rising for the entrance, so it rises with it, on `draw`, after the same `delay`. */
   entering?: boolean
+  /** Past the end, whether it hides the grid under it: not over a longer bar standing behind its own. */
+  plate?: boolean
   /** What its layer places it across in: the frame's `across`. */
   across: AcrossUnit
   delay?: string
@@ -477,7 +486,7 @@ const BarLabel = memo(function BarLabel({
           'absolute w-max font-medium whitespace-nowrap tabular-nums transition-none duration-(--motion-enter-duration) ease-(--motion-enter-fade-easing) group-data-mounted/chart:transition-[opacity,color]',
           // Past the bar, it hides the grid under it in the colour of the surface the chart is on.
           outside
-            ? 'bg-(--chart-surface,var(--card))/85'
+            ? plate && 'bg-(--chart-surface,var(--card))/85'
             : 'bg-background/85 text-foreground rounded-(--control-radius-xs) px-1',
           !shown && 'opacity-0',
           placeClass,
@@ -491,6 +500,35 @@ const BarLabel = memo(function BarLabel({
   )
 })
 
+/**
+ * Where a label past the end of the bar at `place` goes when longer bars
+ * stand behind it, whose far ends are `behind`: just past its own bar, on the
+ * ones behind, or past the end of any it would cross or touch.
+ */
+function clearOfBehind(
+  chart: BarLabelLayout,
+  place: BarPlace,
+  behind: readonly number[],
+  text: string,
+) {
+  const vertical = chart.orientation === 'vertical'
+  const length = vertical ? chart.plotSize.height : chart.plotSize.width
+  // Its own box, the gap it leaves to its bar, and as much again before the next end.
+  const needs = vertical
+    ? TEXT_HEIGHT + 2 * LABEL_GAP.vertical
+    : chart.textWidth(text) + 2 * LABEL_GAP.horizontal
+  const sign = place.to >= place.from ? 1 : -1
+  // Nearest first, since clearing one end can bring the next too close.
+  const past = behind
+    .filter((end) => (end - place.to) * sign > 0)
+    .sort((a, b) => (a - b) * sign)
+  const to = past.reduce(
+    (at, end) => ((end - at) * sign * length < needs ? end : at),
+    place.to,
+  )
+  return { place: { ...place, to }, onBar: past.some((end) => (end - to) * sign > 0) }
+}
+
 /** Whether `text` fits where its label goes on the bar at `place`, at the chart's size. */
 function labelFits(
   chart: BarLabelLayout,
@@ -503,8 +541,6 @@ function labelFits(
   const thickness = place.band.size * (vertical ? width : height)
   const length = Math.abs(place.to - place.from) * (vertical ? height : width)
   const textWidth = chart.textWidth(text)
-  // A line of the chart's 12px text.
-  const textHeight = 16
   if (position === 'outside') {
     // Past the end, a label may be wider than its bar, but not than its category's step.
     const step = (vertical ? width : height) / Math.max(1, chart.current.length)
@@ -512,15 +548,15 @@ function labelFits(
     const past =
       (place.to >= place.from ? 1 - place.to : place.to) * (vertical ? height : width)
     return vertical
-      ? step >= textWidth + 4 && past >= textHeight
-      : thickness >= textHeight - 2 && past >= textWidth + 4
+      ? step >= textWidth + 4 && past >= TEXT_HEIGHT
+      : thickness >= TEXT_HEIGHT - 2 && past >= textWidth + 4
   }
   // Inside, a label and its backdrop fit the bar's thickness and its length, past the inset
   // from the end; centred, its length.
   const inset = position === 'inside' ? (vertical ? 4 : 6) : 0
   return vertical
-    ? thickness >= textWidth + 4 && length >= textHeight + inset + 2
-    : thickness >= textHeight - 2 && length >= textWidth + 8 + inset + 2
+    ? thickness >= textWidth + 4 && length >= TEXT_HEIGHT + inset + 2
+    : thickness >= TEXT_HEIGHT - 2 && length >= textWidth + 8 + inset + 2
 }
 
 /** The edges of a bar, as fractions of the plot from each side. */
@@ -1062,6 +1098,8 @@ export {
   BarLayer,
   barDimmed,
   barFrom,
+  barRadius,
+  clearOfBehind,
   isMissing,
   cascadeDelay,
   isOutermost,

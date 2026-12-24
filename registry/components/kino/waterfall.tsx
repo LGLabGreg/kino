@@ -31,6 +31,7 @@ import {
   stepBackInkClassName,
   stepBackScopeClassName,
   Swatch,
+  tooltipStackClassName,
 } from '@/registry/lib/chart-root'
 import { linearScale, tickCountFor } from '@/registry/lib/chart-scale'
 import { leavingAfter } from '@/registry/lib/chart-state'
@@ -1725,7 +1726,10 @@ function WaterfallTooltip({
             className={cn('max-w-72 px-2.5 py-2', className)}
             {...props}
           >
-            <div data-chart={id} className='grid min-w-40 gap-1'>
+            <div
+              data-chart={id}
+              className={cn(tooltipStackClassName, '[--tooltip-lines:--spacing(40)]')}
+            >
               <div dir='auto' className='text-start font-medium wrap-break-word'>
                 {span.label}
               </div>

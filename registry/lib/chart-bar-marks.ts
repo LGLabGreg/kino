@@ -39,6 +39,7 @@ const barMarks: BarMarkKind = {
   mark: 'bar',
   stacks: true,
   runsOn: false,
+  stands: 'band',
   // Each bar reads its own value, or its range.
   reads: (values) =>
     values.map((raw) => {
@@ -72,6 +73,7 @@ function bridgeMarks(isTotal: readonly boolean[]): BarMarkKind {
     mark: 'bar',
     stacks: false,
     runsOn: false,
+    stands: 'band',
     // A change reads with its sign, and a total reads the running total, given or worked out.
     reads: (values) => {
       const changes = values.map(numberOf)

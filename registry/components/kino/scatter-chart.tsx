@@ -41,6 +41,7 @@ import {
   drawingSize,
   plotLayerClassName,
   seriesColor,
+  tooltipStackClassName,
 } from '@/registry/lib/chart-root'
 import type { DomainEnd } from '@/registry/lib/chart-scale'
 import {
@@ -427,7 +428,7 @@ function ScatterTooltipContent({
   const key = scatter.seriesOf(stop)
   return (
     // The tooltip sits outside the chart, so it carries the chart's id for its colours.
-    <div data-chart={chart.id} className='grid min-w-36 gap-1'>
+    <div data-chart={chart.id} className={tooltipStackClassName}>
       <div className='font-medium'>{chart.stopText(stop)}</div>
       {nameOfSeries && (
         <div className='flex items-center gap-2'>

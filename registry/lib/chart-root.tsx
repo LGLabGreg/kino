@@ -727,10 +727,12 @@ const stepBackScopeClassName = '[--chart-step-back:var(--chart-dim,0.65)]'
  * with less colour, the same lightness and hue. It steps back while
  * `data-dim`, or as far as a `--mark-step` from 0 to 1 that it inherits says,
  * which a part such as a gradient's stop takes from the mark around it. In
- * forced colours its system colour stays.
+ * forced colours its system colour stays. It is worked out in oklab, since
+ * a browser drops the hue of a near-grey colour read in oklch, which would
+ * turn a pale blue mark pink.
  */
 const stepBackInkClassName =
-  '[--mark-ink:oklch(from_var(--mark-color)_l_calc(c*(1-var(--mark-step,0)*(1-var(--chart-step-back))))_h)] not-forced-colors:data-dim:[--mark-step:1]'
+  '[--mark-keep:calc(1-var(--mark-step,0)*(1-var(--chart-step-back)))] [--mark-ink:oklab(from_var(--mark-color)_l_calc(a*var(--mark-keep))_calc(b*var(--mark-keep)))] not-forced-colors:data-dim:[--mark-step:1]'
 
 /**
  * A layer of many marks that steps back as one while `data-dim`, with a
@@ -931,6 +933,10 @@ function ChartNumber({
   }
   return <AnimatedNumber value={value} locale={locale} format={format} />
 }
+
+/** The colours of the lit stop's name, the chart's text and ground swapped, under a plot and on it. */
+const litNameClassName =
+  'bg-foreground text-background forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:forced-color-adjust-none'
 
 /** The formatter of `format`: a function of yours, or Intl's options, once per locale. */
 function formatterOf(
@@ -1387,7 +1393,13 @@ function usePointsMove<Point, Moves>(
     const matched = latest.current.align(shown.length > 0 ? shown : start, to)
     // A chart that loads with its data shows its points where they are, with no move, until it
     // has painted: the value axis may still settle on its ticks as the page hydrates.
-    if (atMount || !root.current?.closest('[data-mounted]')) {
+    // So does one that changes size, whose points may sit by px, as its CSS moves stop then too.
+    const chart = root.current
+    if (
+      atMount ||
+      !chart?.closest('[data-mounted]') ||
+      chart.matches('[data-resizing]')
+    ) {
       state.current = {
         moves: matched,
         to,
@@ -2257,6 +2269,15 @@ function useChartAgent(status: ChartStatus, browse: ChartBrowseReader | null) {
 }
 
 /**
+ * A tooltip's lines, one under another, at least `--tooltip-lines` wide where the
+ * screen has the room. On a phone the column shrinks with the box, so a long row
+ * wraps or truncates inside it instead of running past its edge.
+ */
+const tooltipStackClassName =
+  // `--spacing(5)` is the box's own padding, at both sides.
+  'grid min-w-[min(var(--tooltip-lines,--spacing(36)),calc(var(--popup-available-width,100vw)_-_--spacing(5)))] grid-cols-1 gap-1'
+
+/**
  * The tooltip's box, for a chart's `Tooltip`, which holds it against
  * `anchor`, where the marks it shows are; inside a `GlideGroupMemory`, it
  * slides as the anchor moves. The Tooltip component draws the same box.
@@ -2280,7 +2301,11 @@ function ChartTooltipBox({
       collisionPadding={POPUP_COLLISION_PADDING}
       arrowPadding={0}
       // Never under the pointer: the plot beneath keeps it, so the tooltip never closes itself.
-      className={cn(tooltipBoxClassName, 'pointer-events-none')}
+      // ui-sdk keeps the room on screen to the popup itself, so it is handed on to the content.
+      className={cn(
+        tooltipBoxClassName,
+        'pointer-events-none [--popup-available-width:var(--available-width)]',
+      )}
       {...props}
     >
       <TooltipSurface />
@@ -2337,6 +2362,7 @@ function useReadingDirection(root: RefObject<HTMLElement | null>): ReadingDirect
 
 export {
   SeriesKey,
+  tooltipStackClassName,
   ChartTooltipBox,
   type ChartBrowseReader,
   type ChartItem,
@@ -2369,6 +2395,7 @@ export {
   formatterOf,
   labelOnClassName,
   litLayerClassName,
+  litNameClassName,
   useHeld,
   type MoveRole,
   type MoveRun,

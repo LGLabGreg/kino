@@ -30,6 +30,7 @@ import {
   type BarPlace,
   BarPlaceholder,
   BarShape,
+  clearOfBehind,
   labelFits,
   labelPlace,
   layerChart,
@@ -112,6 +113,7 @@ import {
   tooltipQuietClassName,
   useBefore,
   useChartMoves,
+  tooltipStackClassName,
 } from '@/registry/lib/chart-root'
 import type { Band, BandGaps } from '@/registry/lib/chart-scale'
 import { useSize } from '@/registry/lib/element-size'
@@ -968,7 +970,7 @@ function BridgeTooltipContent({
 }) {
   return (
     // The tooltip sits outside the chart, so it carries the chart's id, as every chart's does.
-    <div data-chart={chart.id} className='grid min-w-36 gap-1'>
+    <div data-chart={chart.id} className={tooltipStackClassName}>
       <div className='flex items-center gap-2'>
         <Swatch color={tone} slot={0} />
         <span className='font-medium'>{name}</span>
@@ -1082,10 +1084,17 @@ function Bar(props: BarProps) {
       'A bridge colours its falls with `--bar-chart-fall`, not `negativeColor`: set the variable on the chart.',
     )
   }
-  if (chart.stack === 'overlap' && (label !== false || track)) {
-    throw new Error(
-      'Overlapped bars stand in one place, so their labels and tracks would cover each other: leave out `label` and `track`, or set them side by side with a `barGap` below zero.',
-    )
+  if (chart.stack === 'overlap') {
+    if (track) {
+      throw new Error(
+        'Overlapped bars stand in one place, so a track would cover the bars behind it: leave out `track`, or set the bars side by side with a `barGap` below zero.',
+      )
+    }
+    if (label !== false && !inFront(chart, bar, dataKey)) {
+      throw new Error(
+        'Overlapped bars stand in one place, so only the one in front takes a `label`: put it on the last `Bar` of the stack, or set the bars side by side with a `barGap` below zero.',
+      )
+    }
   }
   const position = labelPosition(label)
   const { orientation } = chart
@@ -1176,6 +1185,23 @@ function Bar(props: BarProps) {
   )
 }
 
+/** Whether the series `key` stands in front of the rest of its stack, where they overlap. */
+function inFront({ series }: CartesianChartValue, { model }: BarFrameValue, key: string) {
+  const after = series.slice(series.indexOf(key) + 1)
+  return !after.some((other) => model.stackOf(other) === model.stackOf(key))
+}
+
+/** The shown series standing behind `key` in an overlapped stack: none where bars don't overlap. */
+function behindOf(chart: CartesianChartValue, { model }: BarFrameValue, key: string) {
+  if (chart.stack !== 'overlap') return []
+  return chart.series
+    .slice(0, chart.series.indexOf(key))
+    .filter(
+      (other) =>
+        !chart.hidden.includes(other) && model.stackOf(other) === model.stackOf(key),
+    )
+}
+
 /** Where a bar's label sits, or null for none: `true` puts it past the bar's end. */
 function labelPosition(label: BarProps['label']): BarLabelPosition | null {
   return label === true ? 'outside' : label || null
@@ -1251,9 +1277,20 @@ function BarLabels({
   return (
     <>
       {rowStops(chart, chart.stops, dataKey).map((stop) => {
-        const place = barPlace(chart, bar, stop, dataKey, bridge)
+        const own = barPlace(chart, bar, stop, dataKey, bridge)
         const span = bar.model.spans[dataKey]?.[stop.index]
         const text = (stop.leaving ? kept(stop.key) : texts[stop.index]) ?? ''
+        const { place, onBar } =
+          position === 'outside'
+            ? clearOfBehind(
+                layerChart(chart),
+                own,
+                behindOf(chart, bar, dataKey).map(
+                  (key) => barPlace(chart, bar, stop, key, bridge).to,
+                ),
+                text,
+              )
+            : { place: own, onBar: false }
         const outermost = isOutermost(chart, bar, stop, dataKey)
         // Until the chart has entered, its bars haven't risen, so their labels wait unseen.
         const shown =
@@ -1272,6 +1309,7 @@ function BarLabels({
             shown={shown}
             dim={dimmed(stop)}
             entering={bar.phase === 'entering'}
+            plate={!onBar}
             across={chart.frame.across}
             delay={cascadeDelay(bar, stop.index)}
           >

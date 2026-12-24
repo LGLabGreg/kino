@@ -47,6 +47,7 @@ import {
   Swatch,
   tooltipQuietClassName,
   useChartMoves,
+  tooltipStackClassName,
 } from '@/registry/lib/chart-root'
 import type { NumberScale } from '@/registry/lib/chart-scale'
 import { CutTooltip } from '@/registry/lib/cut'
@@ -483,7 +484,10 @@ function BumpTooltipContent({ index }: { index: number }) {
   const shown = series.filter((key) => !hidden.includes(key))
   return (
     // The tooltip sits outside the chart, so it carries the chart's id for its colours.
-    <div data-chart={id} className='grid min-w-40 gap-1'>
+    <div
+      data-chart={id}
+      className={cn(tooltipStackClassName, '[--tooltip-lines:--spacing(40)]')}
+    >
       <div className='font-medium'>{stopText(period)}</div>
       {/* One grid, so each column lines up from row to row. */}
       <div className='grid grid-cols-[auto_auto_minmax(0,1fr)_auto_auto] items-center gap-x-2 gap-y-1'>
