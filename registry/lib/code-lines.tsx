@@ -492,15 +492,15 @@ function CodeFoldButton({
 }) {
   const words = expanded ? 'Show fewer lines' : `Show all ${all}`
   return (
-    <div data-slot='code-fold' className='border-t p-1'>
+    <div data-slot='code-fold' className='border-t border-line p-1'>
       <Button
-        variant='ghost'
+        variant='faint'
         size='sm'
         aria-expanded={expanded}
         aria-controls={controls}
         aria-label={file === undefined ? undefined : `${words} in ${file}`}
         onClick={onToggle}
-        className='text-muted-foreground hover:text-foreground w-full'
+        className='w-full'
       >
         <IconPlaceholder
           lucide='ChevronDownIcon'
@@ -527,7 +527,7 @@ const codeTextClassName = 'font-mono text-[0.8125rem] leading-6'
 const codeCardClassName =
   'bg-card text-card-foreground flex min-w-0 flex-col overflow-clip rounded-(--surface-radius) border text-sm'
 const codeHeaderClassName =
-  'flex min-h-(--control-height-lg) min-w-0 items-center gap-2 border-b text-start ps-(--surface-padding) pe-1.5'
+  'flex min-h-(--control-height-lg) min-w-0 items-center gap-2 border-b border-line text-start ps-(--surface-padding) pe-1.5'
 
 // A line's band fades as its mark changes, held at its end once there.
 const lineFadeClassName =

@@ -442,7 +442,7 @@ function StepperTrigger({
       className={cn(
         // Its backdrop reaches 4px past the marker and title, where it can't
         // move them, and over a line that runs under a title below its marker.
-        'relative z-10 -m-1 flex min-w-0 rounded-(--control-radius-capped) p-1 transition-colors duration-(--motion-press-duration) ease-(--motion-press-fade-easing) outline-offset-2 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-hidden not-data-disabled:hover:bg-accent/70 not-data-disabled:active:bg-accent data-disabled:cursor-default',
+        'relative z-10 -m-1 flex min-w-0 rounded-(--control-radius-capped) p-1 transition-colors duration-(--motion-press-duration) ease-(--motion-press-fade-easing) outline-offset-2 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-hidden not-data-disabled:hover:bg-hover not-data-disabled:active:bg-accent data-disabled:cursor-default',
         orientation === 'horizontal'
           ? 'flex-col items-center gap-y-1.5 text-center @2xl/stepper:flex-row @2xl/stepper:items-start @2xl/stepper:gap-x-(--control-padding) @2xl/stepper:text-start'
           : 'items-start gap-x-(--control-padding) text-start',

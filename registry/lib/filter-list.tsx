@@ -100,11 +100,11 @@ function FilterListInputGroup({
  */
 const filterListInputClassName = cn(
   inputControlClassName,
-  'in-data-filter-list-content:h-(--control-height-lg) in-data-filter-list-content:flex-none in-data-filter-list-content:border-b in-data-filter-list-content:px-[calc(var(--control-padding)+0.25rem)] in-data-filter-list-content:focus-visible:border-ring',
+  'in-data-filter-list-content:h-(--control-height-lg) in-data-filter-list-content:flex-none in-data-filter-list-content:border-b in-data-filter-list-content:border-line in-data-filter-list-content:px-[calc(var(--control-padding)+0.25rem)] in-data-filter-list-content:focus-visible:border-ring',
 )
 
 /** A small icon button at the end of the field. */
-const filterListButtonClassName = 'text-muted-foreground order-last'
+const filterListButtonClassName = 'order-last'
 
 function FilterListClearIcon() {
   return (

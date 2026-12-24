@@ -63,6 +63,7 @@ import {
   type ChartStack,
   hasSeries,
   numberOf,
+  sumOf,
   partValues,
   seriesValue,
 } from '@/registry/lib/chart-math'
@@ -1199,7 +1200,7 @@ function cartesianWords(
     // A stop where only a series' own rows are has nothing stacked to add up.
     totals: (stop) =>
       summed.length > 1 && stop.datum !== null
-        ? summed.reduce((all, key) => all + (numberOf(chart.valueOf(key, stop)) ?? 0), 0)
+        ? sumOf(summed.map((key) => chart.valueOf(key, stop)))
         : null,
     totalByDefault: addsUp(chart.stack),
     forecast: (series, stop) => isForecast(chart, series, stop.index),

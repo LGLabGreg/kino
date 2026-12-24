@@ -71,7 +71,7 @@ function StatsStatement({
             )}
           />
           {sources?.length || action ? (
-            <div className='flex w-full flex-col gap-6 border-t pt-6 @2xl/stats:flex-row @2xl/stats:items-center @2xl/stats:justify-between'>
+            <div className='flex w-full flex-col gap-6 border-t border-line pt-6 @2xl/stats:flex-row @2xl/stats:items-center @2xl/stats:justify-between'>
               {sources?.length ? (
                 <ul
                   aria-label={sourcesLabel}

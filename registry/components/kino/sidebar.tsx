@@ -33,9 +33,9 @@ import {
 } from '@/registry/lib/dock'
 import { GLIDE_GROUP_CLOSE_DELAY } from '@/registry/lib/glide'
 import {
+  faintSunkColorClassName,
   rowLitClassName,
   rowTintPaintClassName,
-  sunkColorClassName,
 } from '@/registry/lib/highlight'
 import { HOVER_DELAY } from '@/registry/lib/popup'
 import { mergeRefs } from '@/registry/lib/refs'
@@ -248,6 +248,20 @@ function railHome(element: HTMLElement): HTMLElement | null {
         ?.querySelector<HTMLElement>('[data-sidebar-menu-button]') ?? null
     )
   }
+  const widget = element.closest('[data-sidebar-widget]')
+  if (widget) {
+    // The row before it, which is in view, or the first when it leads.
+    const rows = [
+      ...(widget
+        .closest('[data-slot=sidebar-surface]')
+        ?.querySelectorAll<HTMLElement>('[data-sidebar-menu-button]') ?? []),
+    ].filter((row) => !widget.contains(row))
+    const before = rows.filter(
+      (row) => row.compareDocumentPosition(widget) & Node.DOCUMENT_POSITION_FOLLOWING,
+    )
+    const row = before.at(-1) ?? rows[0]
+    return row ? railHome(row) : null
+  }
   return element
 }
 
@@ -342,8 +356,9 @@ function SidebarFooter({ className, children, ...props }: ComponentProps<'div'>)
 
 /**
  * The groups of rows, between the header and the footer. It scrolls when
- * they don't fit, with thin scrollbars. With no header or
- * footer, its rows keep the gutter from the sidebar's top or bottom.
+ * they don't fit, with thin scrollbars, and when they do, what has `mt-auto`
+ * sits at its foot. With no header or footer, its rows keep the gutter from
+ * the sidebar's top or bottom.
  */
 function SidebarContent({
   className,
@@ -357,12 +372,13 @@ function SidebarContent({
     <ScrollArea
       data-sidebar-content=''
       aria-label={label}
+      fill
       className='group/sidebar-content min-h-0 flex-1'
       {...props}
     >
       <RowArea
         className={cn(
-          'flex flex-col gap-(--surface-gap) py-1 group-first/sidebar-content:pt-(--control-padding) group-last/sidebar-content:pb-(--control-padding)',
+          'flex flex-auto flex-col gap-(--surface-gap) py-1 group-first/sidebar-content:pt-(--control-padding) group-last/sidebar-content:pb-(--control-padding)',
           sidebarGutter,
           className,
         )}
@@ -460,7 +476,7 @@ function SidebarGroupLabel({
         'relative shrink-0 overflow-hidden',
         !toggles && rowPadding,
         // The line drawn in the rail, as wide as an icon, under where the words were.
-        'after:bg-border after:pointer-events-none after:absolute after:start-[calc((var(--control-height)-1rem)/2)] after:w-4 after:top-1/2 after:h-px after:opacity-0 after:transition-opacity after:duration-(--motion-exit-duration) after:ease-(--motion-exit-easing) forced-colors:after:bg-[CanvasText] group-data-[state=collapsed]/sidebar:after:opacity-100 group-data-[state=collapsed]/sidebar:after:duration-(--motion-enter-duration) group-data-[state=collapsed]/sidebar:after:ease-(--motion-enter-easing)',
+        'after:bg-line after:pointer-events-none after:absolute after:start-[calc((var(--control-height)-1rem)/2)] after:w-4 after:top-1/2 after:h-px after:opacity-0 after:transition-opacity after:duration-(--motion-exit-duration) after:ease-(--motion-exit-easing) forced-colors:after:bg-[CanvasText] group-data-[state=collapsed]/sidebar:after:opacity-100 group-data-[state=collapsed]/sidebar:after:duration-(--motion-enter-duration) group-data-[state=collapsed]/sidebar:after:ease-(--motion-enter-easing)',
         className,
       )}
       {...props}
@@ -519,16 +535,48 @@ const hiddenInRail =
   'transition-[opacity,visibility] duration-(--motion-enter-duration) ease-(--motion-enter-easing) group-data-[state=collapsed]/sidebar:invisible group-data-[state=collapsed]/sidebar:opacity-0 group-data-[state=collapsed]/sidebar:duration-(--motion-exit-duration) group-data-[state=collapsed]/sidebar:ease-(--motion-exit-easing)'
 
 /**
+ * A card of your own among the rows, such as a goal or a plan's usage. It
+ * keeps the open sidebar's width as the sidebar folds, and in the rail it
+ * hides and gives up its height. A button in it that goes somewhere calls
+ * `useCloseSheet()`, as a row does by itself.
+ */
+function SidebarWidget({ className, children, ...props }: ComponentProps<'div'>) {
+  return (
+    <div
+      className={cn(
+        // `content-end`: a row under 1fr is shorter than the grid it sizes, and would leave its foot.
+        'grid shrink-0 grid-rows-[1fr] content-end transition-[grid-template-rows] duration-(--motion-layout-duration) ease-(--motion-layout-easing) group-data-[state=collapsed]/sidebar:grid-rows-[0fr] motion-reduce:transition-none',
+        className,
+      )}
+      {...props}
+      data-sidebar-widget=''
+    >
+      {/* Cut only while it folds and opens, so at rest a shadow or a focus ring shows whole; from its top, so a card at the sidebar's foot fades where it stands. */}
+      <div className='flex min-h-0 flex-col justify-end [transition:overflow_0s_var(--motion-layout-duration)_allow-discrete] group-data-[state=collapsed]/sidebar:overflow-clip group-data-[state=collapsed]/sidebar:transition-none motion-reduce:transition-none'>
+        <div
+          className={cn(
+            'w-full shrink-0 in-data-[slot=sidebar]:w-[calc(var(--sidebar-width,16rem)-1px-2*var(--control-padding))]',
+            hiddenInRail,
+          )}
+        >
+          {children}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/**
  * A small button at the end of a group's heading, such as one that adds a
  * project. Give it an `aria-label`. It stays put as the sidebar narrows.
  */
 function SidebarGroupAction({ className, ...props }: ComponentProps<typeof Button>) {
   return (
     <Button
-      variant='ghost'
+      variant='faint'
       size='icon-xs'
       className={cn(
-        'text-muted-foreground absolute top-[calc((var(--control-height-sm)-var(--control-height-xs))/2)] start-[calc(var(--sidebar-width,16rem)-1px-2*var(--control-padding)-var(--control-height-xs)-(var(--control-height-sm)-var(--control-height-xs))/2)]',
+        'absolute top-[calc((var(--control-height-sm)-var(--control-height-xs))/2)] start-[calc(var(--sidebar-width,16rem)-1px-2*var(--control-padding)-var(--control-height-xs)-(var(--control-height-sm)-var(--control-height-xs))/2)]',
         hiddenInRail,
         className,
       )}
@@ -566,7 +614,9 @@ function SidebarMenuItem({ className, ...props }: ComponentProps<'li'>) {
 const sidebarRowVariants = cva(
   [
     collapsibleRowClassName,
-    'group/sidebar-row relative shrink-0 overflow-clip text-sidebar-foreground select-none',
+    'group/sidebar-row relative shrink-0 overflow-clip select-none',
+    // At rest a row's label is a step softer than the current page's.
+    '[--sidebar-rest:76%] dark:[--sidebar-rest:92%] text-[color-mix(in_oklab,var(--sidebar-foreground)_var(--sidebar-rest),var(--sidebar))]',
     rowPadding,
     // In the rail it is its icon's square from the start, so its tint and the current page's take the rail's shape as the edge moves; the edge covers the rest.
     'group-data-[state=collapsed]/sidebar:w-(--control-height) group-data-[state=collapsed]/sidebar:overflow-visible',
@@ -577,8 +627,8 @@ const sidebarRowVariants = cva(
     'group-has-[[data-sidebar-menu-action]:focus-visible]/sidebar-item:[--tint:var(--tint-lit)] group-has-[[data-sidebar-menu-action]:focus-visible]/sidebar-item:[--tint-span:0]',
     'group-has-[[data-sidebar-menu-action][aria-expanded=true]]/sidebar-item:[--tint:var(--tint-lit)] group-has-[[data-sidebar-menu-action][aria-expanded=true]]/sidebar-item:[--tint-span:0]',
     rowTintPaintClassName,
-    sunkColorClassName,
-    'aria-[current=page]:bg-(--sunk)',
+    faintSunkColorClassName,
+    'aria-[current=page]:bg-(--sunk) aria-[current=page]:text-sidebar-foreground',
     // Inset, since the list scrolls and would clip a ring past its edge.
     'focus-visible:ring-ring/50 focus-visible:ring-3 focus-visible:ring-inset focus-visible:outline-hidden',
     'disabled:text-sidebar-foreground/40 disabled:pointer-events-none data-disabled:text-sidebar-foreground/40 data-disabled:pointer-events-none aria-disabled:text-sidebar-foreground/40 aria-disabled:pointer-events-none',
@@ -590,7 +640,7 @@ const sidebarRowVariants = cva(
       size: {
         default: 'py-[calc((var(--control-height)-1lh)/2)]',
         // Room for a picture as tall as a small control, such as a person's or a workspace's, the same all round.
-        lg: 'p-[calc((var(--control-height-lg)-var(--control-height-sm))/2)]',
+        lg: 'text-sidebar-foreground p-[calc((var(--control-height-lg)-var(--control-height-sm))/2)]',
       },
     },
     defaultVariants: { size: 'default' },
@@ -622,15 +672,22 @@ function useCloseSheet() {
 }
 
 /**
- * Closes the Drawer when a link inside it is pressed, since the page it opens
- * is under it. It hears the press on its way down, because a link that cancels
- * its click, to go to the page itself, stops ui-sdk running the row's `onClick`.
+ * Closes the Drawer when a row inside it goes somewhere, since what it shows
+ * is under it: a link, or a button that opens nothing in place, such as a
+ * screen's view. A row that opens its sub rows or a menu keeps it open. It
+ * hears the press on its way down, because a link that cancels its click, to
+ * go to the page itself, stops ui-sdk running the row's `onClick`.
  */
 function useCloseOnNavigate(onClickCapture?: MouseEventHandler<HTMLButtonElement>) {
   const closeSheet = useCloseSheet()
   return (event: MouseEvent<HTMLButtonElement>) => {
     const row = event.currentTarget
-    if (row.closest('a[href]') && row.getAttribute('aria-disabled') !== 'true')
+    const opensHere =
+      row.hasAttribute('aria-expanded') || row.hasAttribute('aria-haspopup')
+    if (
+      row.getAttribute('aria-disabled') !== 'true' &&
+      (row.closest('a[href]') || !opensHere)
+    )
       closeSheet()
     onClickCapture?.(event)
   }
@@ -718,10 +775,14 @@ function SidebarMenuButton({
   return <RowTooltip tooltip={tooltip} row={row} />
 }
 
-/** A count after a row's label, such as unread items: a Badge, covered in the rail. */
+/**
+ * A count after a row's label, such as unread items: a plain grey number,
+ * covered in the rail. `variant='secondary'` sets one that needs attention in
+ * a pill.
+ */
 function SidebarMenuBadge({
   className,
-  variant = 'secondary',
+  variant = 'plain',
   ...props
 }: ComponentProps<typeof Badge>) {
   return <Badge variant={variant} className={cn('ms-auto', className)} {...props} />
@@ -797,10 +858,10 @@ function SidebarMenuMeta({
 function SidebarMenuAction({ className, ...props }: ComponentProps<typeof Button>) {
   return (
     <Button
-      variant='ghost'
+      variant='faint'
       size='icon-xs'
       className={cn(
-        'text-muted-foreground absolute top-[calc((var(--control-height)-var(--control-height-xs))/2)] z-30 start-[calc(var(--sidebar-width,16rem)-1px-2*var(--control-padding)-var(--control-height-xs)-(var(--control-height)-var(--control-height-xs))/2)]',
+        'absolute top-[calc((var(--control-height)-var(--control-height-xs))/2)] z-30 start-[calc(var(--sidebar-width,16rem)-1px-2*var(--control-padding)-var(--control-height-xs)-(var(--control-height)-var(--control-height-xs))/2)]',
         'opacity-0 group-hover/sidebar-item:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 pointer-coarse:opacity-100',
         hiddenInRail,
         className,
@@ -871,7 +932,9 @@ function SidebarMenuSectionTrigger({
         // Open over rows in groups, it stays at the top while they scroll under it, as their headings do, on the sidebar's ground, its tint laid over it.
         'group-has-data-[slot=sidebar-menu-sub-group]/sidebar-item:data-open:bg-sidebar group-has-data-[slot=sidebar-menu-sub-group]/sidebar-item:data-open:sticky group-has-data-[slot=sidebar-menu-sub-group]/sidebar-item:data-open:top-0 group-has-data-[slot=sidebar-menu-sub-group]/sidebar-item:data-open:z-40',
         // While it hides the current page, closed or in the rail, it shows that page's sunk fill.
-        'not-data-open:group-has-[[aria-current=page]]/sidebar-item:bg-(--sunk) group-data-[state=collapsed]/sidebar:group-has-[[aria-current=page]]/sidebar-item:bg-(--sunk)',
+        'not-data-open:group-has-[[aria-current=page]]/sidebar-item:bg-(--sunk) not-data-open:group-has-[[aria-current=page]]/sidebar-item:text-sidebar-foreground group-data-[state=collapsed]/sidebar:group-has-[[aria-current=page]]/sidebar-item:bg-(--sunk) group-data-[state=collapsed]/sidebar:group-has-[[aria-current=page]]/sidebar-item:text-sidebar-foreground',
+        // Its icon takes full ink with it.
+        'not-data-open:group-has-[[aria-current=page]]/sidebar-item:[&>span>svg:first-child]:text-sidebar-foreground group-data-[state=collapsed]/sidebar:group-has-[[aria-current=page]]/sidebar-item:[&>span>svg:first-child]:text-sidebar-foreground',
         // Under forced colours, it takes the current page's highlight while it hides that page, closed or in the rail.
         'forced-colors:not-data-open:group-has-[[aria-current=page]]/sidebar-item:bg-[Highlight] forced-colors:not-data-open:group-has-[[aria-current=page]]/sidebar-item:text-[HighlightText] forced-colors:not-data-open:group-has-[[aria-current=page]]/sidebar-item:forced-color-adjust-none forced-colors:not-data-open:group-has-[[aria-current=page]]/sidebar-item:*:text-[HighlightText]',
         className,
@@ -1155,7 +1218,7 @@ function Sidebar({
           // Inset, out of sight: the page, a card, keeps the sidebar's gutter from the edge.
           'data-[variant=inset]:data-[collapsible=offcanvas]:data-[state=collapsed]:w-(--control-padding)',
           // An icon rail's edge is the gap's; an offcanvas panel draws its own.
-          'data-[collapsible=icon]:bg-sidebar data-[variant=sidebar]:data-[collapsible=icon]:data-[side=end]:border-s data-[variant=sidebar]:data-[collapsible=icon]:data-[side=start]:border-e forced-colors:border-[CanvasText]',
+          'data-[collapsible=icon]:bg-sidebar data-[variant=sidebar]:data-[collapsible=icon]:data-[side=end]:border-s border-line data-[variant=sidebar]:data-[collapsible=icon]:data-[side=start]:border-e forced-colors:border-[CanvasText]',
           railVariable,
         )}
       />
@@ -1191,7 +1254,7 @@ function Sidebar({
           'data-[collapsible=icon]:[clip-path:inset(0)] data-[collapsible=icon]:transition-[clip-path] data-[collapsible=icon]:duration-(--motion-layout-duration) data-[collapsible=icon]:ease-(--motion-layout-easing) data-[collapsible=icon]:data-rail:transition-none motion-reduce:data-[collapsible=icon]:transition-none',
           'data-[collapsible=icon]:data-[state=collapsed]:data-[side=start]:[clip-path:inset(0_calc((100%-var(--sidebar-rail)+1px)*(1+var(--dir))/2)_0_calc((100%-var(--sidebar-rail)+1px)*(1-var(--dir))/2))] data-[collapsible=icon]:data-[state=collapsed]:data-[side=end]:[clip-path:inset(0_calc((100%-var(--sidebar-rail)+1px)*(1-var(--dir))/2)_0_calc((100%-var(--sidebar-rail)+1px)*(1+var(--dir))/2))]',
           // Offcanvas: it draws its own edge, and moves with the page on `layout`; it peeks in on `enter` and away on `exit`. Inset, it draws one only while it peeks over the page.
-          'data-[variant=sidebar]:data-[collapsible=offcanvas]:data-[side=end]:border-s data-[variant=sidebar]:data-[collapsible=offcanvas]:data-[side=start]:border-e data-peek:data-[side=end]:border-s data-peek:data-[side=start]:border-e',
+          'data-[variant=sidebar]:data-[collapsible=offcanvas]:data-[side=end]:border-s border-line data-[variant=sidebar]:data-[collapsible=offcanvas]:data-[side=start]:border-e data-peek:data-[side=end]:border-s data-peek:data-[side=start]:border-e',
           'data-[collapsible=offcanvas]:transition-[box-shadow,translate] data-[collapsible=offcanvas]:data-hidden:transition-[box-shadow,translate,visibility] data-[collapsible=offcanvas]:duration-(--motion-layout-duration) data-[collapsible=offcanvas]:ease-[var(--motion-layout-fade-easing),var(--motion-layout-easing)] data-[peek=closing]:duration-(--motion-exit-duration) data-[peek=closing]:ease-[var(--motion-exit-fade-easing),var(--motion-exit-easing)] data-[peek=open]:duration-(--motion-enter-duration) data-[peek=open]:ease-[var(--motion-enter-fade-easing),var(--motion-enter-easing)] data-peek:shadow-xl motion-reduce:data-[collapsible=offcanvas]:transition-[box-shadow] motion-reduce:data-[collapsible=offcanvas]:data-hidden:transition-[box-shadow]',
           className,
         )}
@@ -1367,15 +1430,15 @@ function SidebarTrigger({
         render={
           <Button
             data-sidebar-trigger=''
-            variant='ghost'
+            variant='faint'
             size='icon-sm'
             aria-label={label}
             {...trigger}
             className={cn(
               // The page may load as wide as a phone's, which the provider learns only once it is measured: its expanded look lands at once, never fading on load.
-              'text-muted-foreground not-data-mounted:transition-none',
+              'not-data-mounted:transition-none',
               // A docked sidebar stays expanded: that is where it is, not a press, so the button keeps its rest look and tints only under the pointer.
-              'aria-expanded:bg-transparent aria-expanded:text-muted-foreground aria-expanded:hover:bg-foreground/5 aria-expanded:hover:text-foreground dark:aria-expanded:bg-transparent dark:aria-expanded:hover:bg-foreground/8',
+              'aria-expanded:bg-transparent aria-expanded:text-muted-foreground aria-expanded:hover:bg-hover aria-expanded:hover:text-foreground',
               className,
             )}
             {...props}
@@ -1428,6 +1491,7 @@ export {
   SidebarMenuSubItem,
   SidebarProvider,
   SidebarTrigger,
+  SidebarWidget,
   useCloseSheet,
   useSidebar,
   type SidebarCollapsible,

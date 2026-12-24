@@ -182,7 +182,7 @@ function Changelog({
                     <article
                       aria-labelledby={releaseTitleId}
                       // Every release opens on its own rule, the first too, so none takes a style from where it sits while others come and go.
-                      className='grid min-w-0 flex-1 gap-x-12 gap-y-5 border-t py-12 @3xl/changelog:grid-cols-[11rem_minmax(0,1fr)] @3xl/changelog:py-16'
+                      className='grid min-w-0 flex-1 gap-x-12 gap-y-5 border-t border-line py-12 @3xl/changelog:grid-cols-[11rem_minmax(0,1fr)] @3xl/changelog:py-16'
                     >
                       {/* Beside its story, it stays in view while the story scrolls past. */}
                       <div className='flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 text-sm @3xl/changelog:sticky @3xl/changelog:top-(--changelog-sticky-top,--spacing(8)) @3xl/changelog:flex-col @3xl/changelog:items-start @3xl/changelog:self-start'>
@@ -239,7 +239,7 @@ function Changelog({
             </ol>
           </div>
           {older ? (
-            <div className='flex min-w-0 border-t pt-8 @3xl/changelog:ps-[calc(11rem+--spacing(12))]'>
+            <div className='flex min-w-0 border-t border-line pt-8 @3xl/changelog:ps-[calc(11rem+--spacing(12))]'>
               {older}
             </div>
           ) : null}

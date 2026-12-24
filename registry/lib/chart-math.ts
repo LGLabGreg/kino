@@ -63,6 +63,12 @@ export function numberOf(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
 
+/** The sum of what is a number among `values`, or null where none is: a stop still to come has no total, not one of 0. */
+export function sumOf(values: readonly unknown[]): number | null {
+  const numbers = values.map(numberOf).filter((value) => value !== null)
+  return numbers.length > 0 ? numbers.reduce((all, value) => all + value, 0) : null
+}
+
 /** Where a series' value starts and ends on the value axis, in data units. */
 export type Span = readonly [from: number, to: number]
 

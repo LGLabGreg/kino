@@ -86,7 +86,7 @@ function BreadcrumbList({
         data-slot='breadcrumb-highlight'
         className={cn(
           highlightClassName,
-          'bg-muted -z-10 forced-colors:bg-[Highlight] forced-colors:forced-color-adjust-none',
+          'bg-hover -z-10 forced-colors:bg-[Highlight] forced-colors:forced-color-adjust-none',
         )}
       />
       {withOverflow(children, overflowLabel)}
@@ -370,6 +370,11 @@ function foldedCrumbs(list: Element): FoldedCrumb[] {
   )
 }
 
+/** An element's width unrounded and before any transform, so a trail in a scaled page isn't measured short; 0 while it isn't shown. */
+function laidOutWidth(element: HTMLElement): number {
+  return Number.parseFloat(getComputedStyle(element).width) || 0
+}
+
 /*
  * Folds the crumbs that don't fit and unfolds them as room comes back, and
  * gives the trail the width it would take whole, as `--breadcrumb-width`, so
@@ -401,15 +406,15 @@ function fitTrail(list: HTMLOListElement) {
     // Each crumb is measured at its whole width, the page's name untruncated,
     // with nothing allowed to shrink for the moment.
     for (const crumb of crumbs) crumb.style.flexShrink = '0'
-    const widths = crumbs.map((crumb) => crumb.getBoundingClientRect().width)
+    const widths = crumbs.map(laidOutWidth)
     for (const crumb of crumbs) crumb.style.removeProperty('flex-shrink')
     const separator = list.querySelector<HTMLElement>(
       ':scope > [data-slot=breadcrumb-separator]',
     )
     const trail = {
       crumbs: widths,
-      separator: separator ? separator.getBoundingClientRect().width : 0,
-      overflow: overflow ? overflow.getBoundingClientRect().width : 0,
+      separator: separator ? laidOutWidth(separator) : 0,
+      overflow: overflow ? laidOutWidth(overflow) : 0,
       gap: Number.parseFloat(getComputedStyle(list).columnGap) || 0,
     }
     nav?.style.setProperty('--breadcrumb-width', `${Math.ceil(trailWidth(trail, 0))}px`)

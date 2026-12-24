@@ -83,11 +83,10 @@ function PasswordInputToggle({
 }) {
   return (
     <PasswordInputTogglePrimitive
-      data-variant='ghost'
+      data-variant='faint'
       className={cn(
-        buttonVariants({ variant: 'ghost', size: 'icon-xs' }),
-        // Muted, as the box's other icons and the Search field's clear are.
-        'text-muted-foreground order-last me-1.5',
+        buttonVariants({ variant: 'faint', size: 'icon-xs' }),
+        'order-last me-1.5',
         className,
       )}
       {...props}

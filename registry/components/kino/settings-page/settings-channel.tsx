@@ -80,7 +80,9 @@ function SettingsChannel({
       {/* The switch opens it, so an agent turns that on, as a person does. */}
       <Collapsible open={on} disabled role='group' aria-labelledby={labelId}>
         <CollapsiblePanel keepMounted inset='none'>
-          <div className='flex min-w-0 flex-col divide-y border-t'>{children}</div>
+          <div className='flex min-w-0 flex-col divide-y divide-line border-t border-line'>
+            {children}
+          </div>
         </CollapsiblePanel>
       </Collapsible>
     </Card>

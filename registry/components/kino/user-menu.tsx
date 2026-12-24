@@ -154,7 +154,7 @@ function UserMenuWorkspace({
       {/* A screen reader hears the plan as a word of its own. */}
       {description ? ' ' : null}
       {description ? (
-        <span className='text-muted-foreground in-data-highlighted:text-accent-foreground/80 shrink-0 text-xs'>
+        <span className='text-muted-foreground in-data-highlighted:text-foreground/80 shrink-0 text-xs'>
           {description}
         </span>
       ) : null}

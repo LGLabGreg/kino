@@ -2,11 +2,6 @@
 
 import { Badge } from '@/registry/components/kino/badge'
 import {
-  planStep,
-  type PricingFeatureGroup,
-  type PricingPlan,
-} from '@/registry/components/kino/pricing/pricing-model'
-import {
   FeatureGroupHead,
   FeatureHead,
   FeatureValue,
@@ -26,6 +21,11 @@ import {
   TableHeader,
   TableRow,
 } from '@/registry/components/kino/table'
+import {
+  planStep,
+  type PricingFeatureGroup,
+  type PricingPlan,
+} from '@/registry/lib/pricing-model'
 import { Swap } from '@/registry/lib/swap'
 import { type ReactNode, useState } from 'react'
 
@@ -202,7 +202,7 @@ function PricingComparison({
                 />
               ),
               TableCell,
-              'h-auto border-b pt-3 pb-4 align-top',
+              'h-auto border-b border-line pt-3 pb-4 align-top',
             )}
           </TableRow>
         </TableHeader>

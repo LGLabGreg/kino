@@ -62,7 +62,7 @@ function CookieConsentBar<Id extends string>({
             tabIndex={-1}
             className={cn(
               cookieConsentFocusClassName,
-              'bg-muted/60 border-b focus-visible:ring-inset',
+              'bg-muted/60 border-b border-line focus-visible:ring-inset',
             )}
           >
             <div

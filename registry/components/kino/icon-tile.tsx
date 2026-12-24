@@ -34,7 +34,7 @@ const iconTileShapeClassName = `size-(--icon-tile-size) ${iconTileCornerClassNam
 
 const iconTileVariants = cva(
   // Colours fade on `morph`, so a step that changes status changes colour in place, and nothing changes size.
-  `relative inline-flex [--icon-tile-tint:12%] dark:[--icon-tile-tint:18%] shrink-0 items-center justify-center overflow-hidden text-xs leading-none font-medium tabular-nums transition-[color,background-color] duration-(--motion-morph-duration) ease-(--motion-morph-fade-easing) select-none forced-colors:bg-[Canvas]! forced-colors:text-[CanvasText]! [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-(--icon-tile-icon) ${iconTileShapeClassName}`,
+  `relative inline-flex [--icon-tile-tint:8%] dark:[--icon-tile-tint:14%] shrink-0 items-center justify-center overflow-hidden text-xs leading-none font-medium tabular-nums transition-[color,background-color] duration-(--motion-morph-duration) ease-(--motion-morph-fade-easing) select-none forced-colors:bg-[Canvas]! forced-colors:text-[CanvasText]! [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-(--icon-tile-icon) ${iconTileShapeClassName}`,
   {
     variants: {
       tone: {
@@ -54,10 +54,10 @@ const iconTileVariants = cva(
       weight: {
         // The lightest tint and a quieter icon: what hasn't happened yet, or doesn't count.
         subtle:
-          'bg-[color-mix(in_oklab,var(--icon-tile-color)_calc(var(--icon-tile-tint,12%)*0.5),transparent)] text-foreground/70',
+          'bg-[color-mix(in_oklab,var(--icon-tile-color)_calc(var(--icon-tile-tint,8%)*0.5),transparent)] text-foreground/70',
         // The colour's tint, with the icon in its ink: the colour itself, kept dark enough in
         // light mode and light enough in dark to read on its tint, so any colour holds 3:1.
-        soft: `bg-[color-mix(in_oklab,var(--icon-tile-color)_var(--icon-tile-tint,12%),transparent)] ${iconTileInkClassName}`,
+        soft: `bg-[color-mix(in_oklab,var(--icon-tile-color)_var(--icon-tile-tint,8%),transparent)] ${iconTileInkClassName}`,
         // The colour itself, for the one tile that matters now. A colour with no `--icon-tile-on`
         // takes white or near black, whichever its lightness can carry.
         solid:

@@ -95,7 +95,7 @@ function Toast({
       <span
         aria-hidden
         data-toast-surface=''
-        className='bg-popover ring-foreground/10 pointer-events-none absolute inset-x-0 bottom-0 h-(--toast-surface-height) rounded-(--surface-radius) shadow-lg ring-1 transition-[height] duration-(--motion-layout-duration) ease-(--motion-layout-easing) motion-reduce:transition-none forced-colors:outline'
+        className='bg-popover ring-foreground/10 dark:ring-foreground/15 pointer-events-none absolute inset-x-0 bottom-0 h-(--toast-surface-height) rounded-(--surface-radius) shadow-lg ring-1 transition-[height] duration-(--motion-layout-duration) ease-(--motion-layout-easing) motion-reduce:transition-none forced-colors:outline'
       />
       {children}
     </ToastPrimitive>
@@ -188,11 +188,7 @@ function ToastClose({
     <ToastClosePrimitive
       aria-label='Close'
       render={
-        <Button
-          variant='ghost'
-          size='icon-xs'
-          className={cn('text-muted-foreground -mt-0.5', className)}
-        />
+        <Button variant='faint' size='icon-xs' className={cn('-mt-0.5', className)} />
       }
       {...props}
     >

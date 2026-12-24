@@ -297,7 +297,7 @@ function CookieConsentCategories<Id extends string>({
   model: CookieConsentModel<Id>
 }) {
   return (
-    <div className='-mx-(--surface-padding) mt-(--surface-gap) flex flex-col gap-4 border-t px-(--surface-padding) pt-(--surface-gap) pb-1'>
+    <div className='-mx-(--surface-padding) mt-(--surface-gap) flex flex-col gap-4 border-t border-line px-(--surface-padding) pt-(--surface-gap) pb-1'>
       {model.categories.map((category) => (
         <CookieConsentCategory key={category.id} category={category} model={model} />
       ))}

@@ -42,7 +42,7 @@ const collapsibleRowClassName =
  * Add where the line runs, under the parent's chevron or icon, as `before:start-*`.
  */
 const collapsibleNestedClassName =
-  'before:bg-border forced-colors:before:bg-[CanvasText] relative flex min-w-0 flex-col gap-px pt-px ps-6 before:pointer-events-none before:absolute before:inset-y-0 before:w-px'
+  'before:bg-line forced-colors:before:bg-[CanvasText] relative flex min-w-0 flex-col gap-px pt-px ps-6 before:pointer-events-none before:absolute before:inset-y-0 before:w-px'
 
 /**
  * The chevron that turns down as its panel opens, for a row that carries
@@ -83,10 +83,10 @@ const collapsibleTriggerVariants = cva(
   {
     variants: {
       variant: {
-        default: 'hover:bg-muted font-medium',
-        // A bar across a tinted band, such as an order folded on a phone: square, a lighter
-        // hover, and its chevron after its label.
-        bar: 'hover:bg-muted/60 rounded-none font-medium focus-visible:ring-inset [&>[data-slot=collapsible-indicator]]:order-1',
+        default: 'hover:bg-hover font-medium',
+        // A bar across a tinted band, such as an order folded on a phone: square, and its
+        // chevron after its label.
+        bar: 'hover:bg-hover rounded-none font-medium focus-visible:ring-inset [&>[data-slot=collapsible-indicator]]:order-1',
         // A list row's title that opens the row in place: as wide as its words, with no fill,
         // its chevron before them, so it stays by the first line when the title wraps, and the
         // weight of the row it heads.

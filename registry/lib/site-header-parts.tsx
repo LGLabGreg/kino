@@ -23,6 +23,12 @@ import {
 } from '@/registry/components/kino/navigation-menu'
 import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
 import { pageColumnClassName } from '@/registry/lib/hero-parts'
+import {
+  faintSunkColorClassName,
+  rowLitClassName,
+  rowTintPaintClassName,
+  tintedRowTextClassName,
+} from '@/registry/lib/highlight'
 import { rowPictureFrameClassName } from '@/registry/lib/list-rows'
 import { withoutTransition } from '@/registry/lib/resize'
 import { scrollerOf } from '@/registry/lib/scroll'
@@ -498,9 +504,20 @@ const menuButtonClassName = cn(
   'group/menu',
 )
 
+/** A row that lights under the pointer, and sinks while it is the current page. */
+const rowClassName = cn(
+  rowLitClassName,
+  rowTintPaintClassName,
+  faintSunkColorClassName,
+  tintedRowTextClassName,
+  'aria-[current=page]:bg-(--sunk) focus-visible:ring-ring/50 focus-visible:ring-3 focus-visible:outline-hidden',
+)
+
 /** A row of the phone's menu: a link, or a section's trigger, as tall as a thumb needs. */
-const phoneRowClassName =
-  'focus-visible:ring-ring/50 hover:bg-muted/60 aria-[current=page]:bg-muted flex min-h-11 w-full items-center gap-3 rounded-(--control-radius-capped) px-(--control-padding) text-base font-medium transition-colors duration-(--motion-press-duration) ease-(--motion-press-fade-easing) focus-visible:ring-3 focus-visible:outline-hidden forced-colors:aria-[current=page]:underline'
+const phoneRowClassName = cn(
+  rowClassName,
+  'flex min-h-11 w-full items-center gap-3 rounded-(--control-radius-capped) px-(--control-padding) text-base font-medium forced-colors:aria-[current=page]:underline',
+)
 
 /** The actions at the foot of the phone's menu, each its width, the main one first. */
 const phoneActionsClassName = 'flex flex-col-reverse gap-2 [&>*]:w-full'
@@ -619,7 +636,7 @@ function SiteHeaderPhoneMenu({
           if (event.target instanceof Element && event.target.closest('a[href]')) close()
         }}
       >
-        <DrawerHeader className='border-b'>
+        <DrawerHeader className='border-b border-line'>
           {/* The logo where the header showed it; the title names the sheet for screen readers. */}
           <DrawerTitle className='sr-only'>Menu</DrawerTitle>
           {logo}
@@ -637,7 +654,7 @@ function SiteHeaderPhoneMenu({
             >
               <ul className='flex flex-col'>
                 {items.map((item) => (
-                  <li key={item.label} className='border-b last:border-b-0'>
+                  <li key={item.label} className='border-b border-line last:border-b-0'>
                     {isSection(item) ? (
                       <ButtonPrimitive
                         data-section={item.label}
@@ -673,7 +690,7 @@ function SiteHeaderPhoneMenu({
                 onClick={() => go(null)}
                 className={cn(
                   phoneRowClassName,
-                  'text-muted-foreground hover:text-foreground w-fit gap-1.5 text-sm transition-colors duration-(--motion-press-duration) ease-(--motion-press-fade-easing)',
+                  'text-muted-foreground hover:text-foreground w-fit gap-1.5 text-sm',
                 )}
               >
                 <ChevronIcon back />
@@ -700,7 +717,10 @@ function SiteHeaderPhoneMenu({
                         <a
                           href={row.href}
                           aria-current={row.current ? 'page' : undefined}
-                          className='focus-visible:ring-ring/50 hover:bg-muted aria-[current=page]:bg-muted flex items-start gap-3 rounded-(--control-radius-capped) p-(--control-padding) has-data-site-header-thumbnail:items-center transition-colors duration-(--motion-press-duration) ease-(--motion-press-fade-easing) focus-visible:ring-3 focus-visible:outline-hidden'
+                          className={cn(
+                            rowClassName,
+                            'flex items-start gap-3 rounded-(--control-radius-capped) p-(--control-padding) has-data-site-header-thumbnail:items-center',
+                          )}
                         >
                           <SiteHeaderRowBody row={row} />
                         </a>

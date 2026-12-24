@@ -43,7 +43,7 @@ function SiteHeaderHeadroom({
       ref={header}
       data-slot='site-header'
       className={cn(
-        '@container/site-header group/header bg-background/90 sticky top-0 z-40 w-full min-w-0 border-b backdrop-blur-lg',
+        '@container/site-header group/header bg-background/90 sticky top-0 z-40 w-full min-w-0 border-b border-line backdrop-blur-lg',
         // It slides up by its own height, its line included, and back down.
         'transition-[translate] duration-(--motion-layout-duration) ease-(--motion-layout-easing) data-hidden:-translate-y-full data-hidden:duration-(--motion-exit-duration) data-hidden:ease-(--motion-exit-easing) motion-reduce:transition-none',
         className,

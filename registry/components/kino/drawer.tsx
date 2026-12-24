@@ -267,7 +267,7 @@ function DrawerContent<Payload = unknown>({
              * size. While a drawer is open on top, this one dims, on that
              * drawer's `enter` and `exit` roles.
              */
-            'group/drawer bg-background text-foreground relative flex flex-col text-sm shadow-xl focus-visible:outline-hidden after:absolute after:bg-inherit forced-colors:outline',
+            'group/drawer [--ground:var(--popover)] bg-popover text-popover-foreground relative flex flex-col text-sm shadow-xl focus-visible:outline-hidden after:absolute after:bg-inherit forced-colors:outline',
             'before:pointer-events-none before:absolute before:inset-0 before:z-20 before:rounded-[inherit] before:bg-black/10 before:opacity-0 before:transition-opacity before:duration-(--motion-exit-duration) before:ease-(--motion-exit-fade-easing) data-nested-open:before:opacity-100 data-nested-open:before:duration-(--motion-enter-duration) data-nested-open:before:ease-(--motion-enter-fade-easing) data-[variant=recede]:before:bg-black/15 dark:before:bg-black/40',
             /*
              * `recede`: it steps back and up the way a page does, lifted to the
@@ -281,10 +281,10 @@ function DrawerContent<Payload = unknown>({
               : side === 'bottom'
                 ? 'mx-auto w-full max-w-160'
                 : 'w-[min(26rem,calc(100%-(--spacing(12))))] max-w-160',
-            'data-[side=left]:h-full data-[side=left]:border-e data-[side=left]:after:inset-y-0 data-[side=left]:after:right-full data-[side=left]:after:w-12',
-            'data-[side=right]:h-full data-[side=right]:border-s data-[side=right]:after:inset-y-0 data-[side=right]:after:left-full data-[side=right]:after:w-12',
-            'data-[side=bottom]:rounded-t-(--surface-radius-lg) data-[side=bottom]:border-t data-[side=bottom]:after:inset-x-0 data-[side=bottom]:after:top-full data-[side=bottom]:after:h-12 data-[side=bottom]:has-data-[panel=footer]:after:bg-(--panel-footer)',
-            'data-[side=top]:rounded-b-(--surface-radius-lg) data-[side=top]:border-b data-[side=top]:after:inset-x-0 data-[side=top]:after:bottom-full data-[side=top]:after:h-12',
+            'data-[side=left]:h-full data-[side=left]:border-e border-border data-[side=left]:after:inset-y-0 data-[side=left]:after:right-full data-[side=left]:after:w-12',
+            'data-[side=right]:h-full data-[side=right]:border-s border-border data-[side=right]:after:inset-y-0 data-[side=right]:after:left-full data-[side=right]:after:w-12',
+            'data-[side=bottom]:rounded-t-(--surface-radius-lg) data-[side=bottom]:border-t border-border data-[side=bottom]:after:inset-x-0 data-[side=bottom]:after:top-full data-[side=bottom]:after:h-12 data-[side=bottom]:has-data-[panel=footer]:after:bg-(--panel-footer)',
+            'data-[side=top]:rounded-b-(--surface-radius-lg) data-[side=top]:border-b border-border data-[side=top]:after:inset-x-0 data-[side=top]:after:bottom-full data-[side=top]:after:h-12',
             panelFooterTint,
             className,
           )

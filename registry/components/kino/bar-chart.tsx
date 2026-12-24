@@ -82,6 +82,7 @@ import {
   type ChartOrientation,
   type ChartStack,
   numberOf,
+  sumOf,
   physicalStart,
   plotPoint,
   rangeOf,
@@ -1304,11 +1305,6 @@ function totalled(chart: Pick<ChartRootState, 'series' | 'hidden' | 'config'>) {
   )
 }
 
-/** The total of a stop's shown series, each read with `valueOf`. */
-function totalOf(valueOf: (key: string) => unknown, shown: readonly string[]) {
-  return shown.reduce((sum, key) => sum + (numberOf(valueOf(key)) ?? 0), 0)
-}
-
 function BarTotals(props: BarTotalsProps) {
   const { format, className, ...rest } = props
   useDeclared('BarTotals', BarTotals.declare(props), cartesianSignature)
@@ -1337,7 +1333,8 @@ function BarTotals(props: BarTotalsProps) {
         {/* A stop where only a series' own rows are has no stack. */}
         {chart.stops.flatMap((stop) => {
           if (stop.datum === null) return []
-          const total = totalOf((key) => chart.valueOf(key, stop), shown)
+          const total = sumOf(shown.map((key) => chart.valueOf(key, stop)))
+          if (total === null) return []
           const place = {
             band: stop.band,
             from: zero,
@@ -1460,7 +1457,10 @@ BarTotals.declare = ({ format }: BarTotalsProps): ChartPartDeclaration => ({
       chart,
       chart.stack === 'expand'
         ? []
-        : chart.rows.map((row) => write(totalOf((key) => row[key], shown))),
+        : chart.rows.flatMap((row) => {
+            const total = sumOf(shown.map((key) => row[key]))
+            return total === null ? [] : [write(total)]
+          }),
     )
   },
 })

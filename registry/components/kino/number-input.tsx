@@ -227,7 +227,7 @@ function NumberInputGroup({
 
 /** A stepper's line is on the side its neighbour is, so the parts can sit in any order. */
 const stepperClassName =
-  'border-input flex not-first:border-s first:border-e size-(--field-height) shrink-0 items-center justify-center text-muted-foreground transition-[color,background-color] duration-(--motion-press-duration) ease-(--motion-press-fade-easing) select-none hover:bg-muted hover:text-foreground data-disabled:opacity-50 data-disabled:hover:bg-transparent'
+  'border-input flex not-first:border-s first:border-e size-(--field-height) shrink-0 items-center justify-center text-muted-foreground transition-[color,background-color] duration-(--motion-press-duration) ease-(--motion-press-fade-easing) select-none hover:bg-hover hover:text-foreground data-disabled:opacity-50 data-disabled:hover:bg-transparent'
 
 function NumberInputDecrement({
   className,

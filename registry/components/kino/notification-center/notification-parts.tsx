@@ -728,7 +728,7 @@ function NotificationButton({
   const { titleId } = useRow()
   return (
     <Button
-      variant='ghost'
+      variant='faint'
       size='icon-sm'
       aria-label={label}
       aria-describedby={titleId}
@@ -823,12 +823,12 @@ function NotificationActions({
 function MarkAllRead({ unread, onClick }: { unread: number; onClick: () => void }) {
   return (
     <Button
-      variant='ghost'
+      variant='faint'
       size='sm'
       disabled={unread === 0}
       focusableWhenDisabled
       onClick={onClick}
-      className='text-muted-foreground shrink-0'
+      className='shrink-0'
     >
       <IconPlaceholder
         lucide='CheckCheckIcon'

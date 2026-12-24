@@ -327,7 +327,7 @@ const menuCheckboxItemVariants = cva('', {
       // Square, as tall as a row. Its icon shows once its row is pointed at or
       // highlighted, and always on a touch screen, where nothing hovers. Once on,
       // the icon is filled, so its state never rests on colour alone.
-      icon: 'w-(--control-height-sm) shrink-0 justify-center px-0 text-muted-foreground [&>svg]:opacity-0 [&>svg]:transition-opacity [&>svg]:duration-(--motion-press-duration) [&>svg]:ease-(--motion-press-fade-easing) pointer-coarse:[&>svg]:opacity-100 group-hover/menu-item-pair:[&>svg]:opacity-100 group-has-data-highlighted/menu-item-pair:[&>svg]:opacity-100 data-checked:text-foreground data-checked:[&>svg]:text-foreground data-highlighted:[&>svg]:text-accent-foreground data-checked:[&>svg]:fill-current data-checked:[&>svg]:opacity-100',
+      icon: 'w-(--control-height-sm) shrink-0 justify-center px-0 text-muted-foreground [&>svg]:opacity-0 [&>svg]:transition-opacity [&>svg]:duration-(--motion-press-duration) [&>svg]:ease-(--motion-press-fade-easing) pointer-coarse:[&>svg]:opacity-100 group-hover/menu-item-pair:[&>svg]:opacity-100 group-has-data-highlighted/menu-item-pair:[&>svg]:opacity-100 data-checked:text-foreground data-checked:[&>svg]:text-foreground data-highlighted:[&>svg]:text-foreground data-checked:[&>svg]:fill-current data-checked:[&>svg]:opacity-100',
     },
   },
   defaultVariants: { variant: 'default' },

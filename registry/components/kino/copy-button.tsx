@@ -168,7 +168,7 @@ function CopyButton({
     'data-failed': status === 'failed' ? '' : undefined,
     // A rendered button keeps its own look unless one is asked for, as a
     // Split button's action takes the group's.
-    ...(variant || !render ? { variant: variant ?? 'ghost' } : null),
+    ...(variant || !render ? { variant: variant ?? 'faint' } : null),
     ...(size ? { size } : null),
     ...(waiting ? { loading: true } : null),
     'aria-label': iconOnly ? name : ariaLabel,

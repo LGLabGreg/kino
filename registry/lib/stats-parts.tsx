@@ -367,7 +367,10 @@ function StatsItem({
 }: Omit<ComponentProps<'li'>, 'children'> & { stat: Stat }) {
   return (
     <li
-      className={cn('@container flex min-w-0 flex-col gap-2 border-t pt-6', className)}
+      className={cn(
+        '@container flex min-w-0 flex-col gap-2 border-t border-line pt-6',
+        className,
+      )}
       {...props}
     >
       <StatsNumber

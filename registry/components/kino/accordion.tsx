@@ -96,7 +96,7 @@ function Accordion({
 const accordionItemVariants = cva('min-w-0', {
   variants: {
     variant: {
-      default: 'border-b last:border-b-0',
+      default: 'border-b border-line last:border-b-0',
       card: 'relative flex flex-col [--accordion-card-bottom:0px] [--accordion-card-lift:0] [--accordion-card-overlap:-1px] [--accordion-card-top:0px] before:block before:h-0 before:shrink-0 before:transition-[height] before:duration-(--motion-layout-duration) before:ease-(--motion-layout-easing) first:[--accordion-card-overlap:0px] first:[--accordion-card-top:var(--surface-radius)] last:[--accordion-card-bottom:var(--surface-radius)] has-[+[data-slot=accordion-item][data-open]]:[--accordion-card-bottom:var(--surface-radius)] data-open:z-10 data-open:[--accordion-card-bottom:var(--surface-radius)] data-open:[--accordion-card-lift:1] data-open:[--accordion-card-top:var(--surface-radius)] not-first:data-open:before:h-[calc(var(--accordion-gap,--spacing(2))+1px)] motion-reduce:before:transition-none [[data-slot=accordion-item][data-open]+&]:[--accordion-card-top:var(--surface-radius)] [[data-slot=accordion-item][data-open]+&]:before:h-[calc(var(--accordion-gap,--spacing(2))+1px)]',
     },
   },
@@ -139,7 +139,7 @@ const accordionTriggerVariants = cva(
       variant: {
         default: 'rounded-(--control-radius-capped) py-(--row-padding)',
         // A card's rows are 2px tighter than flat rows, at every density.
-        card: 'not-data-open:not-data-disabled:hover:bg-muted/60 rounded-[inherit] px-(--surface-padding) py-[calc(var(--row-padding)_-_2px)]',
+        card: 'not-data-open:not-data-disabled:hover:bg-hover rounded-[inherit] px-(--surface-padding) py-[calc(var(--row-padding)_-_2px)]',
       },
     },
     defaultVariants: { variant: 'default' },

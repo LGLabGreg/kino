@@ -149,7 +149,7 @@ function HeroAnnouncement({
         <a
           data-slot='hero-announcement'
           className={cn(
-            'group/nudge bg-background text-foreground hover:bg-muted inline-flex max-w-full min-w-0 items-center gap-2 rounded-(--control-radius) border py-1 ps-1 pe-3 text-sm shadow-xs transition-[background-color,box-shadow] duration-(--motion-press-duration) ease-(--motion-press-fade-easing) focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-hidden',
+            'group/nudge bg-background text-foreground hover:bg-hover-box inline-flex max-w-full min-w-0 items-center gap-2 rounded-(--control-radius) border py-1 ps-1 pe-3 text-sm shadow-xs transition-[background-color,box-shadow] duration-(--motion-press-duration) ease-(--motion-press-fade-easing) focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-hidden',
             // Without a badge the line needs its own room at the start.
             !badge && 'ps-3',
             className,

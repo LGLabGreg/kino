@@ -4,18 +4,18 @@ import { AnimatedNumber } from '@/registry/components/kino/animated-number'
 import { Badge } from '@/registry/components/kino/badge'
 import { Button, buttonVariants } from '@/registry/components/kino/button'
 import {
-  type PricingBilling,
-  type PricingPlan,
-  savingPercent,
-  yearlyTotal,
-} from '@/registry/components/kino/pricing/pricing-model'
-import {
   SegmentedControl,
   SegmentedControlItem,
 } from '@/registry/components/kino/segmented-control'
 import { TableHead } from '@/registry/components/kino/table'
 import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
 import { formatAmount, moneyFormat } from '@/registry/lib/money'
+import {
+  type PricingBilling,
+  type PricingPlan,
+  savingPercent,
+  yearlyTotal,
+} from '@/registry/lib/pricing-model'
 import type { SectionHeadingLevel } from '@/registry/lib/section-heading'
 import { Swap } from '@/registry/lib/swap'
 import { type ComponentProps, createContext, type MouseEvent, use } from 'react'

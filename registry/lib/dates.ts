@@ -119,6 +119,11 @@ export function quarterOf(month: string): { quarter: number; first: boolean } {
   return { quarter: Math.floor((number - 1) / 3) + 1, first: (number - 1) % 3 === 0 }
 }
 
+/** The first `yyyy-mm` month of the quarter a month falls in. */
+export function quarterStart(month: string): string {
+  return shiftMonth(month, -((monthParts(month).month - 1) % 3))
+}
+
 /** The first day of a `yyyy-mm` month. */
 export function firstOfMonth(month: string): string {
   monthParts(month)
@@ -1429,6 +1434,33 @@ export function dayAndMonth(date: string, now: string, locale?: string): string 
   })
 }
 
+/** A day with its weekday, and its year once it isn't `now`'s (Mon, 21 Dec; Mon, 5 Jan 2026). */
+export function weekdayAndDate(date: string, now: string, locale?: string): string {
+  return formatDate(date, locale, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    ...(date.slice(0, 4) === now.slice(0, 4) ? {} : { year: 'numeric' }),
+  })
+}
+
+/** Days from `start` to `end` as their days and months, with the year once either isn't in `now`'s (12 – 18 Dec). */
+export function dayAndMonthRange(
+  start: string,
+  end: string,
+  now: string,
+  locale?: string,
+): string {
+  const year = now.slice(0, 4)
+  return formatDateRange(start, end, locale, {
+    day: 'numeric',
+    month: 'short',
+    ...(start.slice(0, 4) === year && end.slice(0, 4) === year
+      ? {}
+      : { year: 'numeric' }),
+  })
+}
+
 /**
  * A day near `now` as a sentence writes it (both `yyyy-mm-dd`): yesterday,
  * today or tomorrow in `locale`'s words, and null for any other day, which
@@ -1466,6 +1498,22 @@ function agoIn(
   if (seconds < 3600) return words.format(-Math.floor(seconds / 60), 'minute')
   if (seconds < 86_400) return words.format(-Math.floor(seconds / 3600), 'hour')
   return null
+}
+
+/**
+ * How far ahead a day is from `now` (both `yyyy-mm-dd`), as a list of what is
+ * coming heads it: Today, Tomorrow, In 3 days, then whole weeks from two
+ * weeks on and whole months from two months on, in `locale`'s words. A day
+ * before `now` is Today.
+ */
+export function dayAhead(date: string, now: string, locale?: string): string {
+  const days = Math.max(0, daysBetween(now, date))
+  const words = relativeFormatter(locale, 'long')
+  if (days < 14) return capitalise(words.format(days, 'day'), locale)
+  if (days < 60) return capitalise(words.format(Math.floor(days / 7), 'week'), locale)
+  let months = monthsBetween(now.slice(0, 7), date.slice(0, 7))
+  if (addMonths(now, months) > date) months -= 1
+  return capitalise(words.format(months, 'month'), locale)
 }
 
 /**

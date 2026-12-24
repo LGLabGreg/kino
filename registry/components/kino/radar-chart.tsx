@@ -25,6 +25,7 @@ import {
   allWhole,
   type ChartDatum,
   numberOf,
+  sumOf,
   type Span,
   stepThrough,
 } from '@/registry/lib/chart-math'
@@ -371,9 +372,7 @@ function RadarChart(props: RadarChartProps) {
     stopText: (stop) => stopText(stop.value),
     ordered: false,
     totals: (stop) =>
-      shown.length > 1
-        ? shown.reduce((all, key) => all + (numberOf(stop.datum?.[key]) ?? 0), 0)
-        : null,
+      shown.length > 1 ? sumOf(shown.map((key) => stop.datum?.[key])) : null,
     totalByDefault: false,
     forecast: () => false,
     picked: chart.pick.picked,
@@ -847,7 +846,7 @@ function RadarGrid({
   const { width, height } = drawingSize(chart.plotSize)
   const { scale, previous: previousScale } = radar
   const line =
-    'fill-none stroke-border [stroke-dasharray:3_3] [stroke-width:1px] [vector-effect:non-scaling-stroke] forced-colors:stroke-[GrayText]'
+    'fill-none stroke-line [stroke-dasharray:3_3] [stroke-width:1px] [vector-effect:non-scaling-stroke] forced-colors:stroke-[GrayText]'
   const turning =
     'transition-none duration-(--motion-layout-duration) ease-[var(--motion-layout-easing),var(--motion-layout-fade-easing)] group-data-mounted/chart:transition-[transform,opacity] group-data-mounted/chart:starting:opacity-0 data-leaving:opacity-0 motion-reduce:group-data-mounted/chart:transition-[opacity]'
   return (

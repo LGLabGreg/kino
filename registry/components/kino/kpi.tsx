@@ -168,9 +168,10 @@ const CHANGE_DECIMALS = 1
  * says, which way it went, and whether that is good news. A change too small
  * to show at the decimals it is written with is flat, so a badge never reads
  * "0.0%" in red or "$0" in green. With nothing to compare with (no value
- * before, or a zero before a share), the size is null and the direction `none`.
- * A share means nothing across zero, so there the change is the difference:
- * "Up $740", from -$260 to $480. `kind` is the one the size is written in.
+ * before, or a zero before a share), the size is null and the direction
+ * `none`; a zero that stays a zero is flat. A share means nothing across zero,
+ * so there the change is the difference: "Up $740", from -$260 to $480.
+ * `kind` is the one the size is written in.
  */
 function kpiChange(
   value: number | null,
@@ -186,7 +187,9 @@ function kpiChange(
       ? null
       : kind === 'percent'
         ? previous === 0
-          ? null
+          ? value === 0
+            ? 0
+            : null
           : (value - previous) / Math.abs(previous)
         : kind === 'points'
           ? kpiDifference(value, previous, kind, format) * 100

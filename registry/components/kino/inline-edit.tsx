@@ -97,10 +97,10 @@ interface InlineEditViews<T> {
 const inlineEditBoxVariants = cva(
   [
     '[grid-area:control] not-data-editing:border-transparent not-data-editing:bg-transparent not-data-editing:shadow-none forced-colors:not-data-editing:border-[Canvas] dark:not-data-editing:bg-transparent',
-    'not-data-editing:not-data-disabled:not-data-readonly:hover:bg-muted dark:not-data-editing:not-data-disabled:not-data-readonly:hover:bg-muted/50',
+    'not-data-editing:not-data-disabled:not-data-readonly:hover:bg-hover dark:not-data-editing:not-data-disabled:not-data-readonly:hover:bg-hover',
     // A table's row is lit under the pointer too, so there the tint is the row's own again, laid over it.
     'in-data-[slot=table-row]:not-data-editing:not-data-disabled:not-data-readonly:hover:bg-(--tint-lit) dark:in-data-[slot=table-row]:not-data-editing:not-data-disabled:not-data-readonly:hover:bg-(--tint-lit)',
-    'not-data-editing:has-focus-visible:border-ring not-data-editing:has-focus-visible:bg-muted dark:not-data-editing:has-focus-visible:bg-muted/50 data-disabled:opacity-50',
+    'not-data-editing:has-focus-visible:border-ring not-data-editing:has-focus-visible:bg-hover dark:not-data-editing:has-focus-visible:bg-hover data-disabled:opacity-50',
   ],
   {
     variants: {

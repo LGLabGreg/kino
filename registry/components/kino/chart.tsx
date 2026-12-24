@@ -185,7 +185,7 @@ function GridLines({
             // The line at the axis's start sits on the plot's edge, unless the chart keeps an inset.
             data-edge={scale.place(tick) === 0 && !axes.inset ? '' : undefined}
             className={cn(
-              'border-border border-dashed data-edge:opacity-0 forced-colors:border-[GrayText]',
+              'border-line border-dashed data-edge:opacity-0 forced-colors:border-[GrayText]',
               tickMove,
               slideLine[line],
               line === 'y' ? 'border-t' : 'border-l',
@@ -226,7 +226,7 @@ function FaintLines({ axis, line }: { axis: ChartAxis; line: 'x' | 'y' }) {
           data-tick={value}
           data-edge={scale.place(value) === 0 && !axes.inset ? '' : undefined}
           className={cn(
-            'border-border/50 border-dashed data-edge:opacity-0 forced-colors:border-[GrayText]',
+            'border-line/50 border-dashed data-edge:opacity-0 forced-colors:border-[GrayText]',
             tickMove,
             slideLine[line],
             line === 'y' ? 'border-t' : 'border-l',

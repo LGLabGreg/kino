@@ -90,7 +90,7 @@ function Highlight({
       data-slot='navigation-menu-highlight'
       className={cn(
         highlightClassName,
-        'bg-muted -z-10 list-none forced-colors:bg-[Highlight] forced-colors:forced-color-adjust-none',
+        'bg-hover -z-10 list-none forced-colors:bg-[Highlight] forced-colors:forced-color-adjust-none',
       )}
     />
   )

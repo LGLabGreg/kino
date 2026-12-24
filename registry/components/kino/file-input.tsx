@@ -582,6 +582,8 @@ const keptBorder = {
     'in-data-[slot=file-input-dropzone]:aria-invalid:not-focus-visible:border-transparent',
   ghost:
     'in-data-[slot=file-input-dropzone]:aria-invalid:not-focus-visible:border-transparent',
+  faint:
+    'in-data-[slot=file-input-dropzone]:aria-invalid:not-focus-visible:border-transparent',
   destructive:
     'in-data-[slot=file-input-dropzone]:aria-invalid:not-focus-visible:border-transparent',
   link: 'in-data-[slot=file-input-dropzone]:aria-invalid:not-focus-visible:border-transparent',
@@ -976,7 +978,7 @@ function FileInputItem({
     <FileInputItemRemovePrimitive
       data-file-input-item-remove=''
       aria-label={removeLabel(file.name, state)}
-      className={buttonVariants({ variant: 'ghost', size: 'icon-sm' })}
+      className={buttonVariants({ variant: 'faint', size: 'icon-sm' })}
     >
       {REMOVE_ICON}
     </FileInputItemRemovePrimitive>

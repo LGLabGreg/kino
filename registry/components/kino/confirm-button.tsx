@@ -78,6 +78,7 @@ function ConfirmButton({
   retryLabel = 'Try again',
   timeout = 5000,
   over = false,
+  fill = false,
   variant = 'outline',
   size = 'default',
   className,
@@ -107,11 +108,17 @@ function ConfirmButton({
   /**
    * Keeps the button's rest size in the layout: the question, its spinner and
    * the result grow from its end over what sits before it, on
-   * `--confirm-button-surface` (the page's background), so nothing beside it
+   * `--confirm-button-surface` (the popup's or the page's background), so nothing beside it
    * moves. Near an edge that would cut them, they grow the other way; too long
    * for the room, the question takes its own line, with the buttons below it.
    */
   over?: boolean
+  /**
+   * Takes its parent's width, so it lines up with the buttons above and below
+   * it. A parent that widens for the question keeps the end edge in place,
+   * where the button fades out. Not with `over`, which keeps the button's own width.
+   */
+  fill?: boolean
 }) {
   const [status, setStatus] = useState<ConfirmStatus>('rest')
   const [undoing, setUndoing] = useState(false)
@@ -248,6 +255,7 @@ function ConfirmButton({
         }}
         // Focus that returns here after the result keeps its place, even once the action is unavailable.
         focusableWhenDisabled
+        className={fill ? 'w-full' : undefined}
         {...props}
       >
         {children}
@@ -263,6 +271,7 @@ function ConfirmButton({
         className={cn(
           'inline-flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-2',
           over && place.from === 'end' && 'justify-end',
+          fill && 'w-full justify-end',
         )}
       >
         <span
@@ -372,7 +381,12 @@ function ConfirmButton({
           ? ({ '--confirm-button-room': `${place.room}px` } as CSSProperties)
           : undefined
       }
-      className={cn('inline-flex max-w-full min-w-0', over && 'relative', className)}
+      className={cn(
+        'max-w-full min-w-0',
+        fill ? 'flex w-full' : 'inline-flex',
+        over && 'relative',
+        className,
+      )}
       onKeyDown={keyDown}
       // A press on the question or a gap, such as a double click's second,
       // keeps focus on Cancel, where Escape still cancels.
@@ -395,8 +409,9 @@ function ConfirmButton({
       ) : null}
       {/* A block, so a question that wraps onto a second line grows the height on `layout` too. */}
       <Swap
-        align={over ? place.from : held}
+        align={over ? place.from : fill ? 'end' : held}
         block
+        fill={fill}
         id={viewOf(status)}
         className={cn(
           over ? 'absolute w-max rounded-(--control-radius)' : 'max-w-full',
@@ -404,7 +419,7 @@ function ConfirmButton({
           over && (place.from === 'end' ? 'end-0' : 'start-0'),
           over &&
             grown &&
-            'z-1 max-w-(--confirm-button-room) bg-(--confirm-button-surface,var(--background))',
+            'z-1 max-w-(--confirm-button-room) bg-(--confirm-button-surface,var(--ground,var(--background)))',
         )}
       >
         {view}
@@ -517,6 +532,13 @@ function viewOf(status: ConfirmStatus) {
 const confirmAskingGroupClassName = 'group/confirm-asking'
 
 /**
+ * How what a question takes the place of comes back: once most of the
+ * question has faded, so the two are never read through each other.
+ */
+const backAfterAskingClassName =
+  'transition-[visibility,opacity] delay-[calc(var(--motion-exit-duration)*0.4)] duration-(--motion-enter-duration) ease-(--motion-enter-fade-easing)'
+
+/**
  * Hides what an `over` ConfirmButton grows over until it is back at its rest
  * size, inside `confirmAskingGroupClassName`. The opacity is for a child that
  * sets its own `visibility`, such as a Progress's fill.
@@ -526,6 +548,7 @@ const hiddenWhileAskingClassName =
 
 export {
   ConfirmButton,
+  backAfterAskingClassName,
   confirmAskingGroupClassName,
   confirmStatus,
   growsUp,

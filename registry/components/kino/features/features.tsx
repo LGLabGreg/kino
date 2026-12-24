@@ -118,7 +118,7 @@ function FeatureTile({
       className={cn('@container/tile min-w-0 overflow-hidden', className)}
     >
       {feature.picture ? (
-        <CardSection className='border-b'>
+        <CardSection className='border-b border-line'>
           <FeatureStage className='h-64'>{feature.picture}</FeatureStage>
         </CardSection>
       ) : null}

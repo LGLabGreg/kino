@@ -240,10 +240,11 @@ function AutocompleteClear({
   }, [setCleared])
   const clear = (
     <AutocompleteClearPrimitive
+      data-variant='faint'
       data-field-clear=''
       aria-label='Clear'
       className={cn(
-        buttonVariants({ variant: 'ghost', size: 'icon-xs' }),
+        buttonVariants({ variant: 'faint', size: 'icon-xs' }),
         filterListButtonClassName,
         fieldClearClassName,
         className,
@@ -272,9 +273,10 @@ function AutocompleteTrigger({
 }) {
   return (
     <AutocompleteTriggerPrimitive
+      data-variant='faint'
       aria-label='Show suggestions'
       className={cn(
-        buttonVariants({ variant: 'ghost', size: 'icon-xs' }),
+        buttonVariants({ variant: 'faint', size: 'icon-xs' }),
         filterListButtonClassName,
         className,
       )}

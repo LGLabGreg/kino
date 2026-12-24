@@ -138,7 +138,7 @@ export function popupGrowFrom(side: PhysicalSide): string {
 
 /** The look of every popup's box. Give it a corner: `--list-radius` for a list, `--surface-radius` for a surface. */
 export const popupSurfaceClassName =
-  'bg-popover text-popover-foreground shadow-lg ring-1 ring-foreground/10 outline-hidden forced-colors:outline forced-colors:outline-solid'
+  '[--ground:var(--popover)] bg-popover text-popover-foreground shadow-lg ring-1 ring-foreground/10 dark:ring-foreground/15 outline-hidden forced-colors:outline forced-colors:outline-solid'
 
 /**
  * A popup ui-sdk places: the box it grows from, on the side it landed on

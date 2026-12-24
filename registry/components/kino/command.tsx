@@ -188,7 +188,7 @@ function Command({
       // In a dialog, its footer stays on the dialog's bottom edge as the height changes.
       data-panel='parts'
       className={cn(
-        'group/command bg-popover text-popover-foreground relative flex min-w-0 flex-col overflow-clip rounded-(--surface-radius) text-sm ring-1 ring-foreground/10 forced-colors:outline',
+        'group/command bg-popover text-popover-foreground relative flex min-w-0 flex-col overflow-clip rounded-(--surface-radius) text-sm ring-1 ring-foreground/10 dark:ring-foreground/15 forced-colors:outline',
         panelFooterTint,
         // In a dialog or a popover, that is the box. A dialog clips at its own edge, which its footer rides
         // from outside this box while the height changes.
@@ -672,7 +672,7 @@ function CommandFooter({ className, ...props }: ComponentProps<'div'>) {
         // Its own tint, over a page that leaves, so the rows pass under it as the box resizes; it rides
         // the dialog's bottom edge on `layout`.
         'relative bg-(--panel-footer) transition-[translate] duration-(--motion-layout-duration) ease-(--motion-layout-easing) motion-reduce:transition-none',
-        'text-muted-foreground flex min-h-(--control-height) shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-t px-[calc(var(--control-padding)+0.25rem)] py-1.5 text-xs',
+        'text-muted-foreground flex min-h-(--control-height) shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-t border-line px-[calc(var(--control-padding)+0.25rem)] py-1.5 text-xs',
         className,
       )}
       {...props}

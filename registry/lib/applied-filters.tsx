@@ -66,12 +66,7 @@ function AppliedFilters({
         ))}
       </ul>
       {applied.length > 1 ? (
-        <Button
-          variant='ghost'
-          size='xs'
-          className='text-muted-foreground'
-          onClick={onClear}
-        >
+        <Button variant='faint' size='xs' onClick={onClear}>
           Clear all
         </Button>
       ) : null}

@@ -65,7 +65,7 @@ function FooterSignup({
   return (
     <footer
       data-slot='footer-signup'
-      className={cn('@container/footer w-full min-w-0 border-t', className)}
+      className={cn('@container/footer w-full min-w-0 border-t border-line', className)}
       {...props}
     >
       <div
@@ -93,7 +93,7 @@ function FooterSignup({
           </div>
           <NewsletterForm onSubscribe={onSubscribe} submitLabel={submitLabel} />
         </section>
-        <div className='flex min-w-0 flex-col gap-6 border-t pt-8 @3xl/footer:flex-row @3xl/footer:items-center @3xl/footer:gap-10'>
+        <div className='flex min-w-0 flex-col gap-6 border-t border-line pt-8 @3xl/footer:flex-row @3xl/footer:items-center @3xl/footer:gap-10'>
           <div className='flex shrink-0 items-center'>{logo}</div>
           <nav aria-label={label} className='min-w-0 flex-1'>
             <ul className='flex flex-wrap gap-x-6 gap-y-2'>

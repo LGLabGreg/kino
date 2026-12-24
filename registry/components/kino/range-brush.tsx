@@ -149,7 +149,7 @@ function RangeStrip({
     {},
     {
       className:
-        'relative isolate h-11 touch-pan-y contain-layout border-b forced-colors:border-[CanvasText]',
+        'relative isolate h-11 touch-pan-y contain-layout border-b border-line forced-colors:border-[CanvasText]',
       children: hasRows && (
         <>
           <StripDrawing />

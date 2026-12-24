@@ -1,7 +1,7 @@
 import { roundAmount } from '@/registry/lib/money'
 
 /*
- * The Pricing block's plans and the sums it shows from them: what a year
+ * A product's plans and the sums a screen shows from them: what a year
  * comes to, and how much paying for the year saves. Prices are what a month
  * costs, as every pricing page shows them, so a yearly price is the month's
  * share of the year's bill.

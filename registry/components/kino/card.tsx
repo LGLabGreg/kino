@@ -156,8 +156,8 @@ function CardSection({
       {
         'data-slot': 'card-section',
         className: cn(
-          // Rows meet a header's border, with no gap. `min-h-0` lets an `aspect-*` hold a taller picture to its ratio. Inside the border, its corner is the card's less the border's width.
-          'relative min-h-0 min-w-0 overflow-clip [[data-slot=card-header].border-b+&]:-mt-(--surface-gap) first:rounded-t-[calc(var(--surface-radius)-1px)] last:rounded-b-[calc(var(--surface-radius)-1px)] [&>img,&>video]:size-full [&>img,&>video]:object-cover',
+          // It carries the card's colour, which a table's sticky header and column take. Rows meet a header's border, with no gap. `min-h-0` lets an `aspect-*` hold a taller picture to its ratio. Inside the border, its corner is the card's less the border's width.
+          'relative min-h-0 min-w-0 overflow-clip bg-inherit [[data-slot=card-header].border-b+&]:-mt-(--surface-gap) first:rounded-t-[calc(var(--surface-radius)-1px)] last:rounded-b-[calc(var(--surface-radius)-1px)] [&>img,&>video]:size-full [&>img,&>video]:object-cover',
           className,
         ),
       },
@@ -167,19 +167,34 @@ function CardSection({
   )
 }
 
+const cardFooterVariants = cva(
+  'relative z-1 group-has-data-[slot=card-link]/card:pointer-events-none group-has-data-[slot=card-link]/card:[&_:is(a,button,input,select,textarea,[tabindex])]:pointer-events-auto flex [[data-slot=card-section]+&]:-mt-(--surface-gap) min-w-0 items-center gap-2 border-t border-line p-(--surface-padding) [&:not(:has(>:not(button,a)))]:flex-wrap last:rounded-b-[calc(var(--surface-radius)-1px)]',
+  {
+    variants: {
+      variant: {
+        tinted: 'bg-muted/50',
+        // The card's own colour, for a table's pager, which reads on from its rows.
+        plain: '',
+      },
+    },
+    defaultVariants: { variant: 'tinted' },
+  },
+)
+
 /**
- * Tinted, under a border, as the Dialog's footer is. Last in the card, it
+ * Under a border, tinted as the Dialog's footer is unless it is `plain`. Last in the card, it
  * reaches the bottom edge, and it meets a section above it. In a linked card,
  * its controls sit above the link's stretched area, as a `CardAction`'s do.
  */
-function CardFooter({ className, ...props }: ComponentProps<'div'>) {
+function CardFooter({
+  className,
+  variant,
+  ...props
+}: ComponentProps<'div'> & VariantProps<typeof cardFooterVariants>) {
   return (
     <div
       data-slot='card-footer'
-      className={cn(
-        'bg-muted/50 relative z-1 group-has-data-[slot=card-link]/card:pointer-events-none group-has-data-[slot=card-link]/card:[&_:is(a,button,input,select,textarea,[tabindex])]:pointer-events-auto flex [[data-slot=card-section]+&]:-mt-(--surface-gap) min-w-0 items-center gap-2 border-t p-(--surface-padding) [&:not(:has(>:not(button,a)))]:flex-wrap last:rounded-b-[calc(var(--surface-radius)-1px)]',
-        className,
-      )}
+      className={cn(cardFooterVariants({ variant }), className)}
       {...props}
     />
   )

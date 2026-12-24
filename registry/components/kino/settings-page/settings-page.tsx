@@ -489,7 +489,7 @@ function SettingsGroup({
         className,
       )}
     >
-      <CardHeader className='border-b py-(--surface-padding)'>
+      <CardHeader className='border-b border-line py-(--surface-padding)'>
         <CardTitle
           id={id}
           render={
@@ -504,7 +504,7 @@ function SettingsGroup({
         </CardTitle>
         {description ? <CardDescription>{description}</CardDescription> : null}
       </CardHeader>
-      <div className='flex min-w-0 flex-col divide-y'>{children}</div>
+      <div className='flex min-w-0 flex-col divide-y divide-line'>{children}</div>
     </Card>
   )
 }
@@ -622,7 +622,7 @@ function SettingsAction({
       {...props}
       className={cn(
         // A row of its group: its line under it where the group's other rows have theirs, and their padding.
-        'rounded-none border-0 p-(--surface-padding) not-last:border-b not-last:border-border',
+        'rounded-none border-0 p-(--surface-padding) not-last:border-b not-last:border-line',
         className,
       )}
     >

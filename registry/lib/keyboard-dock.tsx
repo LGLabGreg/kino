@@ -83,7 +83,7 @@ function KeyboardDock({
         onMouseDown: keepFocus,
         className: cn(
           // A bar on the page's own surface, with a line over it, across the editor's width.
-          'bg-background p-(--cell-padding) border-t',
+          'bg-background p-(--cell-padding) border-t border-line',
           'sticky bottom-0 z-10 -translate-y-(--keyboard-inset,0px) transition-[translate] duration-(--motion-layout-duration) ease-(--motion-layout-easing) data-following:transition-none motion-reduce:transition-none',
           className,
         ),

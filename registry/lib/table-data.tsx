@@ -24,6 +24,7 @@ import {
   withoutField,
 } from '@/registry/lib/filter'
 import { clampPage, pageCountOf, pageForSize, pageRange } from '@/registry/lib/pages'
+import { foldText } from '@/registry/lib/sentence'
 import {
   columnFacetingFeature,
   columnFilteringFeature,
@@ -333,7 +334,12 @@ const features = tableFeatures({
   facetedRowModel: createFacetedRowModel(),
   facetedUniqueValues: createFacetedUniqueValues(),
   filterFns: {
-    includesString: filterFn_includesString,
+    // `garcia` finds García.
+    search: constructFilterFn({
+      ...filterFn_includesString,
+      resolveFilterValue: (search: string) => foldText(search),
+      resolveDataValue: (value: TableValue) => foldText(String(value ?? '')),
+    }),
     // Its value carries the test, which knows today and the columns.
     filter: constructFilterFn({
       filter: (_value: unknown, test: unknown, row: { original: unknown }) =>
@@ -686,7 +692,7 @@ function useTableData<Row extends object>(options: UseTableDataOptions<Row>) {
     isRowRangeSelectionEvent: (event: unknown) =>
       Boolean((event as { shiftKey?: boolean })?.shiftKey),
     getColumnCanGlobalFilter: () => true,
-    globalFilterFn: 'includesString',
+    globalFilterFn: 'search',
     state: {
       sorting: view.sort.map(({ column, direction }) => ({
         id: column,
@@ -965,6 +971,8 @@ function useTableData<Row extends object>(options: UseTableDataOptions<Row>) {
     rowId,
     /** How many rows match the search and filters. */
     rowCount,
+    /** Every row that matches, in order, across pages; with `manual`, this page's. */
+    matchingIds,
     /** The rows for the view are on their way: `rows` and `rowCount` are still the last view's. */
     pending,
     /** The columns shown, in order. */
@@ -1029,6 +1037,12 @@ function useTableData<Row extends object>(options: UseTableDataOptions<Row>) {
     page,
     pageCount,
     setPage,
+    /** Turns to the page that holds a matching row, such as one opened from elsewhere, so it can be shown and focused; with `manual`, the server's pages are yours to turn. */
+    showRow: (id: string) => {
+      if (manual || !pageSize) return
+      const index = matchingIds.indexOf(id)
+      if (index >= 0) setPage(Math.floor(index / pageSize) + 1)
+    },
     pageSize,
     /** A new size keeps the first row the page showed. */
     setPageSize: (size: number) =>

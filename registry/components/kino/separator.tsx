@@ -11,7 +11,7 @@ import { cn } from '@/lib/utils'
  * the Select, the Toolbar and the code field draw their own separator
  * parts with these classes, so every line in Kino is the same.
  */
-const separatorVariants = cva('bg-border forced-colors:bg-[CanvasText] shrink-0', {
+const separatorVariants = cva('bg-line forced-colors:bg-[CanvasText] shrink-0', {
   variants: {
     orientation: {
       horizontal: 'h-px w-full',

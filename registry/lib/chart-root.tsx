@@ -564,8 +564,8 @@ function ChartLegendToggle({
           }}
           onBlur={() => onEmphasisChange(false)}
           className={cn(
-            buttonVariants({ variant: 'ghost', size: 'xs' }),
-            'group/legend text-muted-foreground data-pressed:text-foreground gap-1.5 font-medium',
+            buttonVariants({ variant: 'faint', size: 'xs' }),
+            'group/legend gap-1.5 font-medium',
           )}
         >
           {marker ? (

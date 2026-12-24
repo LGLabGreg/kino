@@ -210,7 +210,7 @@ const resizableHandleVariants = cva(
     variants: {
       variant: {
         default:
-          '[--resizable-line:1px] before:bg-border data-dragging:before:bg-muted-foreground/40 before:transition-colors before:duration-(--motion-press-duration) before:ease-(--motion-press-fade-easing) forced-colors:before:bg-[CanvasText]!',
+          '[--resizable-line:1px] before:bg-line data-dragging:before:bg-muted-foreground/40 before:transition-colors before:duration-(--motion-press-duration) before:ease-(--motion-press-fade-easing) forced-colors:before:bg-[CanvasText]!',
         // The gutter is the surface gap halved, as the group's edge is.
         gutter: '[--resizable-line:calc(var(--surface-gap)/2)] before:rounded-full',
       },

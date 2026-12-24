@@ -28,7 +28,7 @@ const proseCodeClassName =
 const proseStrongClassName = 'font-semibold'
 
 const proseQuoteClassName =
-  'text-muted-foreground flex flex-col gap-(--prose-gap,--spacing(3)) border-s-2 ps-3'
+  'text-muted-foreground flex flex-col gap-(--prose-gap,--spacing(3)) border-s-2 border-line ps-3'
 
 const proseListClassName = 'marker:text-muted-foreground flex list-disc flex-col gap-1'
 const proseOrderedListClassName = 'list-decimal marker:tabular-nums'

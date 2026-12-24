@@ -235,7 +235,7 @@ function AvatarStackCount({
           avatarSizes[size],
           stackRing,
           // A count that is a button, such as one that lists the rest.
-          '[button&]:hover:bg-accent [button&]:hover:text-accent-foreground',
+          '[button&]:hover:bg-[color-mix(in_oklch,var(--muted),var(--foreground)_5%)]',
           className,
         ),
         children: (

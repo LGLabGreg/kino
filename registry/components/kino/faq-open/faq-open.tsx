@@ -84,7 +84,7 @@ function FaqOpen({
               tabIndex={-1}
               className={cn(
                 linkTargetClassName,
-                'focus-visible:ring-ring/50 flex min-w-0 flex-col gap-2 border-t pt-6 focus-visible:rounded-(--surface-radius) focus-visible:ring-3 focus-visible:outline-hidden',
+                'focus-visible:ring-ring/50 flex min-w-0 flex-col gap-2 border-t border-line pt-6 focus-visible:rounded-(--surface-radius) focus-visible:ring-3 focus-visible:outline-hidden',
               )}
             >
               <Question className={faqQuestionClassName}>

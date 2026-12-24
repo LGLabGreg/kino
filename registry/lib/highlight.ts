@@ -224,13 +224,16 @@ export const highlightClassName = highlightClasses.layout
  */
 export const pickClassName = highlightClasses.morph
 
+/** The fill behind a picked tile, large enough to need less than a row's: a step deeper than the highlight's tint. */
+export const pickedTileClassName = 'bg-foreground/4.5 dark:bg-foreground/8'
+
 /** The tint of an item under the highlight. */
-export const rowTintClassName = 'bg-foreground/5 dark:bg-foreground/7'
+export const rowTintClassName = 'bg-hover'
 
 /**
  * A pick outside a track sinks: a grey a step deeper than the highlight's
  * tint, so the two never read as one, as a pressed Toggle, a menu's picked
- * radio row, the Sidebar's current page and the picked row of rows Tabs. It
+ * radio row and the picked row of rows Tabs. It
  * needs a second cue beside it, such as a medium label or full ink against a
  * muted one. `sunkColorClassName` sets the grey as `--sunk`, for a class
  * under a state (`aria-checked:bg-(--sunk)`); `sunkClassName` fills with it.
@@ -239,6 +242,10 @@ export const sunkColorClassName =
   '[--sunk:color-mix(in_oklab,var(--foreground)_10%,transparent)] dark:[--sunk:color-mix(in_oklab,var(--foreground)_16%,transparent)]'
 
 export const sunkClassName = `${sunkColorClassName} bg-(--sunk)`
+
+/** `--sunk` a step fainter, for a pick as large as a row, or one its text marks too, as the Sidebar's current page: still deeper than a lit row's tint. */
+export const faintSunkColorClassName =
+  '[--sunk:color-mix(in_oklab,var(--foreground)_6%,transparent)] dark:[--sunk:color-mix(in_oklab,var(--foreground)_11%,transparent)]'
 
 /*
  * A row lights in place under the pointer and with visible focus, never
@@ -255,7 +262,7 @@ export const sunkClassName = `${sunkColorClassName} bg-(--sunk)`
  * unlit, and the tint and text a state below sets.
  */
 export const rowLitBaseClassName =
-  '[--tint:transparent] [--tint-span:1] [--tint-lit:color-mix(in_oklab,var(--foreground)_5%,transparent)] dark:[--tint-lit:color-mix(in_oklab,var(--foreground)_7%,transparent)] [--tint-text:color-mix(in_oklab,var(--foreground)_70%,var(--background))]'
+  '[--tint:transparent] [--tint-span:1] [--tint-lit:var(--hover)] [--tint-text:color-mix(in_oklab,var(--foreground)_70%,var(--background))]'
 
 /** Lit under the pointer. */
 export const rowLitOnHoverClassName =
@@ -269,11 +276,11 @@ export const rowLitOnFocusClassName =
 export const rowLitWithFocusInsideClassName =
   'has-focus-visible:[--tint:var(--tint-lit)] has-focus-visible:[--tint-span:0] has-focus-visible:[--muted-foreground:var(--tint-text)]'
 
-/** A row that lights itself under the pointer and with visible focus on or inside it. */
 /** Lights a row while it has `data-lit`, for a row its component lights, such as the two an Allocation's divider moves between. */
 export const rowLitWhenMarkedClassName =
   'data-lit:[--tint:var(--tint-lit)] data-lit:[--tint-span:0] data-lit:[--muted-foreground:var(--tint-text)]'
 
+/** A row that lights itself under the pointer and with visible focus on or inside it. */
 export const rowLitClassName = `${rowLitBaseClassName} ${rowLitOnHoverClassName} ${rowLitOnFocusClassName} ${rowLitWithFocusInsideClassName}`
 
 /**
@@ -300,21 +307,20 @@ export const rowTintLayerClassName =
 export const rowHighlightClassName = `${highlightClassName} z-20 ${rowTintClassName}`
 
 /**
- * A picked row's tint, as the Tree's and the Listbox's: the muted colour, and
- * the system's own colours under forced colours. On the row, which carries
- * `data-selected` when picked.
+ * A picked row's fill, as the Tree's and the Listbox's: sunk, a step deeper
+ * than a lit row's tint, and the system's own colours under forced colours.
+ * On the row, which carries `data-selected` when picked.
  */
-export const pickedRowClassName =
-  '[&[data-selected]]:bg-muted forced-colors:[&[data-selected]]:bg-[Highlight] forced-colors:[&[data-selected]]:text-[HighlightText] forced-colors:[&[data-selected]]:forced-color-adjust-none forced-colors:[&[data-selected]]:**:text-[HighlightText]'
+export const pickedRowClassName = `${faintSunkColorClassName} [&[data-selected]]:bg-(--sunk) forced-colors:[&[data-selected]]:bg-[Highlight] forced-colors:[&[data-selected]]:text-[HighlightText] forced-colors:[&[data-selected]]:forced-color-adjust-none forced-colors:[&[data-selected]]:**:text-[HighlightText]`
 
 /**
  * Muted text in a tinted row (picked, or under the highlight) is darker, so
  * it keeps 4.5:1 on the tint. On the row, picked when its list says so:
- * `data-selected`, `aria-selected`, a radio row's `aria-checked` or
- * `aria-current`.
+ * `data-selected`, `data-checked`, `aria-selected`, a radio row's
+ * `aria-checked` or `aria-current`.
  */
 export const tintedRowTextClassName =
-  '[&:is([data-selected],[aria-selected=true],[aria-checked=true],[aria-current=true])]:[--muted-foreground:color-mix(in_oklab,var(--foreground)_70%,var(--background))] [&[data-glided]]:[--muted-foreground:color-mix(in_oklab,var(--foreground)_70%,var(--background))]'
+  '[&:is([data-selected],[data-checked],[aria-selected=true],[aria-checked=true],[aria-current=true],[aria-current=page])]:[--muted-foreground:color-mix(in_oklab,var(--foreground)_70%,var(--background))] [&[data-glided]]:[--muted-foreground:color-mix(in_oklab,var(--foreground)_70%,var(--background))]'
 
 export interface Highlight {
   /** Where it is in its life. */

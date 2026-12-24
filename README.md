@@ -2,7 +2,7 @@
   <a href="https://kinoui.com">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset=".github/banner-dark.png">
-      <img alt="Kino. The UI library for AI agents. React components, charts and blocks, designed down to the motion, for agents to build with and drive. Beside it, an agent turns off two notification settings a person asked it to." src=".github/banner-light.png" width="100%">
+      <img alt="Kino. The UI library for AI agents. React components, charts, blocks and screens, designed down to the motion, for agents to build with and drive. Beside it, an agent turns off two notification settings a person asked it to." src=".github/banner-light.png" width="100%">
     </picture>
   </a>
 </p>
@@ -183,7 +183,7 @@ npx shadcn@latest add @kino/agent
 - **[Components](https://kinoui.com/docs/components/accordion)** for the everyday parts of an app: buttons, menus and dialogs, forms and fields, dates, tables, toasts and a sidebar.
 - **[Charts](https://kinoui.com/docs/charts/area-chart)** that redraw from one value to the next: area, bar, line, donut, funnel, heatmap, Sankey, treemap and more.
 - **[Blocks](https://kinoui.com/docs/blocks/app-shell)**, whole sections built from the components, such as a hero, pricing, a sign-in, a settings page and an app shell. A block fills the width of whatever holds it, so it fits a page, a column or a dialog.
-- **[Pro](https://kinoui.com/pricing)** adds blocks and components for AI and agents, analytics, billing, settings and more. Their pages and previews are public on kinoui.com, and their code comes with a licence, so it isn't in this repository.
+- **[Pro](https://kinoui.com/pricing)** adds [screens](https://kinoui.com/docs/screens), blocks and components for AI and agents, analytics, billing, settings and more. Their pages and previews are public on kinoui.com, and their code comes with a licence, so it isn't in this repository.
 
 ## What's in this repository
 

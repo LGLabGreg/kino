@@ -1,6 +1,12 @@
 'use client'
 
-import { type ReactNode, Suspense, useEffect, ViewTransition } from 'react'
+import {
+  type ReactNode,
+  Suspense,
+  useEffect,
+  ViewTransition,
+  type ViewTransitionInstance,
+} from 'react'
 
 /*
  * Pages that crossfade in place as a person moves between them, a picture that
@@ -76,6 +82,60 @@ function useLandPresses() {
   }, [])
 }
 
+/** A page's box in the browser's drawing of a move: its size, and its place as a matrix about its centre. */
+interface PageBox {
+  width: number
+  height: number
+  matrix: Pick<DOMMatrix, 'a' | 'b' | 'c' | 'd' | 'e' | 'f'>
+}
+
+const cornerOf = ({ width, height, matrix: { a, b, c, d, e, f } }: PageBox) => ({
+  x: e + (width - a * width - c * height) / 2,
+  y: f + (height - b * width - d * height) / 2,
+})
+
+/** The transforms that keep two pages in their own places as they crossfade: `start` puts the box where it ends, and `held` puts the page leaving back where it was. */
+function placesOf(left: PageBox, next: PageBox) {
+  const { a, b, c, d, e, f } = left.matrix
+  const from = cornerOf(left)
+  const to = cornerOf(next)
+  const x = from.x - to.x
+  const y = from.y - to.y
+  // The page leaving is drawn inside the box, so it moves in the box's own scale.
+  const area = a * d - b * c
+  return {
+    start: `matrix(${a}, ${b}, ${c}, ${d}, ${e - x}, ${f - y})`,
+    held: `translate(${(d * x - c * y) / area}px, ${(a * y - b * x) / area}px)`,
+  }
+}
+
+/** React drops a size from the keyframes when both pages share it, which no longer counts then, and a transform of `none`. */
+const boxOf = ({
+  width = 0,
+  height = 0,
+  transform = 'none',
+}: ComputedKeyframe): PageBox => ({
+  width: parseFloat(String(width)),
+  height: parseFloat(String(height)),
+  matrix: new DOMMatrix(String(transform)),
+})
+
+/**
+ * A page left while scrolled down starts above the screen and the next one
+ * opens at its top, so the browser would fly the next one in over that
+ * distance. Each fades in its own place instead.
+ */
+function holdPlaces({ group, old }: ViewTransitionInstance) {
+  for (const { effect } of group.getAnimations()) {
+    if (!(effect instanceof KeyframeEffect)) continue
+    const [from, to] = effect.getKeyframes()
+    if (!from || !to || !(from.transform || to.transform)) continue
+    const { start, held } = placesOf(boxOf(from), boxOf(to))
+    effect.setKeyframes([{ ...from, transform: start }, to])
+    old.animate({ transform: [held, held] }, { fill: 'forwards' })
+  }
+}
+
 /**
  * A page: it crossfades with the next one in the same place, and its box
  * takes the next one's size. One `PageTransition` stands where the pages
@@ -93,7 +153,12 @@ function PageTransition({
   // One name for the page leaving and the page arriving pairs them in one box,
   // so they crossfade without the dip two boxes fading apart would show.
   return (
-    <ViewTransition name={name} share='page-transition-page' default='none'>
+    <ViewTransition
+      name={name}
+      share='page-transition-page'
+      default='none'
+      onShare={holdPlaces}
+    >
       {children}
     </ViewTransition>
   )
@@ -143,4 +208,4 @@ function PageTransitionReveal({
   )
 }
 
-export { PageTransition, PageTransitionReveal, PageTransitionShared }
+export { PageTransition, PageTransitionReveal, PageTransitionShared, placesOf }

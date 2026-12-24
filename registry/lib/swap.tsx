@@ -412,7 +412,7 @@ const swapIconClassName =
  */
 function Swap({
   children,
-  align = 'center',
+  align,
   bleed = false,
   roll = false,
   slide,
@@ -425,7 +425,11 @@ function Swap({
   wait = false,
 }: {
   children?: ReactNode
-  /** Where content that is leaving sits in the box while the width changes. */
+  /**
+   * Where content that is leaving sits in the box while the width changes,
+   * the centre by default. With `fill`, content leaves stretched across the
+   * box unless this says which edge it keeps its width at.
+   */
   align?: keyof typeof swapAlignment
   /**
    * Lets the box reach into its parent's padding, where content wider than
@@ -501,12 +505,20 @@ function Swap({
   useLayoutEffect(() => {
     const element = ref.current
     const from = lastWidth.current
-    if (!element || from === null || fill) return
+    if (!element || from === null) return
     const padding = Number.parseFloat(getComputedStyle(element).paddingInlineStart) * 2
     for (const content of element.querySelectorAll<HTMLElement>(
       ':scope > [data-phase] > [data-slot=swap-content]',
     )) {
       const current = content.parentElement?.dataset.phase === 'in'
+      // Content that fills the box was as wide as the box: it leaves at that
+      // width, whatever width its parent takes with the change.
+      if (fill) {
+        if (!align) continue
+        if (current) content.style.width = ''
+        else if (!content.style.width) content.style.width = `${from - padding}px`
+        continue
+      }
       // Content that leaves keeps the width it had, so text stays truncated
       // where it was and a row that wraps keeps its lines: the box's last
       // width at rest, or mid-move the width it was held at. Rounded up to
@@ -519,13 +531,14 @@ function Swap({
         content.style.maxWidth = `${Math.ceil(width - padding)}px`
       }
     }
+    if (fill) return
     let to = 0
     withoutTransition(element, () => {
       releaseWidth(element)
       to = layoutWidth(element)
     })
     if (Math.abs(to - from) >= 0.5) animateWidth(element, from, to)
-  }, [id, lastWidth, fill])
+  }, [id, lastWidth, fill, align])
 
   // After the width, whose measuring would otherwise cut the height's move short.
   const lastHeight = useLastHeight(ref, block)
@@ -603,7 +616,7 @@ function Swap({
         bleed
           ? '-mx-(--swap-bleed) px-(--swap-bleed) [--swap-bleed:--spacing(2)] data-resizing:[mask-image:linear-gradient(to_right,transparent,black_var(--swap-bleed),black_calc(100%-var(--swap-bleed)),transparent)] data-resizing:[mask-repeat:repeat-y] data-resizing:[mask-clip:no-clip]'
           : '[--swap-bleed:0px]',
-        swapAlignment[align],
+        swapAlignment[align ?? 'center'],
         className,
       )}
     >
@@ -632,7 +645,7 @@ function Swap({
                   : block
                     ? 'pointer-events-none absolute inset-x-0 top-0 flex items-start px-(--swap-bleed)'
                     : 'pointer-events-none absolute inset-0 flex items-center px-(--swap-bleed)',
-              !current && swapAlignment[align],
+              !current && swapAlignment[align ?? 'center'],
               swapItemMotion,
               // An item keeps its slide when a change with none comes mid-way, so it turns from where it is.
               roll ? swapRoll : item.side ? swapSlide : swapWait,
@@ -644,7 +657,11 @@ function Swap({
               data-slot='swap-content'
               className={cn(
                 'inline-flex items-center gap-(--swap-gap)',
-                fill ? 'w-full min-w-0' : current ? 'min-w-0' : 'w-max shrink-0',
+                fill
+                  ? cn('w-full', current || !align ? 'min-w-0' : 'shrink-0')
+                  : current
+                    ? 'min-w-0'
+                    : 'w-max shrink-0',
                 dock &&
                   'transition-transform duration-(--motion-layout-duration) ease-(--motion-layout-easing) motion-reduce:transition-none',
               )}

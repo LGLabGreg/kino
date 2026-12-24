@@ -427,7 +427,7 @@ function PopoverFooter({
     {
       'data-slot': 'popover-footer',
       className: cn(
-        'relative flex shrink-0 items-center gap-2 border-t bg-(--popover-footer) px-(--popover-edge) py-(--popover-footer-y) after:absolute after:inset-x-0 after:top-full after:h-(--popover-footer-safe) after:bg-inherit',
+        'relative flex shrink-0 items-center gap-2 border-t border-line bg-(--popover-footer) px-(--popover-edge) py-(--popover-footer-y) after:absolute after:inset-x-0 after:top-full after:h-(--popover-footer-safe) after:bg-inherit',
         className,
       ),
       ...props,

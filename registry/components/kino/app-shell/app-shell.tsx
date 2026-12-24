@@ -286,10 +286,10 @@ function AppShellHeader({
         className={cn(
           '@container/app-shell-header flex min-w-0 shrink-0 items-center gap-2 px-(--control-padding)',
           variant === 'top-bar'
-            ? 'bg-sidebar h-(--app-shell-header-height) border-b'
+            ? 'bg-sidebar h-(--app-shell-header-height) border-b border-line'
             : cn(
                 // Opaque enough that muted text keeps 4.5:1 over the page scrolling under it.
-                'bg-background/95 sticky top-0 z-10 border-b backdrop-blur',
+                'bg-background/95 sticky top-0 z-10 border-b border-line backdrop-blur',
                 'h-(--app-shell-header-height)',
               ),
           // Inset, on a wide screen, it follows the card's rounded top.
@@ -398,15 +398,12 @@ function AppShellSearch({
         <TooltipTrigger
           render={
             <Button
-              variant='ghost'
+              variant='faint'
               size='icon'
               aria-label={label}
               ref={keysRef}
               onClick={() => setOpen(true)}
-              className={cn(
-                'text-muted-foreground @4xl/sidebar-provider:hidden',
-                className,
-              )}
+              className={cn('@4xl/sidebar-provider:hidden', className)}
             />
           }
         >

@@ -323,10 +323,11 @@ function ComboboxClear({
 }) {
   return (
     <ComboboxClearPrimitive
+      data-variant='faint'
       data-field-clear=''
       aria-label='Clear'
       className={cn(
-        buttonVariants({ variant: 'ghost', size: 'icon-xs' }),
+        buttonVariants({ variant: 'faint', size: 'icon-xs' }),
         filterListButtonClassName,
         fieldClearClassName,
         className,
@@ -367,10 +368,11 @@ function ComboboxTrigger({
   if (!withValue) {
     return (
       <ComboboxTriggerPrimitive
+        data-variant='faint'
         ref={refs}
         aria-label='Show options'
         className={cn(
-          buttonVariants({ variant: 'ghost', size: 'icon-xs' }),
+          buttonVariants({ variant: 'faint', size: 'icon-xs' }),
           filterListButtonClassName,
           className,
         )}
@@ -727,7 +729,7 @@ function ComboboxItemText({
 
 // Letters that match in muted words take the text's colour, as in the row's text.
 const mutedMatchClassName =
-  'in-data-highlighted:[&_mark]:text-accent-foreground [&_mark]:text-foreground forced-colors:in-data-highlighted:[&_mark]:text-[HighlightText]'
+  'in-data-highlighted:[&_mark]:text-foreground [&_mark]:text-foreground forced-colors:in-data-highlighted:[&_mark]:text-[HighlightText]'
 
 /** Marks what was typed in the words among `children`, with the list's own query and match mode. */
 function markedWords(children: ReactNode, className?: string) {
@@ -786,7 +788,7 @@ function ComboboxItemEndValue({
       {
         className: cn(
           // A gap of its own, beside the space that joins the words in the row's name.
-          'text-foreground in-data-highlighted:text-accent-foreground ms-2 text-sm leading-none forced-colors:in-data-highlighted:text-[HighlightText]',
+          'text-foreground in-data-highlighted:text-foreground ms-2 text-sm leading-none forced-colors:in-data-highlighted:text-[HighlightText]',
           className,
         ),
         children: markedWords(children),

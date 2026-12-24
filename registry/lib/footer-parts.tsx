@@ -86,12 +86,7 @@ function FooterLinkItem({ link, className }: { link: FooterLink; className?: str
       className={cn(footerLinkClassName, className)}
     >
       <bdi className='min-w-0 wrap-break-word'>{link.label}</bdi>
-      {/* In the text colour: a tint of the link's quieter one leaves its word under 4.5:1. */}
-      {link.badge ? (
-        <Badge variant='secondary' className='text-foreground'>
-          {link.badge}
-        </Badge>
-      ) : null}
+      {link.badge ? <Badge variant='secondary'>{link.badge}</Badge> : null}
       {link.external ? <span className='sr-only'>(opens in a new tab)</span> : null}
     </a>
   )
@@ -209,7 +204,7 @@ function FooterSocial({
             aria-label={link.label}
             target='_blank'
             rel='noreferrer'
-            className="text-muted-foreground hover:text-foreground hover:bg-muted flex size-8 items-center justify-center rounded-(--control-radius-sm) transition-[color,background-color,box-shadow] duration-(--motion-press-duration) ease-(--motion-press-fade-easing) focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-hidden [&_svg:not([class*='size-'])]:size-4"
+            className="text-muted-foreground hover:text-foreground hover:bg-hover flex size-8 items-center justify-center rounded-(--control-radius-sm) transition-[color,background-color,box-shadow] duration-(--motion-press-duration) ease-(--motion-press-fade-easing) focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-hidden [&_svg:not([class*='size-'])]:size-4"
           >
             {link.icon}
             <span className='sr-only'>(opens in a new tab)</span>

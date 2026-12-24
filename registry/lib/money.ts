@@ -62,6 +62,19 @@ function formatAmount(
   return numberFormatter(locale, moneyFormat(currency, amount, cents)).format(amount)
 }
 
+/** An amount in whole units with its sign, as a change reads: 12.5 USD is `+$12.50`, and 0 has none. */
+function formatSignedAmount(
+  amount: number,
+  currency: string,
+  cents: 'always' | 'when-needed',
+  locale?: Intl.LocalesArgument,
+): string {
+  return numberFormatter(locale, {
+    ...moneyFormat(currency, amount, cents),
+    signDisplay: 'exceptZero',
+  }).format(amount)
+}
+
 /** Money as text: 1999 USD is `$19.99`. */
 function formatMoney(
   money: Money,
@@ -74,6 +87,7 @@ function formatMoney(
 export {
   formatAmount,
   formatMoney,
+  formatSignedAmount,
   majorOf,
   minorDigits,
   moneyFormat,

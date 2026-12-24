@@ -906,7 +906,7 @@ const codeDiffLinesVariants = cva(
       layout: {
         unified: '',
         split:
-          "@min-[50rem]/diff:w-full @min-[50rem]/diff:grid-cols-2 @min-[50rem]/diff:[--code-wrap:pre-wrap] @min-[50rem]/diff:[--code-break:anywhere] @min-[50rem]/diff:[--code-hang:1] @min-[50rem]/diff:data-[selecting=before]:*:data-[diff-side=after]:select-none @min-[50rem]/diff:data-[selecting=after]:*:data-[diff-side=before]:select-none @min-[50rem]/diff:before:absolute @min-[50rem]/diff:before:inset-y-0 @min-[50rem]/diff:before:start-1/2 @min-[50rem]/diff:before:z-1 @min-[50rem]/diff:before:w-px @min-[50rem]/diff:before:bg-border @min-[50rem]/diff:before:content-[''] forced-colors:before:bg-[CanvasText]",
+          "@min-[50rem]/diff:w-full @min-[50rem]/diff:grid-cols-2 @min-[50rem]/diff:[--code-wrap:pre-wrap] @min-[50rem]/diff:[--code-break:anywhere] @min-[50rem]/diff:[--code-hang:1] @min-[50rem]/diff:data-[selecting=before]:*:data-[diff-side=after]:select-none @min-[50rem]/diff:data-[selecting=after]:*:data-[diff-side=before]:select-none @min-[50rem]/diff:before:absolute @min-[50rem]/diff:before:inset-y-0 @min-[50rem]/diff:before:start-1/2 @min-[50rem]/diff:before:z-1 @min-[50rem]/diff:before:w-px @min-[50rem]/diff:before:bg-line @min-[50rem]/diff:before:content-[''] forced-colors:before:bg-[CanvasText]",
       },
     },
     defaultVariants: { layout: 'unified' },
@@ -2002,7 +2002,7 @@ function TextDiffFoot({
     <div
       {...props}
       className={cn(
-        'flex flex-wrap items-center gap-2 border-t pt-2',
+        'flex flex-wrap items-center gap-2 border-t border-line pt-2',
         !whole && 'justify-between',
         className,
       )}

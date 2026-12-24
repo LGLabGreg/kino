@@ -117,7 +117,7 @@ function StatsLead({
                   '--stats-figure': widestFigure(stats, locale),
                 } as CSSProperties
               }
-              className='grid gap-x-8 gap-y-6 border-t pt-6 @xs/stats:grid-cols-2 @lg/stats:grid-cols-[repeat(var(--stats-columns),minmax(0,1fr))]'
+              className='grid gap-x-8 gap-y-6 border-t border-line pt-6 @xs/stats:grid-cols-2 @lg/stats:grid-cols-[repeat(var(--stats-columns),minmax(0,1fr))]'
             >
               {stats.map((stat, index) => (
                 <li key={index} className='@container flex min-w-0 flex-col gap-1'>

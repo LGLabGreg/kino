@@ -16,13 +16,13 @@ import { cn } from '@/lib/utils'
 
 /**
  * A menu's row lit where ui-sdk highlights it (`data-highlighted`, under the
- * pointer and the keys): the accent, a tint on a destructive row
+ * pointer and the keys): the rows' tint, or red's own on a destructive row
  * (`data-variant`), and the system's own colour under forced colours. It
  * shows at once and fades out on `exit`, and holds while its popup fades, so
  * nothing changes inside a box that leaves.
  */
 const menuRowHighlightClassName =
-  'transition-[color,background-color] duration-(--motion-exit-duration) ease-(--motion-exit-fade-easing) group-data-ending-style/popup:delay-[calc(var(--motion-exit-duration)*0.5)] data-highlighted:transition-none data-highlighted:bg-accent data-[variant=destructive]:data-highlighted:bg-destructive/10 dark:data-[variant=destructive]:data-highlighted:bg-destructive/20 forced-colors:data-highlighted:bg-[Highlight]!'
+  'transition-[color,background-color] duration-(--motion-exit-duration) ease-(--motion-exit-fade-easing) group-data-ending-style/popup:delay-[calc(var(--motion-exit-duration)*0.5)] data-highlighted:transition-none data-highlighted:bg-hover data-[variant=destructive]:data-highlighted:bg-destructive/10 dark:data-[variant=destructive]:data-highlighted:bg-destructive/20 forced-colors:data-highlighted:bg-[Highlight]!'
 
 const menuRowVariants = cva(
   // overflow-wrap: anywhere lets a URL or an ID break, so a long label wraps
@@ -32,10 +32,10 @@ const menuRowVariants = cva(
     variants: {
       variant: {
         default:
-          '[&>:is(svg,[data-menu-icon])]:text-muted-foreground data-highlighted:text-accent-foreground',
+          '[&>:is(svg,[data-menu-icon])]:text-muted-foreground data-highlighted:text-foreground',
         // A fifth of the foreground takes the text past 4.5:1 on its tint, as on the Button.
         destructive:
-          'text-[color-mix(in_oklch,var(--destructive),var(--foreground)_20%)] [&>:is(svg,[data-menu-icon])]:text-current [&_[data-menu-shortcut]]:text-current',
+          'text-[color-mix(in_oklch,var(--destructive),var(--foreground)_20%)] [&>:is(svg,[data-menu-icon])]:text-current',
       },
     },
     defaultVariants: { variant: 'default' },
@@ -87,7 +87,7 @@ function MenuTick() {
 const menuPickedRowClassName = cn(
   tintedRowTextClassName,
   sunkColorClassName,
-  // Its grey is a layer, so a lit pick shows it over the accent.
+  // Its grey is a layer, so a lit pick shows it over the tint.
   'aria-checked:bg-[image:linear-gradient(var(--sunk),var(--sunk))] aria-[current=true]:bg-[image:linear-gradient(var(--sunk),var(--sunk))]',
   'aria-checked:font-medium aria-[current=true]:font-medium aria-checked:[&_.text-muted-foreground]:font-normal aria-[current=true]:[&_.text-muted-foreground]:font-normal',
   'forced-colors:aria-checked:outline-1 forced-colors:aria-checked:-outline-offset-1 forced-colors:aria-checked:outline-[CanvasText] forced-colors:aria-[current=true]:outline-1 forced-colors:aria-[current=true]:-outline-offset-1 forced-colors:aria-[current=true]:outline-[CanvasText]',
@@ -111,7 +111,7 @@ const menuSeparatorClassName = cn(separatorVariants(), '-mx-1 my-1 w-auto')
 /** A shortcut at a row's end, such as `Kbd` keys or an aside. */
 // Muted text on the highlight falls under 4.5:1, so it takes the row's colour there.
 const rowAsideClassName =
-  'text-muted-foreground in-data-highlighted:text-accent-foreground/80 forced-colors:in-data-highlighted:text-[HighlightText]'
+  'text-muted-foreground in-data-highlighted:text-foreground/80 forced-colors:in-data-highlighted:text-[HighlightText]'
 
 const menuShortcutClassName = cn(
   rowAsideClassName,

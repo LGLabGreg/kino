@@ -12,21 +12,24 @@ const buttonVariants = cva(
   // The press is quicker on the way down than on the way back, so a short tap
   // still shows. A button that opens a popup stays still, so the popup doesn't
   // open from a moving anchor.
-  "group/button relative inline-flex max-w-full shrink-0 touch-manipulation items-center justify-center gap-(--button-gap) overflow-clip rounded-(--control-radius) border bg-clip-padding text-sm font-medium whitespace-nowrap select-none transition-[color,background-color,border-color,box-shadow,opacity,scale] duration-(--motion-press-duration) ease-[var(--motion-press-fade-easing),var(--motion-press-fade-easing),var(--motion-press-fade-easing),var(--motion-press-fade-easing),var(--motion-press-fade-easing),var(--motion-press-easing)] focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-hidden active:duration-[calc(var(--motion-press-duration)*0.4)] motion-safe:active:not-data-disabled:not-aria-[haspopup]:scale-[calc(1_-_(1_-_var(--motion-press-scale))_*_var(--button-press-depth,1))] data-disabled:not-aria-disabled:pointer-events-none data-disabled:not-data-pending:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 forced-colors:aria-invalid:outline-2 forced-colors:aria-invalid:outline-offset-1 forced-colors:aria-invalid:outline-dashed dark:aria-invalid:border-destructive/70 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "group/button relative inline-flex max-w-full shrink-0 touch-manipulation items-center justify-center gap-(--button-gap) overflow-clip rounded-(--control-radius) border bg-clip-padding text-sm font-medium whitespace-nowrap select-none transition-[color,background-color,border-color,box-shadow,opacity,scale] duration-(--motion-press-duration) ease-[var(--motion-press-fade-easing),var(--motion-press-fade-easing),var(--motion-press-fade-easing),var(--motion-press-fade-easing),var(--motion-press-fade-easing),var(--motion-press-easing)] focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-hidden active:duration-[calc(var(--motion-press-duration)*0.4)] motion-safe:active:not-data-disabled:not-aria-[haspopup]:scale-[calc(1_-_(1_-_var(--motion-press-scale))_*_var(--button-press-depth,1))] data-disabled:not-aria-disabled:pointer-events-none data-disabled:not-data-pending:opacity-(--button-disabled-opacity,0.5) aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 forced-colors:aria-invalid:outline-2 forced-colors:aria-invalid:outline-offset-1 forced-colors:aria-invalid:outline-dashed dark:aria-invalid:border-destructive/70 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       // Each variant names its own border colour, so the classes also work on a
       // link, without `cn()` to drop one of two.
       variant: {
         default:
-          'border-transparent bg-primary text-primary-foreground not-data-disabled:hover:bg-primary/80',
+          'border-transparent bg-primary text-primary-foreground not-data-disabled:hover:bg-primary/80 [--button-disabled-opacity:1] data-disabled:not-data-pending:bg-foreground/5 data-disabled:not-data-pending:text-muted-foreground/70 dark:data-disabled:not-data-pending:bg-foreground/10 forced-colors:data-disabled:border-[GrayText]! forced-colors:data-disabled:text-[GrayText]!',
         outline:
-          'border-border bg-background shadow-xs not-data-disabled:hover:bg-muted not-data-disabled:hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:border-input dark:bg-input/30 dark:not-data-disabled:hover:bg-input/50',
+          'border-border bg-background shadow-xs not-data-disabled:hover:bg-hover-box not-data-disabled:hover:text-foreground aria-expanded:bg-hover-box aria-expanded:text-foreground dark:border-input dark:bg-input/30 dark:not-data-disabled:hover:bg-input/45 dark:aria-expanded:bg-input/45',
         secondary:
           'border-transparent bg-secondary text-secondary-foreground not-data-disabled:hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)] aria-expanded:bg-secondary aria-expanded:text-secondary-foreground',
         // A ghost's hover darkens whatever it sits on, so it shows on a tinted surface too, such as a Kanban column.
         ghost:
-          'border-transparent not-data-disabled:hover:bg-foreground/5 not-data-disabled:hover:text-foreground aria-expanded:bg-foreground/5 aria-expanded:text-foreground dark:not-data-disabled:hover:bg-foreground/8 dark:aria-expanded:bg-foreground/8',
+          'border-transparent not-data-disabled:hover:bg-hover not-data-disabled:hover:text-foreground aria-expanded:bg-hover aria-expanded:text-foreground',
+        // A quieter ghost, such as a table row's open button or a field's clear: muted until it is hovered, focused or open.
+        faint:
+          'border-transparent text-muted-foreground focus-visible:text-foreground not-data-disabled:hover:bg-hover not-data-disabled:hover:text-foreground aria-expanded:bg-hover aria-expanded:text-foreground',
         // The destructive colour on its own tint reads at 4:1 in light mode;
         // a fifth of the foreground mixed in takes the text past 4.5:1.
         destructive:
@@ -62,7 +65,12 @@ const buttonVariants = cva(
     compoundVariants: [
       { variant: 'quiet', className: '-mx-1 h-auto min-h-6 px-1' },
       // Opaque in dark mode too, so what it floats over doesn't show through.
-      { variant: 'outline', floating: true, className: 'dark:bg-background' },
+      {
+        variant: 'outline',
+        floating: true,
+        className:
+          'dark:bg-background dark:not-data-disabled:hover:bg-hover-box dark:aria-expanded:bg-hover-box',
+      },
     ],
     defaultVariants: {
       variant: 'default',

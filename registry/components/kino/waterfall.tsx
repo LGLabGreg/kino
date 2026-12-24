@@ -1035,7 +1035,7 @@ function WaterfallHeader() {
 
   return (
     // The container holds no padding, so its columns are as wide as the rows' below.
-    <div className='@container min-w-0 shrink-0 border-b me-(--waterfall-gutter,0px)'>
+    <div className='@container min-w-0 shrink-0 border-b border-line me-(--waterfall-gutter,0px)'>
       <WaterfallHeaderRowPrimitive
         className={cn(
           columnsClassName,
@@ -1293,7 +1293,7 @@ function WaterfallGrid({ hidden }: { hidden: boolean }) {
               data-edge={tick.position === 0 ? '' : undefined}
               data-leaving={axis.leaving ? '' : undefined}
               className={cn(
-                'border-border absolute inset-y-0 border-s border-dashed data-edge:border-solid forced-colors:border-[GrayText]',
+                'border-line absolute inset-y-0 border-s border-dashed data-edge:border-solid forced-colors:border-[GrayText]',
                 axisFadeClassName,
               )}
               style={{ insetInlineStart: `${tick.position}%` }}
@@ -1453,7 +1453,7 @@ function WaterfallSpanRow({ item }: Placed) {
             <span
               key={up}
               aria-hidden
-              className='bg-border pointer-events-none absolute -top-px bottom-0 w-px forced-colors:bg-[CanvasText]'
+              className='bg-line pointer-events-none absolute -top-px bottom-0 w-px forced-colors:bg-[CanvasText]'
               style={{
                 insetInlineStart: `calc(var(--control-padding) + 0.5rem - ${up + 1} * var(--waterfall-indent))`,
               }}

@@ -88,7 +88,7 @@ export const panelAboveKeyboardClassName =
  * a spring overshoots. Starts with a `PanelHandle`.
  */
 export const panelSheetClassName =
-  'bg-background text-foreground relative flex w-full flex-col rounded-t-(--surface-radius-lg) border-t text-sm shadow-xl after:absolute after:inset-x-0 after:top-full after:h-12 after:bg-inherit forced-colors:outline'
+  '[--ground:var(--popover)] bg-popover text-popover-foreground relative flex w-full flex-col rounded-t-(--surface-radius-lg) border-t border-border text-sm shadow-xl after:absolute after:inset-x-0 after:top-full after:h-12 after:bg-inherit forced-colors:outline'
 
 /**
  * A popup of ui-sdk's shown as a sheet, such as a Popover's or a Select's on
@@ -162,7 +162,7 @@ export function PanelSurface({
       data-slot='panel-surface'
       data-close-button={closeButton ? '' : undefined}
       className={cn(
-        'group/panel-surface bg-background text-foreground ring-foreground/10 @container relative overflow-clip rounded-(--surface-radius) text-sm shadow-xl ring-1 transition-[height] duration-(--motion-layout-duration) ease-(--motion-layout-easing) motion-reduce:transition-none forced-colors:outline max-sm:rounded-b-none',
+        'group/panel-surface [--ground:var(--popover)] bg-popover text-popover-foreground ring-foreground/10 dark:ring-foreground/15 @container relative overflow-clip rounded-(--surface-radius) text-sm shadow-xl ring-1 transition-[height] duration-(--motion-layout-duration) ease-(--motion-layout-easing) motion-reduce:transition-none forced-colors:outline max-sm:rounded-b-none',
         panelStackDimClassName,
         panelCloseRoomClassName,
       )}
@@ -260,11 +260,11 @@ export const panelBodyContentClassName =
  * over the content. On the bottom edge it runs on under the home indicator.
  */
 export const panelFooterClassName =
-  'relative flex shrink-0 flex-col-reverse gap-2 border-t bg-(--panel-footer) px-(--surface-padding-lg) py-(--surface-padding) transition-[translate] duration-(--motion-layout-duration) ease-(--motion-layout-easing) after:absolute after:inset-x-0 after:top-full after:h-[env(safe-area-inset-bottom)] after:bg-inherit motion-reduce:transition-none @xs:flex-row @xs:flex-wrap-reverse @xs:justify-end'
+  'relative flex shrink-0 flex-col-reverse gap-2 border-t border-line bg-(--panel-footer) px-(--surface-padding-lg) py-(--surface-padding) transition-[translate] duration-(--motion-layout-duration) ease-(--motion-layout-easing) after:absolute after:inset-x-0 after:top-full after:h-[env(safe-area-inset-bottom)] after:bg-inherit motion-reduce:transition-none @xs:flex-row @xs:flex-wrap-reverse @xs:justify-end'
 
 /** The footer's tint, set on the panel. */
 export const panelFooterTint =
-  '[--panel-footer:color-mix(in_oklab,var(--muted)_50%,var(--background))]'
+  '[--panel-footer:color-mix(in_oklab,var(--muted)_50%,var(--popover))]'
 
 const panelOf = (scroller: HTMLElement) =>
   scroller.closest<HTMLElement>('[role=dialog], [role=alertdialog]')

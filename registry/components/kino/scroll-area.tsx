@@ -25,6 +25,7 @@ function ScrollArea({
   className,
   children,
   end,
+  fill = false,
   'aria-label': label,
   'aria-labelledby': labelledBy,
   ...props
@@ -33,6 +34,8 @@ function ScrollArea({
   children?: ReactNode
   /** A `ScrollAreaScrollToEnd`, over the foot of the box while the view is away from the end. */
   end?: ReactNode
+  /** Makes what it holds a column at least as tall as the box, so a part of it with `mt-auto` sits at the foot. */
+  fill?: boolean
 }) {
   return (
     <ScrollAreaPrimitive
@@ -61,7 +64,11 @@ function ScrollArea({
         }
         className='scrollbar-none min-h-0 flex-auto rounded-[inherit] focus-visible:outline-hidden'
       >
-        <ScrollAreaContentPrimitive>{children}</ScrollAreaContentPrimitive>
+        <ScrollAreaContentPrimitive
+          className={fill ? 'flex min-h-full flex-col' : undefined}
+        >
+          {children}
+        </ScrollAreaContentPrimitive>
       </ScrollAreaViewportPrimitive>
       <ScrollBar orientation='vertical' />
       <ScrollBar orientation='horizontal' />

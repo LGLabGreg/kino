@@ -401,9 +401,9 @@ function SortableHandle({
     'aria-label': `Move ${item.label}`,
     'aria-describedby': context.instructionsId,
     className: cn(
-      // Kino's ghost icon button, which picks up as it is dragged.
-      buttonVariants({ variant: 'ghost', size: 'icon-xs' }),
-      "text-muted-foreground cursor-grab touch-none [&_svg:not([class*='size-'])]:size-4",
+      // Kino's faint icon button, which picks up as it is dragged.
+      buttonVariants({ variant: 'faint', size: 'icon-xs' }),
+      "cursor-grab touch-none [&_svg:not([class*='size-'])]:size-4",
       // Muted at rest, it darkens while the pointer is on its item, which drags
       // too, but not on the items a copy passes over; the copy's own is dark.
       'group-hover/sortable-item:text-foreground in-data-sorting:group-hover/sortable-item:text-muted-foreground [[data-drag-preview]_&]:text-foreground',

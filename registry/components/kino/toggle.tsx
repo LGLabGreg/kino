@@ -88,7 +88,8 @@ function toggleVariants({
       cn(
         'border-foreground/15 dark:border-foreground/25',
         // Left out once pressed: the dark fill would win over the sunk grey.
-        !pressed && 'bg-background dark:bg-input/30',
+        !pressed &&
+          'bg-background not-data-disabled:hover:bg-hover-box dark:bg-input/30 dark:not-data-disabled:hover:bg-input/45',
       ),
     pressed
       ? cn(
@@ -100,7 +101,7 @@ function toggleVariants({
         )
       : // Not the muted colour: in dark mode it sits too near full ink to tell an icon's two states apart.
         // Mixed with the page rather than see-through, so an emoji keeps its colours.
-        'font-normal text-[color-mix(in_oklab,var(--foreground)_60%,var(--background))] not-data-disabled:hover:text-foreground dark:text-[color-mix(in_oklab,var(--foreground)_50%,var(--background))] dark:not-data-disabled:hover:text-foreground',
+        'font-normal text-[color-mix(in_oklab,var(--foreground)_60%,var(--background))] not-data-disabled:hover:text-foreground',
   )
 }
 

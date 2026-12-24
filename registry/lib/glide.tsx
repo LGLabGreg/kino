@@ -743,7 +743,7 @@ export function GlideClip({ children }: { children: ReactNode }) {
  */
 export const popupCardClassName = cn(
   glidePopupClassName,
-  'text-popover-foreground max-w-(--available-width) text-sm [--glide-radius:var(--surface-radius)] [--popup-available-height:var(--available-height)]',
+  'text-popover-foreground max-w-(--available-width) text-sm [--ground:var(--popover)] [--glide-radius:var(--surface-radius)] [--popup-available-height:var(--available-height)]',
 )
 
 /** A card's fill, hairline and shadow, as every popup's surface draws them. */

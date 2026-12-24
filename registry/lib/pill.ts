@@ -57,7 +57,7 @@ export const pillItemClassName =
   'text-foreground/60 focus-visible:ring-ring/50 transition-[color,box-shadow] duration-(--motion-press-duration) ease-(--motion-press-fade-easing) not-data-disabled:not-data-readonly:hover:text-foreground focus-visible:ring-3 focus-visible:outline-hidden not-data-disabled:focus-visible:text-foreground data-disabled:text-foreground/30 forced-colors:data-disabled:text-[GrayText]'
 
 /** The backdrop under the pointer: give it `highlightClassName`. */
-export const pillBackdropClassName = 'bg-foreground/8 -z-10'
+export const pillBackdropClassName = 'bg-hover -z-10'
 
 /**
  * The key: a raised light surface, and the labels it holds. It is opaque,

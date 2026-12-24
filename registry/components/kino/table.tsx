@@ -10,6 +10,7 @@ import { columnResize, type ColumnResizeReason } from '@/registry/lib/column-res
 import { CutTooltip } from '@/registry/lib/cut'
 import { flowItemClassName, followFlow } from '@/registry/lib/flow'
 import {
+  faintSunkColorClassName,
   rowLitBaseClassName,
   rowTintPaintClassName,
   tintedRowTextClassName,
@@ -414,8 +415,8 @@ function Table({
  */
 const stickyClassName = {
   start:
-    'sticky start-0 z-10 bg-inherit after:pointer-events-none after:absolute after:inset-y-0 after:end-0 after:w-px after:bg-border after:opacity-0 after:transition-opacity after:duration-(--motion-enter-duration) after:ease-(--motion-enter-easing) forced-colors:after:bg-[CanvasText] group-data-edge-start/table-scroller:after:opacity-100',
-  end: 'sticky end-0 z-10 bg-inherit after:pointer-events-none after:absolute after:inset-y-0 after:start-0 after:w-px after:bg-border after:opacity-0 after:transition-opacity after:duration-(--motion-enter-duration) after:ease-(--motion-enter-easing) forced-colors:after:bg-[CanvasText] group-data-edge-end/table-scroller:after:opacity-100',
+    'sticky start-0 z-10 bg-inherit after:pointer-events-none after:absolute after:inset-y-0 after:end-0 after:w-px after:bg-line after:opacity-0 after:transition-opacity after:duration-(--motion-enter-duration) after:ease-(--motion-enter-easing) forced-colors:after:bg-[CanvasText] group-data-edge-start/table-scroller:after:opacity-100',
+  end: 'sticky end-0 z-10 bg-inherit after:pointer-events-none after:absolute after:inset-y-0 after:start-0 after:w-px after:bg-line after:opacity-0 after:transition-opacity after:duration-(--motion-enter-duration) after:ease-(--motion-enter-easing) forced-colors:after:bg-[CanvasText] group-data-edge-end/table-scroller:after:opacity-100',
 } as const
 
 /** In the body or the foot, where a `TableHead` is a row's header. */
@@ -428,7 +429,7 @@ const InBodyContext = createContext(false)
 // since they drop the band. A header of several rows, such as plans with
 // their prices, is no row of labels: it takes the rule and no band.
 const headClassName =
-  'group/head relative group-has-[th[data-resizable]]/table:px-[calc(var(--control-padding)*0.8+12px)] group-has-[th[data-resizable]]/table:first:ps-(--table-edge) group-data-resizable/table:w-(--column-width) group-data-resizing/table:[transition:none] group-data-measuring/table:[transition:none] in-data-columns-moving:overflow-clip text-muted-foreground h-(--control-height) border-b border-border [thead:not(:has(>tr+tr))>tr>&]:[background-image:linear-gradient(var(--table-band),var(--table-band))] px-(--control-padding) text-start align-middle has-[>span>[role=checkbox]]:leading-0 text-xs font-medium whitespace-nowrap [transition:width_var(--motion-layout-duration)_var(--motion-layout-easing),background-color_var(--motion-press-duration)_var(--motion-press-fade-easing)] motion-reduce:[transition:background-color_var(--motion-press-duration)_var(--motion-press-fade-easing)] first:ps-(--table-edge) last:pe-(--table-edge) group-data-[frame=none]/table:[thead:not(:has(>tr+tr))>tr>&]:border-b-0 forced-colors:group-data-[frame=none]/table:[thead:not(:has(>tr+tr))>tr>&]:border-b group-data-[frame=none]/table:[thead:not(:has(>tr+tr))>tr>&]:first:rounded-s-(--item-radius) group-data-[frame=none]/table:[thead:not(:has(>tr+tr))>tr>&]:last:rounded-e-(--item-radius)'
+  'group/head relative group-has-[th[data-resizable]]/table:px-[calc(var(--control-padding)*0.8+12px)] group-has-[th[data-resizable]]/table:first:ps-(--table-edge) group-data-resizable/table:w-(--column-width) group-data-resizing/table:[transition:none] group-data-measuring/table:[transition:none] in-data-columns-moving:overflow-clip text-muted-foreground h-(--control-height) border-b border-line [thead:not(:has(>tr+tr))>tr>&]:[background-image:linear-gradient(var(--table-band),var(--table-band))] px-(--control-padding) text-start align-middle has-[>span>[role=checkbox]]:leading-0 text-xs font-medium whitespace-nowrap [transition:width_var(--motion-layout-duration)_var(--motion-layout-easing),background-color_var(--motion-press-duration)_var(--motion-press-fade-easing)] motion-reduce:[transition:background-color_var(--motion-press-duration)_var(--motion-press-fade-easing)] first:ps-(--table-edge) last:pe-(--table-edge) group-data-[frame=none]/table:[thead:not(:has(>tr+tr))>tr>&]:border-b-0 forced-colors:group-data-[frame=none]/table:[thead:not(:has(>tr+tr))>tr>&]:border-b group-data-[frame=none]/table:[thead:not(:has(>tr+tr))>tr>&]:first:rounded-s-(--item-radius) group-data-[frame=none]/table:[thead:not(:has(>tr+tr))>tr>&]:last:rounded-e-(--item-radius)'
 
 const cellClassName = cn(
   rowTintPaintClassName,
@@ -490,7 +491,7 @@ function TableFooter({ className, children, ...props }: ComponentProps<'tfoot'>)
     <tfoot
       data-slot='table-footer'
       className={cn(
-        'bg-inherit font-medium transition-[translate] duration-(--motion-layout-duration) ease-(--motion-layout-easing) motion-reduce:transition-none data-[flow=start]:transition-none [&>tr>*]:border-t [&>tr>*]:[background-image:linear-gradient(var(--table-band),var(--table-band))]',
+        'bg-inherit font-medium transition-[translate] duration-(--motion-layout-duration) ease-(--motion-layout-easing) motion-reduce:transition-none data-[flow=start]:transition-none [&>tr>*]:border-t [&>tr>*]:border-line [&>tr>*]:[background-image:linear-gradient(var(--table-band),var(--table-band))]',
         className,
       )}
       {...props}
@@ -519,11 +520,12 @@ const tableRowVariants = cva(
     flowItemClassName,
     // Opaque, so rows that cross as they reorder, and the copies of rows that leave, don't show through.
     'bg-inherit',
-    // Picked rows tint.
-    'forced-colors:[&[data-selected]]:text-[HighlightText] [&[data-selected]>*]:bg-muted forced-colors:[&[data-selected]>*]:bg-[Highlight] forced-colors:[&[data-selected]>*]:forced-color-adjust-none forced-colors:[&[data-selected]>*]:text-[HighlightText] forced-colors:[&[data-selected]_*]:text-[HighlightText]',
+    // Picked rows sink, a layer over each cell's own colour, so a sticky cell stays opaque.
+    faintSunkColorClassName,
+    'forced-colors:[&[data-selected]]:text-[HighlightText] [&[data-selected]>*]:bg-[image:linear-gradient(var(--sunk),var(--sunk))] forced-colors:[&[data-selected]>*]:bg-none forced-colors:[&[data-selected]>*]:bg-[Highlight] forced-colors:[&[data-selected]>*]:forced-color-adjust-none forced-colors:[&[data-selected]>*]:text-[HighlightText] forced-colors:[&[data-selected]_*]:text-[HighlightText]',
     // A hairline above every row that follows another, not counting the
     // copies of rows that leave, which fade where they were.
-    'in-data-[slot=table-body]:[[data-slot=table-row]:not([data-leaving])~&>*]:border-t',
+    'in-data-[slot=table-body]:[[data-slot=table-row]:not([data-leaving])~&>*]:border-t [[data-slot=table-row]:not([data-leaving])~&>*]:border-line',
     tintedRowTextClassName,
     // A body row lights under the pointer and with focus inside it, and its cells paint the tint,
     // over their own colour, a picked row's included. A header's row doesn't light.
@@ -735,7 +737,7 @@ function TableResizeHandle({
       // dragged, runs the band's height, with a guide down the body's rows. Each line is the whole pixel
       // just past the column's padding edge, its border where it has one, never half a pixel either side.
       className:
-        'absolute inset-y-0 -end-3 z-10 w-6 cursor-col-resize touch-none rounded-(--control-radius-xs) after:absolute after:inset-y-2 after:start-1/2 after:w-px after:bg-border after:transition-[opacity,background-color] after:duration-(--motion-press-duration) after:ease-(--motion-press-fade-easing) [:last-child>&:not(:hover):not(:focus-visible):not([data-dragging])]:after:opacity-0 group-hover/head:after:bg-muted-foreground before:pointer-events-none before:absolute before:top-full before:start-1/2 before:h-(--table-body-height,100vh) before:w-px before:bg-primary/35 before:opacity-0 before:transition-opacity before:duration-(--motion-press-duration) before:ease-(--motion-press-fade-easing) focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset focus-visible:outline-hidden data-dragging:after:inset-y-0 data-dragging:after:bg-primary data-dragging:before:opacity-100 forced-colors:after:bg-[CanvasText] forced-colors:before:bg-[CanvasText]',
+        'absolute inset-y-0 -end-3 z-10 w-6 cursor-col-resize touch-none rounded-(--control-radius-xs) after:absolute after:inset-y-2 after:start-1/2 after:w-px after:bg-line after:transition-[opacity,background-color] after:duration-(--motion-press-duration) after:ease-(--motion-press-fade-easing) [:last-child>&:not(:hover):not(:focus-visible):not([data-dragging])]:after:opacity-0 group-hover/head:after:bg-muted-foreground before:pointer-events-none before:absolute before:top-full before:start-1/2 before:h-(--table-body-height,100vh) before:w-px before:bg-primary/35 before:opacity-0 before:transition-opacity before:duration-(--motion-press-duration) before:ease-(--motion-press-fade-easing) focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset focus-visible:outline-hidden data-dragging:after:inset-y-0 data-dragging:after:bg-primary data-dragging:before:opacity-100 forced-colors:after:bg-[CanvasText] forced-colors:before:bg-[CanvasText]',
     },
     'span',
   )
@@ -803,7 +805,7 @@ function TableSortButton({
     <CutTooltip
       render={
         <Button
-          variant='ghost'
+          variant='faint'
           size='xs'
           data-table-sort=''
           data-sorted={sorted ? '' : undefined}
@@ -811,7 +813,7 @@ function TableSortButton({
           // Its sides' padding and border sit outside the column, so the label lines up with the cells.
           className={cn(
             tableSortOverhangClassName,
-            'group/sort text-muted-foreground -mx-(--table-sort-overhang) max-w-none data-sorted:text-foreground',
+            'group/sort -mx-(--table-sort-overhang) max-w-none data-sorted:text-foreground',
             // In a column narrowed below its label, the label truncates.
             'group-data-resizable/table:max-w-[calc(100%+var(--table-sort-overhang)*2)]',
           )}
@@ -1002,7 +1004,7 @@ function TableExpand({
   }
   return (
     <Button
-      variant='ghost'
+      variant='faint'
       size='icon-xs'
       data-table-expand=''
       aria-expanded={expanded}

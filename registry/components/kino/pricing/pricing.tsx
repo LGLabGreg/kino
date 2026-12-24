@@ -10,11 +10,6 @@ import {
   CardTitle,
 } from '@/registry/components/kino/card'
 import { PricingComparison } from '@/registry/components/kino/pricing/pricing-comparison'
-import type {
-  PricingBilling,
-  PricingFeatureGroup,
-  PricingPlan,
-} from '@/registry/components/kino/pricing/pricing-model'
 import {
   type BillingChangeDetails,
   PlanAction,
@@ -30,6 +25,11 @@ import {
 import { announce } from '@/registry/lib/announce'
 import { useControllable } from '@/registry/lib/controllable'
 import { pageGutterClassName, sectionPaddingClassName } from '@/registry/lib/gutter'
+import type {
+  PricingBilling,
+  PricingFeatureGroup,
+  PricingPlan,
+} from '@/registry/lib/pricing-model'
 import { HEADING_BELOW, SectionHeading } from '@/registry/lib/section-heading'
 import { type ComponentProps, type MouseEvent, type ReactNode, useId } from 'react'
 
@@ -225,7 +225,7 @@ function PlanCards({
             <CardContent>
               <PlanAction plan={plan} emphasis={emphasis} />
             </CardContent>
-            <CardContent className='border-t pt-(--surface-padding)'>
+            <CardContent className='border-t border-line pt-(--surface-padding)'>
               <PlanFeatures plan={plan} />
             </CardContent>
           </Card>

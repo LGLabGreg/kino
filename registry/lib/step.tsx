@@ -136,7 +136,7 @@ function StepMark({
 }
 
 /** The hairline between two steps, and the fill that draws along it once the first is done. */
-const stepLineClassName = 'bg-border pointer-events-none forced-colors:bg-[CanvasText]'
+const stepLineClassName = 'bg-line pointer-events-none forced-colors:bg-[CanvasText]'
 const stepLineFillClassName =
   'bg-primary absolute inset-0 transition-[scale] duration-(--motion-draw-duration) ease-(--motion-draw-easing) motion-reduce:transition-none forced-colors:bg-[Highlight]'
 

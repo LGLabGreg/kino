@@ -173,7 +173,7 @@ function FeedRow({ item }: { item: NotificationItem }) {
           // and in its own direction: an English comment in a Hebrew app reads left to right.
           <p
             dir='auto'
-            className='text-muted-foreground border-border line-clamp-3 border-s-2 ps-2.5 leading-snug text-pretty'
+            className='text-muted-foreground border-line line-clamp-3 border-s-2 ps-2.5 leading-snug text-pretty'
           >
             {item.description}
           </p>
@@ -382,13 +382,12 @@ function HeaderButton({
 }) {
   return (
     <Button
-      variant='ghost'
+      variant='faint'
       size='icon-sm'
       aria-label={label}
       disabled={disabled}
       focusableWhenDisabled
       onClick={onClick}
-      className='text-muted-foreground'
     >
       {children}
     </Button>
@@ -467,9 +466,9 @@ function NotificationSettingsLink({
     <a
       data-slot='notification-settings-link'
       className={cn(
-        buttonVariants({ variant: 'ghost', size: 'sm' }),
+        buttonVariants({ variant: 'faint', size: 'sm' }),
         // Its padding and its 1px border, so its icon lines up with the title.
-        'text-muted-foreground -ms-[calc(var(--control-padding)+1px)]',
+        '-ms-[calc(var(--control-padding)+1px)]',
         className,
       )}
       {...props}

@@ -109,7 +109,7 @@ function Faq({
           heading={HEADING_BELOW[heading]}
           value={open}
           onValueChange={(next) => setOpen(next.map(String))}
-          className='min-w-0 border-y'
+          className='min-w-0 border-y border-line'
         >
           {questions.map((question, index) => (
             <AccordionItem

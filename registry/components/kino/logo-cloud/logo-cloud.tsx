@@ -49,7 +49,7 @@ function LogoCloud({
             className='-me-px -mb-px grid grid-cols-2 @lg/logo-cloud:grid-cols-3 @3xl/logo-cloud:grid-cols-4'
           >
             {logos.map((logo) => (
-              <li key={logo.name} className='flex border-e border-b'>
+              <li key={logo.name} className='flex border-e border-line border-b'>
                 <Cell logo={logo} />
               </li>
             ))}
@@ -77,7 +77,7 @@ function Cell({ logo }: { logo: CustomerLogo }) {
       logo={{ ...logo, href }}
       className={cn(
         cellClassName,
-        'hover:bg-muted/60 hover:text-foreground focus-visible:ring-inset transition-[color,background-color] duration-(--motion-press-duration) ease-(--motion-press-fade-easing) forced-colors:hover:outline-2 forced-colors:hover:-outline-offset-2',
+        'hover:bg-hover hover:text-foreground focus-visible:ring-inset transition-[color,background-color] duration-(--motion-press-duration) ease-(--motion-press-fade-easing) forced-colors:hover:outline-2 forced-colors:hover:-outline-offset-2',
       )}
     >
       <LogoCloudLogo logo={logo} />

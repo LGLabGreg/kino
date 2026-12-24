@@ -102,7 +102,7 @@ function FeaturesLead({
           <ul
             data-slot='features-lead-rest'
             className={cn(
-              'grid min-w-0 gap-x-8 gap-y-8 border-t pt-10 @xl/features:grid-cols-2',
+              'grid min-w-0 gap-x-8 gap-y-8 border-t border-line pt-10 @xl/features:grid-cols-2',
               COLUMN_CLASSES[briefColumns(rest.length)],
             )}
           >

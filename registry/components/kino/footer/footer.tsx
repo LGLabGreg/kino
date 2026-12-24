@@ -70,7 +70,7 @@ function Footer({
   return (
     <footer
       data-slot='footer'
-      className={cn('@container/footer w-full min-w-0 border-t', className)}
+      className={cn('@container/footer w-full min-w-0 border-t border-line', className)}
       {...props}
     >
       <div
@@ -109,7 +109,7 @@ function Footer({
           />
         </div>
         <FooterLegal
-          className='border-t pt-6'
+          className='border-t border-line pt-6'
           copyright={copyright}
           legal={legal}
           themeSwitcher={themeSwitcher}

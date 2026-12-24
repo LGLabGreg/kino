@@ -40,7 +40,7 @@ const descriptionListVariants = cva(
       },
       /** A line above each row, as a spec sheet rules its facts. The rows' padding then sits inside the lines. */
       ruled: {
-        true: 'my-0 *:border-t',
+        true: 'my-0 *:border-t *:border-line',
         false: '',
       },
     },
@@ -83,7 +83,7 @@ const descriptionListItemVariants = cva(
         default: '',
         /** The sum of the rows above it, under a line. */
         total: [
-          'mt-[calc((var(--description-list-row)-1lh)/2)] border-t font-medium',
+          'mt-[calc((var(--description-list-row)-1lh)/2)] border-t border-line font-medium',
           'forced-colors:border-[CanvasText]',
         ],
       },
