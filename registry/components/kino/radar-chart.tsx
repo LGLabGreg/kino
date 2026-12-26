@@ -30,10 +30,10 @@ import {
   stepThrough,
 } from '@/registry/lib/chart-math'
 import {
+  arcAnchor,
   edgeRoom,
   labelBoxAt,
   type RadialBox,
-  outerPoint,
   RadialLabel,
   standsClear,
   round,
@@ -423,7 +423,13 @@ function RadarChart(props: RadarChartProps) {
       if (width === 0 || height === 0) return null
       const turn = turns.get(stop.key) ?? 0
       const box = named?.boxes.get(stop.key)
-      if (!box) return outerPoint(turn, width, height, edge)
+      if (!box)
+        return arcAnchor(
+          turn,
+          { start: turn, end: turn, inner: edge, outer: edge },
+          width,
+          height,
+        )
       const { left, right, top, bottom } = labelBoxAt(
         turn,
         edge + NAME_GAP,
@@ -434,9 +440,13 @@ function RadarChart(props: RadarChartProps) {
         left: beside.left + centre.x + left >= TOOLTIP_ROOM,
         right: beside.right + width - centre.x - right >= TOOLTIP_ROOM,
       })
-      const x = side === 'left' ? left : side === 'right' ? right : (left + right) / 2
-      const y = side === 'top' ? top : side === 'bottom' ? bottom : (top + bottom) / 2
-      return { x: (centre.x + x) / width, y: (centre.y + y) / height, side }
+      return {
+        x: (centre.x + left) / width,
+        y: (centre.y + top) / height,
+        width: (right - left) / width,
+        height: (bottom - top) / height,
+        side,
+      }
     },
     words: seriesWords(state, words),
   })

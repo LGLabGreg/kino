@@ -270,8 +270,10 @@ function TreemapChart(props: TreemapChartProps) {
       const tile = shownTiles[stop.index]
       if (!tile) return null
       return {
-        x: (tile.box.x0 + tile.box.x1) / 2,
+        x: tile.box.x0,
         y: tile.box.y0,
+        width: tile.box.x1 - tile.box.x0,
+        height: tile.box.y1 - tile.box.y0,
         side: 'top',
       }
     },

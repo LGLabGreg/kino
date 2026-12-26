@@ -57,13 +57,15 @@ import {
   pinnedClassName,
 } from '@/registry/lib/chart-range-layer'
 import {
+  noRoomBeside,
+  TOOLTIP_OFFSET,
   ChartTooltipBox,
   type ChartFormat,
   ChartGroup,
   ChartLegendToggles,
   formatterOf,
   type ChartItem,
-  type ChartPoint,
+  type ChartAnchor,
   litNameClassName,
   plotLayerClassName,
   Swatch,
@@ -1109,8 +1111,13 @@ function CategoryAxis({
   // A name that leaves keeps the words it was written with: the format may now be for other
   // values, such as hours after days, and can't write the old ones.
   const inView = current.slice(view.first, view.last + 1)
-  const writtenNow = inView.map((name) => ({ ...name, text: write(name.value) }))
-  const leaving = useLeaving(useChartMoves(), writtenNow, keyOfName, { fades: true })
+  const writtenNow = inView.map((name) => ({
+    ...name,
+    text: write(name.value),
+  }))
+  const leaving = useLeaving(useChartMoves(), writtenNow, keyOfName, {
+    fades: true,
+  })
   const written = new Map(
     [...leaving, ...writtenNow].map((name) => [name.key, name.text]),
   )
@@ -1155,7 +1162,11 @@ function CategoryAxis({
   const roomFor = (lit: number | null) =>
     across || length === 0
       ? { room: 0, skipped: new Set<number>() }
-      : axisNames(axisNamed, length, { ...spacing, lit, standing: standing(length) })
+      : axisNames(axisNamed, length, {
+          ...spacing,
+          lit,
+          standing: standing(length),
+        })
   // Only a name under the pointer or the focus shows whole, and the names it would land on
   // step aside; a picked one keeps its room, so its neighbours keep theirs while it stays
   // picked, unless the axis skips it. A range's pill shows every name whole.
@@ -1692,7 +1703,9 @@ function ChartReferenceLine(props: ChartReferenceLineProps) {
               style={
                 {
                   ...axisSlide(line, place, place, direction, across),
-                  ...(pinned?.style ?? { '--line-x': plotOffset(place, 'cqw') }),
+                  ...(pinned?.style ?? {
+                    '--line-x': plotOffset(place, 'cqw'),
+                  }),
                 } as CSSProperties
               }
             >
@@ -2055,9 +2068,7 @@ function ChartTooltip({
             the values from the chart's table, so the bridge leaves the tooltip out. */}
         <ChartTooltipPopup
           data-agent-hidden
-          // A new side starts the popup afresh there, rather than sliding it across the marks.
-          key={point?.side}
-          point={point}
+          mark={point}
           side={
             side ??
             (point?.side === 'inline-start'
@@ -2083,39 +2094,72 @@ function ChartTooltip({
 }
 
 /**
- * The tooltip's popup, on `point`, where the marks it shows are going, so it
- * never waits behind them. The point is a new anchor only when it moves, as
- * the popup sets its positioning up again for each new anchor.
+ * The tooltip's popup, beside `mark`, the box the marks it shows are going to,
+ * so it never waits behind them; above a long lying mark that leaves neither
+ * of its ends the room. The box is a new anchor only when it changes,
+ * as the popup sets its positioning up again for each new anchor.
  */
 function ChartTooltipPopup({
-  point,
+  mark,
+  side,
   className,
+  children,
   ...props
-}: ComponentProps<typeof ChartTooltipBox> & { point: ChartPoint | null }) {
+}: ComponentProps<typeof ChartTooltipBox> & { mark: ChartAnchor | null }) {
   const { plot } = useChartRootValue()
-  const x = point?.x ?? 0
-  const y = point?.y ?? 0
+  const x = mark?.x ?? 0
+  const y = mark?.y ?? 0
+  const width = mark?.width ?? 0
+  const height = mark?.height ?? 0
   const anchor = useMemo(
     () => ({
       getBoundingClientRect: () => {
         const box = plot.current?.getBoundingClientRect()
         if (!box) return new DOMRect()
-        return new DOMRect(box.left + x * box.width, box.top + y * box.height, 0, 0)
+        return new DOMRect(
+          box.left + x * box.width,
+          box.top + y * box.height,
+          width * box.width,
+          height * box.height,
+        )
       },
     }),
-    [plot, x, y],
+    [plot, x, y, width, height],
   )
+  const popup = useRef<HTMLDivElement>(null)
+  const [cramped, setCramped] = useState(false)
+  const beside = side !== undefined && side !== 'top' && side !== 'bottom' && height > 0
+  // Before paint, for each mark and each thing it says, which set the room it needs.
+  useLayoutEffect(() => {
+    const element = popup.current
+    if (!beside || !element) return
+    // Its whole width, not the one it is held to beside the mark.
+    element.style.setProperty('--popup-available-width', '100vw')
+    const needed = element.offsetWidth
+    element.style.removeProperty('--popup-available-width')
+    // Closed, it has no width, and keeps its side.
+    if (needed === 0) return
+    const page = element.ownerDocument.documentElement.clientWidth
+    setCramped(noRoomBeside(anchor.getBoundingClientRect(), needed, page))
+  }, [anchor, beside, children])
+  const at = beside && cramped ? 'top' : side
   return (
     <ChartTooltipBox
-      sideOffset={8}
+      // A new side starts the popup afresh there, rather than sliding it across the marks.
+      key={at}
+      ref={popup}
+      side={at}
+      sideOffset={TOOLTIP_OFFSET}
       anchor={anchor}
-      // No wider than the room on its side, where neither side of the point holds it whole.
+      // No wider than the room on its side, where neither side of the mark holds it whole.
       className={cn(
         'max-w-[min(--spacing(72),var(--popup-available-width,100vw))] px-2.5 py-2',
         className,
       )}
       {...props}
-    />
+    >
+      {children}
+    </ChartTooltipBox>
   )
 }
 

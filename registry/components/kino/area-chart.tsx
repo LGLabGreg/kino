@@ -7,6 +7,7 @@ import {
   type CartesianChartProps,
   cartesianSignature,
   cartesianWords,
+  marksAnchor,
   type ChartPartDeclaration,
   everyStop,
   type LiveChartProps,
@@ -24,7 +25,7 @@ import {
   type LineSeriesProps,
 } from '@/registry/lib/chart-line'
 import { lineMarks } from '@/registry/lib/chart-line-marks'
-import { type ChartStack, plotPoint, rangeOf } from '@/registry/lib/chart-math'
+import { type ChartStack, rangeOf } from '@/registry/lib/chart-math'
 import { chartRangeKeys, type ChartRangeProps } from '@/registry/lib/chart-range-layer'
 import type { LineCurve } from '@/registry/lib/line-path'
 
@@ -107,15 +108,7 @@ function AreaChart(props: AreaChartProps) {
       chart={cartesian}
       markerOf={noMarker}
       // The tooltip sits over the highest of the stop's areas.
-      anchor={(stop) => {
-        const along = chart.entered ? model.reach(stop.index) : null
-        return plotPoint(
-          stop.band,
-          along ?? model.baselines.value,
-          'vertical',
-          chart.direction,
-        )
-      }}
+      anchor={(stop) => marksAnchor(made, stop)}
       words={seriesWords(chart, cartesianWords(chart, null))}
       browse={X_BROWSE}
       family={{

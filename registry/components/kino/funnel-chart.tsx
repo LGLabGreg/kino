@@ -20,6 +20,7 @@ import {
 } from '@/registry/lib/chart-cartesian'
 import { nestedMarks } from '@/registry/lib/chart-layer-marks'
 import {
+  besideStop,
   CALLOUT_PADDING,
   CALLOUT_SWATCH,
   calloutClassName,
@@ -44,7 +45,7 @@ import { type ChartOrientation, numberOf, textLength } from '@/registry/lib/char
 import {
   type ChartItem,
   ChartNumber,
-  type ChartPoint,
+  type ChartAnchor,
   formatterOf,
   litNameClassName,
   plotLayerClassName,
@@ -278,16 +279,11 @@ function FunnelChart(props: FunnelChartProps) {
         ]),
     ),
   }
-  // Beside the step's guide, or its column's end; under it where the steps run down the page.
-  const anchor = (stop: CartesianStop): ChartPoint => {
-    const rtl = chart.direction === 'rtl'
-    const end = stop.band.start + stop.band.size
-    if (layers.down) return { x: 0.5, y: end, side: 'bottom' }
-    return {
-      x: terraced ? stopPlace(stop, false, rtl) : rtl ? 1 - end : end,
-      y: 0.5,
-      side: 'inline-end',
-    }
+  // Beside the step's guide or its column; under it, or over it, where the steps run down the page.
+  const anchor = (stop: CartesianStop): ChartAnchor => {
+    if (!layers.down) return besideStop(stop, terraced, 0.5, chart.direction)
+    const { start, size } = stop.band
+    return { x: 0.5, y: start, width: 0, height: size, side: 'bottom' }
   }
   return (
     <LayersFrame

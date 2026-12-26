@@ -17,6 +17,7 @@ import {
   type CartesianChartProps,
   cartesianSignature,
   cartesianWords,
+  marksAnchor,
   type ChartPartDeclaration,
   everyStop,
   type LiveChartProps,
@@ -43,7 +44,6 @@ import {
   type ChartDatum,
   type ChartSeries,
   type ChartStack,
-  plotPoint,
   rangeOf,
 } from '@/registry/lib/chart-math'
 import { pointMarks } from '@/registry/lib/chart-point-marks'
@@ -202,15 +202,7 @@ function ComposedChart(props: ComposedChartProps) {
         chart={cartesian}
         markerOf={markerOf}
         // The tooltip sits over the highest of the stop's marks, whatever they are.
-        anchor={(stop) => {
-          const along = chart.entered ? model.reach(stop.index) : null
-          return plotPoint(
-            stop.band,
-            along ?? model.baselines.value,
-            'vertical',
-            chart.direction,
-          )
-        }}
+        anchor={(stop) => marksAnchor(cartesian, stop)}
         words={seriesWords(chart, cartesianWords(chart, null))}
         browse={X_BROWSE}
         family={{

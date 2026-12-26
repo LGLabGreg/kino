@@ -6,6 +6,7 @@ import {
   type CartesianChartProps,
   cartesianSignature,
   cartesianWords,
+  marksAnchor,
   type ChartPartDeclaration,
   everyStop,
   type LiveChartProps,
@@ -22,7 +23,6 @@ import {
   type LineSeriesProps,
 } from '@/registry/lib/chart-line'
 import { lineMarks } from '@/registry/lib/chart-line-marks'
-import { plotPoint } from '@/registry/lib/chart-math'
 import { chartRangeKeys, type ChartRangeProps } from '@/registry/lib/chart-range-layer'
 import type { LineCurve, LinePoint } from '@/registry/lib/line-path'
 
@@ -97,15 +97,7 @@ function LineChart(props: LineChartProps) {
       chart={cartesian}
       markerOf={noMarker}
       // The tooltip sits over the highest of the stop's points.
-      anchor={(stop) => {
-        const along = chart.entered ? model.reach(stop.index) : null
-        return plotPoint(
-          stop.band,
-          along ?? model.baselines.value,
-          'vertical',
-          chart.direction,
-        )
-      }}
+      anchor={(stop) => marksAnchor(made, stop)}
       words={seriesWords(chart, cartesianWords(chart, null))}
       browse={X_BROWSE}
       family={{

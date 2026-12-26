@@ -58,8 +58,6 @@ const barMarks: BarMarkKind = {
       extent: shown.length === 0 ? null : spanExtent(spans),
     }
   },
-  // The far end of the row's bars: the tallest, or the stack's top.
-  reach: (spans, shown, index, scale) => scale.place(farEnd(spans, shown, index)),
 }
 
 /**
@@ -97,8 +95,6 @@ function bridgeMarks(isTotal: readonly boolean[]): BarMarkKind {
       const reached = Object.fromEntries(shown.map((key) => [key, spans[key] ?? []]))
       return { spans, extent: shown.length === 0 ? null : spanExtent(reached) }
     },
-    // The far end of the row's bar: its top, or below zero, its foot.
-    reach: (spans, shown, index, scale) => scale.place(farEnd(spans, shown, index)),
   }
 }
 

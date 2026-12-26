@@ -1,7 +1,7 @@
 import type { ChartDatum } from '@/registry/lib/chart-math'
 import type {
   ChartItem,
-  ChartPoint,
+  ChartAnchor,
   ChartReader,
   PlotPoint,
 } from '@/registry/lib/chart-root'
@@ -36,7 +36,7 @@ interface FlowReaderInput {
   /** The node a key goes to from the node keyed `from`, or null for a key the chart doesn't take. */
   step: (from: string, key: string) => string | null
   hit: (point: PlotPoint) => FlowStop | null
-  anchor: (stop: FlowStop) => ChartPoint | null
+  anchor: (stop: FlowStop) => ChartAnchor | null
   words: {
     describe: (stop: FlowStop) => string
     tooltip: (stop: FlowStop) => ReactNode

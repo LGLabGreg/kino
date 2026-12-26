@@ -23,8 +23,14 @@ import {
 } from '@/registry/lib/chart-cartesian'
 import { markLayer } from '@/registry/lib/chart-frame'
 import { EntranceWipe, mirror, unitFrame } from '@/registry/lib/chart-line'
-import type { AxisStride, ChartOrientation } from '@/registry/lib/chart-math'
 import {
+  type AxisStride,
+  type ChartOrientation,
+  physicalStart,
+  type ReadingDirection,
+} from '@/registry/lib/chart-math'
+import {
+  type ChartAnchor,
   forcedSeriesColor,
   forcedSeriesTextColor,
   type MoveRole,
@@ -667,6 +673,22 @@ function stopPlace(stop: CartesianStop, down: boolean, rtl: boolean) {
   return rtl && !down ? 1 - centre : centre
 }
 
+/**
+ * What a stop's tooltip opens from, `y` down the plot: the guide through its
+ * middle, or the whole of its column, on whichever side has the room.
+ */
+function besideStop(
+  stop: CartesianStop,
+  guided: boolean,
+  y: number,
+  direction: ReadingDirection,
+): ChartAnchor {
+  const across = guided
+    ? { x: stopPlace(stop, false, direction === 'rtl'), width: 0 }
+    : { x: physicalStart(stop.band, 'inline', direction), width: stop.band.size }
+  return { ...across, y, height: 0, side: 'inline-end' }
+}
+
 /** How what marks the lit stop glides from stop to stop, and appears in place from rest. */
 const litGlide =
   'transition-[translate] duration-(--motion-layout-duration) ease-(--motion-layout-easing) data-snap:transition-none motion-reduce:transition-none'
@@ -1110,6 +1132,7 @@ function LayersPlaceholder({ swells }: { swells: readonly number[] }) {
 }
 
 export {
+  besideStop,
   CALLOUT_PADDING,
   CALLOUT_SWATCH,
   calloutClassName,

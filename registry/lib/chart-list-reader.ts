@@ -6,7 +6,7 @@ import {
 } from '@/registry/lib/chart-math'
 import type {
   ChartItem,
-  ChartPoint,
+  ChartAnchor,
   ChartReader,
   PlotPoint,
 } from '@/registry/lib/chart-root'
@@ -66,7 +66,7 @@ interface ListReaderInput {
   /** The stop under the pointer, by its place in `current`, or null. */
   hit: (point: PlotPoint) => number | null
   /** Where the stop's tooltip sits, or null before the plot is measured. */
-  anchor: (stop: ListStop) => ChartPoint | null
+  anchor: (stop: ListStop) => ChartAnchor | null
   words: ListWords
 }
 

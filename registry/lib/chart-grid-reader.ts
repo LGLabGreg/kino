@@ -1,7 +1,7 @@
 import { type ReadingDirection, stepCell } from '@/registry/lib/chart-math'
 import type {
   ChartItem,
-  ChartPoint,
+  ChartAnchor,
   ChartReader,
   PlotPoint,
 } from '@/registry/lib/chart-root'
@@ -61,7 +61,7 @@ interface GridReaderInput {
   /** The cell under the pointer, by its place in `current`, or null. */
   hit: (point: PlotPoint) => number | null
   /** Where the cell's tooltip sits, or null before the plot is measured. */
-  anchor: (stop: GridStop) => ChartPoint | null
+  anchor: (stop: GridStop) => ChartAnchor | null
   words: GridWords
   /** The last cell on a grid that scrolls and opens at its end, such as a year of weeks; else the first. */
   start: 'first' | 'last'

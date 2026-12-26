@@ -19,8 +19,6 @@ const lineMarks: MarkKind = {
     spans: valueSpans(count, valueOf, series),
     extent: valueExtent(count, valueOf, shown),
   }),
-  // Over the highest of the row's points.
-  reach: highestPlace,
 }
 
 /** Each series' value at each of `count` stops, as a span from it to itself, null where it is missing. */
@@ -55,23 +53,6 @@ function valueExtent(
   return values.length === 0 ? null : [Math.min(...values), Math.max(...values)]
 }
 
-/** The highest place on `scale` the far end of a shown series' span reaches in row `index`, or null with none. */
-function highestPlace(
-  spans: SeriesSpans,
-  shown: readonly string[],
-  index: number,
-  scale: NumberScale,
-): number | null {
-  let far: number | null = null
-  for (const key of shown) {
-    const span = spans[key]?.[index]
-    if (!span) continue
-    const place = scale.place(span[1])
-    far = far === null ? place : Math.max(far, place)
-  }
-  return far
-}
-
 /**
  * A series' points through `categories`, as fractions of the plot from the
  * reading start and the top: the line at the far end of its span, and with
@@ -102,4 +83,4 @@ function seriesPoints(
   })
 }
 
-export { highestPlace, lineMarks, seriesPoints, valueExtent, valueSpans }
+export { lineMarks, seriesPoints, valueExtent, valueSpans }

@@ -18,6 +18,7 @@ import {
 } from '@/registry/lib/chart-cartesian'
 import { stackedMarks } from '@/registry/lib/chart-layer-marks'
 import {
+  besideStop,
   CALLOUT_PADDING,
   CALLOUT_SWATCH,
   ChartLayer,
@@ -28,7 +29,6 @@ import {
   LayerHeads,
   LayersFrame,
   LayersPlaceholder,
-  stopPlace,
   useLayers,
   useLayersContext,
   useLayersLayout,
@@ -38,7 +38,7 @@ import { numberOf, stepThrough, sumOf, textLength } from '@/registry/lib/chart-m
 import {
   type ChartItem,
   ChartNumber,
-  type ChartPoint,
+  type ChartAnchor,
   formatterOf,
   seriesColor,
   Swatch,
@@ -212,16 +212,11 @@ function StreamChart(props: StreamChartProps) {
     },
   }
   // Beside the guide or the column, at the lit layer's middle, or the stream's.
-  const anchor = (stop: CartesianStop, series: string | null): ChartPoint => {
-    const rtl = chart.direction === 'rtl'
+  const anchor = (stop: CartesianStop, series: string | null): ChartAnchor => {
     const level =
       series === null ? null : levelAt(layers.pointsOf(series, false), stop.key)
-    const end = stop.band.start + stop.band.size
-    return {
-      x: terraced ? stopPlace(stop, false, rtl) : rtl ? 1 - end : end,
-      y: level ? (level.top + level.bottom) / 2 : 0.5,
-      side: 'inline-end',
-    }
+    const y = level ? (level.top + level.bottom) / 2 : 0.5
+    return besideStop(stop, terraced, y, chart.direction)
   }
   return (
     <LayersFrame

@@ -24,10 +24,10 @@ import {
 import { listReader, type ListStop } from '@/registry/lib/chart-list-reader'
 import type { ChartPattern } from '@/registry/lib/chart-math'
 import {
+  arcAnchor,
   foldPoint,
   insideLabelFits,
   LEADER,
-  outerPoint,
   outsideLabelsShown,
   outsideRoom,
   RadialLabel,
@@ -321,7 +321,17 @@ function DonutChart(props: DonutChartProps) {
     anchor: (stop) => {
       const slice = main.shares[stop.index]
       if (!slice || width === 0 || height === 0) return null
-      return outerPoint(slice.start + slice.size / 2, width, height, edge)
+      return arcAnchor(
+        slice.start + slice.size / 2,
+        {
+          start: slice.start,
+          end: slice.start + slice.size,
+          inner: main.band.inner,
+          outer: edge,
+        },
+        width,
+        height,
+      )
     },
     words: {
       describe: (stop) =>

@@ -90,10 +90,17 @@ interface PlotPoint {
   height: number
 }
 
-/** Where a tooltip sits, as fractions of the plot from its top left, and the side it opens on. */
-interface ChartPoint {
+/**
+ * The box of the mark a tooltip opens from, as fractions of the plot from its
+ * top left, and the side it opens on. One with no room there opens on the
+ * other side of the box, so it never covers the mark. A box with no height
+ * is level with its mark's middle, and clear of it at its two ends alone.
+ */
+interface ChartAnchor {
   x: number
   y: number
+  width: number
+  height: number
   side: 'top' | 'bottom' | 'left' | 'right' | 'inline-start' | 'inline-end'
 }
 
@@ -143,7 +150,7 @@ interface ChartBrowseReader {
   /** The way the keys step, as the slider's orientation. */
   orientation: 'horizontal' | 'vertical'
   /** Where the tooltip of `target` sits, or null before the plot is measured. */
-  anchor: (target: ChartTarget) => ChartPoint | null
+  anchor: (target: ChartTarget) => ChartAnchor | null
   /** What a screen reader hears on `target`. */
   describe: (target: ChartTarget) => string
   /** What the tooltip shows on `target`. */
@@ -425,7 +432,11 @@ function patternLayers(pattern: ChartPattern, tile: number): PatternLayer[] {
       ]
     case 'grid':
       return [
-        { image: `linear-gradient(${ink} 1px, transparent 1px)`, place: '0 0', size },
+        {
+          image: `linear-gradient(${ink} 1px, transparent 1px)`,
+          place: '0 0',
+          size,
+        },
         {
           image: `linear-gradient(90deg, ${ink} 1px, transparent 1px)`,
           place: '0 0',
@@ -1325,7 +1336,10 @@ function useLeaving<T>(
     void moves.request().then(() => {
       setState((was) => {
         if (!fades) return was.change === change ? { ...was, leaving: [] } : was
-        return { ...was, leaving: was.leaving.filter(({ since }) => since > change) }
+        return {
+          ...was,
+          leaving: was.leaving.filter(({ since }) => since > change),
+        }
       })
     })
   }, [moves, waiting, change, fades])
@@ -1873,7 +1887,7 @@ function ChartBrowse({
   // In a chart that scrolls sideways, the keys bring the mark they reach into view, clear of
   // the axes that stay at its sides; the pointer only lights what is already in view.
   const anchor = focus === null ? null : reader.anchor(focus)
-  const anchorX = anchor?.x ?? null
+  const anchorX = anchor && anchor.x + anchor.width / 2
   const focusKey = focus === null ? null : targetKey(focus)
   const revealed = useRef<string | null>(null)
   useEffect(() => {
@@ -2268,6 +2282,19 @@ function useChartAgent(status: ChartStatus, browse: ChartBrowseReader | null) {
   return { handle, moves }
 }
 
+/** The px between a mark and its tooltip. */
+const TOOLTIP_OFFSET = 8
+
+/** Whether neither end of a mark, from `left` to `right` px across a page `page` px wide, holds a tooltip `width` px wide. */
+function noRoomBeside(
+  { left, right }: { left: number; right: number },
+  width: number,
+  page: number,
+) {
+  const needed = width + TOOLTIP_OFFSET + POPUP_COLLISION_PADDING
+  return left < needed && page - right < needed
+}
+
 /**
  * A tooltip's lines, one under another, at least `--tooltip-lines` wide where the
  * screen has the room. On a phone the column shrinks with the box, so a long row
@@ -2364,6 +2391,8 @@ export {
   SeriesKey,
   tooltipStackClassName,
   ChartTooltipBox,
+  noRoomBeside,
+  TOOLTIP_OFFSET,
   type ChartBrowseReader,
   type ChartItem,
   type ChartFocusProps,
@@ -2375,7 +2404,7 @@ export {
   ChartLegendToggles,
   type ChartMessages,
   type ChartMoves,
-  type ChartPoint,
+  type ChartAnchor,
   type ChartReader,
   type ChartRootProps,
   type ChartRootState,

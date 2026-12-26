@@ -369,11 +369,14 @@ function ScatterChart(props: ScatterChartProps) {
           const point = model.point(stop.index)
           if (!point) return null
           const place = plotPlace(point.place, chart.direction)
+          const radius = scatter.radiusOf(stop)
+          const across = width === 0 ? 0 : radius / width
+          const down = height === 0 ? 0 : radius / height
           return {
-            x: plotFraction(place.x, width, chart.inset),
-            y:
-              plotFraction(place.y, height, chart.inset) -
-              (height === 0 ? 0 : scatter.radiusOf(stop) / height),
+            x: plotFraction(place.x, width, chart.inset) - across,
+            y: plotFraction(place.y, height, chart.inset) - down,
+            width: 2 * across,
+            height: 2 * down,
             side: 'top',
           }
         }}

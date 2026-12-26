@@ -6,14 +6,16 @@ import {
   type ChartOrientation,
   keyAxis,
   nearestPoint,
+  plotPoint,
   pointRank,
   type ReadingDirection,
   sliderValue,
+  type Span,
   stepIndex,
   stepPoint,
   type XYValue,
 } from '@/registry/lib/chart-math'
-import type { ChartPoint, ChartReader, PlotPoint } from '@/registry/lib/chart-root'
+import type { ChartAnchor, ChartReader, PlotPoint } from '@/registry/lib/chart-root'
 import { type Band, bandCentre, indexAt } from '@/registry/lib/chart-scale'
 import { type ChartTarget, indexOfKey, targetSeries } from '@/registry/lib/chart-state'
 
@@ -45,6 +47,37 @@ interface CartesianStop {
 interface CartesianPoint {
   value: XYValue
   place: XYValue
+}
+
+/**
+ * What a stop's tooltip opens from, from the lowest to the highest place its
+ * marks take on the value axis: above upright marks, a line down the middle of
+ * their `band`, and after lying ones in reading order, the whole band, so it
+ * clears them above or below too where neither end has the room.
+ */
+function stopAnchor(
+  band: Band,
+  [low, high]: Span,
+  orientation: ChartOrientation,
+  direction: ReadingDirection,
+): ChartAnchor {
+  const vertical = orientation === 'vertical'
+  const from = plotPoint(
+    band,
+    vertical || direction === 'rtl' ? high : low,
+    orientation,
+    direction,
+  )
+  const size = high - low
+  return vertical
+    ? { ...from, width: 0, height: size, side: 'top' }
+    : {
+        x: from.x,
+        y: from.y - band.size / 2,
+        width: size,
+        height: band.size,
+        side: 'inline-end',
+      }
 }
 
 /** How the pointer and the keys move among the stops. */
@@ -88,7 +121,7 @@ interface CartesianReaderInput {
   orientation: ChartOrientation
   direction: ReadingDirection
   /** Where the tooltip of a stop sits, and its side; `series` for a target on one series. */
-  anchor: (stop: CartesianStop, series: string | null) => ChartPoint | null
+  anchor: (stop: CartesianStop, series: string | null) => ChartAnchor | null
   /** What is said of each stop: a `CartesianStop` is a `ChartItem`. */
   words: ChartWords
   /** Where the keys start: the first stop, or the last on a chart that opens at its end (a window, still or live). */
@@ -169,7 +202,12 @@ function cartesianReader(input: CartesianReaderInput): ChartReader {
     browse: {
       targetAt: (point: PlotPoint) => {
         // The plot's own box, from its top left.
-        const box = { left: 0, top: 0, width: point.width, height: point.height }
+        const box = {
+          left: 0,
+          top: 0,
+          width: point.width,
+          height: point.height,
+        }
         if (placed) {
           const inset = browse.kind === 'points' ? browse.inset : 0
           return at(nearestPlace(placed, point, inset, direction), null)
@@ -286,7 +324,9 @@ function liveReader(
   // while it is held, are out of view.
   const shown = (target: ChartTarget | null) => {
     const at = target && anchor(target)
-    return at !== null && at.x >= -1e-6 && at.x <= 1 + 1e-6
+    if (!at) return false
+    const middle = at.x + at.width / 2
+    return middle >= -1e-6 && middle <= 1 + 1e-6
   }
   const back = direction === 'rtl' ? 'ArrowRight' : 'ArrowLeft'
   const on = direction === 'rtl' ? 'ArrowLeft' : 'ArrowRight'
@@ -305,7 +345,10 @@ function liveReader(
     browse: {
       ...browse,
       targetAt: (point) =>
-        browse.targetAt({ ...point, x: point.x + sign * live.offset() * point.width }),
+        browse.targetAt({
+          ...point,
+          x: point.x + sign * live.offset() * point.width,
+        }),
       anchor,
       start: toView(browse.start, back),
       step: (from, key) => {
@@ -326,4 +369,5 @@ export {
   type CartesianReaderInput,
   type CartesianStop,
   liveReader,
+  stopAnchor,
 }

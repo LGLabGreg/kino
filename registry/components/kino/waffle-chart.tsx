@@ -25,7 +25,7 @@ import { ListChartFrame, noMarker } from '@/registry/lib/chart-list'
 import { listReader, type ListStop } from '@/registry/lib/chart-list-reader'
 import { type ChartDatum, gridCellAt } from '@/registry/lib/chart-math'
 import {
-  type ChartPoint,
+  type ChartAnchor,
   type ChartRootState,
   forcedSeriesColor,
   patternImage,
@@ -269,6 +269,8 @@ function WaffleChart(props: WaffleChartProps) {
       return {
         x: (box.left + point.x * box.width) / plotSize.width,
         y: (box.top + point.y * box.height) / plotSize.height,
+        width: (point.width * box.width) / plotSize.width,
+        height: (point.height * box.height) / plotSize.height,
         side: 'top',
       }
     },
@@ -711,8 +713,9 @@ function waffleStart(counts: readonly number[], gap: number, owner: number) {
 }
 
 /**
- * Where the tooltip for share `owner` sits, as fractions of the squares' box:
- * over the middle of the share's top row of squares, the one nearest the top.
+ * What the tooltip for share `owner` opens from, as fractions of the squares'
+ * box: the share's top row of squares, the one nearest the top, down to its
+ * last row.
  * A share with no squares points where the fill reaches it, at its place
  * `from`, or at the last square when the grid is full.
  */
@@ -724,7 +727,7 @@ function waffleAnchor(
   rows: number,
   fill: 'rows' | 'columns',
   direction: 'ltr' | 'rtl',
-): ChartPoint {
+): ChartAnchor {
   const own = squares.filter((square) => square.owner === owner)
   if (own.length === 0) {
     const at = waffleCellAt(
@@ -737,15 +740,21 @@ function waffleAnchor(
     return {
       x: direction === 'rtl' ? 1 - middle : middle,
       y: at.row / rows,
+      width: 0,
+      height: 0,
       side: 'top',
     }
   }
-  const top = Math.min(...own.map((square) => square.row))
+  const down = own.map((square) => square.row)
+  const top = Math.min(...down)
   const across = own.filter((square) => square.row === top).map((square) => square.column)
-  const middle = (Math.min(...across) + Math.max(...across) + 1) / 2 / columns
+  const start = Math.min(...across) / columns
+  const end = (Math.max(...across) + 1) / columns
   return {
-    x: direction === 'rtl' ? 1 - middle : middle,
+    x: direction === 'rtl' ? 1 - end : start,
     y: top / rows,
+    width: end - start,
+    height: (Math.max(...down) + 1 - top) / rows,
     side: 'top',
   }
 }

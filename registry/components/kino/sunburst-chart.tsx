@@ -17,6 +17,7 @@ import {
 import { ChartCentreText } from '@/registry/lib/chart-centre'
 import type { ChartPattern } from '@/registry/lib/chart-math'
 import {
+  arcAnchor,
   arcAt,
   arcBox,
   type ArcFractions,
@@ -24,7 +25,6 @@ import {
   arcLabelSpin,
   arcLabelTransform,
   arcPath,
-  outerPoint,
   type RingRoom,
   round,
 } from '@/registry/lib/chart-radial'
@@ -286,11 +286,11 @@ function SunburstChart(props: SunburstChartProps) {
     anchor: (stop) => {
       const arc = arcOf(stop)
       if (!arc || size.width === 0 || size.height === 0) return null
-      return outerPoint(
+      return arcAnchor(
         (arc.start + arc.end) / 2,
+        arcBox(arc, room),
         size.width,
         size.height,
-        arcBox(arc, room).outer,
       )
     },
     words: {
@@ -520,7 +520,10 @@ function labelTurns(from: ArcPoint, to: ArcPoint) {
  */
 function labelBetween(from: ArcPoint, to: ArcPoint, progress: number) {
   if (!labelTurns(from, to))
-    return { spin: to.spin, ink: Math.min(1, from.ink + progress / LABEL_FADE) }
+    return {
+      spin: to.spin,
+      ink: Math.min(1, from.ink + progress / LABEL_FADE),
+    }
   const spin = progress < 0.5 ? from.spin : to.spin
   const out = from.ink * (1 - progress / LABEL_FADE)
   const back = 1 - (1 - progress) / LABEL_FADE

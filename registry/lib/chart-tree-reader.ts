@@ -5,7 +5,7 @@ import {
 } from '@/registry/lib/chart-math'
 import type {
   ChartItem,
-  ChartPoint,
+  ChartAnchor,
   ChartReader,
   PlotPoint,
 } from '@/registry/lib/chart-root'
@@ -45,7 +45,7 @@ interface TreeReaderInput {
   open: (stop: TreeStop) => (() => void) | null
   /** Escape once nothing is lit: zoom out one level, or null at the whole. */
   back: (() => void) | null
-  anchor: (stop: TreeStop) => ChartPoint | null
+  anchor: (stop: TreeStop) => ChartAnchor | null
   words: {
     describe: (stop: TreeStop) => string
     tooltip: (stop: TreeStop) => ReactNode

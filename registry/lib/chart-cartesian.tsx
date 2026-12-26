@@ -40,6 +40,7 @@ import {
   cartesianReader,
   type CartesianStop,
   liveReader,
+  stopAnchor,
 } from '@/registry/lib/chart-cartesian-reader'
 import {
   type CartesianModel,
@@ -94,7 +95,7 @@ import {
   ChartFrame as RootFrame,
   type ChartFormat,
   type ChartItem,
-  type ChartPoint,
+  type ChartAnchor,
   type ChartRootState,
   type ChartRootValue,
   formatterOf,
@@ -499,6 +500,22 @@ interface CartesianChart {
   pick: ChartPick
   /** The stop under the pointer or the focus, for a chart you control. */
   active: ActiveIndexProps
+}
+
+/** What the tooltip of a stop opens from: its marks, or the baseline while they enter or with none. */
+function marksAnchor(
+  { chart, model }: Pick<CartesianChart, 'chart' | 'model'>,
+  stop: CartesianStop,
+  orientation: ChartOrientation = 'vertical',
+): ChartAnchor {
+  const extent = chart.entered ? model.extent(stop.index) : null
+  const baseline = model.baselines.value
+  return stopAnchor(
+    stop.band,
+    extent ?? [baseline, baseline],
+    orientation,
+    chart.direction,
+  )
 }
 
 /** The rows of a chart that loads or failed: one array, so what compares rows sees no change. */
@@ -1267,7 +1284,7 @@ interface CartesianChartFrameProps extends Omit<ComponentProps<'figure'>, 'child
   /** A series' marker shape for its legend swatch (the Scatter's, the Composed chart's), or null. */
   markerOf: (series: string) => string | null
   /** Where the tooltip of a stop sits, and its side; `series` for a target on one series. */
-  anchor: (stop: CartesianStop, series: string | null) => ChartPoint | null
+  anchor: (stop: CartesianStop, series: string | null) => ChartAnchor | null
   words: ChartWords
   /** How the pointer and the keys move among the stops; the frame keeps the axis a scatter's keys last moved along. */
   browse:
@@ -1422,6 +1439,7 @@ export {
   everyStop,
   type LiveChartProps,
   type LogNeverStacks,
+  marksAnchor,
   type NamedValueAxis,
   settledStops,
   stopsInView,

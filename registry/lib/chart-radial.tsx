@@ -1,6 +1,6 @@
 'use client'
 
-import type { ChartPoint } from '@/registry/lib/chart-root'
+import type { ChartAnchor } from '@/registry/lib/chart-root'
 import { arc as d3Arc } from 'd3-shape'
 import { type ComponentProps, type CSSProperties, memo, type Ref } from 'react'
 
@@ -293,21 +293,43 @@ function turnOf(x: number, y: number) {
 }
 
 /**
- * The point `radius` px out from the centre, `turn` round from the top, as
- * fractions of a plot `width` by `height` px, and the side a tooltip there
- * opens on. The centre is the plot's, unless it is given in px.
+ * What the tooltip of `arc`, in px round `centre`, opens from: its outer edge
+ * at `turn`, on the side away from the centre, down or up to the arc's far
+ * edge, which it clears where that side has no room. The centre is the
+ * plot's, unless it is given in px.
  */
-function outerPoint(
+function arcAnchor(
   turn: number,
+  arc: ArcBox,
   width: number,
   height: number,
-  radius = Math.min(width, height) / 2,
   centre = { x: width / 2, y: height / 2 },
-): ChartPoint {
+): ChartAnchor {
   const angle = turn * Math.PI * 2
-  const x = (centre.x + radius * Math.sin(angle)) / width
-  const y = (centre.y - radius * Math.cos(angle)) / height
-  return { x, y, side: tooltipSide(turn) }
+  const x = (centre.x + arc.outer * Math.sin(angle)) / width
+  const y = centre.y - arc.outer * Math.cos(angle)
+  const side = tooltipSide(turn)
+  const heights = arcHeights(arc).map((up) => centre.y - up)
+  const top = side === 'top' ? y : Math.min(y, ...heights)
+  const bottom = side === 'bottom' ? y : Math.max(y, ...heights)
+  return {
+    x,
+    y: top / height,
+    width: 0,
+    height: (bottom - top) / height,
+    side,
+  }
+}
+
+/** How far above the centre an arc's corners are, and its edge where it passes the top or the bottom, in px. */
+function arcHeights({ start, end, inner, outer }: ArcBox): number[] {
+  const heights = [start, end].flatMap((turn) => {
+    const up = Math.cos(turn * Math.PI * 2)
+    return [inner * up, outer * up]
+  })
+  if (Math.floor(end) >= start) heights.push(outer)
+  if (Math.floor(end - 0.5) + 0.5 >= start) heights.push(-outer)
+  return heights
 }
 
 /**
@@ -616,7 +638,12 @@ function arcBox(place: ArcFractions, room: RingRoom): ArcBox {
   const inner =
     room.hole + place.inner * across + (place.inner > 0 || room.hole > 0 ? half : 0)
   const outer = room.hole + place.outer * across - (place.outer < 1 ? half : 0)
-  return { start: place.start, end: place.end, inner, outer: Math.max(inner, outer) }
+  return {
+    start: place.start,
+    end: place.end,
+    inner,
+    outer: Math.max(inner, outer),
+  }
 }
 
 /**
@@ -768,7 +795,7 @@ export {
   insideLabelFits,
   labelBoxAt,
   LEADER,
-  outerPoint,
+  arcAnchor,
   outsideLabelsShown,
   outsideRoom,
   type RadialBox,

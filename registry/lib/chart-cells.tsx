@@ -42,7 +42,7 @@ import {
 } from '@/registry/lib/chart-math'
 import {
   ChartFrame,
-  type ChartPoint,
+  type ChartAnchor,
   type ChartReader,
   type ChartRootState,
   type ChartRootValue,
@@ -260,19 +260,18 @@ function cellAt(
   return index === -1 ? null : index
 }
 
-/** Where a cell's tooltip sits: over the middle of its top edge, or a hexagon's top point, opening above it. */
+/** A cell's box, which its tooltip opens above. */
 function cellAnchor(
   cell: GridCell,
   shape: CellShape,
   columns: number,
   rows: number,
   direction: ReadingDirection,
-): ChartPoint {
+): ChartAnchor {
   const box = cellBox(shape, cell, columns, rows)
-  const along = box.x + box.width / 2
   return {
-    x: direction === 'rtl' ? 1 - along : along,
-    y: box.y,
+    ...box,
+    x: direction === 'rtl' ? 1 - box.x - box.width : box.x,
     side: 'top',
   }
 }

@@ -1,5 +1,4 @@
 import type { MarkKind, SeriesSpans } from '@/registry/lib/chart-frame'
-import { highestPlace } from '@/registry/lib/chart-line-marks'
 import {
   numberOf,
   rangeOf,
@@ -83,7 +82,6 @@ const stackedMarks: MarkKind = {
     })
     return { spans, extent: centredExtent(spans, count) }
   },
-  reach: highestPlace,
 }
 
 /**
@@ -115,7 +113,6 @@ const nestedMarks: MarkKind = {
     )
     return { spans, extent: centredExtent(spans, count) }
   },
-  reach: highestPlace,
 }
 
 /** Throws where a layer has more than the last one before it that has a value. */

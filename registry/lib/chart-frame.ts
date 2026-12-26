@@ -89,17 +89,6 @@ interface MarkKind {
     stack: ChartStack
     stackOf: (key: string) => string
   }) => Spanned
-  /**
-   * How far row `index`'s marks of the `shown` series reach on `scale`, as
-   * a fraction of the axis: where the tooltip sits over them. Null where none
-   * has a value.
-   */
-  reach: (
-    spans: SeriesSpans,
-    shown: readonly string[],
-    index: number,
-    scale: NumberScale,
-  ) => number | null
 }
 
 /** How a value axis fits what it shows. */
@@ -253,8 +242,8 @@ interface CartesianModel {
   overall: () => (key: string) => OverallSeries
   /** Whether no shown series has a value in view. */
   blank: boolean
-  /** How far row `index`'s shown marks reach, as a fraction of the value axis, or null with none. */
-  reach: (index: number) => number | null
+  /** The lowest and highest places row `index`'s shown marks take, as fractions of the value axis, or null with none. */
+  extent: (index: number) => Span | null
   /**
    * Row `index` as a point placed by both values, on a numeric x axis: its x
    * value and its highest shown value, and where they sit along x and up
@@ -616,16 +605,12 @@ function cartesianModel(input: CartesianInput): CartesianModel {
       })
     },
     blank: reaches.every(({ all, inView }) => (inView ?? all).extent === null),
-    reach: (index) => {
-      let far: number | null = null
-      for (const group of groups) {
-        const scale = scales[group.axis]
-        const onIt = group.series.filter((key) => shown.includes(key))
-        if (!scale || onIt.length === 0) continue
-        const reach = group.kind.reach(spans, onIt, index, scale)
-        if (reach !== null) far = far === null ? reach : Math.max(far, reach)
-      }
-      return far
+    extent: (index) => {
+      const places = shown.flatMap((key) => {
+        const scale = scales[axisOf(key)]
+        return scale ? (spans[key]?.[index] ?? []).map(scale.place) : []
+      })
+      return places.length === 0 ? null : [Math.min(...places), Math.max(...places)]
     },
     point: (index) => {
       const x = xValues[index]

@@ -69,6 +69,7 @@ import {
   type CartesianStop,
   cartesianTable,
   cartesianWords,
+  marksAnchor,
   type ChartPartDeclaration,
   type ChartRoomState,
   everyStop,
@@ -85,7 +86,6 @@ import {
   numberOf,
   sumOf,
   physicalStart,
-  plotPoint,
   rangeOf,
   type ReadingDirection,
   type Span,
@@ -103,7 +103,7 @@ import {
   type ChartFormat,
   type ChartItem,
   type ChartMoves,
-  type ChartPoint,
+  type ChartAnchor,
   type ChartRootState,
   formatterOf,
   plotLayerClassName,
@@ -359,19 +359,11 @@ function BarChart(props: BarChartProps) {
         className={className}
         placeholder={placeholder && <BarPlaceholder chart={chart} />}
         markerOf={noMarker}
-        // The tooltip sits on the far end of the stop's bars: the tallest, or the stack's top.
-        anchor={(stop, series) => {
-          const lit =
-            series === null ? null : segmentAnchor(chart, bar, stop, series, onPlot)
-          if (lit) return lit
-          const along = chart.entered ? model.reach(stop.index) : null
-          return plotPoint(
-            stop.band,
-            along ?? model.baselines.value,
-            orientation,
-            chart.direction,
-          )
-        }}
+        // The tooltip sits past the stop's bars, or on the lit one's side.
+        anchor={(stop, series) =>
+          (series === null ? null : segmentAnchor(chart, bar, stop, series, onPlot)) ??
+          marksAnchor(cartesian, stop, orientation)
+        }
         words={words}
         browse={
           ribbons
@@ -560,9 +552,9 @@ function segmentsOutward(chart: CartesianChartValue, bar: BarFrameValue, index: 
 }
 
 /**
- * Where the tooltip of a lit series sits on its bar at `stop`: beside it at
- * its middle, upright, or above it, lying, so it covers none of the stack;
- * null where the series has no bar.
+ * What the tooltip of a lit series opens from on its bar at `stop`: across
+ * the bar at its middle, so it sits beside an upright bar, or above or below
+ * a lying one, and covers none of the stack; null where the series has no bar.
  */
 function segmentAnchor(
   chart: CartesianChartValue,
@@ -570,21 +562,25 @@ function segmentAnchor(
   stop: CartesianStop,
   series: string,
   layout: RibbonLayout,
-): ChartPoint | null {
+): ChartAnchor | null {
   const place = chart.entered ? standingPlace(chart, bar, stop, series) : null
   if (!place) return null
   const { centre, half } = barAcross(place, layout)
   const middle = (place.from + place.to) / 2
   if (layout.orientation === 'vertical') {
     return {
-      x: centre + (layout.direction === 'rtl' ? -half : half),
+      x: centre - half,
       y: 1 - middle,
+      width: 2 * half,
+      height: 0,
       side: 'inline-end',
     }
   }
   return {
     x: layout.direction === 'rtl' ? 1 - middle : middle,
     y: centre - half,
+    width: 0,
+    height: 2 * half,
     side: 'top',
   }
 }

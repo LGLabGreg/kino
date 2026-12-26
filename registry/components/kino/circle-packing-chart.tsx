@@ -360,9 +360,12 @@ function CirclePackingChart(props: CirclePackingChartProps) {
       const circle = layout.byKey.get(stop.id)
       if (!circle || !isMeasured(size)) return null
       const centre = packPoint(circle, shown)
+      const radius = circle.r * shown.k
       return {
-        x: centre.x / size.width,
-        y: (centre.y - circle.r * shown.k) / size.height,
+        x: (centre.x - radius) / size.width,
+        y: (centre.y - radius) / size.height,
+        width: (2 * radius) / size.width,
+        height: (2 * radius) / size.height,
         side: 'top',
       }
     },

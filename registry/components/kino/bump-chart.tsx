@@ -20,6 +20,7 @@ import {
   useCartesian,
   useCartesianChart,
 } from '@/registry/lib/chart-cartesian'
+import { stopAnchor } from '@/registry/lib/chart-cartesian-reader'
 import {
   framePoints,
   frameRest,
@@ -31,12 +32,7 @@ import {
   useLineFamily,
 } from '@/registry/lib/chart-line'
 import { lineMarks } from '@/registry/lib/chart-line-marks'
-import {
-  type ChartDatum,
-  numberOf,
-  plotPoint,
-  stepThrough,
-} from '@/registry/lib/chart-math'
+import { type ChartDatum, numberOf, stepThrough } from '@/registry/lib/chart-math'
 import {
   ChangeText,
   type ChartItem,
@@ -420,9 +416,9 @@ function BumpChart(props: BumpChartProps) {
         markerOf={noMarker}
         // The tooltip sits over the period's top point, so it covers no line.
         anchor={(period) =>
-          plotPoint(
+          stopAnchor(
             period.band,
-            model.reach(period.index) ?? 1,
+            model.extent(period.index) ?? [1, 1],
             'vertical',
             chart.direction,
           )

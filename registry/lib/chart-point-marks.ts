@@ -1,5 +1,5 @@
 import type { MarkKind } from '@/registry/lib/chart-frame'
-import { highestPlace, valueExtent, valueSpans } from '@/registry/lib/chart-line-marks'
+import { valueExtent, valueSpans } from '@/registry/lib/chart-line-marks'
 import { numberExtent } from '@/registry/lib/chart-scale'
 
 /*
@@ -20,8 +20,6 @@ const pointMarks: MarkKind = {
       extent: reached && numberExtent(reached),
     }
   },
-  // Over the highest of the row's points.
-  reach: highestPlace,
 }
 
 export { pointMarks }

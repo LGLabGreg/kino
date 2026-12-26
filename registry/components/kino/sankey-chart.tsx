@@ -385,17 +385,21 @@ function SankeyChart(props: SankeyChartProps) {
       const node = nodeBox.get(stop.key)
       if (node) {
         return {
-          x: (node.x0 + node.x1) / 2 / size.width,
+          x: node.x0 / size.width,
           y: node.y0 / size.height,
+          width: (node.x1 - node.x0) / size.width,
+          height: (node.y1 - node.y0) / size.height,
           side: 'top',
         }
       }
       const link = linkBox.get(stop.key)
       if (!link) return null
-      const middle = (link.y0 + link.y1) / 2 - link.width / 2
+      const top = (link.y0 + link.y1) / 2 - link.width / 2
       return {
         x: (link.x0 + link.x1) / 2 / size.width,
-        y: middle / size.height,
+        y: top / size.height,
+        width: 0,
+        height: link.width / size.height,
         side: 'top',
       }
     },

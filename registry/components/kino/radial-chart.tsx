@@ -25,8 +25,8 @@ import {
   numberOf,
 } from '@/registry/lib/chart-math'
 import {
+  arcAnchor,
   fitRound,
-  outerPoint,
   type RadialBox,
   ringAt,
   ringBandsOf,
@@ -533,11 +533,16 @@ function RadialChart(props: RadialChartProps) {
     anchor: (stop) => {
       const ring = current[stop.index]
       if (!ring || !measured) return null
-      return outerPoint(
+      return arcAnchor(
         endTurn(ring.fraction, sweep),
+        {
+          start: sweep.start,
+          end: sweep.start + Math.min(1, ring.fraction) * sweep.size,
+          inner: ring.band.inner,
+          outer: radius,
+        },
         drawn.width,
         drawn.height,
-        radius,
         centre,
       )
     },

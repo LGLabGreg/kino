@@ -4,7 +4,6 @@ import {
   type ChartStack,
   hiddenSpans,
   rangeOf,
-  reachOf,
   seriesSpans,
   type SeriesValueOf,
   spanExtent,
@@ -33,8 +32,6 @@ const areaMarks: MarkKind = {
       extent: shown.length === 0 ? null : spanExtent(spans),
     }
   },
-  // Over the highest of the row's areas.
-  reach: (spans, shown, index, scale) => scale.place(reachOf(spans, shown, index)),
 }
 
 /**
