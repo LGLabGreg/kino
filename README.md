@@ -1,9 +1,6 @@
 <p align="center">
   <a href="https://kinoui.com">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset=".github/banner-dark.png">
-      <img alt="Kino. The UI library for AI agents. React components, charts, blocks and screens, designed down to the motion, for agents to build with and drive. Beside it, an agent turns off two notification settings a person asked it to." src=".github/banner-light.png" width="100%">
-    </picture>
+    <img alt="Kino. The React UI library for AI agents. Beside it, an agent’s code change waits for a person to approve it." src=".github/banner.webp" width="100%">
   </a>
 </p>
 
