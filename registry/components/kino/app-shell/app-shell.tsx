@@ -200,7 +200,7 @@ function AppShell({
               id={mainId}
               tabIndex={-1}
               data-slot='app-shell-main'
-              className='@container/app-shell-main flex min-w-0 flex-1 flex-col focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset focus-visible:outline-hidden'
+              className='@container/app-shell-main flex min-w-0 flex-1 flex-col focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset forced-colors:focus-visible:-outline-offset-2 focus-visible:outline-hidden'
             >
               {children}
             </Main>

@@ -48,6 +48,8 @@ import { cn } from '@/lib/utils'
 
 /** Each size's circle, as `--avatar-size`, and the initials' text. */
 const avatarSizes = {
+  // Inside a chip, which is as tall as an xs one.
+  '2xs': '[--avatar-size:1rem] text-[0.625rem]/none',
   // Two initials fit the 24px circle at 10px; Tailwind's smallest text is 12px.
   xs: '[--avatar-size:var(--control-height-xs)] text-[0.625rem]/none',
   sm: '[--avatar-size:var(--control-height-sm)] text-xs/none',

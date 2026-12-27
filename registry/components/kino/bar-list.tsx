@@ -494,7 +494,7 @@ function BarListRows({
         tabIndex={-1}
         data-chart-plot=''
         data-slot='bar-list-rows'
-        className='group/flow focus-visible:ring-ring/50 relative isolate flex min-w-0 flex-col gap-1 rounded-(--item-radius) focus-visible:ring-3 focus-visible:outline-hidden focus-visible:ring-inset'
+        className='group/flow focus-visible:ring-ring/50 relative isolate flex min-w-0 flex-col gap-1 rounded-(--item-radius) focus-visible:ring-3 focus-visible:outline-hidden focus-visible:ring-inset forced-colors:focus-visible:-outline-offset-2'
       >
         {ready &&
           rows.map((row) => (
@@ -772,7 +772,7 @@ const BarListRow = memo(function BarListRow({
   const rowClassName = cn(
     'relative isolate flex h-(--control-height) w-full min-w-0 items-center gap-2 text-start rounded-(--item-radius) px-(--control-padding) select-none',
     interactive &&
-      'focus-visible:ring-ring/50 focus-visible:ring-3 focus-visible:outline-hidden focus-visible:ring-inset',
+      'focus-visible:ring-ring/50 focus-visible:ring-3 focus-visible:outline-hidden focus-visible:ring-inset forced-colors:focus-visible:-outline-offset-2',
     pressable &&
       'aria-pressed:font-medium forced-colors:aria-pressed:outline-2 forced-colors:aria-pressed:outline-[Highlight] forced-colors:aria-pressed:outline-solid',
   )

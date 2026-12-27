@@ -237,7 +237,7 @@ function ListboxItem<Value = string>({
       className={cn(
         menuRowVariants(),
         // The ring is inset, so the list's edge never clips it.
-        'focus-visible:ring-ring/50 focus-visible:ring-3 focus-visible:ring-inset focus-visible:outline-hidden',
+        'focus-visible:ring-ring/50 focus-visible:ring-3 focus-visible:ring-inset forced-colors:focus-visible:-outline-offset-2 focus-visible:outline-hidden',
         listItemVariants({ variant }),
         className,
       )}

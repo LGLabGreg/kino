@@ -126,6 +126,9 @@ const TagInputContext = createContext<{
   button: boolean
   delimiters: readonly string[]
   split: (text: string) => string[]
+  /** Whether the list offers to add what is typed as a new tag. */
+  creates: boolean
+  invalid?: (tag: string) => boolean
 } | null>(null)
 
 function useTagInput() {
@@ -159,6 +162,13 @@ type TagInputProps = Omit<
    * a split that keeps only the addresses.
    */
   split?: (text: string) => string[]
+  /**
+   * Whether a tag can't be taken as it is, such as an email with no domain:
+   * its chip shows the invalid look, and the list doesn't offer to add it as
+   * it is typed. Enter still keeps it, to be put right. Say why beside the
+   * field.
+   */
+  invalid?: (tag: string) => boolean
 }
 
 /**
@@ -178,6 +188,7 @@ function TagInput({
   button = false,
   delimiters = defaultDelimiters,
   split = (text) => splitTags(text, delimiters),
+  invalid,
   children,
   ...props
 }: TagInputProps) {
@@ -210,12 +221,25 @@ function TagInput({
     controller.setQuery(rest)
   }
 
+  const creates = addsNew(query, tags, suggestions) && !invalid?.(query.trim())
+
   // Without suggestions there is no list in the field: Enter adds what was typed.
   const listed = button || suggestions.length > 0
 
   return (
     <TagInputContext
-      value={{ add, tags, suggestions, query, flash, button, delimiters, split }}
+      value={{
+        add,
+        tags,
+        suggestions,
+        query,
+        flash,
+        button,
+        delimiters,
+        split,
+        creates,
+        invalid,
+      }}
     >
       <Combobox<string, true>
         multiple
@@ -295,14 +319,8 @@ const TagInputChips = ComboboxChips
  * The tags, as chips. Give it a function child to draw a tag's content,
  * such as an icon beside its name.
  */
-function TagInputValue({
-  children,
-  invalid,
-}: {
-  children?: (tag: string) => ReactNode
-  /** Whether a tag can't be taken as it is, such as an email with no domain: its chip shows the invalid look. Say why beside the field. */
-  invalid?: (tag: string) => boolean
-}) {
+function TagInputValue({ children }: { children?: (tag: string) => ReactNode }) {
+  const { invalid } = useTagInput()
   return (
     <ComboboxValue>
       {(state) =>
@@ -408,10 +426,10 @@ const TagInputContent = ComboboxContent
  * the typed text names a tag already added, it says so instead.
  */
 function TagInputEmpty({ children, ...props }: ComponentProps<typeof ComboboxEmpty>) {
-  const { tags, suggestions, query } = useTagInput()
+  const { tags, query, creates } = useTagInput()
   const taken = query.trim() ? findTag(tags, query) : undefined
   // While the list's last row adds what was typed, nothing is empty to say.
-  if (addsNew(query, tags, suggestions)) return null
+  if (creates) return null
   return (
     <ComboboxEmpty {...props}>
       {taken ? `${taken} is already added` : children}
@@ -430,12 +448,11 @@ function TagInputList({
 }: Omit<ComponentProps<typeof ComboboxList>, 'children'> & {
   children?: (tag: string) => ReactNode
 }) {
-  const { add, tags, suggestions, query, button } = useTagInput()
+  const { add, tags, suggestions, button, creates } = useTagInput()
   // From a button the list is where a tag comes off, so the added ones stay in it.
   const rows = button
     ? [...suggestions, ...tags.filter((tag) => !findTag(suggestions, tag))]
     : suggestions.filter((suggestion) => !findTag(tags, suggestion))
-  const creates = addsNew(query, tags, suggestions)
   return (
     <ComboboxList {...props}>
       {rows.map((tag) =>

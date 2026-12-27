@@ -66,7 +66,8 @@ export function useNarrowerThan(element: HTMLElement | null, rem: number): boole
       const rootFontSize = Number.parseFloat(
         getComputedStyle(document.documentElement).fontSize,
       )
-      const next = narrowerThan(element.getBoundingClientRect().width, rem, rootFontSize)
+      // Its own width, as a container query reads it, whatever scale it is drawn at.
+      const next = narrowerThan(element.offsetWidth, rem, rootFontSize)
       if (first && next) firstReading.current = element
       first = false
       setNarrow(next)

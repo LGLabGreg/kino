@@ -359,7 +359,8 @@ function LayersFrame({
         className={cn(
           'min-h-min grid-rows-[auto_auto_auto_auto_minmax(min-content,1fr)_auto_auto_auto_auto] [--axis-inset:var(--callout-inset)] [--callout-inset:min(0.5rem,var(--layers-inset,0px))] [grid-template-areas:"top_top_top"_"._lane_."_"._top-axis_."_"._layers-above_."_"start-axis_plot_end-axis"_"._layers-below_."_"._bottom-axis_."_"._range_."_"bottom_bottom_bottom"]',
           // The terraces run to the plot's edges, where a card would cut a ring drawn outside them.
-          variant === 'terraces' && '**:data-chart-plot:focus-visible:ring-inset',
+          variant === 'terraces' &&
+            '**:data-chart-plot:focus-visible:ring-inset forced-colors:**:data-chart-plot:focus-visible:-outline-offset-2',
           className,
         )}
         {...props}

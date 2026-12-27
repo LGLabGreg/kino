@@ -110,7 +110,7 @@ function TestimonialsSpotlight({
                   <TabsPanel
                     key={testimonial.value}
                     value={testimonial.value}
-                    className='focus-visible:ring-inset'
+                    className='focus-visible:ring-inset forced-colors:focus-visible:-outline-offset-2'
                   >
                     <SpotlightQuote testimonial={testimonial} />
                   </TabsPanel>

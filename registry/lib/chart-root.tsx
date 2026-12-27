@@ -1934,7 +1934,7 @@ function ChartBrowse({
   }
 
   const className = cn(
-    'focus-visible:ring-ring/50 relative z-30 min-h-0 min-w-0 rounded-(--control-radius-capped) focus-visible:outline-hidden [grid-area:plot] focus-visible:ring-3 group-data-scrolls/chart:focus-visible:ring-inset',
+    'focus-visible:ring-ring/50 relative z-30 min-h-0 min-w-0 rounded-(--control-radius-capped) focus-visible:outline-hidden [grid-area:plot] focus-visible:ring-3 group-data-scrolls/chart:focus-visible:ring-inset group-data-scrolls/chart:forced-colors:focus-visible:-outline-offset-2',
     reader.orientation === 'horizontal' ? 'touch-pan-y' : 'touch-pan-x',
   )
   // The slider only while there is something to step through, so a screen reader doesn't

@@ -77,7 +77,7 @@ function Cell({ logo }: { logo: CustomerLogo }) {
       logo={{ ...logo, href }}
       className={cn(
         cellClassName,
-        'hover:bg-hover hover:text-foreground focus-visible:ring-inset transition-[color,background-color] duration-(--motion-press-duration) ease-(--motion-press-fade-easing) forced-colors:hover:outline-2 forced-colors:hover:-outline-offset-2',
+        'hover:bg-hover hover:text-foreground focus-visible:ring-inset forced-colors:focus-visible:-outline-offset-2 transition-[color,background-color] duration-(--motion-press-duration) ease-(--motion-press-fade-easing) forced-colors:hover:outline-2 forced-colors:hover:-outline-offset-2',
       )}
     >
       <LogoCloudLogo logo={logo} />

@@ -163,7 +163,7 @@ function FaqTopics({
                   key={each.value}
                   value={each.value}
                   // Its ring inside, where the list's clip can't cut it.
-                  className='focus-visible:ring-inset'
+                  className='focus-visible:ring-inset forced-colors:focus-visible:-outline-offset-2'
                 >
                   <Accordion
                     variant='card'

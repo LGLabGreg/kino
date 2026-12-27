@@ -109,7 +109,7 @@ function FeaturesTour({
                   key={feature.value}
                   value={feature.value}
                   // Over the frame's window, inside its bezel, with its ring inside it.
-                  className='absolute inset-1.5 flex min-w-0 overflow-hidden rounded-(--surface-radius) focus-visible:ring-inset'
+                  className='absolute inset-1.5 flex min-w-0 overflow-hidden rounded-(--surface-radius) focus-visible:ring-inset forced-colors:focus-visible:-outline-offset-2'
                 >
                   <p className='sr-only'>{feature.description}</p>
                   <div

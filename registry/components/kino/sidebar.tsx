@@ -498,9 +498,7 @@ function SidebarGroupLabel({
                 rowLitClassName,
                 rowTintPaintClassName,
                 // Inset, since the list scrolls and would clip a ring past its edge.
-                'focus-visible:ring-ring/50 focus-visible:ring-3 focus-visible:ring-inset focus-visible:outline-hidden',
-                // Forced colours' outline, inside, since the heading clips what passes its edge.
-                'focus-visible:-outline-offset-2',
+                'focus-visible:ring-ring/50 focus-visible:ring-3 focus-visible:ring-inset forced-colors:focus-visible:-outline-offset-2 focus-visible:outline-hidden',
               )}
             >
               <span className={cn('flex min-w-0 items-center gap-1', fadesInRail)}>
@@ -630,7 +628,7 @@ const sidebarRowVariants = cva(
     faintSunkColorClassName,
     'aria-[current=page]:bg-(--sunk) aria-[current=page]:text-sidebar-foreground',
     // Inset, since the list scrolls and would clip a ring past its edge.
-    'focus-visible:ring-ring/50 focus-visible:ring-3 focus-visible:ring-inset focus-visible:outline-hidden',
+    'focus-visible:ring-ring/50 focus-visible:ring-3 focus-visible:ring-inset forced-colors:focus-visible:-outline-offset-2 focus-visible:outline-hidden',
     'disabled:text-sidebar-foreground/40 disabled:pointer-events-none data-disabled:text-sidebar-foreground/40 data-disabled:pointer-events-none aria-disabled:text-sidebar-foreground/40 aria-disabled:pointer-events-none',
     // Under forced colours, the current page is the system's own highlight.
     'forced-colors:aria-[current=page]:bg-[Highlight] forced-colors:aria-[current=page]:text-[HighlightText] forced-colors:aria-[current=page]:forced-color-adjust-none forced-colors:aria-[current=page]:*:text-[HighlightText]',
@@ -649,7 +647,7 @@ const sidebarRowVariants = cva(
 
 /** The row's content, which keeps a docked sidebar's whole width (`contentWidth`). Its icons sit muted, and full strength on the current page. */
 const rowContentClassName = cn(
-  'flex shrink-0 items-start gap-2 [&>svg]:mt-0.5 [&>svg]:text-muted-foreground group-aria-[current=page]/sidebar-row:[&>svg]:text-sidebar-foreground',
+  'flex shrink-0 items-start gap-2 [&>svg]:mt-0.5 [&>svg]:text-muted-foreground group-aria-[current=page]/sidebar-row:[&>svg]:text-sidebar-foreground forced-colors:group-aria-[current=page]/sidebar-row:[&>svg]:text-[HighlightText]',
   // A label too long for the row is cut short; its tooltip shows it whole.
   // A span leading another, such as a workspace's logo before its name, is a picture: it keeps its size.
   '[&>span:not([data-slot]):not(:first-child:has(+span:not([data-slot])))]:min-w-0 [&>span:not([data-slot]):not(:first-child:has(+span:not([data-slot])))]:flex-1 [&>span:not([data-slot]):not(:first-child:has(+span:not([data-slot])))]:truncate',

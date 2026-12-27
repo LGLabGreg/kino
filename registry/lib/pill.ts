@@ -65,10 +65,10 @@ export const pillBackdropClassName = 'bg-hover -z-10'
  * lighter grey than the track. Its colour reaches past its box, so a spring
  * that overshoots the first or last item keeps its round corners up to the
  * track's edge. Forced colours drop backgrounds and shadows, so there it
- * takes the system's highlight.
+ * takes the system's highlight, muted text on it included.
  */
 export const pillClassName =
-  'bg-(--pill-key) text-foreground shadow-[0_0_0_0.5rem_var(--pill-key)] forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:forced-color-adjust-none'
+  'bg-(--pill-key) text-foreground shadow-[0_0_0_0.5rem_var(--pill-key)] forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:[&_.text-muted-foreground]:text-[HighlightText] forced-colors:forced-color-adjust-none'
 
 /**
  * The key's edge: a layer under it, drawn past it by `pillEdgeOutset`, so it

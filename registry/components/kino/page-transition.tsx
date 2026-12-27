@@ -22,8 +22,70 @@ import {
 
 /** The move that is playing, in browsers that say so; TypeScript 5's DOM types don't know it. */
 function playingMove() {
-  return (document as { activeViewTransition?: { skipTransition: () => void } | null })
-    .activeViewTransition
+  return (
+    document as {
+      activeViewTransition?: { ready: Promise<void>; skipTransition: () => void } | null
+    }
+  ).activeViewTransition
+}
+
+/** A press that ends a move, and the wait for that end while there is one. */
+interface Press {
+  x: number
+  y: number
+  ending?: Promise<void>
+}
+
+/** The last one, until its click. Kept here, since the move's end swaps the page and its listeners with it. */
+let press: Press | null = null
+
+function pressed(event: PointerEvent) {
+  press = null
+  const move = playingMove()
+  if (!move || !event.isPrimary || event.button !== 0) return
+  const from: Press = { x: event.clientX, y: event.clientY }
+  // Ended before it is ready, a move is an error to React, so it ends as it starts.
+  from.ending = move.ready.then(
+    () => {
+      move.skipTransition()
+      delete from.ending
+    },
+    () => {
+      delete from.ending
+    },
+  )
+  press = from
+}
+
+function clicked(event: MouseEvent) {
+  const from = press
+  press = null
+  // A click from the keyboard or from code already names its element.
+  if (!from || event.detail === 0 || !(event.target instanceof Element)) return
+  if (!from.ending) return land(event, from)
+  // Let go before the move could end: the click waits for it.
+  event.preventDefault()
+  event.stopImmediatePropagation()
+  void from.ending.then(() => land(event, from, true))
+}
+
+/** Sends a click again to what it would have hit, unless it did hit it: one that was `held` has hit nothing yet. */
+function land(event: MouseEvent, from: Press, held = false) {
+  const hit = event.target as Element
+  const end = document.elementFromPoint(event.clientX, event.clientY)
+  // As the browser does for a press let go on another element: what holds both ends.
+  let target = document.elementFromPoint(from.x, from.y)
+  while (target && !target.contains(end)) target = target.parentElement
+  if (!target || (!held && (target === hit || !hit.contains(target)))) return
+  event.preventDefault()
+  event.stopImmediatePropagation()
+  // The press gave its focus to the page too: it goes to the nearest element that takes it.
+  let at: Element | null = target
+  while (at && at !== document.activeElement) {
+    if (at instanceof HTMLElement) at.focus({ preventScroll: true })
+    if (at !== document.activeElement) at = at.parentElement
+  }
+  target.dispatchEvent(new MouseEvent('click', event))
 }
 
 /**
@@ -33,34 +95,6 @@ function playingMove() {
  * click it ends in is sent again to what it would have hit.
  */
 function landPresses() {
-  let press: { x: number; y: number } | null = null
-  const pressed = (event: PointerEvent) => {
-    press = null
-    const move = playingMove()
-    if (!move || !event.isPrimary || event.button !== 0) return
-    move.skipTransition()
-    press = { x: event.clientX, y: event.clientY }
-  }
-  const clicked = (event: MouseEvent) => {
-    const from = press
-    press = null
-    // A click from the keyboard or from code already names its element.
-    if (!from || event.detail === 0 || !(event.target instanceof Element)) return
-    const end = document.elementFromPoint(event.clientX, event.clientY)
-    // As the browser does for a press let go on another element: what holds both ends.
-    let target = document.elementFromPoint(from.x, from.y)
-    while (target && !target.contains(end)) target = target.parentElement
-    if (!target || target === event.target || !event.target.contains(target)) return
-    event.preventDefault()
-    event.stopImmediatePropagation()
-    // The press gave its focus to the page too: it goes to the nearest element that takes it.
-    let at: Element | null = target
-    while (at && at !== document.activeElement) {
-      if (at instanceof HTMLElement) at.focus({ preventScroll: true })
-      if (at !== document.activeElement) at = at.parentElement
-    }
-    target.dispatchEvent(new MouseEvent('click', event))
-  }
   document.addEventListener('pointerdown', pressed, true)
   document.addEventListener('click', clicked, true)
   return () => {

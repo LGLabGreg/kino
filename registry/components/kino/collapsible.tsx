@@ -86,11 +86,14 @@ const collapsibleTriggerVariants = cva(
         default: 'hover:bg-hover font-medium',
         // A bar across a tinted band, such as an order folded on a phone: square, and its
         // chevron after its label.
-        bar: 'hover:bg-hover rounded-none font-medium focus-visible:ring-inset [&>[data-slot=collapsible-indicator]]:order-1',
+        bar: 'hover:bg-hover rounded-none font-medium focus-visible:ring-inset forced-colors:focus-visible:-outline-offset-2 [&>[data-slot=collapsible-indicator]]:order-1',
         // A list row's title that opens the row in place: as wide as its words, with no fill,
         // its chevron before them, so it stays by the first line when the title wraps, and the
-        // weight of the row it heads.
-        title: '-mx-1 w-fit max-w-full gap-1 px-1 py-0',
+        // weight of the row it heads. It lines up with what is beside it by its words, not its chevron.
+        // The padding its margins take back is its own, so a parent sized to it holds the words whole.
+        // The same goes above and below, for a target of 24px on a line of 20.
+        title:
+          '-mx-1 -my-0.5 w-fit max-w-[calc(100%+0.5rem)] items-baseline gap-1 px-1 py-0.5 [&>[data-slot=collapsible-indicator]]:self-start',
       },
       tone: {
         default: '',
@@ -98,7 +101,7 @@ const collapsibleTriggerVariants = cva(
         // at regular weight that take the text colour on hover. Its ring sits inside it, since
         // the panel it lists in clips down the page and would cut a ring's top and bottom.
         quiet:
-          'text-muted-foreground hover:text-foreground font-normal focus-visible:ring-inset',
+          'text-muted-foreground hover:text-foreground font-normal focus-visible:ring-inset forced-colors:focus-visible:-outline-offset-2',
       },
     },
     defaultVariants: { variant: 'default', tone: 'default' },

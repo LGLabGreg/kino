@@ -36,7 +36,7 @@ const itemVariants = cva(
     '[&_svg]:pointer-events-none [&_svg]:shrink-0',
     'transition-[border-color,box-shadow] duration-(--motion-press-duration) ease-(--motion-press-fade-easing)',
     // Inset, as on the Listbox's and the Sidebar's rows, so a list that scrolls never clips it.
-    'focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset focus-visible:outline-hidden',
+    'focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset forced-colors:focus-visible:-outline-offset-2 focus-visible:outline-hidden',
     'aria-disabled:pointer-events-none aria-disabled:opacity-50 data-disabled:pointer-events-none data-disabled:opacity-50 disabled:pointer-events-none disabled:opacity-50',
     // Muted text in a tinted row is darker, so it keeps 4.5:1 on the tint.
     tintedRowTextClassName,
