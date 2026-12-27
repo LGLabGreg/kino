@@ -1,12 +1,24 @@
 import { useEffect, useEffectEvent, useRef } from 'react'
 
+/** Whether the element shows and isn't disabled, in an inert part of the page or not, as a page is while a dialog over it closes. */
+export function usable(element: Element) {
+  return (
+    element.checkVisibility({ visibilityProperty: true }) && !element.matches(':disabled')
+  )
+}
+
 /** Whether a person can reach the element: on the page, shown, not in an inert part of it and not disabled. */
 export function reachable(element: Element) {
-  return (
-    element.isConnected &&
-    element.checkVisibility({ visibilityProperty: true }) &&
-    element.closest('[inert]') === null &&
-    !element.matches(':disabled')
+  return element.isConnected && usable(element) && element.closest('[inert]') === null
+}
+
+const CONTROLS =
+  'a[href], button, input:not([type=hidden]):not([aria-hidden=true]), textarea, select, [role=combobox], [tabindex]'
+
+/** The first control in `element` a person types in or presses, for focus: one in the tab order that shows and isn't disabled. */
+export function controlIn(element: HTMLElement) {
+  return [...element.querySelectorAll<HTMLElement>(CONTROLS)].find(
+    (each) => each.tabIndex >= 0 && usable(each),
   )
 }
 

@@ -30,7 +30,9 @@ import {
 } from '@/registry/components/kino/settings-page/settings-photo'
 import { Tabs, TabsPanel, TabsList, TabsTab } from '@/registry/components/kino/tabs'
 import { useControllable } from '@/registry/lib/controllable'
+import { controlIn } from '@/registry/lib/focus-lost'
 import { pageGutterClassName, pagePaddingClassName } from '@/registry/lib/gutter'
+import { tintedRowTextClassName } from '@/registry/lib/highlight'
 import { revealBehavior, scrollerOf } from '@/registry/lib/scroll'
 import {
   Children,
@@ -187,13 +189,6 @@ function firstInvalid(form: HTMLFormElement) {
   return field && section?.dataset.value
     ? { field, section: section.dataset.value }
     : null
-}
-
-/** The control in `field` a person types in or presses, for focus. */
-function controlIn(field: HTMLElement) {
-  return field.querySelector<HTMLElement>(
-    'input:not([type=hidden]):not([aria-hidden=true]), textarea, button, [role=combobox], [tabindex="0"]',
-  )
 }
 
 /**
@@ -504,7 +499,10 @@ function SettingsGroup({
         </CardTitle>
         {description ? <CardDescription>{description}</CardDescription> : null}
       </CardHeader>
-      <div className='flex min-w-0 flex-col divide-y divide-line'>{children}</div>
+      {/* A row's tint keeps to the card's corners: its radius, less its border. */}
+      <div className='flex min-w-0 flex-col divide-y divide-line overflow-hidden rounded-b-[calc(var(--surface-radius)-1px)]'>
+        {children}
+      </div>
     </Card>
   )
 }
@@ -519,6 +517,19 @@ const rowLayouts: Record<SettingsRowLayout, string> = {
   column: '',
 }
 
+/** The same with a row for the note under the description. Beside a control taller than the text, the room left goes under the note, so the text stays together. */
+const notedRowLayouts: Record<SettingsRowLayout, string> = {
+  auto: "[grid-template-areas:'label'_'message'_'note'_'control'] @md:grid-rows-[auto_auto_1fr] @md:[grid-template-areas:'label_control'_'message_control'_'note_control']",
+  row: "grid-rows-[auto_auto_1fr] [grid-template-areas:'label_control'_'message_control'_'note_control']",
+  column: "[grid-template-areas:'label'_'control'_'detail'_'message'_'note']",
+}
+
+/** What names and describes a group of options, which a row with `group` hands its control. */
+type GroupNameProps = {
+  'aria-labelledby'?: string
+  'aria-describedby'?: string
+}
+
 /**
  * One setting: its label and description at the start, its control at the
  * end. It is a Field, so the label names the control, the description
@@ -526,24 +537,27 @@ const rowLayouts: Record<SettingsRowLayout, string> = {
  * such as a Segmented control, takes `group`: the label then names that
  * control, and each option keeps its own name.
  */
-/** What names and describes a group of options, which a row with `group` hands its control. */
-type GroupNameProps = {
-  'aria-labelledby'?: string
-  'aria-describedby'?: string
-}
-
 function SettingsRow({
   name,
   label,
   description,
   layout = 'auto',
   group = false,
+  note,
+  current = false,
   className,
   children,
   ...props
 }: Omit<ComponentProps<typeof Field>, 'children'> & {
   label: ReactNode
   description?: ReactNode
+  /** A line under the description that isn't part of it, such as who last changed the setting. It may hold a button. */
+  note?: ReactNode
+  /**
+   * Whether this is the row in hand, which tints it. It is emphasis, never the only sign:
+   * whoever sets it also moves focus into the row, or names the setting in what it opened.
+   */
+  current?: boolean
   layout?: SettingsRowLayout
   /** Whether the control is a group of options, such as a Segmented control or a Radio group. */
   group?: boolean
@@ -557,7 +571,18 @@ function SettingsRow({
     <Field
       name={name}
       data-settings-row=''
-      className={cn('p-(--surface-padding)', rowLayouts[layout], className)}
+      data-current={current ? '' : undefined}
+      aria-current={current || undefined}
+      className={cn(
+        'p-(--surface-padding)',
+        rowLayouts[layout],
+        note ? notedRowLayouts[layout] : undefined,
+        // Its muted text (the description, the note and a quiet button in it) darkens on the tint.
+        tintedRowTextClassName,
+        current &&
+          'bg-hover forced-colors:outline-1 forced-colors:-outline-offset-1 forced-colors:outline-[CanvasText]',
+        className,
+      )}
       {...props}
     >
       {group ? (
@@ -599,6 +624,14 @@ function SettingsRow({
         </FieldDescription>
       ) : null}
       <FieldError />
+      {note ? (
+        <div
+          data-slot='settings-row-note'
+          className='text-muted-foreground min-w-0 pt-1 text-xs [grid-area:note]'
+        >
+          {note}
+        </div>
+      ) : null}
     </Field>
   )
 }

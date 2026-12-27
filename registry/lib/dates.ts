@@ -2,7 +2,14 @@ import { useClientValue } from '@/registry/lib/client-value'
 import { numberFormatter } from '@/registry/lib/number-format'
 import { capitalise } from '@/registry/lib/sentence'
 import * as plain from '@ui-sdk/core/date'
-import { useSyncExternalStore } from 'react'
+import {
+  createContext,
+  createElement,
+  use,
+  useSyncExternalStore,
+  type ReactElement,
+  type ReactNode,
+} from 'react'
 
 /*
  * Every date calculation Kino makes, in one place: plain dates as
@@ -256,9 +263,25 @@ export function browserLocale(): string {
   return new Intl.DateTimeFormat().resolvedOptions().locale
 }
 
+/** The moment a `ClockProvider` fixes; null where the real clock runs. */
+const FixedNow = createContext<number | null>(null)
+
+/** Fixes the time every part inside it reads, for a sample or a page drawn for one moment. It doesn't tick. */
+export function ClockProvider({
+  now,
+  children,
+}: {
+  /** The moment, in epoch ms. */
+  now: number
+  children: ReactNode
+}): ReactElement {
+  return createElement(FixedNow, { value: now }, children)
+}
+
 /** Today in `timeZone`; null while the server renders, which can't know the visitor's day. */
 export function useToday(timeZone?: string): string | null {
-  return useClientValue<string | null>(() => today(timeZone), null)
+  const fixed = use(FixedNow)
+  return useClientValue<string | null>(() => today(timeZone, fixed ?? undefined), null)
 }
 
 /*
@@ -267,6 +290,8 @@ export function useToday(timeZone?: string): string | null {
  * time is never written twice.
  */
 let minute = 0
+
+const watchNothing = () => () => {}
 
 function watchMinutes(change: () => void) {
   const tick = () => {
@@ -280,9 +305,11 @@ function watchMinutes(change: () => void) {
 
 /** The time now in epoch ms, a minute at a time; null while the server renders, which can't know it. */
 export function useNow(): number | null {
+  const fixed = use(FixedNow)
   return useSyncExternalStore(
-    watchMinutes,
-    () => minute || null,
+    // A fixed moment has nothing to wait for.
+    fixed === null ? watchMinutes : watchNothing,
+    () => fixed ?? (minute || null),
     () => null,
   )
 }
