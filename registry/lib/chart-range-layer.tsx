@@ -409,9 +409,9 @@ function sameRange(a: ChartRange, b: ChartRange) {
 /** How far past the plot's sides a layer shows, for what stands on its edge. */
 const reaches = {
   /** Not at all: a line, an area or a bar is cut at the plot's edge, but for half a stroke of the whole period's own ends. */
-  plot: 'inset-x-0 data-whole:-inset-x-2 data-whole:px-2',
-  /** By the room the frame keeps for a dot there. */
-  room: '-inset-x-2 px-2',
+  plot: 'inset-x-0 data-whole:-inset-x-(--chart-side-room) data-whole:px-(--chart-side-room)',
+  /** By the room the frame keeps there (`chartSideRoomClassName`): none on a Bar chart. */
+  room: '-inset-x-(--chart-side-room) px-(--chart-side-room)',
 }
 
 /**

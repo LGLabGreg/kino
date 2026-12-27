@@ -56,6 +56,7 @@ import {
   useChartRootValue,
   useHeld,
   tooltipStackClassName,
+  TooltipTitle,
 } from '@/registry/lib/chart-root'
 import {
   type ChartStatus,
@@ -1024,6 +1025,7 @@ function CellText({
       >
         <span
           key={text}
+          dir='auto'
           className={cn(
             'leading-none font-medium whitespace-nowrap tabular-nums',
             labelOnClassName,
@@ -1165,7 +1167,7 @@ function CellGridTooltipContent({ stop, name }: { stop: GridStop; name: ReactNod
   return (
     // The tooltip sits outside the chart, so it carries the chart's id for its colours.
     <div data-chart={id} className={tooltipStackClassName}>
-      <div className='font-medium'>{grid.nameText(stop)}</div>
+      <TooltipTitle>{grid.nameText(stop)}</TooltipTitle>
       <div className='flex items-center gap-2'>
         <span
           aria-hidden

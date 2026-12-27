@@ -33,6 +33,8 @@ import {
   useLeavingItems,
   usePreviousScales,
   writeDatum,
+  type TooltipTotals,
+  tooltipTotals,
 } from '@/registry/lib/chart-base'
 import {
   type CartesianBrowse,
@@ -212,12 +214,14 @@ interface CartesianParts extends ChartParts<ChartPartDeclaration> {
   /** The room each part keeps, with the series whose rows it is worked out from, or null for the chart's. */
   rooms: readonly { room: (chart: ChartRoomState) => number; series: string | null }[]
   notes: readonly ChartNote[]
+  /** What the chart's tooltip says of its totals. */
+  tooltip: TooltipTotals
 }
 
 /** What `declarations` say, gathered by kind. */
 function cartesianParts(
   declarations: readonly ChartPartDeclaration[],
-): Omit<CartesianParts, keyof ChartParts<ChartPartDeclaration>> {
+): Omit<CartesianParts, keyof ChartParts<ChartPartDeclaration> | 'tooltip'> {
   const marks = new Map<string, ChartMark>()
   const own = new Map<string, readonly ChartDatum[]>()
   const seriesParts: Record<string, readonly string[]> = {}
@@ -251,7 +255,11 @@ function cartesianParts(
 /** What `children` declare, read as the chart renders. */
 function useCartesianParts(children: ReactNode): CartesianParts {
   const declared = chartParts(children, cartesianSignature)
-  return { ...declared, ...cartesianParts(declared.declarations) }
+  return {
+    ...declared,
+    ...cartesianParts(declared.declarations),
+    tooltip: tooltipTotals(children),
+  }
 }
 
 /* The props. */
@@ -1215,12 +1223,22 @@ function cartesianWords(
     seriesChange: chart.seriesChange,
     stopText: chart.stopText,
     ordered: chart.ordered,
-    // A stop where only a series' own rows are has nothing stacked to add up.
-    totals: (stop) =>
-      summed.length > 1 && stop.datum !== null
-        ? sumOf(summed.map((key) => chart.valueOf(key, stop)))
+    sum:
+      summed.length > 1
+        ? {
+            name: chart.messages.total,
+            text: (stop) => {
+              // A stop where only a series' own rows are has nothing stacked to add up.
+              const sum =
+                stop.datum === null
+                  ? null
+                  : sumOf(summed.map((key) => chart.valueOf(key, stop)))
+              return sum === null ? null : chart.valueText(sum)
+            },
+          }
         : null,
-    totalByDefault: addsUp(chart.stack),
+    sumByDefault: addsUp(chart.stack),
+    tooltip: chart.parts.tooltip,
     forecast: (series, stop) => isForecast(chart, series, stop.index),
     picked: chart.selected,
     alone: null,

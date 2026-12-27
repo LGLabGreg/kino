@@ -446,11 +446,18 @@ function PinPlace({
 
 const pinClassName = cn(
   'pointer-events-auto flex h-(--control-height-xs) w-max shrink-0 items-center text-xs font-medium whitespace-nowrap select-none [&_svg]:pointer-events-none [&_svg]:size-3.5 [&_svg]:shrink-0',
-  'focus-visible:ring-ring/50 focus-visible:ring-3 focus-visible:outline-hidden',
+  'focus-visible:outline-hidden',
   // The ring takes the corner of the tile inside it.
   '[--icon-tile-size:var(--control-height-xs)]',
   iconTileCornerClassName,
 )
+
+/** A pin's focus ring: around it, or inside it, over its tile, along a range, whose layer cuts at the plot's side a pin is held against. */
+const pinRingClassName = {
+  around: 'focus-visible:ring-ring/50 focus-visible:ring-3',
+  inside:
+    'relative after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] focus-visible:after:ring-3 focus-visible:after:ring-ring/50 focus-visible:after:ring-inset',
+}
 
 /** A pin, a button while its date is on the plot, and what it opens. */
 function EventPin({
@@ -482,7 +489,7 @@ function EventPin({
   /** The event of the list's row under the pointer or with focus, by its key. */
   onRow: (key: string | null) => void
 }) {
-  const { messages, current, browsed } = useCartesian()
+  const { messages, current, browsed, frame } = useCartesian()
   const { active } = useChartActive()
   const { events } = pin
   // The focus counts every stop, and a note's stops only those the tooltip reaches.
@@ -528,7 +535,7 @@ function EventPin({
         render={<ToolbarButtonPrimitive />}
         aria-label={`${what}, ${date}`}
         data-chart-event-pin=''
-        className={pinClassName}
+        className={cn(pinClassName, pinRingClassName[frame.range ? 'inside' : 'around'])}
         onPointerEnter={(event) =>
           event.pointerType === 'mouse' && onHold('hovered', true)
         }
@@ -620,7 +627,7 @@ function PinFace({
           </span>
         )
       })}
-      {numberFormatter(locale).format(events.length)}
+      <bdi>{numberFormatter(locale).format(events.length)}</bdi>
     </IconTile>
   )
 }
@@ -628,6 +635,7 @@ function PinFace({
 function EventDate({ className, ...props }: ComponentProps<'span'>) {
   return (
     <span
+      dir='auto'
       className={cn('text-muted-foreground shrink-0 text-xs tabular-nums', className)}
       {...props}
     />

@@ -27,6 +27,7 @@ import type { ChartDatum, ReadingDirection } from '@/registry/lib/chart-math'
 import { placeInWhole, showsPlace, type ViewSpan } from '@/registry/lib/chart-range'
 import { ChartRangeLayer } from '@/registry/lib/chart-range-layer'
 import {
+  chartSideRoomClassName,
   forcedSeriesColor,
   forcedSeriesTextColor,
   plotLayerClassName,
@@ -193,10 +194,10 @@ function LineFamilyFrame({
     <LineFamilyContext value={{ ...family, litDots }}>
       <CartesianChartFrame
         slot={family.name}
-        // The columns beside the plot keep room for a dot on the first or the last point, half of
-        // which reaches past the plot, even with no axis there; the pointer finds it there too.
+        // A dot on the first or the last point reaches past the plot, where the pointer finds it too.
         className={cn(
-          'grid-cols-[minmax(0.375rem,auto)_minmax(0,1fr)_minmax(0.375rem,auto)] **:data-[slot=chart-columns]:before:absolute **:data-[slot=chart-columns]:before:inset-y-0 **:data-[slot=chart-columns]:before:-inset-x-1.5',
+          chartSideRoomClassName,
+          '**:data-[slot=chart-columns]:before:absolute **:data-[slot=chart-columns]:before:inset-y-0 **:data-[slot=chart-columns]:before:-inset-x-(--chart-side-room)',
           className,
         )}
         {...props}
@@ -711,7 +712,7 @@ function LineHold({
   const { direction } = useCartesian()
   const newest = points.findLast((point) => point.defined)
   if (!newest) return null
-  const shown = live.running && fresh
+  const shown = live.rest === null && fresh
   const flip = direction === 'rtl' && '-scale-x-100'
   return (
     <div
@@ -745,7 +746,7 @@ function LineHold({
           />
         </div>
       </ChartLiveLayer>
-      <div className={cn('absolute inset-0', flip)}>
+      <DotRoom>
         <span
           ref={tip}
           data-slot='chart-live-tip'
@@ -754,7 +755,7 @@ function LineHold({
         >
           <LivePulse live={shown} className='absolute -top-1 -left-1 size-2' />
         </span>
-      </div>
+      </DotRoom>
     </div>
   )
 }
@@ -772,7 +773,8 @@ function mirror(direction: ReadingDirection) {
 /**
  * The chart's first appearance with `entrance='draw'`, when it `draws`: the
  * marks are wiped in on `draw`, from the reading start or, where the stops
- * run down the page, from the top, and stay whole from then on.
+ * run down the page, from the top, and stay whole from then on. It shows
+ * 0.75rem past the plot by its clip alone, so its box never scrolls the page.
  */
 function EntranceWipe({ draws, children }: { draws: boolean; children: ReactNode }) {
   const chart = useCartesian()
@@ -781,15 +783,35 @@ function EntranceWipe({ draws, children }: { draws: boolean; children: ReactNode
     <div
       data-entered={chart.entered ? '' : undefined}
       className={cn(
-        'absolute -inset-3 transition-[clip-path] duration-(--motion-draw-duration) ease-(--motion-draw-easing) motion-reduce:transition-none',
+        'absolute inset-0 [container-type:size] transition-[clip-path] duration-(--motion-draw-duration) ease-(--motion-draw-easing) motion-reduce:transition-none',
         chart.orientation === 'horizontal'
-          ? '[clip-path:inset(0_0_100%_0)] data-entered:[clip-path:inset(0)]'
+          ? '[clip-path:inset(-0.75rem_-0.75rem_calc(100%+0.75rem)_-0.75rem)] data-entered:[clip-path:inset(-0.75rem)]'
           : chart.direction === 'rtl'
-            ? '[clip-path:inset(0_0_0_100%)] data-entered:[clip-path:inset(0)]'
-            : '[clip-path:inset(0_100%_0_0)] data-entered:[clip-path:inset(0)]',
+            ? '[clip-path:inset(-0.75rem_-0.75rem_-0.75rem_calc(100%+0.75rem))] data-entered:[clip-path:inset(-0.75rem)]'
+            : '[clip-path:inset(-0.75rem_calc(100%+0.75rem)_-0.75rem_-0.75rem)] data-entered:[clip-path:inset(-0.75rem)]',
       )}
     >
-      <div className='absolute inset-3 [container-type:size]'>{children}</div>
+      {children}
+    </div>
+  )
+}
+
+/**
+ * Dots over the plot, cut at the room the frame keeps for them beside it, so
+ * a ring that breathes past the chart never makes the page scroll.
+ */
+function DotRoom({ children }: { children: ReactNode }) {
+  const { direction } = useCartesian()
+  return (
+    <div className='absolute inset-y-0 -inset-x-(--chart-side-room) overflow-x-clip'>
+      <div
+        className={cn(
+          'absolute inset-y-0 inset-x-(--chart-side-room)',
+          direction === 'rtl' && '-scale-x-100',
+        )}
+      >
+        {children}
+      </div>
     </div>
   )
 }
@@ -818,12 +840,11 @@ const LineDots = memo(function LineDots({
   dimmed: boolean
 }) {
   const {
-    direction,
     frame: { range, view, across },
   } = useCartesian()
   const final = points.findLastIndex((point) => point.defined)
   return (
-    <div className={cn('absolute inset-0', direction === 'rtl' && '-scale-x-100')}>
+    <DotRoom>
       {points.map((point, at) =>
         point.defined && (!last || at === final) ? (
           <span
@@ -861,7 +882,7 @@ const LineDots = memo(function LineDots({
           </span>
         ) : null,
       )}
-    </div>
+    </DotRoom>
   )
 })
 

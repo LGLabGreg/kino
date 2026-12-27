@@ -969,7 +969,7 @@ function BridgeTooltipContent({
     <div data-chart={chart.id} className={tooltipStackClassName}>
       <div className='flex items-center gap-2'>
         <Swatch color={tone} slot={0} />
-        <span className='font-medium'>{name}</span>
+        <bdi className='font-medium'>{name}</bdi>
       </div>
       {rows.map(([term, value]) => (
         <div key={term} className='flex items-center gap-4'>

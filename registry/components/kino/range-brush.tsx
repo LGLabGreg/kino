@@ -149,7 +149,7 @@ function RangeStrip({
     {},
     {
       className:
-        'relative isolate h-11 touch-pan-y contain-layout border-b border-line forced-colors:border-[CanvasText]',
+        'relative isolate h-11 touch-pan-y border-b border-line forced-colors:border-[CanvasText]',
       children: hasRows && (
         <>
           <StripDrawing />
@@ -188,9 +188,10 @@ function RangeStrip({
         className,
       ),
       children: (
+        // Contained, since a grip, a date or a name at either end stands past the plot, which would scroll the page.
         <div
           ref={track}
-          className='group/strip relative [--out:clamp(0px,(48px-(var(--high)-var(--low))*100cqw)/2,12px)]'
+          className='group/strip relative contain-layout [--out:clamp(0px,(48px-(var(--high)-var(--low))*100cqw)/2,12px)]'
           style={placesOf(chart.frame.view, direction)}
         >
           {strip}

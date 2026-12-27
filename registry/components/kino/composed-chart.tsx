@@ -328,7 +328,7 @@ function Points(props: PointsProps) {
       marker={markerAt(pointKeys.indexOf(dataKey))}
       dim={spotlit !== null || (chart.emphasis !== null && chart.emphasis !== dataKey)}
       around={(marks) => (
-        <ChartLiveLayer live={chart.frame.live} direction={chart.direction} reach='plot'>
+        <ChartLiveLayer live={chart.frame.live} direction={chart.direction}>
           <EntranceWipe draws={family.entrance === 'draw'}>
             <ChartRangeLayer frame={chart.frame} direction={chart.direction} reach='room'>
               {marks}

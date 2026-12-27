@@ -5,6 +5,7 @@ import { Bar, BarChart } from '@/registry/components/kino/bar-chart'
 import { Line, LineChart } from '@/registry/components/kino/line-chart'
 import type { CategoryChartProps } from '@/registry/lib/chart-base'
 import { type ChartDatum, numberOf, rangeOf } from '@/registry/lib/chart-math'
+import { chartSideRoomClassName } from '@/registry/lib/chart-root'
 import type { DomainEnd } from '@/registry/lib/chart-scale'
 import type { LineCurve } from '@/registry/lib/line-path'
 
@@ -176,7 +177,8 @@ function Sparkline({
     // Every variant keeps room beside the plot for an end dot, so sparklines in a column line
     // up, and the status's words and button sit in one row, in the room a sparkline has.
     className: cn(
-      'h-10 grid-cols-[minmax(0.375rem,auto)_minmax(0,1fr)_minmax(0.375rem,auto)] py-1 [&_[data-slot=chart-status]]:flex-row [&_[data-slot=chart-status]]:gap-1.5 [&_[data-slot=chart-status]]:p-0 [&_[data-slot=chart-status]_p]:text-xs',
+      chartSideRoomClassName,
+      'h-10 py-1 [&_[data-slot=chart-status]]:flex-row [&_[data-slot=chart-status]]:gap-1.5 [&_[data-slot=chart-status]]:p-0 [&_[data-slot=chart-status]_p]:text-xs',
       className,
     ),
     style: { ...sparklineVariables[variant], ...style },

@@ -66,7 +66,7 @@ function ChartCentreText({
           {value === null ? (
             missing
           ) : typeof format === 'function' ? (
-            format(value)
+            <bdi>{format(value)}</bdi>
           ) : (
             <AnimatedNumber
               value={value}

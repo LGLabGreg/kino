@@ -53,8 +53,11 @@ interface ChartLive {
   window: number
   /** The time at the start of the layer the rows are drawn in. */
   anchor: number
-  /** Whether the plot's end runs with the clock now: live, and not paused. */
-  running: boolean
+  /**
+   * How far the layer has moved toward the reading start where the plot holds
+   * still, in plot widths, or comes to rest; null while it runs with the clock.
+   */
+  rest: number | null
   /**
    * Whether the rows a series is drawn from are still arriving: false once
    * none has for a couple of that dataset's usual gaps.
@@ -342,10 +345,7 @@ function useLiveClock({
     if (!figure) return
     const waiting = clock.take(anchor)
     if (waiting === true) return
-    if (waiting) {
-      clock.apply(figure, waiting, anchor, length, direction)
-      return
-    }
+    if (waiting) clock.apply(figure, waiting, anchor, length, direction)
     const reduced = reducesMotion(figure)
     // A role's time, on the page's clock: slowed once, by the clock, when the page is slowed.
     const glide = reduced ? 0 : roleDuration(figure, 'layout', 0) * liveRate()
@@ -416,7 +416,7 @@ function useLiveClock({
   // While it runs: steps to now on each row where motion is reduced, moves the anchor on each
   // window, checked at each row and each time the ticks reach on, and catches up a clock that has fallen behind the page's, as after a sleep.
   useLayoutEffect(() => {
-    if (window === null || !isRunning) return
+    if (window === null || !isRunning || !runs) return
     const figure = root.current
     if (!figure || clock.take(anchor) === true) return
     const now = liveNow()
@@ -432,7 +432,7 @@ function useLiveClock({
     }
     const next = nextAnchor(anchor, edge, length)
     if (next !== anchor) clock.defer(running(edge, length * LIVE_HORIZON), next)
-  }, [clock, window, isRunning, kept, through, anchor, length, direction, root])
+  }, [clock, window, isRunning, runs, kept, through, anchor, length, direction, root])
 
   // A stream that goes quiet for a couple of its own usual gaps is no longer fresh: each
   // dataset's timer runs from its own last row, whatever the others do.
@@ -493,7 +493,7 @@ function useLiveClock({
     live: {
       window: length,
       anchor,
-      running: isRunning,
+      rest: still === null ? null : layerOffset(still, anchor, length),
       fresh: (series) => {
         const key = datasetOf(series)
         const data = next.get(key)?.data
@@ -517,28 +517,44 @@ const LIVE_SPAN = 3
 
 /** How far a layer reaches past the plot, on each side, and its moving box's insets within it. */
 const reaches = {
-  // Past its top, bottom and end by the room the frame keeps for a dot there.
-  room: { outer: '-inset-y-2 start-0 -end-2', inner: 'inset-y-2 start-0 end-2' },
+  // Past its top and bottom, and its end by the room the frame keeps there (`chartSideRoomClassName`).
+  room: {
+    outer: '-inset-y-2 start-0 -end-(--chart-side-room)',
+    inner: 'inset-y-2 start-0 end-(--chart-side-room)',
+  },
   // To the plot's end, as what runs on to it does.
   plot: { outer: '-inset-y-2 start-0 end-0', inner: 'inset-y-2 start-0 end-0' },
   // Above the plot too, by a label's room, as a reference line's label sits there.
   label: {
-    outer: '-top-8 -bottom-2 start-0 -end-2',
-    inner: 'top-8 bottom-2 start-0 end-2',
+    outer: '-top-8 -bottom-2 start-0 -end-(--chart-side-room)',
+    inner: 'top-8 bottom-2 start-0 end-(--chart-side-room)',
   },
 }
 
-/** Where a layer fades over `--chart-live-fade`: at its reading start, where what leaves goes, or at both ends, as labels that arrive at the plot's end, wider than the room past it, do. */
+const endsMask =
+  '[mask-image:linear-gradient(to_right,transparent,black_var(--chart-live-fade,2rem),black_calc(100%-var(--chart-live-fade,2rem)),transparent)]'
+
+// At rest the mask grows until its fades are past the layer's sides, so they ease away.
+const movingMask = cn(
+  endsMask,
+  '[mask-position:center] [mask-repeat:no-repeat] [mask-size:100%_100%] data-rest:[mask-size:calc(100%+2*var(--chart-live-fade,2rem))_100%]',
+  'group-data-mounted/chart:transition-[mask-size] duration-(--motion-layout-duration) ease-(--motion-layout-fade-easing) motion-reduce:group-data-mounted/chart:transition-none',
+)
+
+/**
+ * Where a layer fades over `--chart-live-fade`: at its reading start, where
+ * what leaves goes; at both ends, as labels that arrive at the plot's end,
+ * wider than the room past it, do; or at both ends only while the plot
+ * moves, for an axis's labels, which are kept whole inside it at rest.
+ */
 const fades = {
   start: {
     ltr: '[mask-image:linear-gradient(to_right,transparent,black_var(--chart-live-fade,2rem))]',
     rtl: '[mask-image:linear-gradient(to_left,transparent,black_var(--chart-live-fade,2rem))]',
   },
   // The same both ways round.
-  ends: {
-    ltr: '[mask-image:linear-gradient(to_right,transparent,black_var(--chart-live-fade,2rem),black_calc(100%-var(--chart-live-fade,2rem)),transparent)]',
-    rtl: '[mask-image:linear-gradient(to_right,transparent,black_var(--chart-live-fade,2rem),black_calc(100%-var(--chart-live-fade,2rem)),transparent)]',
-  },
+  ends: { ltr: endsMask, rtl: endsMask },
+  moving: { ltr: movingMask, rtl: movingMask },
 }
 
 /**
@@ -562,12 +578,18 @@ function ChartLiveLayer({
   children: ReactNode
 }) {
   if (!live) return children
-  const { layer } = live
-  // The mask shows only what is inside its box.
+  const { layer, rest } = live
+  // A mask hides what is past its box but leaves it to scroll the page, which the clip stops.
   return (
     <div
       data-slot='chart-live-layer'
-      className={cn('absolute', reaches[reach].outer, fades[fade][direction], className)}
+      data-rest={rest === null ? undefined : ''}
+      className={cn(
+        'absolute overflow-x-clip',
+        reaches[reach].outer,
+        fades[fade][direction],
+        className,
+      )}
     >
       <div ref={layer} className={cn('absolute', reaches[reach].inner)}>
         {children}

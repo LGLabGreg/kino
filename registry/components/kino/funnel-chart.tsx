@@ -53,6 +53,7 @@ import {
   Swatch,
   tooltipQuietClassName,
   tooltipStackClassName,
+  TooltipTitle,
 } from '@/registry/lib/chart-root'
 import { bandCentre } from '@/registry/lib/chart-scale'
 import type { LayerVariant } from '@/registry/lib/layer-path'
@@ -332,7 +333,7 @@ function FunnelTooltipContent({
       data-chart={chart.id}
       className={cn(tooltipStackClassName, '[--tooltip-lines:--spacing(40)]')}
     >
-      <div className='font-medium'>{chart.stopText(stop)}</div>
+      <TooltipTitle>{chart.stopText(stop)}</TooltipTitle>
       {shown.map((key) => (
         <div
           key={key}

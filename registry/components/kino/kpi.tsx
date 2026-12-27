@@ -1039,7 +1039,9 @@ function KpiTarget({
         {loading ? (
           <SkeletonText className='w-28' />
         ) : empty ? null : (
-          <span className='text-muted-foreground tabular-nums'>{ofText}</span>
+          <span className='text-muted-foreground tabular-nums'>
+            <bdi>{ofText}</bdi>
+          </span>
         )}
         {loading ? null : (
           <span
@@ -1199,7 +1201,7 @@ function KpiScore({
             style={{ insetInlineStart: `${valuePercent(band.end, min, max)}%` }}
             className='absolute top-0 [translate:calc(var(--dir)*-50%)_0] whitespace-nowrap'
           >
-            {loading ? null : write.format(band.end)}
+            {loading ? null : <bdi>{write.format(band.end)}</bdi>}
           </span>
         ))}
       </div>

@@ -11,20 +11,22 @@ import {
   ChartTooltipContent,
   ChartTooltipRow,
   ChartTooltipSeries,
-  ChartTooltipTotal,
   numberAxis,
   plotOffset,
   shortFormat,
   slideLine,
   StopNotesContext,
   stickTo,
+  type StopTotal,
   TICK_SPACING,
   TickSteps,
   tickMove,
   timeAxis,
+  type TooltipTotals,
   useChartAxes,
   useDeclared,
   useTicks,
+  useTotalsRead,
 } from '@/registry/lib/chart-base'
 import {
   cartesianSignature,
@@ -37,7 +39,9 @@ import {
   type AxisStride,
   namePitch,
   labelBox,
+  isOnAxis,
   labelsMeet,
+  restingLabels,
   type ChartSummary,
   physicalStart,
   type ReadingDirection,
@@ -599,7 +603,7 @@ function ValueAxis({
               <span
                 {...axisLabel(side, scale.place(tick), previous.place(tick), direction)}
               >
-                {text}
+                <bdi>{text}</bdi>
               </span>
             </span>
           ))}
@@ -637,7 +641,7 @@ function ValueAxis({
                     'text-muted-foreground',
                   )}
                 >
-                  {mark.text}
+                  <bdi>{mark.text}</bdi>
                 </span>
               </span>
             ))}
@@ -870,7 +874,8 @@ interface TimeLabel {
 /**
  * The labels of an axis of times, each centred on its time but held inside
  * the plot. On a chart that shows a range they stand in its layer, which a
- * drag moves under the plot, and go past the edge once their time has.
+ * drag moves under the plot, and go past the edge once their time has. On a
+ * live plot they scroll past its ends, and are held inside while it rests.
  */
 function TimeLabels({ labels }: { labels: readonly TimeLabel[] }) {
   const { direction } = useChartRootValue()
@@ -884,6 +889,9 @@ function TimeLabels({ labels }: { labels: readonly TimeLabel[] }) {
         // place past the end would keep it.
         const kept = leaving ? from : place
         const at = direction === 'rtl' ? 1 - kept : kept
+        const isScrolling = live && (live.rest === null || !isOnAxis(place - live.rest))
+        // Where the axis starts in the layer, from the physical left.
+        const start = direction === 'rtl' ? -(live?.rest ?? 0) : (live?.rest ?? 0)
         return (
           <span
             key={tick}
@@ -900,6 +908,7 @@ function TimeLabels({ labels }: { labels: readonly TimeLabel[] }) {
             style={axisSlide('x', place, from, direction, across)}
           >
             <span
+              dir='auto'
               data-pin={pinned?.['data-pin']}
               className={cn(
                 'absolute top-0 left-0 mt-1 py-0.5 whitespace-nowrap',
@@ -911,9 +920,9 @@ function TimeLabels({ labels }: { labels: readonly TimeLabel[] }) {
               // there as it slides. Scrolling past on a live plot, it stays centred.
               style={
                 pinned?.style ?? {
-                  translate: live
+                  translate: isScrolling
                     ? '-50% 0'
-                    : `clamp(${-at * 100}cqw, -50%, ${(1 - at) * 100}cqw - 100%) 0`,
+                    : `clamp(${(start - at) * 100}cqw, -50%, ${(1 + start - at) * 100}cqw - 100%) 0`,
                 }
               }
             >
@@ -972,7 +981,7 @@ function TimeAxis({
   const live = chartFrame.live
   const previous = live ? scale : frame.previous
   // How far the layer has moved, which a held plot shows still, as the lit name is shown.
-  const along = live ? live.offset() : 0
+  const along = live ? (live.rest ?? live.offset()) : 0
   const writeName = categoryFormat ?? categoryText
   const physical = (place: number) => (direction === 'rtl' ? 1 - place : place)
   // A place on the axis as it shows now, where the layer has moved to.
@@ -994,14 +1003,32 @@ function TimeAxis({
     lit && length > 0
       ? labelBox(lit.place - shift, textWidth(lit.text) + 12, length)
       : null
+  // The ticks a live plot at rest shows whole: all those on the axis until it is measured.
+  const restingTicks = (rest: number): ReadonlySet<number> => {
+    const step =
+      length > 0 ? ladder.steps.find(({ to }) => to === null || length < to) : null
+    const onAxis = (step?.shown ?? ladder.ticks).map((tick) => ({
+      tick,
+      centre: scale.place(tick) - rest,
+      width: tickWidth(tick),
+    }))
+    const shown = step ? restingLabels(onAxis, length, TIME_TICK_GAP) : null
+    return new Set(
+      onAxis
+        .filter(({ centre }, at) => shown?.[at] ?? isOnAxis(centre))
+        .map(({ tick }) => tick),
+    )
+  }
   const tickBox = (tick: number): readonly [number, number] => {
-    const place = physical(placeInView(scale.place(tick), view))
-    if (!live) return labelBox(place, tickWidth(tick), length)
-    const centre = (place - shift) * length
+    const place = physical(placeInView(scale.place(tick), view)) - shift
+    if (!live || live.rest !== null) return labelBox(place, tickWidth(tick), length)
+    const centre = place * length
     return [centre - tickWidth(tick) / 2, centre + tickWidth(tick) / 2]
   }
+  const resting = live && live.rest !== null ? restingTicks(live.rest) : null
   const covered = (tick: number) =>
-    litBox !== null && labelsMeet(tickBox(tick), litBox, LABEL_GAP)
+    (resting !== null && !resting.has(tick)) ||
+    (litBox !== null && labelsMeet(tickBox(tick), litBox, LABEL_GAP))
   return (
     <AxisFrame
       side={side}
@@ -1022,7 +1049,7 @@ function TimeAxis({
       >
         {/* One name's height under the plot, before any tick is placed. */}
         <span className='invisible mt-1 block py-0.5'>&nbsp;</span>
-        <ChartLiveLayer live={live} direction={direction} fade='ends'>
+        <ChartLiveLayer live={live} direction={direction} fade='moving'>
           <span data-ticks={axisId} className={axisLayerClassName}>
             {status === 'ready' && (
               <TickSteps
@@ -1044,7 +1071,7 @@ function TimeAxis({
             />
           </span>
         </ChartLiveLayer>
-        <ChartLiveLayer live={live} direction={direction}>
+        <ChartLiveLayer live={live} direction={direction} fade='moving'>
           <AxisPill
             lit={lit && litKey}
             nameAt={nameAt}
@@ -1571,7 +1598,10 @@ function ReferenceLabel({
         className,
       )}
     >
-      <Swap>{children}</Swap>
+      <Swap>
+        {/* Never a `<bdi>`: a label can be a row of parts, such as a name and its value, which a `<bdi>` would turn to its first letter's direction. */}
+        <span className='[unicode-bidi:plaintext]'>{children}</span>
+      </Swap>
     </span>
   )
 }
@@ -1961,6 +1991,8 @@ type ChartTooltipProps = Omit<
 > & {
   /** Adds a row with the total of the shown values; on by default when the series stack. */
   total?: boolean
+  /** Totals of yours under that one, such as the period before's, which the data table and screen readers get too. */
+  totals?: readonly StopTotal[]
   /** What the tooltip shows for a category; `ChartTooltipContent` by default, which yours can wrap. */
   children?: (item: ChartTooltipItem) => ReactNode
 }
@@ -1990,7 +2022,7 @@ function TooltipNotes({ notes }: { notes: readonly StopNote[] }) {
           <span className='min-w-0 flex-1 wrap-anywhere'>{text}</span>
           {date !== null && (
             <span className='text-background/75 shrink-0 ps-2 forced-colors:text-[CanvasText]'>
-              {date}
+              <bdi>{date}</bdi>
             </span>
           )}
         </div>
@@ -2015,10 +2047,12 @@ function ChartTooltip({
   side,
   align = 'center',
   total,
+  totals,
   className,
   children,
   ...props
 }: ChartTooltipProps) {
+  useTotalsRead('ChartTooltip', ChartTooltip.declareTotals({ total, totals }))
   const { reader, tooltip, status, plot } = useChartRootValue()
   const { focus, setFocus } = useChartFocus()
   const notesAt = use(StopNotesContext)
@@ -2083,7 +2117,7 @@ function ChartTooltip({
         >
           {showing ? (
             <>
-              <ChartTooltipTotal value={total}>{content}</ChartTooltipTotal>
+              {content}
               {notes.length > 0 && <TooltipNotes notes={notes} />}
             </>
           ) : null}
@@ -2092,6 +2126,11 @@ function ChartTooltip({
     </GlideGroupMemory>
   )
 }
+
+ChartTooltip.declareTotals = ({
+  total,
+  totals = [],
+}: Pick<ChartTooltipProps, 'total' | 'totals'>): TooltipTotals => ({ total, totals })
 
 /**
  * The tooltip's popup, beside `mark`, the box the marks it shows are going to,

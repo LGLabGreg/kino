@@ -776,9 +776,19 @@ function useHeld<T>(value: T | null): T | null {
  */
 const chartFrameClassName = cn(
   'group/chart @container/chart relative isolate grid h-(--chart-height,calc(--spacing(72)+var(--chart-lane-room)+var(--chart-range-room))) min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] grid-rows-[auto_auto_auto_minmax(0,1fr)_auto_auto_auto] [grid-template-areas:"top_top_top"_"._lane_."_"._top-axis_."_"start-axis_plot_end-axis"_"._bottom-axis_."_"._range_."_"bottom_bottom_bottom"] text-xs',
-  '[--chart-lane-room:0px] [--chart-range-room:0px] has-data-chart-events:[--chart-lane-room:var(--chart-lane,--spacing(9.5))] has-data-[slot=range-brush]:[--chart-range-room:var(--chart-range,--spacing(21))]',
+  '[--chart-side-room:0px] [--chart-lane-room:0px] [--chart-range-room:0px] has-data-chart-events:[--chart-lane-room:var(--chart-lane,--spacing(9.5))] has-data-[slot=range-brush]:[--chart-range-room:var(--chart-range,--spacing(21))]',
   stepBackScopeClassName,
 )
+
+/**
+ * Keeps room beside a frame's plot, even with no axis there, for what stands
+ * on its first or last stop: a dot 8px across whose live ring breathes out to
+ * twice that, or a point of the default size. The layers cut at the plot's
+ * sides (`ChartLiveLayer`, `ChartRangeLayer`) show that much past them, and
+ * nothing in a frame that keeps none, so they never scroll the page.
+ */
+const chartSideRoomClassName =
+  '[--chart-side-room:0.5rem] grid-cols-[minmax(var(--chart-side-room),auto)_minmax(0,1fr)_minmax(var(--chart-side-room),auto)]'
 
 /** A tooltip row's quieter text, in full colour on the row of the series brought forward. */
 const tooltipQuietClassName =
@@ -938,7 +948,7 @@ function ChartNumber({
   if (typeof format === 'function') {
     return (
       <Swap align='end'>
-        <span>{format(value)}</span>
+        <bdi>{format(value)}</bdi>
       </Swap>
     )
   }
@@ -2304,6 +2314,15 @@ const tooltipStackClassName =
   // `--spacing(5)` is the box's own padding, at both sides.
   'grid min-w-[min(var(--tooltip-lines,--spacing(36)),calc(var(--popup-available-width,100vw)_-_--spacing(5)))] grid-cols-1 gap-1'
 
+/** A tooltip's first line, such as its date, in its own order whatever the page's direction. */
+function TooltipTitle({ children }: { children: ReactNode }) {
+  return (
+    <div className='font-medium'>
+      <bdi>{children}</bdi>
+    </div>
+  )
+}
+
 /**
  * The tooltip's box, for a chart's `Tooltip`, which holds it against
  * `anchor`, where the marks it shows are; inside a `GlideGroupMemory`, it
@@ -2390,6 +2409,7 @@ function useReadingDirection(root: RefObject<HTMLElement | null>): ReadingDirect
 export {
   SeriesKey,
   tooltipStackClassName,
+  TooltipTitle,
   ChartTooltipBox,
   noRoomBeside,
   TOOLTIP_OFFSET,
@@ -2414,6 +2434,7 @@ export {
   ChangeText,
   ChartNumber,
   chartFrameClassName,
+  chartSideRoomClassName,
   defaultMessages,
   drawingFrame,
   drawingSize,

@@ -44,6 +44,7 @@ import {
   tooltipQuietClassName,
   useChartMoves,
   tooltipStackClassName,
+  TooltipTitle,
 } from '@/registry/lib/chart-root'
 import type { NumberScale } from '@/registry/lib/chart-scale'
 import { CutTooltip } from '@/registry/lib/cut'
@@ -484,7 +485,7 @@ function BumpTooltipContent({ index }: { index: number }) {
       data-chart={id}
       className={cn(tooltipStackClassName, '[--tooltip-lines:--spacing(40)]')}
     >
-      <div className='font-medium'>{stopText(period)}</div>
+      <TooltipTitle>{stopText(period)}</TooltipTitle>
       {/* One grid, so each column lines up from row to row. */}
       <div className='grid grid-cols-[auto_auto_minmax(0,1fr)_auto_auto] items-center gap-x-2 gap-y-1'>
         {rankOrder(placesOf(period), shown).map((key) => {
@@ -499,7 +500,7 @@ function BumpTooltipContent({ index }: { index: number }) {
               className='group/row col-span-full grid grid-cols-subgrid items-center'
             >
               <span className={cn(tooltipQuietClassName, 'text-end tabular-nums')}>
-                {rank === null ? null : rankText(rank)}
+                {rank === null ? null : <bdi>{rankText(rank)}</bdi>}
               </span>
               <Swatch color={seriesColor(key)} slot={series.indexOf(key)} />
               <span className={cn(tooltipQuietClassName, 'min-w-0 truncate')}>
@@ -651,7 +652,7 @@ function BumpNames({
                   side === 'start' ? nameInset.start : nameInset.end,
                 )}
               >
-                {rank === null ? null : rankText(rank)}
+                {rank === null ? null : <bdi>{rankText(rank)}</bdi>}
               </span>
             </span>
           )

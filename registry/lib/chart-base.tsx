@@ -42,6 +42,7 @@ import {
   useChartRootValue,
   useLeaving,
   tooltipStackClassName,
+  TooltipTitle,
 } from '@/registry/lib/chart-root'
 import {
   type Band,
@@ -477,11 +478,14 @@ function useDeclared<Declaration>(
   const parts = use(ChartPartsContext)
   if (!parts) throw new Error('Chart parts go inside a chart, such as a `BarChart`.')
   const signature = signatureOf(declaration)
-  if (signature !== '' && !parts.signatures.has(signature)) {
-    throw new Error(
-      `\`${name}\` goes straight inside its chart, or in a fragment there, so the chart reads it as it renders; inside a component of yours, the chart can't see it.`,
-    )
-  }
+  if (signature !== '' && !parts.signatures.has(signature)) throw unreadPart(name)
+}
+
+/** The error of a part its chart couldn't read. */
+function unreadPart(name: string) {
+  return new Error(
+    `\`${name}\` goes straight inside its chart, or in a fragment there, so the chart reads it as it renders; inside a component of yours, the chart can't see it.`,
+  )
 }
 
 /**
@@ -976,6 +980,20 @@ type SeriesNear =
   | { text: string; at: string | null }
   | { parts: Readonly<Record<string, string>>; at: string | null }
 
+/** A total a stop's tooltip adds under its series' values: its name, and its text at a stop, null where it has none. */
+interface StopTotal {
+  name: string
+  text: (item: ChartItem) => string | null
+}
+
+/** What a chart's tooltip says of its totals. */
+interface TooltipTotals {
+  /** Whether it adds the sum of the shown series; undefined follows the chart. */
+  total: boolean | undefined
+  /** The totals it is given beside the sum, in order. */
+  totals: readonly StopTotal[]
+}
+
 /** What a chart whose every stop holds a value per series reads its words from. */
 interface SeriesWordsInput {
   /** The stops still in the data, in order. */
@@ -998,10 +1016,12 @@ interface SeriesWordsInput {
   stopText: (item: ChartItem) => string
   /** The stops run in order, such as days, so a change since the one before means something. */
   ordered: boolean
-  /** The total of `item`'s shown series, or null where it has none or fewer than two shown series add to it. */
-  totals: (item: ChartItem) => number | null
-  /** Whether the tooltip shows the total when `<ChartTooltip>` doesn't say. */
-  totalByDefault: boolean
+  /** The sum of the shown series, or null where fewer than two of them add up. */
+  sum: StopTotal | null
+  /** Whether the tooltip shows the sum when `<ChartTooltip>` doesn't say. */
+  sumByDefault: boolean
+  /** What the chart's tooltip says of its totals (`tooltipTotals`). */
+  tooltip: TooltipTotals
   /** Whether the value of `series` on `item` is projected. */
   forecast: (series: string, item: ChartItem) => boolean
   /** The key of the stop picked, or null. */
@@ -1089,8 +1109,9 @@ function seriesName(config: ChartConfig, key: string) {
  * The words of a chart whose every stop holds a value per series: each
  * stop's name, then each shown series' value near it, with the time of a
  * row of its own beside the stop, its change since the stop before when
- * they run in order and whether it is projected; or the series brought
- * forward alone; or the chart's own words.
+ * they run in order and whether it is projected, then the totals its
+ * tooltip shows; or the series brought forward alone; or the chart's own
+ * words.
  */
 function seriesWords(
   root: Pick<ChartRootState, 'series' | 'hidden' | 'config' | 'messages' | 'locale'>,
@@ -1099,6 +1120,8 @@ function seriesWords(
   const { series, hidden, config, messages, locale } = root
   const { stops, own } = input
   const shown = series.filter((key) => !hidden.includes(key))
+  const alone = input.alone !== null && shown.includes(input.alone) ? input.alone : null
+  const totals = shownTotals(input)
   const projected = (key: string, item: ChartItem) =>
     input.forecast(key, item) ? `, ${messages.forecast}` : ''
   return {
@@ -1107,8 +1130,7 @@ function seriesWords(
       if (own && item.datum !== null) return `${name}: ${own.text(item)}`
       const at = stops.findIndex((stop) => stop.key === item.key)
       const before = input.ordered && at > 0 ? stops[at - 1] : undefined
-      const keys =
-        input.alone !== null && shown.includes(input.alone) ? [input.alone] : shown
+      const keys = alone === null ? shown : [alone]
       let withParts = false
       const values = keys.flatMap((key) => {
         const near = input.seriesNear(item, key)
@@ -1132,6 +1154,12 @@ function seriesWords(
           `${seriesName(config, key)}${when}: ${parts}${projected(key, item)}${said}`,
         ]
       })
+      if (alone === null) {
+        for (const total of totals) {
+          const text = total.text(item)
+          if (text !== null) values.push(`${total.name} ${text}`)
+        }
+      }
       // Series apart from one another with semicolons once a series' parts use the commas.
       return values.length === 0
         ? name
@@ -1143,34 +1171,42 @@ function seriesWords(
       // A series made of parts takes a column for each, named with the series beside others.
       columns: own
         ? [own.name]
-        : shown.flatMap((key) => {
-            const parts = input.partNames(key)
-            if (parts.length === 0) return [seriesName(config, key)]
-            return parts.map((part) =>
-              shown.length === 1 ? part.name : `${seriesName(config, key)} ${part.name}`,
-            )
-          }),
+        : [
+            ...shown.flatMap((key) => {
+              const parts = input.partNames(key)
+              if (parts.length === 0) return [seriesName(config, key)]
+              return parts.map((part) =>
+                shown.length === 1
+                  ? part.name
+                  : `${seriesName(config, key)} ${part.name}`,
+              )
+            }),
+            ...totals.map((total) => total.name),
+          ],
       rows: input.tabled.map((stop) => ({
         key: stop.key,
         name: input.stopText(stop),
         // Only a row exactly at the stop: the table never shows a value from beside it.
         cells: own
           ? [stop.datum === null ? '' : own.text(stop)]
-          : shown.flatMap((key) => {
-              const near = input.seriesNear(stop, key)
-              const exact = near?.at === null ? near : null
-              const parts = input.partNames(key)
-              if (parts.length === 0) {
-                return [
-                  exact ? `${input.seriesText(stop, key)}${projected(key, stop)}` : '',
-                ]
-              }
-              return parts.map((part) =>
-                exact && 'parts' in exact && Object.hasOwn(exact.parts, part.key)
-                  ? `${exact.parts[part.key]}${projected(key, stop)}`
-                  : '',
-              )
-            }),
+          : [
+              ...shown.flatMap((key) => {
+                const near = input.seriesNear(stop, key)
+                const exact = near?.at === null ? near : null
+                const parts = input.partNames(key)
+                if (parts.length === 0) {
+                  return [
+                    exact ? `${input.seriesText(stop, key)}${projected(key, stop)}` : '',
+                  ]
+                }
+                return parts.map((part) =>
+                  exact && 'parts' in exact && Object.hasOwn(exact.parts, part.key)
+                    ? `${exact.parts[part.key]}${projected(key, stop)}`
+                    : '',
+                )
+              }),
+              ...totals.map((total) => total.text(stop) ?? ''),
+            ],
       })),
       footer: [],
     },
@@ -1178,24 +1214,47 @@ function seriesWords(
 }
 
 /**
- * The total a stop's tooltip adds: the sum of its shown series when the
- * total is on (`own`, the content's, else `told`, the tooltip's, else the
- * chart's default), or null.
+ * The totals a chart's tooltip shows, which the data table and what is read
+ * out give too: the sum of its shown series when it is on (the tooltip's
+ * `total`, else the chart's default), then those the tooltip is given.
  */
-function tooltipTotal(
-  words: Pick<SeriesWordsInput, 'totals' | 'totalByDefault'>,
-  item: ChartItem,
-  own: boolean | undefined,
-  told: boolean | undefined,
-): number | null {
-  return (own ?? told ?? words.totalByDefault) ? words.totals(item) : null
+function shownTotals({
+  sum,
+  sumByDefault,
+  tooltip,
+}: Pick<SeriesWordsInput, 'sum' | 'sumByDefault' | 'tooltip'>): readonly StopTotal[] {
+  return sum && (tooltip.total ?? sumByDefault)
+    ? [sum, ...tooltip.totals]
+    : tooltip.totals
+}
+
+const NO_TOTALS: TooltipTotals = { total: undefined, totals: [] }
+
+/** What the tooltip among `children` says of its totals, with a static `declareTotals` of its props, read as the chart renders. */
+function tooltipTotals(children: ReactNode): TooltipTotals {
+  for (const { type, props } of partsIn(children)) {
+    const { declareTotals } = type as {
+      declareTotals?: (props: unknown) => TooltipTotals
+    }
+    if (typeof declareTotals === 'function') return declareTotals(props)
+  }
+  return NO_TOTALS
+}
+
+/**
+ * Throws when a tooltip that says something of its totals wasn't read by
+ * its chart, because it sits inside a component of yours: it would show a
+ * total the data table and what is read out leave out.
+ */
+function useTotalsRead(name: string, said: TooltipTotals) {
+  const words = use(SeriesWordsContext)
+  const signature = ({ total, totals }: TooltipTotals) =>
+    JSON.stringify([total ?? null, ...totals.map((each) => each.name)])
+  if (words && signature(said) !== signature(words.tooltip)) throw unreadPart(name)
 }
 
 /** The words of the chart a part sits in, for `ChartTooltipContent`; each frame that uses `seriesWords` provides them. */
 const SeriesWordsContext = createContext<SeriesWordsInput | null>(null)
-
-/** Whether a stop's tooltip adds the total of its shown values: the tooltip's `total`, or undefined to follow the chart. */
-const ChartTooltipTotal = createContext<boolean | undefined>(undefined)
 
 /** The notes a chart's parts say at a stop, by its key, such as the events on its date; none on a chart with no dates. */
 const StopNotesContext = createContext<(stop: string) => readonly StopNote[]>(() => [])
@@ -1203,13 +1262,12 @@ const StopNotesContext = createContext<(stop: string) => readonly StopNote[]>(()
 /**
  * The values of the stop at `index`: its name, then a row for each shown
  * series, with its change since the stop before when the stops run in
- * order, and their total with `total`, which follows the tooltip's own, and
- * the chart's, by default; last the `note`, a quiet line in line with the
- * series' names, such as the day a value is set against.
+ * order, then the totals the tooltip shows (`shownTotals`); last the
+ * `note`, a quiet line in line with the series' names, such as the day a
+ * value is set against.
  */
 function ChartTooltipContent({
   index,
-  total: own,
   hideLabel = false,
   note,
   className,
@@ -1217,12 +1275,10 @@ function ChartTooltipContent({
   ...props
 }: ComponentProps<'div'> & {
   index: number
-  total?: boolean
   hideLabel?: boolean
   note?: ReactNode
 }) {
   const words = use(SeriesWordsContext)
-  const told = use(ChartTooltipTotal)
   const { id } = useChartRootValue()
   if (!words) {
     throw new Error(
@@ -1233,12 +1289,12 @@ function ChartTooltipContent({
   const item = words.stops[at]
   if (!item) return null
   const before = words.ordered && at > 0 ? words.stops[at - 1] : undefined
-  const sum = tooltipTotal(words, item, own, told)
+  const totals = shownTotals(words)
   return (
     // The tooltip sits outside the chart, so it carries the chart's id for its colours.
     <div data-chart={id} className={cn(tooltipStackClassName, className)} {...props}>
-      {!hideLabel && <div className='font-medium'>{words.stopText(item)}</div>}
-      <TooltipStopContext value={{ words, item, before, sum }}>
+      {!hideLabel && <TooltipTitle>{words.stopText(item)}</TooltipTitle>}
+      <TooltipStopContext value={{ words, item, before, totals }}>
         {children === undefined ? <ChartTooltipSeries /> : children}
       </TooltipStopContext>
       {note ? (
@@ -1256,7 +1312,7 @@ interface TooltipStop {
   words: SeriesWordsInput
   item: ChartItem
   before: ChartItem | undefined
-  sum: number | null
+  totals: readonly StopTotal[]
 }
 
 const TooltipStopContext = createContext<TooltipStop | null>(null)
@@ -1267,24 +1323,15 @@ const tooltipRowLabelClassName = cn(tooltipQuietClassName, 'min-w-0 flex-1 trunc
 const tooltipRowValueClassName = 'font-medium tabular-nums'
 
 /**
- * The stop's series rows and their total: what `ChartTooltipContent` shows
+ * The stop's series rows and its totals: what `ChartTooltipContent` shows
  * when it is given no rows, and what it shows beside rows of its own.
  */
 function ChartTooltipSeries() {
   const stop = use(TooltipStopContext)
-  const {
-    series,
-    hidden,
-    config,
-    valueText,
-    locale,
-    patternOf,
-    messages,
-    emphasis,
-    markerOf,
-  } = useChartRootValue()
+  const { series, hidden, config, locale, patternOf, messages, emphasis, markerOf } =
+    useChartRootValue()
   if (!stop) throw new Error('`ChartTooltipSeries` goes inside a `ChartTooltipContent`.')
-  const { words, item, before, sum } = stop
+  const { words, item, before, totals } = stop
   const shown = series.filter((key) => !hidden.includes(key))
   return (
     <>
@@ -1351,14 +1398,25 @@ function ChartTooltipSeries() {
           </Fragment>
         )
       })}
-      {sum !== null && (
-        <div className='border-background/20 mt-0.5 flex items-center gap-2 border-t pt-1 forced-colors:border-[CanvasText]'>
-          <span className='text-background/75 flex-1 forced-colors:text-[CanvasText]'>
-            {messages.total}
-          </span>
-          <span className='font-medium tabular-nums'>{valueText(sum)}</span>
-        </div>
-      )}
+      {totals.map((total) => {
+        const text = total.text(item)
+        if (text === null) return null
+        if (total !== words.sum)
+          return <ChartTooltipRow key={total.name} label={total.name} value={text} />
+        return (
+          <div
+            key='sum'
+            className='border-background/20 mt-0.5 flex items-center gap-2 border-t pt-1 forced-colors:border-[CanvasText]'
+          >
+            <span className='text-background/75 flex-1 forced-colors:text-[CanvasText]'>
+              {total.name}
+            </span>
+            <span dir='auto' className='font-medium tabular-nums'>
+              {text}
+            </span>
+          </div>
+        )
+      })}
     </>
   )
 }
@@ -1653,7 +1711,6 @@ export {
   ChartTooltipContent,
   ChartTooltipRow,
   ChartTooltipSeries,
-  ChartTooltipTotal,
   StopNotesContext,
   tooltipRowClassName,
   tooltipRowLabelClassName,
@@ -1699,7 +1756,11 @@ export {
   timeAxis,
   tellIndex,
   toldIndex,
-  tooltipTotal,
+  shownTotals,
+  type StopTotal,
+  type TooltipTotals,
+  tooltipTotals,
+  useTotalsRead,
   useChartActive,
   useChartAxes,
   useChartLife,

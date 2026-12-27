@@ -42,6 +42,7 @@ import {
   plotLayerClassName,
   seriesColor,
   tooltipStackClassName,
+  TooltipTitle,
 } from '@/registry/lib/chart-root'
 import type { DomainEnd } from '@/registry/lib/chart-scale'
 import {
@@ -432,7 +433,7 @@ function ScatterTooltipContent({
   return (
     // The tooltip sits outside the chart, so it carries the chart's id for its colours.
     <div data-chart={chart.id} className={tooltipStackClassName}>
-      <div className='font-medium'>{chart.stopText(stop)}</div>
+      <TooltipTitle>{chart.stopText(stop)}</TooltipTitle>
       {nameOfSeries && (
         <div className='flex items-center gap-2'>
           <svg

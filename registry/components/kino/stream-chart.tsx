@@ -7,6 +7,7 @@ import {
   partsIn,
   seriesName,
   seriesWords,
+  shownTotals,
 } from '@/registry/lib/chart-base'
 import {
   cartesianChartKeys,
@@ -167,20 +168,20 @@ function StreamChart(props: StreamChartProps) {
   const { chart, placeholder } = made
   const shown = chart.series.filter((key) => !chart.hidden.includes(key))
   const totalOf = (stop: ChartItem) => sumOf(shown.map((key) => chart.valueOf(key, stop)))
-  const totalText = (total: number | null) =>
-    total === null ? chart.messages.noValue : chart.valueText(total)
   const percent = numberFormatter(chart.locale, {
     style: 'percent',
     maximumFractionDigits: 0,
   })
   const labelOf = (key: string) => seriesName(config, key)
+  const input = cartesianWords(chart, null)
+  const totalsShown = shownTotals(input)
   // What a stop says: the lit layer alone, with its share of the total, so Up and Down are heard
   // to move; with none lit, every layer and the total.
   const stopText = (item: ChartItem) => {
-    const total = totalOf(item)
     const lit = chart.emphasis
     if (lit !== null && shown.includes(lit)) {
       const value = numberOf(chart.valueOf(lit, item))
+      const total = totalOf(item)
       const share =
         value === null || !total
           ? ''
@@ -189,27 +190,16 @@ function StreamChart(props: StreamChartProps) {
     }
     return [
       ...shown.map((key) => `${labelOf(key)} ${chart.seriesText(item, key)}`),
-      `${chart.messages.total} ${totalText(total)}`,
+      ...totalsShown.flatMap(({ name, text }) => {
+        const said = text(item)
+        return said === null ? [] : [`${name} ${said}`]
+      }),
     ].join(', ')
   }
-  const written = seriesWords(chart, cartesianWords(chart, null))
-  const spoken = seriesWords(chart, cartesianWords(chart, { name: '', text: stopText }))
-  const byKey = new Map(chart.current.map((stop) => [stop.key, stop]))
   const words = {
-    describe: spoken.describe,
-    tooltip: written.tooltip,
-    // One column a layer, and the total.
-    table: {
-      ...written.table,
-      columns: [...written.table.columns, chart.messages.total],
-      rows: written.table.rows.map((row) => {
-        const stop = byKey.get(row.key)
-        return {
-          ...row,
-          cells: [...row.cells, stop ? totalText(totalOf(stop)) : ''],
-        }
-      }),
-    },
+    ...seriesWords(chart, input),
+    describe: seriesWords(chart, { ...input, own: { name: '', text: stopText } })
+      .describe,
   }
   // Beside the guide or the column, at the lit layer's middle, or the stream's.
   const anchor = (stop: CartesianStop, series: string | null): ChartAnchor => {

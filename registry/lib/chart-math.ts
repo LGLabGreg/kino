@@ -472,9 +472,39 @@ export function labelBox(centre: number, width: number, length: number): Span {
   return [start, start + width]
 }
 
+/** Whether a place, as a fraction of an axis, is on it: a float's last digits past either end still are. */
+export function isOnAxis(centre: number): boolean {
+  return centre > -1e-6 && centre < 1 + 1e-6
+}
+
 /** Whether two names' boxes come closer than `gap` px. */
 export function labelsMeet(a: Span, b: Span, gap = 4): boolean {
   return a[0] < b[1] + gap && b[0] < a[1] + gap
+}
+
+/**
+ * Which of an axis's names, in order, show while a plot that scrolls holds
+ * still anywhere along them: each whose centre is on the axis, kept inside
+ * it, but for one moved in from an end that would come closer than `gap` px
+ * to another, which steps aside.
+ */
+export function restingLabels(
+  labels: readonly { centre: number; width: number }[],
+  length: number,
+  gap: number,
+): boolean[] {
+  const placed = labels.map(({ centre, width }) => {
+    const box = labelBox(centre, width, length)
+    const isMoved = Math.abs(box[0] + width / 2 - centre * length) > 1e-6
+    return { box, isOn: isOnAxis(centre), isMoved }
+  })
+  const kept = placed.filter(({ isOn, isMoved }) => isOn && !isMoved)
+  return placed.map((label) => {
+    if (!label.isOn || !label.isMoved) return label.isOn
+    if (kept.some(({ box }) => labelsMeet(label.box, box, gap))) return false
+    kept.push(label)
+    return true
+  })
 }
 
 /**

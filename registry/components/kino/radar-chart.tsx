@@ -13,6 +13,7 @@ import {
   useDeclared,
   usePreviousScales,
   useTicks,
+  tooltipTotals,
 } from '@/registry/lib/chart-base'
 import {
   ListChartFrame,
@@ -371,9 +372,18 @@ function RadarChart(props: RadarChartProps) {
     seriesChange: () => null,
     stopText: (stop) => stopText(stop.value),
     ordered: false,
-    totals: (stop) =>
-      shown.length > 1 ? sumOf(shown.map((key) => stop.datum?.[key])) : null,
-    totalByDefault: false,
+    sum:
+      shown.length > 1
+        ? {
+            name: state.messages.total,
+            text: (stop) => {
+              const sum = sumOf(shown.map((key) => stop.datum?.[key]))
+              return sum === null ? null : state.valueText(sum)
+            },
+          }
+        : null,
+    sumByDefault: false,
+    tooltip: tooltipTotals(children),
     forecast: () => false,
     picked: chart.pick.picked,
     // The series brought forward alone, so Up and Down are heard to move.
@@ -1027,7 +1037,6 @@ function RadarAxis(props: RadarAxisProps) {
               stretch={stretch}
               // A name with no room shows only in the pill, which is above the rest.
               shown={!category.leaving && (copy || !hidden?.has(category.key))}
-              dir='auto'
               className='rounded-(--control-radius-xs) px-1.5 py-0.5 text-balance'
               style={{
                 width: box?.width,
@@ -1110,6 +1119,7 @@ function RadarValueAxis({
         radar.scale.place(tick) <= 0 && !leaving ? null : (
           <span
             key={tick}
+            dir='auto'
             data-leaving={leaving ? '' : undefined}
             // A halo of the page's colour keeps each value legible over the shapes.
             className={cn(
