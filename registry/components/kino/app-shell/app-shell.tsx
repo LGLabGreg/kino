@@ -3,7 +3,6 @@
 import { Button } from '@/registry/components/kino/button'
 import { CommandDialog } from '@/registry/components/kino/command'
 import { KbdGroup } from '@/registry/components/kino/kbd'
-import { Separator } from '@/registry/components/kino/separator'
 import {
   Sidebar,
   type SidebarCollapsible,
@@ -35,7 +34,14 @@ import {
 import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
 import { useControllable } from '@/registry/lib/controllable'
 import { CutTooltip } from '@/registry/lib/cut'
-import { pageGutterClassName, pagePaddingTopClassName } from '@/registry/lib/gutter'
+import {
+  pageGutterClassName,
+  pageGutterEndButtonClassName,
+  pageGutterEndClassName,
+  pageGutterStartButtonClassName,
+  pageGutterStartClassName,
+  pagePaddingTopClassName,
+} from '@/registry/lib/gutter'
 import { useAriaKeyshortcuts, useShortcut } from '@/registry/lib/keys'
 import {
   type ComponentProps,
@@ -106,6 +112,10 @@ const insetHeaderHeight =
 
 /** The keys that open the search from anywhere on the page. */
 const SEARCH_SHORTCUT = 'mod+k'
+
+/** An icon that ends the header sits on the page's edge itself, not its button's empty side. */
+const lastIconClassName =
+  'max-w-none in-[[data-slot=app-shell-search]:last-child]:-me-[calc((var(--control-height)-1rem)/2)]'
 
 /**
  * The app's frame. It fills the height its parent gives it, and the page
@@ -252,10 +262,11 @@ function AppShellSidebar(
 }
 
 /**
- * The header: the sidebar's toggle, then `children`, such as the Breadcrumb
- * (and the workspaces, in `top-bar`), and `actions` at its end: the search,
- * the notifications and, in `top-bar`, the person. It stays at the top while
- * the page scrolls under it.
+ * The header: the sidebar's toggle, then `children`, such as the page's title
+ * or the Breadcrumb (and the workspaces, in `top-bar`), and `actions` at its
+ * end: the search, the notifications and, in `top-bar`, the person. It stays at
+ * the top while the page scrolls under it. Over the page, its words and its
+ * actions line up with the page's edges, and the toggle sits in the gutter.
  */
 function AppShellHeader({
   actions,
@@ -273,10 +284,6 @@ function AppShellHeader({
       className={cn(side === 'end' && '[&_svg]:[scale:calc(var(--dir)*-1)_1]')}
     />
   )
-  const separator =
-    variant === 'top-bar' ? null : (
-      <Separator orientation='vertical' className='h-4 self-center' />
-    )
   // Inside a page that has its own banner, it is a plain box.
   const Element = (landmarks ? 'header' : 'div') as 'header'
   return (
@@ -284,7 +291,7 @@ function AppShellHeader({
       <Element
         data-slot='app-shell-header'
         className={cn(
-          '@container/app-shell-header flex min-w-0 shrink-0 items-center gap-2 px-(--control-padding)',
+          '@container/app-shell-header min-w-0 shrink-0',
           variant === 'top-bar'
             ? 'bg-sidebar h-(--app-shell-header-height) border-b border-line'
             : cn(
@@ -299,22 +306,26 @@ function AppShellHeader({
         )}
         {...props}
       >
-        {side === 'start' ? (
-          <>
-            {trigger}
-            {separator}
-          </>
-        ) : null}
-        <div className='flex min-w-0 flex-1 items-center gap-2'>{children}</div>
-        {actions ? (
-          <div className='flex shrink-0 items-center gap-1'>{actions}</div>
-        ) : null}
-        {side === 'end' ? (
-          <>
-            {separator}
-            {trigger}
-          </>
-        ) : null}
+        <div
+          className={cn(
+            'flex h-full items-center gap-2',
+            variant === 'top-bar'
+              ? 'px-(--control-padding)'
+              : cn(
+                  '@3xl/app-shell-header:gap-1',
+                  side === 'start'
+                    ? [pageGutterStartButtonClassName, pageGutterEndClassName]
+                    : [pageGutterStartClassName, pageGutterEndButtonClassName],
+                ),
+          )}
+        >
+          {side === 'start' ? trigger : null}
+          <div className='flex min-w-0 flex-1 items-center gap-2'>{children}</div>
+          {actions ? (
+            <div className='flex shrink-0 items-center gap-1'>{actions}</div>
+          ) : null}
+          {side === 'end' ? trigger : null}
+        </div>
       </Element>
     </InHeaderContext>
   )
@@ -408,7 +419,7 @@ function AppShellSearch({
               aria-label={label}
               ref={keysRef}
               onClick={() => setOpen(true)}
-              className={cn('@4xl/sidebar-provider:hidden', className)}
+              className={cn('@4xl/sidebar-provider:hidden', lastIconClassName, className)}
             />
           }
         >

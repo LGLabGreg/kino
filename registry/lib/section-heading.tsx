@@ -12,7 +12,10 @@ import { cn } from '@/lib/utils'
 /** The levels a section's title takes: `h2` under the page's `h1`, unless the section is the page. */
 type SectionHeadingLevel = 'h1' | 'h2' | 'h3'
 
-/** The level of the headings inside a section, one under its title. */
+/** The levels a view's title takes, such as a settings block's: `h2`, or `h1` when it is the page. */
+type ViewHeading = 'h1' | 'h2'
+
+/** The level of the headings inside a section or a view, one under its title. */
 const HEADING_BELOW = { h1: 'h2', h2: 'h3', h3: 'h4' } as const
 
 function SectionHeading({
@@ -86,4 +89,5 @@ function SectionHeading({
 const eyebrowClassName =
   'text-muted-foreground text-xs font-medium tracking-wider uppercase'
 
-export { eyebrowClassName, HEADING_BELOW, SectionHeading, type SectionHeadingLevel }
+export { eyebrowClassName, HEADING_BELOW, SectionHeading }
+export type { SectionHeadingLevel, ViewHeading }

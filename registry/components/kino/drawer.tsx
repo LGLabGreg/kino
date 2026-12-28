@@ -19,6 +19,7 @@ import {
   panelTitleVariants,
   useFollowHeight,
   useScrollRegion,
+  useTriggerId,
 } from '@/registry/lib/panel'
 import { mergeRefs } from '@/registry/lib/refs'
 import { usePointsWithMouse } from '@/registry/lib/roomy'
@@ -123,7 +124,8 @@ function Drawer({
 function DrawerTrigger({ ref, ...props }: ComponentProps<typeof DrawerTriggerPrimitive>) {
   const { trigger } = use(DrawerContext)
   const own = useMemo(() => mergeRefs(ref, trigger), [ref, trigger])
-  return <DrawerTriggerPrimitive ref={own} {...props} />
+  const id = useTriggerId()
+  return <DrawerTriggerPrimitive ref={own} id={id} {...props} />
 }
 
 function DrawerClose(props: ComponentProps<typeof DrawerClosePrimitive>) {

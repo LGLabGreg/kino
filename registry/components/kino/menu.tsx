@@ -20,6 +20,7 @@ import {
   panelSheetBackdropClassName,
   popupSheetClassName,
   popupSheetPanelClassName,
+  useTriggerId,
 } from '@/registry/lib/panel'
 import {
   POPUP_COLLISION_PADDING,
@@ -118,7 +119,8 @@ function Menu({
 function MenuTrigger({ ref, ...props }: ComponentProps<typeof MenuTriggerPrimitive>) {
   const setTrigger = use(TriggerContext)
   const refs = useMemo(() => mergeRefs(setTrigger, ref), [setTrigger, ref])
-  return <MenuTriggerPrimitive ref={refs} {...props} />
+  const id = useTriggerId()
+  return <MenuTriggerPrimitive ref={refs} id={id} {...props} />
 }
 
 /**

@@ -10,6 +10,7 @@ import {
   popupSheetClassName,
   popupSheetPanelClassName,
   useScrollRegion,
+  useTriggerId,
 } from '@/registry/lib/panel'
 import {
   HOVER_DELAY,
@@ -85,7 +86,8 @@ function PopoverTrigger({
 }: ComponentProps<typeof PopoverTriggerPrimitive>) {
   const setTrigger = use(TriggerContext)
   const own = useMemo(() => mergeRefs(ref, setTrigger), [ref, setTrigger])
-  return <PopoverTriggerPrimitive ref={own} {...props} />
+  const id = useTriggerId()
+  return <PopoverTriggerPrimitive ref={own} id={id} {...props} />
 }
 
 function PopoverClose(props: ComponentProps<typeof PopoverClosePrimitive>) {

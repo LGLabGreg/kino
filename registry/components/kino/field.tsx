@@ -45,6 +45,8 @@ interface FormSubmission {
   status: FormStatus
   /** The values the last successful submit sent, and how many have succeeded. */
   saved: { values: FormValues; count: number } | null
+  /** The Form's `savedValues`: the same object until a value in it changes. */
+  savedValues: FormValues | undefined
   /** Rises with each `reset`, and every Field remounts on it. */
   revision: number
   /**
@@ -172,6 +174,7 @@ function Form({
   onFormSubmit,
   onSubmit,
   errors,
+  savedValues,
   id: idProp,
   ref,
   children,
@@ -181,6 +184,8 @@ function Form({
   onFormSubmit?: (values: FormValues, event: SubmitEvent<HTMLFormElement>) => unknown
   /** Errors by field, such as a server's, shown on those fields until each is edited. */
   errors?: FormErrors
+  /** What is saved now, by field name, for a form whose saved values can change without it saving them, such as by a teammate: the Save bar compares each field named here with its new value. It may name only some of the fields. Showing the new value is the control's own job, with a controlled `value`, or a `defaultValue` and a `key`. */
+  savedValues?: FormValues
 }) {
   const [refused, setRefused] = useState<FormErrors | null>(null)
   // The form's controls' names as the submit was turned down, for the order its fields' messages lead in.
@@ -195,11 +200,15 @@ function Form({
   const ownId = useId()
   const formId = idProp ?? ownId
   const problem = refused ? firstProblem(refused, order, cleared) : null
+  // The same object while its values are, so one written inline re-renders nothing that reads the form.
+  const [savedNow, setSavedNow] = useState(savedValues)
+  if (!sameValue(savedValues, savedNow)) setSavedNow(savedValues)
   const submission = useMemo<FormSubmission>(
     () => ({
       status,
       problem,
       saved,
+      savedValues: savedNow,
       revision,
       formId,
       formRef,
@@ -209,7 +218,7 @@ function Form({
         setStatus('idle')
       },
     }),
-    [status, problem, saved, revision, formId],
+    [status, problem, saved, savedNow, revision, formId],
   )
 
   // Errors given from outside show until a field is edited, and again when different ones come.

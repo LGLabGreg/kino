@@ -28,6 +28,22 @@ export const pageGutterClassName =
 export const pageGutterEndClassName =
   'pe-(--page-gutter,clamp(var(--surface-padding-lg),calc(var(--surface-padding-lg)+(100cqw-45rem)*0.5),calc(var(--surface-padding-lg)*2)))'
 
+export const pageGutterStartClassName =
+  'ps-(--page-gutter,clamp(var(--surface-padding-lg),calc(var(--surface-padding-lg)+(100cqw-45rem)*0.5),calc(var(--surface-padding-lg)*2)))'
+
+/**
+ * The start side of a bar whose first control is a small icon button standing
+ * before the words, such as a header's sidebar toggle: its icon sits on the
+ * gutter's edge, and once the gutter has room for it the whole button sits
+ * inside, so the words after it line up with the page's.
+ */
+export const pageGutterStartButtonClassName =
+  'ps-[calc(var(--page-gutter,var(--surface-padding-lg))-(var(--control-height-sm)-1rem)/2)] @3xl:ps-[calc(var(--page-gutter,calc(var(--surface-padding-lg)*2))-var(--control-height-sm)-0.25rem)]'
+
+/** The same on the end side, for a bar whose last control is the button. */
+export const pageGutterEndButtonClassName =
+  'pe-[calc(var(--page-gutter,var(--surface-padding-lg))-(var(--control-height-sm)-1rem)/2)] @3xl:pe-[calc(var(--page-gutter,calc(var(--surface-padding-lg)*2))-var(--control-height-sm)-0.25rem)]'
+
 /** The seam on the start side, for a column whose start meets the column before it. */
 export const pageSeamStartClassName =
   'ps-[clamp(var(--surface-padding-lg),calc(var(--surface-padding-lg)+(100cqw-45rem)*0.5),calc(var(--surface-padding-lg)*2))]'
@@ -53,13 +69,17 @@ export const pageGutterScrollClassName =
  * and bottom as from its sides. A buyer sets it with `--page-padding`, read as
  * a fallback as `--page-gutter` is: `0` when their own layout pads the page.
  * It goes inside the block's `@container` root, as the gutter does.
+ *
+ * A frame whose header is the page's title, such as a screen's, declares
+ * `--page-padding-under-title`, so a page starts closer under it than one
+ * that brings its own title. The buyer's `--page-padding` still comes first.
  */
 export const pagePaddingClassName =
-  'py-(--page-padding,clamp(var(--surface-padding-lg),calc(var(--surface-padding-lg)+(100cqw-45rem)*0.5),calc(var(--surface-padding-lg)*2)))'
+  'pt-(--page-padding,var(--page-padding-under-title,clamp(var(--surface-padding-lg),calc(var(--surface-padding-lg)+(100cqw-45rem)*0.5),calc(var(--surface-padding-lg)*2)))) pb-(--page-padding,clamp(var(--surface-padding-lg),calc(var(--surface-padding-lg)+(100cqw-45rem)*0.5),calc(var(--surface-padding-lg)*2)))'
 
 /** The page padding's top alone, for a page whose top and bottom sit on different elements. */
 export const pagePaddingTopClassName =
-  'pt-(--page-padding,clamp(var(--surface-padding-lg),calc(var(--surface-padding-lg)+(100cqw-45rem)*0.5),calc(var(--surface-padding-lg)*2)))'
+  'pt-(--page-padding,var(--page-padding-under-title,clamp(var(--surface-padding-lg),calc(var(--surface-padding-lg)+(100cqw-45rem)*0.5),calc(var(--surface-padding-lg)*2))))'
 
 /** The page padding's bottom alone. */
 export const pagePaddingBottomClassName =

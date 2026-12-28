@@ -17,10 +17,10 @@ import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 're
 /*
  * What a form has changed since it was last saved, read from what it sends:
  * its FormData, with every named control it holds, so a box that is off
- * still counts. The values the form starts with, and those of each save
- * that works, are the baseline; a control that appears later joins it as it
- * is. The Save bar's. With them, what the form sends, for a part that shows
- * the form live.
+ * still counts. The values the form starts with, those of each save that
+ * works, and each new value in the Form's `savedValues`, are the baseline; a
+ * control that appears later joins it as it is. The Save bar's. With them,
+ * what the form sends, for a part that shows the form live.
  */
 
 type Values = Map<string, unknown>
@@ -93,15 +93,17 @@ export function leavesPage(
 }
 
 /**
- * The names of the fields whose value differs from the last save, or from
- * where the form started, and whether they have been read since the last save
- * that worked: until then, they are the old ones. With them, what the form
- * sends and what it is compared with, read in the same frame, each a new
- * object only when a value changed.
- * Inside a Kino Form, which moves the baseline on each save that works, and
- * reads again after a reset. A part that reads `values` holds none of the
- * form's fields: a field that re-renders from state its own input set is put
- * back to its old value without the React Compiler.
+ * The names of the fields whose value differs from what is saved: what the
+ * last save sent or the Form's `savedValues` last said, whichever came later,
+ * or else where the form started. With them, whether they have been read
+ * since the last save that worked: until then, they are the old ones. Also
+ * what the form sends and what it is compared with, read in the same frame,
+ * each a new object only when a value changed.
+ * Inside a Kino Form, which moves the baseline on each save that works and
+ * each change to its `savedValues`, and reads again after a reset. A part
+ * that reads `values` holds none of the form's fields: a field that
+ * re-renders from state its own input set is put back to its old value
+ * without the React Compiler.
  */
 export function useFormChanges() {
   const submission = useFormSubmission()
@@ -114,6 +116,8 @@ export function useFormChanges() {
   // How many saves the baseline holds, and how many the last read had.
   const savesTaken = useRef(0)
   const [savesRead, setSavesRead] = useState(0)
+  // The value each name in `savedValues` last had there: only a new one moves the baseline.
+  const seen = useRef<Values>(new Map())
 
   useEffect(() => {
     const form = elementRef.current
@@ -156,9 +160,14 @@ export function useFormChanges() {
   // What a save sent is the new baseline, even if the person typed on meanwhile.
   const saved = submission?.saved
   useEffect(() => {
-    if (!saved) return
-    // A name the save didn't send, such as a box that is off, was sent blank.
+    const form = elementRef.current
+    // Taken once: shown again after React hid it, the form may have newer `savedValues`.
+    if (!form || !saved || saved.count === savesTaken.current) return
+    const held = formState(form, saved.values)
     for (const name of baseline.current.keys()) {
+      // The form doesn't hold it, so the save said nothing of it, and `savedValues` did.
+      if (!held.has(name) && seen.current.has(name)) continue
+      // A name the save didn't send, such as a box that is off, was sent blank.
       baseline.current.set(name, saved.values[name] ?? '')
     }
     for (const [name, value] of Object.entries(saved.values)) {
@@ -166,12 +175,26 @@ export function useFormChanges() {
     }
     savesTaken.current = saved.count
     read.current()
-  }, [saved])
+  }, [saved, elementRef])
+
+  // After the save above, so when both change at once `savedValues` has the last word.
+  const savedValues = submission?.savedValues
+  const saving = submission?.status === 'saving'
+  useEffect(() => {
+    // They may already show what a running save sent, and go back if it is refused.
+    if (!savedValues || saving) return
+    for (const [name, value] of Object.entries(savedValues)) {
+      if (seen.current.has(name) && sameValue(seen.current.get(name), value)) continue
+      seen.current.set(name, value)
+      baseline.current.set(name, value)
+    }
+    read.current()
+  }, [savedValues, saving])
 
   return {
     changed,
     values,
-    /** What each name is compared with: what the last save sent, or what the form started with; blank for a name that sent nothing. */
+    /** What each name is compared with: what the last save sent, what `savedValues` last said, or what the form started with; blank for a name that sent nothing. */
     baseline: compared,
     current: savesRead === (saved?.count ?? 0),
   }

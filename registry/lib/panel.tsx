@@ -8,7 +8,7 @@ import {
   useScrollRegion as useSharedScrollRegion,
 } from '@/registry/lib/scroll'
 import { cva } from 'class-variance-authority'
-import { type ReactNode, type RefObject, useEffect, useRef } from 'react'
+import { type ReactNode, type RefObject, useEffect, useId, useRef } from 'react'
 
 import { cn } from '@/lib/utils'
 
@@ -261,6 +261,14 @@ export const panelBodyContentClassName =
  */
 export const panelFooterClassName =
   'relative flex empty:hidden shrink-0 flex-col-reverse gap-2 border-t border-line bg-(--panel-footer) px-(--surface-padding-lg) py-(--surface-padding) transition-[translate] duration-(--motion-layout-duration) ease-(--motion-layout-easing) after:absolute after:inset-x-0 after:top-full after:h-[env(safe-area-inset-bottom)] after:bg-inherit motion-reduce:transition-none @xs:flex-row @xs:flex-wrap-reverse @xs:justify-end'
+
+/**
+ * A trigger's own id. ui-sdk (0.1.0-beta.26) gives its id to a popup's first
+ * trigger, and forgets which that is when React pauses as the page hydrates,
+ * so a later one takes it too and the server's HTML and the page disagree.
+ * With an id of its own, none does.
+ */
+export const useTriggerId = () => useId()
 
 /** The footer's tint, set on the panel. */
 export const panelFooterTint =

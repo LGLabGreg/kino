@@ -53,7 +53,7 @@ function settingsPhotoVariants({ variant = 'row' }: { variant?: 'row' | 'field' 
 
 function SettingsPhoto({
   name = 'photo',
-  label = 'Photo',
+  label = 'Avatar',
   description,
   defaultValue = null,
   fallback,
@@ -190,7 +190,7 @@ function PhotoControl({
           }}
         >
           <FileInputTrigger ref={setUpload} size='sm'>
-            {value === null ? 'Upload photo' : 'Change photo'}
+            {value === null ? 'Upload' : 'Change'}
           </FileInputTrigger>
         </FileInput>
         <Button
@@ -201,7 +201,7 @@ function PhotoControl({
           focusableWhenDisabled
           onClick={() => change(null)}
         >
-          Remove photo
+          Remove <span className='sr-only'>{label}</span>
         </Button>
       </div>
       <Dialog open={open} onOpenChange={setOpen}>

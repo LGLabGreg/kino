@@ -11,6 +11,7 @@ import {
   panelFooterTint,
   panelOverlayClassName,
   panelTitleClassName,
+  useTriggerId,
 } from '@/registry/lib/panel'
 import { mergeRefs } from '@/registry/lib/refs'
 import { refuse } from '@/registry/lib/refuse'
@@ -78,7 +79,8 @@ function AlertDialog({
 }
 
 function AlertDialogTrigger(props: ComponentProps<typeof AlertDialogTriggerPrimitive>) {
-  return <AlertDialogTriggerPrimitive {...props} />
+  const id = useTriggerId()
+  return <AlertDialogTriggerPrimitive id={id} {...props} />
 }
 
 /**

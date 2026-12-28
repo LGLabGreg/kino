@@ -17,6 +17,7 @@ import {
   panelOverlayClassName,
   panelTitleVariants,
   useScrollRegion,
+  useTriggerId,
 } from '@/registry/lib/panel'
 import { mergeRefs } from '@/registry/lib/refs'
 import { SavingLayerContext, useLayerSaving, useSavingLayer } from '@/registry/lib/saving'
@@ -66,7 +67,8 @@ function Dialog({ onOpenChange, ...props }: ComponentProps<typeof DialogPrimitiv
 }
 
 function DialogTrigger(props: ComponentProps<typeof DialogTriggerPrimitive>) {
-  return <DialogTriggerPrimitive {...props} />
+  const id = useTriggerId()
+  return <DialogTriggerPrimitive id={id} {...props} />
 }
 
 /** Closes the dialog. It can't be pressed while a form in the dialog saves. */

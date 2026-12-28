@@ -457,6 +457,7 @@ function SettingsSection({
 function SettingsGroup({
   title,
   description,
+  heading,
   variant = 'default',
   className,
   children,
@@ -464,13 +465,16 @@ function SettingsGroup({
 }: Omit<ComponentProps<'div'>, 'title'> & {
   title: ReactNode
   description?: ReactNode
+  /** The title's element, such as `h2` right under a page's `h1`. Without it, a group in a SettingsPage sits a level under its section's heading, and one on its own is an `h3`. */
+  heading?: 'h2' | 'h3' | 'h4'
   variant?: 'default' | 'destructive'
   /** SettingsRows, SettingsActions and SettingsPhotos. */
   children: ReactNode
 }) {
   const id = useId()
-  // A level under its section's heading, which is a level under the page's.
-  const level = use(SettingsPageContext)?.level ?? 1
+  const page = use(SettingsPageContext)
+  // In a page, a level under its section's heading, which is a level under the page's.
+  const Heading = heading ?? (page?.level === 2 ? 'h4' : 'h3')
   return (
     <Card
       // A group of settings, named by its title: a landmark of its own would crowd the page's.
@@ -487,12 +491,7 @@ function SettingsGroup({
       <CardHeader className='border-b border-line py-(--surface-padding)'>
         <CardTitle
           id={id}
-          render={
-            level === 2
-              ? // oxlint-disable-next-line jsx-a11y/heading-has-content -- the title's text goes in through the part's children.
-                (props) => <h4 {...props} />
-              : undefined
-          }
+          render={(props) => <Heading {...props} />}
           className={cn(variant === 'destructive' && 'text-destructive')}
         >
           {title}

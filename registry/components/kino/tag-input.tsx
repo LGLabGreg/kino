@@ -185,6 +185,7 @@ function TagInput({
   query: queryProp,
   defaultQuery = '',
   onQueryChange,
+  onOpenChange,
   button = false,
   delimiters = defaultDelimiters,
   split = (text) => splitTags(text, delimiters),
@@ -247,6 +248,11 @@ function TagInput({
         allowCustomValue
         controller={controller}
         {...(listed ? {} : { open: false })}
+        onOpenChange={(next, details) => {
+          onOpenChange?.(next, details)
+          // Typing asks for the list, and there is none.
+          if (next && !listed && props.open === undefined) details.cancel()
+        }}
         // One of the two: ui-sdk warns when it gets both.
         {...(valueProp === undefined ? { defaultValue } : { value: valueProp })}
         onValueChange={(next, details) => {
