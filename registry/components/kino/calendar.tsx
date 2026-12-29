@@ -42,6 +42,7 @@ import {
   firstShownFor,
   fullDays,
 } from '@/registry/lib/calendar-model'
+import { useLocale, useToday } from '@/registry/lib/clock'
 import { useControllable } from '@/registry/lib/controllable'
 import { CutTooltip } from '@/registry/lib/cut'
 import {
@@ -56,8 +57,6 @@ import {
   monthOf,
   monthParts,
   outsideBounds,
-  useLocale,
-  useToday,
   type Weekday,
   weekOfYear,
   weekStart,

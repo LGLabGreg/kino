@@ -1,15 +1,10 @@
 'use client'
 
 import { announce } from '@/registry/lib/announce'
+import { useLocale, useToday } from '@/registry/lib/clock'
 import { useControllable } from '@/registry/lib/controllable'
 import { csvOf } from '@/registry/lib/csv'
-import {
-  daysBetween,
-  isISODate,
-  tableWeekStart,
-  useLocale,
-  useToday,
-} from '@/registry/lib/dates'
+import { daysBetween, isISODate, tableWeekStart } from '@/registry/lib/dates'
 import {
   EMPTY_FILTER,
   type FieldKind,

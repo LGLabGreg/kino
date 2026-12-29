@@ -24,8 +24,9 @@ import {
   seriesColor,
   usePointsMove,
 } from '@/registry/lib/chart-root'
+import { useLocale } from '@/registry/lib/clock'
 import { CutTooltip } from '@/registry/lib/cut'
-import { useLocale, weekStart } from '@/registry/lib/dates'
+import { weekStart } from '@/registry/lib/dates'
 import { gripVariants } from '@/registry/lib/grip'
 import {
   type AlignedPoint,

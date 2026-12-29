@@ -6,8 +6,8 @@ import {
 } from '@/registry/components/kino/input'
 import { InputGroup, inputGroupBesideStart } from '@/registry/components/kino/input-group'
 import { AddonPicker, type AddonPickerOption } from '@/registry/lib/addon-picker'
+import { useLocale } from '@/registry/lib/clock'
 import { countryAliases, CountryFlag, countryName } from '@/registry/lib/countries'
-import { useLocale } from '@/registry/lib/dates'
 import {
   changeDetails,
   FieldCheck,

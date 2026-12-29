@@ -37,14 +37,13 @@ import {
 import { Tabs, TabsList, TabsPanel, TabsTab } from '@/registry/components/kino/tabs'
 import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
 import { announce } from '@/registry/lib/announce'
+import { useLocale, useNow } from '@/registry/lib/clock'
 import { useControllable } from '@/registry/lib/controllable'
 import {
   clockTime,
   dayHeading,
   instantLabel,
   timeAgo,
-  useLocale,
-  useNow,
   byDay,
   dayOf,
 } from '@/registry/lib/dates'

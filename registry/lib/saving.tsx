@@ -48,6 +48,12 @@ export function useHoldLayer(saving: boolean) {
   useLayoutEffect(() => (saving ? hold?.() : undefined), [saving, hold])
 }
 
+/** Holds the layer around it while `saving`, for a dialog that saves from a plain Button, with no Form. */
+export function HoldLayer({ saving }: { saving: boolean }) {
+  useHoldLayer(saving)
+  return null
+}
+
 /** Whether the layer around it holds a form that is saving. */
 export function useLayerSaving(): boolean {
   return use(SavingLayerContext)?.saving ?? false

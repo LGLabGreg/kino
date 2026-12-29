@@ -1112,6 +1112,28 @@ export function useFlowList<List extends HTMLElement>(
 }
 
 /**
+ * `focusAfterLeaving` for an item a write takes out, which may have gone by
+ * the time the write settles: call it before the write, while the item still
+ * has its neighbours, and what it returns once the write has worked.
+ */
+export function focusOnceLeft(
+  item: HTMLElement | null,
+  target: string,
+  otherwise: () => HTMLElement | null,
+) {
+  const items = [...(item?.parentElement?.children ?? [])]
+  const at = item ? items.indexOf(item) : -1
+  const beside = [...items.slice(at + 1), ...items.slice(0, Math.max(at, 0)).reverse()]
+  return () =>
+    requestAnimationFrame(() => {
+      const placed = beside.find(
+        (each) => each.isConnected && !each.hasAttribute('data-leaving'),
+      )
+      ;(placed?.querySelector<HTMLElement>(target) ?? otherwise())?.focus()
+    })
+}
+
+/**
  * Once `item` has left its list, focus goes to the control `target` picks in
  * the item that took its place, else in the one before it, skipping copies
  * still leaving; when none stays, to what `otherwise` gives. Call it as the

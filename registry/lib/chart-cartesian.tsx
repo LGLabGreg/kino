@@ -107,6 +107,7 @@ import {
 } from '@/registry/lib/chart-root'
 import { type BandGaps, isNumberScale, onLogScale } from '@/registry/lib/chart-scale'
 import type { ChartStatus, ChartTable } from '@/registry/lib/chart-state'
+import { useLocale, useTimeZone } from '@/registry/lib/clock'
 import {
   dateGranularity,
   onOneDay,
@@ -116,8 +117,6 @@ import {
   type TimeUnit,
   timeUnitOf,
   unitLength,
-  useLocale,
-  useTimeZone,
   weekStart,
 } from '@/registry/lib/dates'
 import {

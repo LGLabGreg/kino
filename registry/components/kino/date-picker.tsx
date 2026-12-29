@@ -16,6 +16,7 @@ import {
   CalendarLookContext,
   type DayContent,
 } from '@/registry/lib/calendar-grid'
+import { useLocale, useToday } from '@/registry/lib/clock'
 import {
   boundDay,
   type DateRange,
@@ -24,8 +25,6 @@ import {
   formatDateRange,
   outsideBounds,
   parseDate,
-  useLocale,
-  useToday,
   type Weekday,
   weekStart,
 } from '@/registry/lib/dates'

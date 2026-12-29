@@ -39,11 +39,11 @@ import { gridReader, squareLayout } from '@/registry/lib/chart-grid-reader'
 import { allWhole, numberOf } from '@/registry/lib/chart-math'
 import type { ChartDatum } from '@/registry/lib/chart-math'
 import { linearScale } from '@/registry/lib/chart-scale'
+import { useLocale } from '@/registry/lib/clock'
 import {
   formatDate,
   monthName,
   monthOf,
-  useLocale,
   type Weekday,
   weekdayNames,
   weekStart,

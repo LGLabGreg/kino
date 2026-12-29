@@ -1,7 +1,7 @@
 'use client'
 
 import type { InputBoxSize } from '@/registry/components/kino/input'
-import { useLocale } from '@/registry/lib/dates'
+import { useLocale } from '@/registry/lib/clock'
 import { mergeRefs } from '@/registry/lib/refs'
 import { SegmentedBody, segmentedBoxClassName } from '@/registry/lib/segmented-input'
 import { useSegmentTyping } from '@/registry/lib/segmented-typing'
