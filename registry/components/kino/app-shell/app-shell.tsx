@@ -105,10 +105,14 @@ const InHeaderContext = createContext(false)
  * the inset's card, a gutter and the card's border shorter, so its line meets
  * the sidebar's header's.
  */
-const headerHeight =
+const appShellBarHeightClassName =
   '[--app-shell-header-height:calc(var(--control-height-lg)-var(--control-height-sm)+max(var(--control-height-sm),2rem)+2*var(--control-padding))]'
 const insetHeaderHeight =
   '[--app-shell-header-height:calc(var(--control-height-lg)-var(--control-height-sm)+max(var(--control-height-sm),2rem)+var(--control-padding)-1px)]'
+
+/** The bar over a page that scrolls under it, opaque enough that muted text keeps 4.5:1 there. Its height is set around it, by `appShellBarHeightClassName`. */
+const appShellBarClassName =
+  'bg-background/95 sticky top-0 z-10 h-(--app-shell-header-height) border-b border-line backdrop-blur'
 
 /** The keys that open the search from anywhere on the page. */
 const SEARCH_SHORTCUT = 'mod+k'
@@ -178,7 +182,7 @@ function AppShell({
         data-variant={variant}
         className={cn(
           'text-foreground h-full min-h-full flex-col',
-          variant === 'inset' ? insetHeaderHeight : headerHeight,
+          variant === 'inset' ? insetHeaderHeight : appShellBarHeightClassName,
           // Flat: the sidebar takes the page's colour, so the two are one plane split by its edge.
           variant === 'flat'
             ? 'bg-background [--sidebar:var(--background)]'
@@ -294,11 +298,7 @@ function AppShellHeader({
           '@container/app-shell-header min-w-0 shrink-0',
           variant === 'top-bar'
             ? 'bg-sidebar h-(--app-shell-header-height) border-b border-line'
-            : cn(
-                // Opaque enough that muted text keeps 4.5:1 over the page scrolling under it.
-                'bg-background/95 sticky top-0 z-10 border-b border-line backdrop-blur',
-                'h-(--app-shell-header-height)',
-              ),
+            : appShellBarClassName,
           // Inset, on a wide screen, it follows the card's rounded top.
           variant === 'inset' &&
             '@3xl/sidebar-provider:rounded-t-[calc(var(--surface-radius)-1px)]',
@@ -778,6 +778,8 @@ function AppShellPageHeader({
 
 export {
   AppShell,
+  appShellBarClassName,
+  appShellBarHeightClassName,
   AppShellHeader,
   AppShellPageHeader,
   AppShellSearch,
