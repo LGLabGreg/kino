@@ -395,7 +395,7 @@ export function formatDateRangeEnds(
     instant(start),
     instant(end),
   )
-  const last = parts.findLastIndex(({ source }) => source === 'startRange')
+  const last = parts.map(({ source }) => source === 'startRange').lastIndexOf(true)
   const next = parts.findIndex(({ source }) => source === 'endRange')
   if (last === -1 || next === -1) return null
   const written = (some: typeof parts) =>
@@ -1251,7 +1251,7 @@ export function daySlots(date: string, rules: SlotRules): TimeSlot[] {
   let reach = after
   let blocked = false
   const slots: TimeSlot[] = []
-  for (const minute of [...minutes].toSorted((a, b) => a - b)) {
+  for (const minute of [...minutes].sort((a, b) => a - b)) {
     const time = timeOfMinute(minute) ?? '00:00'
     const at = `${date}T${time}`
     if (
@@ -1885,7 +1885,7 @@ export function timeIntervals(span: number, most = 40): TimeInterval[] {
       const count = span / intervalLength(interval)
       return count <= most && count >= 0.5
     })
-    .toReversed()
+    .reverse()
 }
 
 /** The first of `fields`' boundaries of `unit` at or before it, on its wall clock. */

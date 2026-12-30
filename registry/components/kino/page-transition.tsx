@@ -1,9 +1,11 @@
 'use client'
 
 import {
+  type CSSProperties,
   type ReactNode,
   Suspense,
   useEffect,
+  useLayoutEffect,
   ViewTransition,
   type ViewTransitionInstance,
 } from 'react'
@@ -195,7 +197,7 @@ function edgesAround(page: Element) {
  * scroller would show over the header it scrolls under and past the frame
  * around it. It stays inside what the scrollers show of it instead.
  */
-function keepInside({ group }: ViewTransitionInstance, name: string) {
+function keepInside({ group }: Pick<ViewTransitionInstance, 'group'>, name: string) {
   // React tells the page that left, whose own refs are empty by now, so the page that arrived is found by its name.
   const page = document.querySelector(
     `[data-page-transition="${CSS.escape(name)}"]`,
@@ -214,7 +216,7 @@ function keepInside({ group }: ViewTransitionInstance, name: string) {
  * opens at its top, so the browser would fly the next one in over that
  * distance. Each fades in its own place instead.
  */
-function holdPlaces({ group, old }: ViewTransitionInstance) {
+function holdPlaces({ group, old }: Pick<ViewTransitionInstance, 'group' | 'old'>) {
   for (const { effect } of group.getAnimations()) {
     if (!(effect instanceof KeyframeEffect)) continue
     const [from, to] = effect.getKeyframes()
@@ -223,6 +225,19 @@ function holdPlaces({ group, old }: ViewTransitionInstance) {
     effect.setKeyframes([{ ...from, transform: start }, to])
     old.animate({ transform: [held, held] }, { fill: 'forwards' })
   }
+}
+
+/**
+ * The browser draws the move over everything, an open dialog included. A page
+ * that arrives with one open is there at once, so only the dialog moves.
+ */
+function yieldToDialog(name: string) {
+  const page = document.querySelector(`[data-page-transition="${CSS.escape(name)}"]`)
+  const open = document.querySelectorAll('[aria-modal="true"][data-open]')
+  // A page inside a dialog of its own crossfades there.
+  if (!page || ![...open].some((dialog) => !dialog.contains(page))) return false
+  playingMove()?.skipTransition()
+  return true
 }
 
 /**
@@ -250,12 +265,77 @@ function PageTransition({
         share='page-transition-page'
         default='none'
         onShare={(move) => {
+          if (yieldToDialog(name)) return
           holdPlaces(move)
           keepInside(move, name)
         }}
       >
         {children}
       </ViewTransition>
+    </>
+  )
+}
+
+/** The types a router gives a move so that a `PageTransitionRouted` crossfades in it. */
+const pageTransitionTypes = ['page-transition']
+
+/** One part of the browser's drawing of the move that is playing, as React would hand it over. */
+function drawingOf(part: 'group' | 'old', name: string) {
+  const root = document.documentElement
+  const pseudoElement = `::view-transition-${part}(${name})`
+  return {
+    animate: (
+      frames: Parameters<Element['animate']>[0],
+      options: KeyframeAnimationOptions,
+    ) => root.animate(frames, { ...options, pseudoElement }),
+    getAnimations: () =>
+      root
+        .getAnimations({ subtree: true })
+        .filter(
+          ({ effect }) =>
+            effect instanceof KeyframeEffect && effect.pseudoElement === pseudoElement,
+        ),
+  } as ViewTransitionInstance['group']
+}
+
+/**
+ * A page in an app whose router draws the move itself and renders the next
+ * page outside a React transition, as TanStack Router does, where
+ * `PageTransition` would never move. Give the router's `viewTransition` the
+ * types in `pageTransitionTypes`, and `page` a value of its own for each page.
+ */
+function PageTransitionRouted({
+  name = 'page',
+  page,
+  children,
+}: {
+  /** Unique on the page. */
+  name?: string
+  page: string
+  children: ReactNode
+}) {
+  useLandPresses()
+  useLayoutEffect(() => {
+    playingMove()?.ready.then(
+      () => {
+        const group = drawingOf('group', name)
+        holdPlaces({ group, old: drawingOf('old', name) })
+        keepInside({ group }, name)
+      },
+      () => {},
+    )
+  }, [name, page])
+  return (
+    <>
+      <span data-page-transition={name} hidden />
+      {/* The item's CSS names it, only while such a move plays. */}
+      <div
+        data-page-transition-routed=''
+        style={{ '--page-transition-name': name } as CSSProperties}
+        className='flex min-w-0 flex-1 flex-col'
+      >
+        {children}
+      </div>
     </>
   )
 }
@@ -304,4 +384,12 @@ function PageTransitionReveal({
   )
 }
 
-export { PageTransition, PageTransitionReveal, PageTransitionShared, placesOf, shownIn }
+export {
+  PageTransition,
+  PageTransitionReveal,
+  PageTransitionRouted,
+  PageTransitionShared,
+  pageTransitionTypes,
+  placesOf,
+  shownIn,
+}

@@ -53,13 +53,19 @@ import { cn } from '@/lib/utils'
  * rows take the Table's tint.
  */
 
-/** Whether a press on a branch's row opens it, so its chevron needs no press of its own. */
-const RowOpensContext = createContext(true)
+/** What a row needs of its tree. */
+const TreeRowsContext = createContext({
+  /** Whether a press on a branch's row opens it, so its chevron needs no press of its own. */
+  opens: true,
+  /** Whether a row can be picked, so it keeps room for its tick. */
+  picks: true,
+})
 
 function Tree<Mode extends TreeMode = 'single'>({
   className,
   children,
   expandOnPress = true,
+  mode,
   ref,
   ...props
 }: Omit<TreeProps<Mode>, 'className' | 'children'> & {
@@ -67,6 +73,8 @@ function Tree<Mode extends TreeMode = 'single'>({
   children?: ReactNode
 }) {
   const rootRef = useMemo(() => mergeRefs(ref, markMounted), [ref])
+  const picks = mode !== 'none'
+  const rows = useMemo(() => ({ opens: expandOnPress, picks }), [expandOnPress, picks])
 
   return (
     <TreePrimitive<Mode>
@@ -76,9 +84,10 @@ function Tree<Mode extends TreeMode = 'single'>({
         className,
       )}
       expandOnPress={expandOnPress}
+      mode={mode}
       {...props}
     >
-      <RowOpensContext value={expandOnPress}>{children}</RowOpensContext>
+      <TreeRowsContext value={rows}>{children}</TreeRowsContext>
     </TreePrimitive>
   )
 }
@@ -129,7 +138,8 @@ function holdsGroup(children: ReactNode): boolean {
 /**
  * The item's row: the chevron of a branch, or its room in a leaf, so labels
  * at one level line up, then what you give it (an icon, the label, anything
- * at its end, as the Waterfall's bar), then the tick of a picked row.
+ * at its end, as the Waterfall's bar), then the tick of a picked row, where
+ * rows can be picked.
  */
 function TreeItemLabel({
   className,
@@ -139,7 +149,7 @@ function TreeItemLabel({
   className?: string
   children?: ReactNode
 }) {
-  const rowOpens = use(RowOpensContext)
+  const { opens, picks } = use(TreeRowsContext)
   return (
     <TreeItemLabelPrimitive
       className={cn(
@@ -163,7 +173,7 @@ function TreeItemLabel({
     >
       {(state) => (
         <>
-          {state.branch && rowOpens ? (
+          {state.branch && opens ? (
             <CollapsibleIndicator open={state.expanded} />
           ) : state.branch ? (
             // A press on the row only picks it, so the chevron opens and closes the
@@ -178,14 +188,16 @@ function TreeItemLabel({
           {/* Picked shows by more than its tint: the Select's tick, in a slot kept
               for it, so the label never narrows. It stays mounted, and takes the
               Select's leaving look while unpicked. */}
-          <span aria-hidden className={menuIndicatorSlot}>
-            <span
-              data-ending-style={state.selected ? undefined : ''}
-              className={menuIndicatorClassName}
-            >
-              <MenuTick />
+          {picks ? (
+            <span aria-hidden className={menuIndicatorSlot}>
+              <span
+                data-ending-style={state.selected ? undefined : ''}
+                className={menuIndicatorClassName}
+              >
+                <MenuTick />
+              </span>
             </span>
-          </span>
+          ) : null}
         </>
       )}
     </TreeItemLabelPrimitive>
@@ -240,7 +252,7 @@ function TreeGroup({
       className={cn(
         collapseClassName,
         'overflow-y-clip [--collapse-height:var(--tree-group-height)]',
-        'data-tree-first:transition-none data-tree-first:*:transition-none',
+        'data-tree-first:h-auto data-tree-first:transition-none data-tree-first:*:opacity-100 data-tree-first:*:transition-none',
       )}
       {...props}
     >

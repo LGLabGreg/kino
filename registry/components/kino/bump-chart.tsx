@@ -173,7 +173,7 @@ function bumpRanks(
     const before = places[at - 1]
     const order = keys
       .filter((key) => numberOf(ranked[key]) !== null)
-      .toSorted(
+      .sort(
         (a, b) =>
           (numberOf(ranked[a]) ?? 0) - (numberOf(ranked[b]) ?? 0) ||
           (numberOf(before?.[a]) ?? Infinity) - (numberOf(before?.[b]) ?? Infinity) ||
@@ -193,7 +193,7 @@ function bumpRanks(
     ...new Set(places.flatMap((row) => keys.map((key) => numberOf(row[key])))),
   ]
     .filter((place) => place !== null)
-    .toSorted((a, b) => a - b)
+    .sort((a, b) => a - b)
   const dense = new Map(reached.map((place, at) => [place, at + 1]))
   for (const row of places) {
     for (const key of keys) {
@@ -224,7 +224,7 @@ function rankMove(before: unknown, now: unknown): number | null {
 function rankOrder(row: ChartDatum, keys: readonly string[]): string[] {
   return keys
     .filter((key) => numberOf(row[key]) !== null)
-    .toSorted((a, b) => (numberOf(row[a]) ?? 0) - (numberOf(row[b]) ?? 0))
+    .sort((a, b) => (numberOf(row[a]) ?? 0) - (numberOf(row[b]) ?? 0))
 }
 
 /**

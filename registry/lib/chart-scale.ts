@@ -207,7 +207,7 @@ function linearScale(
   if (tickValues?.length) {
     const marked = [...tickValues]
       .filter((tick) => tick >= Math.min(low, high) && tick <= Math.max(low, high))
-      .toSorted((a, b) => a - b)
+      .sort((a, b) => a - b)
     return linearOver([low, high], marked, (count) => thinTicks(marked, count))
   }
   const marked = wholeTicks(low, high, tickCount, allowDecimals)
@@ -280,7 +280,7 @@ function logStepsIn(low: number, high: number): number[] {
 function logStepBelow(value: number): number {
   const power = Math.floor(Math.log10(value))
   const steps = [...LOG_STEPS, 10].map((step) => logStep(step, power))
-  return steps.findLast((step) => step <= value * (1 + 1e-9)) ?? steps[0]!
+  return steps.filter((step) => step <= value * (1 + 1e-9)).at(-1) ?? steps[0]!
 }
 
 /** The lowest 1, 2 or 5 of a power of ten at or above `value`, above zero. */
@@ -362,7 +362,7 @@ function logScale(
       ? thinTicks(
           marked
             .filter((tick) => tick >= Math.min(low, high) && tick <= Math.max(low, high))
-            .toSorted((a, b) => a - b),
+            .sort((a, b) => a - b),
           count,
         )
       : logTicks([low, high], count)
@@ -508,9 +508,7 @@ function tickLadder(
     }
     if (shown === scale.ticks || sameTicks(shown, scale.ticks)) break
   }
-  const ticks = [...new Set(steps.flatMap((step) => step.shown))].toSorted(
-    (a, b) => a - b,
-  )
+  const ticks = [...new Set(steps.flatMap((step) => step.shown))].sort((a, b) => a - b)
   return { ticks, steps }
 }
 
@@ -621,7 +619,7 @@ function spreadOf(
 
 /** The middle of `values`, or the mean of the two in the middle. */
 function middleOf(values: readonly number[]): number {
-  const sorted = values.toSorted((a, b) => a - b)
+  const sorted = [...values].sort((a, b) => a - b)
   const half = Math.floor(sorted.length / 2)
   return sorted.length % 2 ? sorted[half]! : (sorted[half - 1]! + sorted[half]!) / 2
 }
@@ -908,7 +906,7 @@ function timeScale(
     domain,
     timeZone,
     unit,
-    ticks: [...new Set(tickSets.flat())].toSorted((a, b) => a - b),
+    ticks: [...new Set(tickSets.flat())].sort((a, b) => a - b),
     tickSets,
     setsIn: (view) => {
       if (isWhole(view) || times.length === 0) return tickSets
@@ -989,7 +987,7 @@ function rowScale(
     domain,
     timeZone,
     unit,
-    ticks: [...new Set(tickSets.flat())].toSorted((a, b) => a - b),
+    ticks: [...new Set(tickSets.flat())].sort((a, b) => a - b),
     tickSets,
     setsIn: (view) => {
       if (isWhole(view)) return tickSets
@@ -1106,7 +1104,7 @@ function centredLength([a, b]: readonly PlacedLabel[], gap: number, inset: numbe
  * there up to 20,000 px; Infinity when none does.
  */
 function heldLength(pair: readonly PlacedLabel[], gap: number, inset: number) {
-  const [a, b] = pair.toSorted((one, other) => one.place - other.place)
+  const [a, b] = [...pair].sort((one, other) => one.place - other.place)
   const box = (label: PlacedLabel, length: number) =>
     heldBox(
       length > 0 ? (inset + label.place * Math.max(0, length - inset * 2)) / length : 0,
@@ -1227,9 +1225,7 @@ function timeLadder(
     steps.push({ from: need, to: null, shown: set })
     least = need
   }
-  const ticks = [...new Set(steps.flatMap((step) => step.shown))].toSorted(
-    (a, b) => a - b,
-  )
+  const ticks = [...new Set(steps.flatMap((step) => step.shown))].sort((a, b) => a - b)
   return { ticks, steps }
 }
 

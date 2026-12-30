@@ -301,7 +301,7 @@ function BarChart(props: BarChartProps) {
   const reaches = stops.map((_, at) => farEnd(model.spans, shown, at))
   const order = reaches
     .map((reach, at) => ({ at, size: Math.abs(reach) }))
-    .toSorted((a, b) => b.size - a.size)
+    .sort((a, b) => b.size - a.size)
   const cascade = stops.map((_, at) =>
     cascadeFrom === 'value'
       ? cascadeAt(
@@ -547,7 +547,7 @@ function segmentsOutward(chart: CartesianChartValue, bar: BarFrameValue, index: 
       const place = standingPlace(chart, bar, stop, key)
       return place ? [{ key, middle: (place.from + place.to) / 2 }] : []
     })
-    .toSorted((a, b) => b.middle - a.middle)
+    .sort((a, b) => b.middle - a.middle)
     .map(({ key }) => key)
 }
 

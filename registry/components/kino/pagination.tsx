@@ -580,7 +580,7 @@ function PaginationNext({ children = 'Next', ...props }: StepProps) {
 
 /** A link at its end, as ui-sdk renders one: no address, out of the tab order. */
 function atEnd(renderLink: RenderProp | undefined): RenderProp {
-  return (props, state) => {
+  return function renderAtEnd(props, state) {
     const { children, ...rest } = props
     const ended = { ...rest, href: undefined, tabIndex: -1, role: 'link' }
     if (typeof renderLink === 'function') return renderLink({ ...ended, children }, state)
@@ -967,7 +967,7 @@ function PaginationPageSize({
   // The size it has, even when it isn't one of the options.
   const sizes = options.includes(pageSize)
     ? options
-    : [...options, pageSize].toSorted((a, b) => a - b)
+    : [...options, pageSize].sort((a, b) => a - b)
   return (
     <div
       data-slot='pagination-page-size'

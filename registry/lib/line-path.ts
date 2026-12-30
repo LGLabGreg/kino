@@ -212,7 +212,7 @@ function pairStretch(
       end === start ? single : at / (end - start),
     )
   const toShares = shares(to)
-  const all = [...new Set([...toShares, ...shares(from)])].toSorted((a, b) => a - b)
+  const all = [...new Set([...toShares, ...shares(from)])].sort((a, b) => a - b)
   return all.map((share) => {
     const own = toShares.findIndex((s) => Math.abs(s - share) < 1e-9)
     const target =
@@ -283,7 +283,7 @@ function holdArrivals(
   aligned: readonly AlignedPoint[],
   from: readonly LinePoint[],
 ): AlignedPoint[] {
-  const held = from.findLast((point) => point.defined)
+  const held = from.filter((point) => point.defined).at(-1)
   if (!held) return [...aligned]
   const drawn = new Set(from.map((point) => point.key))
   return aligned.map((point) => {

@@ -131,7 +131,7 @@ const diffReview = definePrimitive({
         const left = changes.filter((id) => next[id] === undefined)
         const moved =
           left.find((id) => changes.indexOf(id) > at) ??
-          left.findLast((id) => changes.indexOf(id) < at) ??
+          left.filter((id) => changes.indexOf(id) < at).at(-1) ??
           null
         change('current', moved, { reason: 'decided', event })
       }
@@ -157,7 +157,7 @@ const diffReview = definePrimitive({
       return (
         (by === 1
           ? left.find((id) => changes.indexOf(id) > at)
-          : left.findLast((id) => changes.indexOf(id) < at)) ?? null
+          : left.filter((id) => changes.indexOf(id) < at).at(-1)) ?? null
       )
     }
     /** Whether Accept all and Reject all can decide now: after has all arrived and a change is open. */

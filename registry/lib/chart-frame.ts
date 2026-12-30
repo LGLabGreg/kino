@@ -806,7 +806,7 @@ function joinStops(
       else stop.own[series] = row
     }
   }
-  const stops: readonly JoinedStop[] = [...byTime.values()].toSorted(
+  const stops: readonly JoinedStop[] = [...byTime.values()].sort(
     (a, b) => a.time - b.time,
   )
   return {

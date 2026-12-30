@@ -120,7 +120,7 @@ function periodEnd(time: number, axis: NoteAxis): number {
 /** The stop whose period holds `time`, by its place, or null. */
 function stopHolding(time: number, axis: NoteAxis): number | null {
   const { times } = axis
-  const at = times.findLastIndex((stop) => stop <= time)
+  const at = times.map((stop) => stop <= time).lastIndexOf(true)
   if (at === -1) return null
   const inSlot = axis.rows && at < times.length - 1
   return inSlot || time < periodEnd(times[at]!, axis) ? at : null
@@ -153,7 +153,7 @@ function placeNotes(notes: readonly ChartNote[], axis: NoteAxis): PlacedNote[] {
     const own = stopHolding(start, axis)
     if (end === null) return { ...placed, stops: own === null ? null : [own, own] }
     const first = own ?? axis.times.findIndex((stop) => stop > start)
-    const last = axis.times.findLastIndex((stop) => stop <= end)
+    const last = axis.times.map((stop) => stop <= end).lastIndexOf(true)
     return { ...placed, stops: first === -1 || last < first ? null : [first, last] }
   })
 }
@@ -224,7 +224,7 @@ function notesAt(
   if (time === undefined) return []
   return notes
     .filter(({ stops }) => stops !== null && stops[0] <= index && index <= stops[1])
-    .toSorted((a, b) => a.start - b.start)
+    .sort((a, b) => a.start - b.start)
     .map((note) => ({
       text: note.text,
       icon: note.icon,

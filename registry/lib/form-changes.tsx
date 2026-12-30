@@ -203,6 +203,19 @@ export function useFormChanges() {
 /** Presses on a link a guard has stopped, which the other guards answer too. */
 const answered = new WeakSet<Event>()
 
+/** What each active guard does with a move it stops. */
+const guards = new Set<() => void>()
+
+/**
+ * Whether a move no link makes, such as a pick in ⌘K, may leave the page.
+ * Each form with changes says no, as it does to a link. Ask as the move is
+ * made, never in render.
+ */
+export function mayLeave() {
+  for (const stop of guards) stop()
+  return guards.size === 0
+}
+
 /**
  * While `active`, a try to leave the page calls `onBlocked` instead: a link
  * pressed, or Back and Forward where the browser lets a page stop them.
@@ -248,6 +261,8 @@ export function useLeaveGuard(active: boolean, onBlocked: () => void) {
       event.stopPropagation()
       blocked.current()
     }
+    const stop = () => blocked.current()
+    guards.add(stop)
     const navigation = (window as { navigation?: EventTarget }).navigation
     const onNavigate = (event: Event) => {
       const navigate = event as Event & {
@@ -263,6 +278,7 @@ export function useLeaveGuard(active: boolean, onBlocked: () => void) {
     document.addEventListener('click', onClick, true)
     navigation?.addEventListener('navigate', onNavigate)
     return () => {
+      guards.delete(stop)
       window.removeEventListener('beforeunload', onBeforeUnload)
       document.removeEventListener('click', onClick, true)
       navigation?.removeEventListener('navigate', onNavigate)

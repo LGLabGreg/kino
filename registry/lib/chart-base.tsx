@@ -326,7 +326,7 @@ function useTicks(
   return [
     ...written.map((tick) => ({ ...tick, leaving: false })),
     ...leaving.map((tick) => ({ ...tick, leaving: true })),
-  ].toSorted((a, b) => a.value - b.value)
+  ].sort((a, b) => a.value - b.value)
 }
 
 /**
@@ -761,7 +761,7 @@ function withLeaving<Item extends object>(
   return [
     ...current.map((item) => ({ ...item, leaving: false })),
     ...leaving.map((item) => ({ ...item, leaving: true })),
-  ].toSorted((a, b) => {
+  ].sort((a, b) => {
     const ka = keyOf(a)
     const kb = keyOf(b)
     return ka < kb ? -1 : ka > kb ? 1 : 0

@@ -90,7 +90,7 @@ function rowAt(
   const found =
     end === 'from'
       ? stops.findIndex((stop) => stop.time !== null && stop.time >= time)
-      : stops.findLastIndex((stop) => stop.time !== null && stop.time <= time)
+      : stops.map((stop) => stop.time !== null && stop.time <= time).lastIndexOf(true)
   if (found >= 0) return found
   return end === 'from' ? stops.length - 1 : 0
 }

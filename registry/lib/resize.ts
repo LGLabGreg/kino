@@ -91,9 +91,9 @@ export function transitionTiming(
   >,
   property: string,
 ): { duration: number; easing: string } | null {
-  const index = cssList(style.transitionProperty).findLastIndex(
-    (name) => name === property || name === 'all',
-  )
+  const index = cssList(style.transitionProperty)
+    .map((name) => name === property || name === 'all')
+    .lastIndexOf(true)
   if (index < 0) return null
   const at = (list: string[]) => list[index % list.length] ?? ''
   const duration = cssTime(at(cssList(style.transitionDuration)), 0)

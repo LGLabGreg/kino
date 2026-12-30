@@ -860,7 +860,7 @@ function cellsByPlace<Cell extends GridCell & { leaving: boolean }>(
     const place = `${cell.column}|${cell.row}`
     if (!cell.leaving || (places.get(place)?.leaving ?? true)) places.set(place, cell)
   }
-  return [...places.values()].toSorted((a, b) => a.column - b.column || a.row - b.row)
+  return [...places.values()].sort((a, b) => a.column - b.column || a.row - b.row)
 }
 
 /**

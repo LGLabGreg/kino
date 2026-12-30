@@ -353,8 +353,8 @@ function SankeyChart(props: SankeyChartProps) {
     nodeColor(config, key, nodeByKey.get(key)?.layer ?? 0, graph.columns)
 
   // The nodes as they are drawn: column by column from the reading start, each from the top.
-  const drawnOrder = graph.nodes
-    .toSorted(
+  const drawnOrder = [...graph.nodes]
+    .sort(
       (a, b) =>
         a.layer - b.layer ||
         (nodeBox.get(a.key)?.y0 ?? 0) - (nodeBox.get(b.key)?.y0 ?? 0),
@@ -437,8 +437,8 @@ function SankeyChart(props: SankeyChartProps) {
         if (node) {
           // Where it goes, or for a last step, where it came from: the biggest first, a few.
           const out = node.sourceLinks.length > 0
-          const flows = (out ? node.sourceLinks : node.targetLinks)
-            .toSorted((a, b) => b.value - a.value)
+          const flows = [...(out ? node.sourceLinks : node.targetLinks)]
+            .sort((a, b) => b.value - a.value)
             .slice(0, TOOLTIP_FLOWS)
           return (
             <ShareTooltipContent

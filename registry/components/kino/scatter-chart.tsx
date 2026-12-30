@@ -182,7 +182,7 @@ function pointSeries(
 function drawOrder(radii: readonly number[]): number[] {
   return radii
     .map((radius, index) => ({ radius, index }))
-    .toSorted((a, b) => b.radius - a.radius || a.index - b.index)
+    .sort((a, b) => b.radius - a.radius || a.index - b.index)
     .map(({ index }) => index)
 }
 

@@ -751,7 +751,7 @@ function CirclePackingCircles({
   const drawn = [
     ...circles.map((circle) => ({ circle, gone: false })),
     ...leaving.map((circle) => ({ circle, gone: true })),
-  ].toSorted((a, b) => byKey(a.circle, b.circle))
+  ].sort((a, b) => byKey(a.circle, b.circle))
   return (
     <>
       <div
@@ -791,7 +791,7 @@ function CirclePackingCircles({
             data-off={lit.length === 0 ? '' : undefined}
             className='absolute inset-0 transition-opacity duration-(--motion-layout-duration) ease-(--motion-layout-fade-easing) data-off:opacity-0'
           >
-            {showLit.toSorted(byKey).map((circle) => {
+            {[...showLit].sort(byKey).map((circle) => {
               const now = layout.byKey.get(circle.key) ?? circle
               return (
                 <PackCircle
@@ -817,7 +817,7 @@ function CirclePackingCircles({
         className={cn(plotLayerClassName, 'z-10 overflow-clip')}
         style={{ clipPath: clip }}
       >
-        {[...labels, ...leavingLabels].toSorted(byKey).map((one) => {
+        {[...labels, ...leavingLabels].sort(byKey).map((one) => {
           const gone = !labels.includes(one)
           // A label that leaves rides its circle to where the new view draws it.
           const circle = layout.byKey.get(one.key)
@@ -1148,7 +1148,7 @@ const KEY_STEPS = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8]
 function roundBelow(value: number): number {
   if (!(value > 0) || !Number.isFinite(value)) return 0
   const power = 10 ** Math.floor(Math.log10(value))
-  const step = KEY_STEPS.findLast((one) => one * power <= value * (1 + 1e-9)) ?? 1
+  const step = KEY_STEPS.filter((one) => one * power <= value * (1 + 1e-9)).at(-1) ?? 1
   // Rounded, since a power of ten below 1 isn't exact: 3 × 0.1 is 0.30000000000000004.
   return Number((step * power).toPrecision(12))
 }

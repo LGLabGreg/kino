@@ -309,7 +309,8 @@ function RadarChart(props: RadarChartProps) {
   })
   const { state, current, stops, shown, stopText } = chart
   const parts = chartParts(children, radarSignature)
-  const axis = parts.declarations.findLast((part) => part.names !== null)?.names ?? null
+  const axis =
+    parts.declarations.filter((part) => part.names !== null).at(-1)?.names ?? null
   const { width, height } = drawingSize(state.plotSize)
   const measured = state.plotSize.width > 0 && state.plotSize.height > 0
   const turns = useAxisTurns(stops, current)
@@ -1274,7 +1275,7 @@ function fitNames(
   space: number,
 ) {
   const widest = Math.max(72, Math.min(160, width * 0.28))
-  const shown = names.filter((name) => name.shown).toSorted((a, b) => a.turn - b.turn)
+  const shown = names.filter((name) => name.shown).sort((a, b) => a.turn - b.turn)
   let fitted = boxesAt(names, widest, width, height, space)
   for (
     let most = widest - 8;
@@ -1441,7 +1442,7 @@ function nearestTurn(from: number, target: number) {
 function outlineRadius(outline: readonly RadarVertex[], turn: number): number {
   if (outline.length === 0) return 0
   if (outline.length === 1) return 0
-  const sorted = outline.toSorted((a, b) => a.turn - b.turn)
+  const sorted = [...outline].sort((a, b) => a.turn - b.turn)
   const at = ((turn % 1) + 1) % 1
   let after = sorted.findIndex((vertex) => vertex.turn > at)
   if (after === -1) after = 0
@@ -1528,7 +1529,7 @@ function stepOutward(
 ): string | null {
   const order = values
     .filter((item): item is { key: string; value: number } => item.value !== null)
-    .toSorted((a, b) => b.value - a.value)
+    .sort((a, b) => b.value - a.value)
     .map((item) => item.key)
   return stepThrough(order, from, step)
 }

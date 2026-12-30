@@ -413,7 +413,7 @@ export function summaryOf(values: readonly unknown[], kind: ChartSummary): numbe
   if (kind === 'min') return Math.min(...numbers)
   if (kind === 'max') return Math.max(...numbers)
   if (kind === 'average') return numbers.reduce((all, n) => all + n, 0) / numbers.length
-  const sorted = numbers.toSorted((a, b) => a - b)
+  const sorted = [...numbers].sort((a, b) => a - b)
   const middle = Math.floor(sorted.length / 2)
   return sorted.length % 2 === 1
     ? sorted[middle]!
@@ -709,7 +709,7 @@ function pointOrder(points: readonly XYValue[], along: 'x' | 'y'): number[] {
   const other = along === 'x' ? 'y' : 'x'
   return points
     .map((point, index) => ({ point, index }))
-    .toSorted(
+    .sort(
       (a, b) =>
         a.point[along] - b.point[along] ||
         a.point[other] - b.point[other] ||

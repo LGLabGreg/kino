@@ -529,6 +529,10 @@ type GroupNameProps = {
   'aria-describedby'?: string
 }
 
+/** The tint of the row in hand, and of the one a link to its `id` has just led to, which `registry/lib/landing.ts` marks. */
+const inHandClassName =
+  '[&:is([data-current],[data-landed])]:bg-hover forced-colors:[&:is([data-current],[data-landed])]:outline-1 forced-colors:[&:is([data-current],[data-landed])]:-outline-offset-1 forced-colors:[&:is([data-current],[data-landed])]:outline-[CanvasText]'
+
 /**
  * One setting: its label and description at the start, its control at the
  * end. It is a Field, so the label names the control, the description
@@ -578,8 +582,7 @@ function SettingsRow({
         note ? notedRowLayouts[layout] : undefined,
         // Its muted text (the description, the note and a quiet button in it) darkens on the tint.
         tintedRowTextClassName,
-        current &&
-          'bg-hover forced-colors:outline-1 forced-colors:-outline-offset-1 forced-colors:outline-[CanvasText]',
+        inHandClassName,
         className,
       )}
       {...props}

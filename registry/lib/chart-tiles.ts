@@ -178,7 +178,7 @@ function tileAncestors(root: TileNode, node: TileNode): TileNode[] {
 
 /** Biggest first; a tie keeps the order of the data. */
 function bySize(nodes: readonly TileNode[]) {
-  return nodes.toSorted((a, b) => b.value - a.value)
+  return [...nodes].sort((a, b) => b.value - a.value)
 }
 
 /**

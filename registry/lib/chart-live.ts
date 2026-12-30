@@ -347,7 +347,7 @@ function usualGap(times: readonly number[]): number | null {
   const recent = times.slice(-9)
   const gaps = recent.slice(1).map((time, at) => time - recent[at]!)
   if (gaps.length === 0) return null
-  const sorted = gaps.toSorted((a, b) => a - b)
+  const sorted = [...gaps].sort((a, b) => a - b)
   const middle = Math.floor(sorted.length / 2)
   return sorted.length % 2 === 1
     ? sorted[middle]!

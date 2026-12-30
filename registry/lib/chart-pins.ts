@@ -100,7 +100,7 @@ function joined<T extends PinSpan>(
       pin = {
         start: Math.min(before.start, pin.start),
         end: Math.max(before.end, pin.end),
-        events: [...before.events, ...pin.events].toSorted((a, b) => a.start - b.start),
+        events: [...before.events, ...pin.events].sort((a, b) => a.start - b.start),
       }
     }
     pins.push(pin)
@@ -121,7 +121,7 @@ function groupPins<T extends PinSpan>(
   plot: PinPlot,
 ): Pin<T>[] {
   if (plot.width <= 0) return []
-  const inOrder = events.toSorted((a, b) => centreOf(a) - centreOf(b))
+  const inOrder = [...events].sort((a, b) => centreOf(a) - centreOf(b))
   if (!plot.held) return joined(inOrder, widthOf, plot)
   const { start } = plot.view
   const shown = inOrder.filter((event) => showsPlace(centreOf(event), plot.view))

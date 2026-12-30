@@ -1734,7 +1734,7 @@ function drawnOffset(
     }
     return total
   }
-  for (const one of pieces.toReversed()) {
+  for (const one of [...pieces].reverse()) {
     if (one.piece.contains(node)) return within(one)
     if (point.comparePoint(one.piece, one.piece.childNodes.length) <= 0)
       return one.at + one.length

@@ -913,7 +913,7 @@ function barListOrder(values: readonly (number | null)[], sort: BarListSort): nu
   const places = values.map((_, at) => at)
   if (sort === 'none') return places
   const sign = sort === 'descending' ? -1 : 1
-  return places.toSorted((a, b) => {
+  return [...places].sort((a, b) => {
     const left = values[a] ?? null
     const right = values[b] ?? null
     if (left === null || right === null) {

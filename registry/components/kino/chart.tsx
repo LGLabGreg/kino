@@ -1163,7 +1163,7 @@ function CategoryAxis({
   const longest = isCut ? MIN_LABEL : Math.max(MIN_LABEL, ...current.map(nameLength))
   // In the data's order, so no name's element moves in the page, which would make it jump.
   const drawn = range
-    ? [...writtenNow, ...leaving.map((name) => ({ ...name, leaving: true }))].toSorted(
+    ? [...writtenNow, ...leaving.map((name) => ({ ...name, leaving: true }))].sort(
         (a, b) => a.index - b.index,
       )
     : all

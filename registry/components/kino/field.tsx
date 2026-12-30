@@ -85,6 +85,8 @@ function isFormErrors(value: unknown): value is FormErrors {
     typeof value === 'object' &&
     value !== null &&
     !Array.isArray(value) &&
+    // Next.js puts a `digest` on an error a server action threw.
+    !(value instanceof Error) &&
     Object.keys(value).length > 0 &&
     Object.values(value).every(
       (message) =>

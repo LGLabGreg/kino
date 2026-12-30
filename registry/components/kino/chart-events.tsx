@@ -144,7 +144,7 @@ function kindOf(kinds: ChartEventKinds, key: string): ChartEventKinds[string] {
 function kindsShown(events: readonly PlacedEvent[], kinds: ChartEventKinds): string[] {
   const wrong = (key: string) => Number(kindOf(kinds, key).tone === 'destructive')
   return [...new Set(events.map(({ event }) => event.kind))]
-    .toSorted((a, b) => wrong(b) - wrong(a))
+    .sort((a, b) => wrong(b) - wrong(a))
     .slice(0, 3)
 }
 
@@ -283,7 +283,7 @@ function ChartEvents(props: ChartEventsProps) {
   const drawn = [
     ...pins.map((pin, at) => ({ pin, titled: titled[at] === true, isLeaving: false })),
     ...leaving.map((pin) => ({ pin, titled: false, isLeaving: true })),
-  ].toSorted((a, b) => centreOf(a.pin) - centreOf(b.pin))
+  ].sort((a, b) => centreOf(a.pin) - centreOf(b.pin))
   const isReached = ({ pin, isLeaving }: (typeof drawn)[number]) =>
     !isLeaving &&
     (keyOf(pin) === now.open ||

@@ -306,7 +306,7 @@ function paint(
     const dot = elements.dots.current.get(point.key)
     if (dot) dot.style.translate = dotPlace(point, elements.across)
   }
-  const newest = points.findLast((point) => point.defined)
+  const newest = points.filter((point) => point.defined).at(-1)
   if (newest) {
     const hold = elements.hold.current
     if (hold) hold.style.translate = `${percentOf(newest.x)}cqw ${percentOf(newest.y)}cqh`
@@ -710,7 +710,7 @@ function LineHold({
   dimmed: boolean
 }) {
   const { direction } = useCartesian()
-  const newest = points.findLast((point) => point.defined)
+  const newest = points.filter((point) => point.defined).at(-1)
   if (!newest) return null
   const shown = live.rest === null && fresh
   const flip = direction === 'rtl' && '-scale-x-100'
@@ -842,7 +842,7 @@ const LineDots = memo(function LineDots({
   const {
     frame: { range, view, across },
   } = useCartesian()
-  const final = points.findLastIndex((point) => point.defined)
+  const final = points.map((point) => point.defined).lastIndexOf(true)
   return (
     <DotRoom>
       {points.map((point, at) =>

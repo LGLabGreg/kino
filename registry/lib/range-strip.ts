@@ -253,7 +253,7 @@ function nameSteps(scale: TimeScale): NameStep[] {
     .filter(({ unit }) => unit !== 'month' && unit !== 'year')
     .map(({ ticks, unit }): NameStep => ({ ticks, unit, ends: ticks }))
     .reverse()
-  const months = sets.findLast(({ unit }) => unit === 'month')?.ticks ?? []
+  const months = sets.filter(({ unit }) => unit === 'month').at(-1)?.ticks ?? []
   const years = sets.filter(({ unit }) => unit === 'year').map(({ ticks }) => ticks)
   const startsOf = (length: number) =>
     months.filter((tick) => (monthOf(tick, scale) - 1) % length === 0)
@@ -335,7 +335,9 @@ function timeNames(
       return named.flatMap(({ tick, text, ends }) => {
         const next = ends[ends.indexOf(tick) + 1] ?? Number.POSITIVE_INFINITY
         const first = stops.findIndex(({ time }) => time !== null && time >= tick)
-        const last = stops.findLastIndex(({ time }) => time !== null && time < next)
+        const last = stops
+          .map(({ time }) => time !== null && time < next)
+          .lastIndexOf(true)
         if (first < 0 || last < first) return []
         const place = scale.place(tick)
         return [{ key: String(tick), text, place, rows: { first, last } }]

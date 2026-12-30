@@ -171,7 +171,7 @@ function flowGraph(
     node.layer = Math.max(0, Math.min(columns - 1, Math.floor(layer)))
   }
   const order = new Map(named.map((node, at) => [node.key, at]))
-  const nodes = named.toSorted(
+  const nodes = [...named].sort(
     (a, b) => a.layer - b.layer || (order.get(a.key) ?? 0) - (order.get(b.key) ?? 0),
   )
   return {
@@ -245,7 +245,7 @@ function depthsOf(nodes: readonly FlowNode[]) {
   }
   for (const node of nodes) if (!seen.has(node)) visit(node)
   // `order` runs from the last nodes back to the first.
-  for (const node of order.toReversed()) {
+  for (const node of [...order].reverse()) {
     for (const link of node.sourceLinks) {
       link.target.depth = Math.max(link.target.depth, node.depth + 1)
     }
@@ -325,7 +325,7 @@ function flowLayout(
   const mirror = options.direction === 'rtl'
   const x = (at: number) => (mirror ? width - at : at)
   const nodes = laid.nodes.map((node) => {
-    const [x0, x1] = [x(node.x0 ?? 0), x(node.x1 ?? 0)].toSorted((a, b) => a - b) as [
+    const [x0, x1] = [x(node.x0 ?? 0), x(node.x1 ?? 0)].sort((a, b) => a - b) as [
       number,
       number,
     ]
@@ -347,7 +347,7 @@ function flowLayout(
   })
   // The keys' order, column by column, so the layout's shapes match the chart's categories.
   return {
-    nodes: nodes.toSorted((a, b) => (order.get(a.key) ?? 0) - (order.get(b.key) ?? 0)),
+    nodes: [...nodes].sort((a, b) => (order.get(a.key) ?? 0) - (order.get(b.key) ?? 0)),
     links,
   }
 }
@@ -530,7 +530,7 @@ function stepNode(
     graph.nodes
       .filter((node) => node.layer === layer && boxes.has(node.key))
       .map((node) => boxes.get(node.key) as LaidNode)
-      .toSorted((a, b) => a.y0 - b.y0)
+      .sort((a, b) => a.y0 - b.y0)
   const own = column(at.layer)
   const place = own.findIndex((node) => node.key === from)
   const forward = direction === 'rtl' ? 'ArrowLeft' : 'ArrowRight'
@@ -581,7 +581,7 @@ function fitLabels(
   const fits = new Map<string, 'value' | 'name' | 'none'>()
   const overlaps = (a: LaidNode | (typeof placed)[number], b: typeof a) =>
     a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1
-  const order = labels.toSorted((a, b) => {
+  const order = [...labels].sort((a, b) => {
     const [boxA, boxB] = [boxes.get(a.key), boxes.get(b.key)]
     return (boxB ? boxB.y1 - boxB.y0 : 0) - (boxA ? boxA.y1 - boxA.y0 : 0)
   })

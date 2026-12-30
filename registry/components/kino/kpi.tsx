@@ -1120,7 +1120,7 @@ function sharesOf(values: readonly number[], decimals: number): number[] {
   let left = units - floors.reduce((sum, value) => sum + value, 0)
   const order = exact
     .map((value, index) => ({ index, lost: value - Math.floor(value) }))
-    .toSorted((a, b) => b.lost - a.lost)
+    .sort((a, b) => b.lost - a.lost)
   for (const { index } of order) {
     if (left <= 0) break
     floors[index] = (floors[index] ?? 0) + 1

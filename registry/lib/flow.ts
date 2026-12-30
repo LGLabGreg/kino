@@ -1166,7 +1166,10 @@ export function focusAfterLeaving(
       at < 0
         ? null
         : (items.slice(at).find((each) => !inside(each)) ??
-          items.slice(0, at).findLast((each) => !inside(each)))
+          items
+            .slice(0, at)
+            .filter((each) => !inside(each))
+            .at(-1))
   } else
     next =
       staying(item?.nextElementSibling, 'next') ??

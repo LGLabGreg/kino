@@ -72,7 +72,7 @@ const NUMBER_PARTS = new Set([
 function numberParts(formatter: Intl.NumberFormat, value: number) {
   const parts = formatter.formatToParts(value)
   const first = parts.findIndex((part) => NUMBER_PARTS.has(part.type))
-  const last = parts.findLastIndex((part) => NUMBER_PARTS.has(part.type))
+  const last = parts.map((part) => NUMBER_PARTS.has(part.type)).lastIndexOf(true)
   const join = (from: number, to: number) =>
     parts
       .slice(from, to)

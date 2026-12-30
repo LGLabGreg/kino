@@ -317,10 +317,10 @@ export const pickedRowClassName = `${faintSunkColorClassName} [&[data-selected]]
  * Muted text in a tinted row (picked, or under the highlight) is darker, so
  * it keeps 4.5:1 on the tint. On the row, picked when its list says so:
  * `data-selected`, `data-checked`, `aria-selected`, a radio row's
- * `aria-checked` or `aria-current`.
+ * `aria-checked` or `aria-current`, or `data-landed` on the row a link leads to.
  */
 export const tintedRowTextClassName =
-  '[&:is([data-selected],[data-checked],[aria-selected=true],[aria-checked=true],[aria-current=true],[aria-current=page])]:[--muted-foreground:color-mix(in_oklab,var(--foreground)_70%,var(--background))] [&[data-glided]]:[--muted-foreground:color-mix(in_oklab,var(--foreground)_70%,var(--background))]'
+  '[&:is([data-selected],[data-checked],[aria-selected=true],[aria-checked=true],[aria-current=true],[aria-current=page],[data-landed])]:[--muted-foreground:color-mix(in_oklab,var(--foreground)_70%,var(--background))] [&[data-glided]]:[--muted-foreground:color-mix(in_oklab,var(--foreground)_70%,var(--background))]'
 
 export interface Highlight {
   /** Where it is in its life. */

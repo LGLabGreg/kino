@@ -191,15 +191,13 @@ function ConfirmButton({
     return () => clearTimeout(timer)
   }, [resting, paused, timeout, go])
 
-  // A run that ends after the component has gone, or after another began, changes nothing.
-  useEffect(() => () => void (run.current += 1), [])
-
   const confirm = (event: MouseEvent) => {
     // The second press of a double click lands on whatever arrived under the pointer.
     if (event.detail > 1) return
     const id = ++run.current
     go('confirm', true)
     const finish = (ok: boolean) => {
+      // Another began since. One whose button has gone, with the row it removed, still says how it went.
       if (run.current !== id) return
       setUndoFailed(false)
       go(ok ? 'succeed' : 'fail')

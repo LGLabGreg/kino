@@ -109,7 +109,7 @@ function dataOrder(data: readonly ChartDatum[], key: string, group: string): unk
   }
   const values = order.map((text) => valueOf.get(text))
   if (values.every((value) => typeof value === 'number' && Number.isFinite(value))) {
-    return (values as number[]).toSorted((a, b) => a - b)
+    return [...(values as number[])].sort((a, b) => a - b)
   }
   return values
 }
@@ -145,7 +145,7 @@ function calendarGrid(
     const day = row[date]
     if (isISODate(day) && !byDay.has(day)) byDay.set(day, row)
   }
-  const days = [...byDay.keys()].toSorted()
+  const days = [...byDay.keys()].sort()
   const from = days[0]
   const to = days.at(-1)
   if (from === undefined || to === undefined) return { columns: 0, months: [], cells: [] }

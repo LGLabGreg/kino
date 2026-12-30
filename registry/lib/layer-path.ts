@@ -212,7 +212,7 @@ function layerEnds(
   after: readonly Span[],
   scale: NumberScale,
 ): { top: LayerEnd; bottom: LayerEnd } {
-  const whole = before.findLast(([low, high]) => low <= own[0] && high >= own[1])
+  const whole = before.filter(([low, high]) => low <= own[0] && high >= own[1]).at(-1)
   if (whole) {
     const room = (outer: number, inner: number): LayerEnd => ({
       kind: 'inside',

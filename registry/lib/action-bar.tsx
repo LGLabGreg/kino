@@ -108,7 +108,7 @@ function tabNeighbour(from: Element, after: boolean, skip: (Element | null)[]) {
   )
   const following = (element: Element) =>
     Boolean(from.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING)
-  return after ? all.find(following) : all.findLast((element) => !following(element))
+  return after ? all.find(following) : all.filter((element) => !following(element)).at(-1)
 }
 
 interface Box {
