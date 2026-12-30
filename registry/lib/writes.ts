@@ -5,6 +5,7 @@ import {
   useCallback,
   useDeferredValue,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react'
@@ -90,6 +91,30 @@ export function useWrites<Writes extends { [Name in keyof Writes]: Write }>(
   ) as Writes
 }
 
+/** A change on its way: the whole value it makes, or what it does to the saved one. */
+interface Change<Value> {
+  turn: number
+  next: Value | ((saved: Value) => Value)
+  /** Saved, and kept while an earlier change is on its way, so that one never shows over it. */
+  landed?: boolean
+}
+
+const replay = <Value>(saved: Value, changes: readonly Change<Value>[]): Value =>
+  changes.reduce(
+    (value, { next }) =>
+      typeof next === 'function' ? (next as (saved: Value) => Value)(value) : next,
+    saved,
+  )
+
+/** Without the changes that are saved and have no earlier one still on its way. */
+const unsettled = <Value>(changes: readonly Change<Value>[]) => {
+  const first = changes.findIndex((each) => !each.landed)
+  return first === -1 ? [] : changes.slice(first)
+}
+
+const landing = <Value>(changes: readonly Change<Value>[], turn: number) =>
+  changes.map((each) => (each.turn === turn ? { ...each, landed: true } : each))
+
 /**
  * What a control that applies as it changes shows, and how it changes it:
  * `apply(next, write)` shows `next` at once and runs `write`, then shows
@@ -98,31 +123,80 @@ export function useWrites<Writes extends { [Name in keyof Writes]: Write }>(
  *
  * `next` is the whole value, so a later change carries an earlier one. An
  * earlier write that is refused doesn't reject then: the later one says how it went.
+ *
+ * Where each write saves only its own change, such as one card's move, `next`
+ * is a function of the saved value. It is drawn over whatever is saved by
+ * then, other people's changes included, and a refusal always rejects. It has
+ * to leave a value that already holds the change as it is.
  */
 export function useApplied<Value>(saved: Value) {
-  const [changes, setChanges] = useState<readonly { turn: number; value: Value }[]>([])
+  const [changes, setChanges] = useState<readonly Change<Value>[]>([])
   const turns = useRef(0)
-  // The changes on their way or saved, without those a later save replaced.
+  // The whole values on their way or saved, without those a later save replaced.
   const kept = useRef<readonly number[]>([])
   const write = useWrite()
 
   const apply = useCallback(
-    async (next: Value, run: () => unknown): Promise<void> => {
+    async (next: Change<Value>['next'], run: () => unknown): Promise<void> => {
       const turn = ++turns.current
-      kept.current = [...kept.current, turn]
-      setChanges((all) => [...all, { turn, value: next }])
+      const whole = typeof next !== 'function'
+      if (whole) kept.current = [...kept.current, turn]
+      setChanges((all) => [...all, { turn, next }])
       try {
         await write(run)
-        kept.current = kept.current.filter((each) => each >= turn)
-        setChanges((all) => all.filter((each) => each.turn > turn))
+        if (whole) kept.current = kept.current.filter((each) => each >= turn)
+        setChanges((all) =>
+          unsettled(whole ? all.filter((each) => each.turn > turn) : landing(all, turn)),
+        )
       } catch (error) {
         kept.current = kept.current.filter((each) => each !== turn)
-        flushSync(() => setChanges((all) => all.filter((each) => each.turn !== turn)))
-        if (!kept.current.some((each) => each > turn)) throw error
+        flushSync(() =>
+          setChanges((all) => unsettled(all.filter((each) => each.turn !== turn))),
+        )
+        if (!whole || !kept.current.some((each) => each > turn)) throw error
       }
     },
     [write],
   )
-  const last = changes[changes.length - 1]
-  return [last ? last.value : saved, apply] as const
+  const shown = useMemo(() => replay(saved, changes), [saved, changes])
+  return [shown, apply] as const
+}
+
+/**
+ * `useApplied` for a value a page may leave to the block: with no `given`, the
+ * block starts from `initial` and keeps each change once its write is done.
+ * They are kept in the order they were made, whichever write ends first.
+ */
+export function useOwnApplied<Value>(given: Value | undefined, initial: Value) {
+  const [own, setOwn] = useState(initial)
+  const [shown, applyTo] = useApplied(given === undefined ? own : given)
+  const turns = useRef(0)
+  const changes = useRef<readonly Change<Value>[]>([])
+
+  const apply = useCallback(
+    (next: Change<Value>['next'], run: () => unknown): Promise<void> => {
+      const turn = ++turns.current
+      changes.current = [...changes.current, { turn, next }]
+      const keep = () => {
+        const all = landing(changes.current, turn)
+        const saved = all.filter((each) => each.landed && each.turn >= turn)
+        changes.current = unsettled(all)
+        setOwn((value) => replay(value, saved))
+      }
+      const drop = (error: unknown) => {
+        changes.current = unsettled(changes.current.filter((each) => each.turn !== turn))
+        throw error
+      }
+      return applyTo(next, () => {
+        try {
+          const saving = run()
+          return saving instanceof Promise ? saving.then(keep, drop) : keep()
+        } catch (error) {
+          return drop(error)
+        }
+      })
+    },
+    [applyTo],
+  )
+  return [shown, apply] as const
 }

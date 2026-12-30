@@ -349,6 +349,84 @@ export async function revealOnceStill(element: HTMLElement): Promise<void> {
   })
 }
 
+/** How many frames an element out of sight is still for before its scroll counts as cut short. */
+const CUT_SHORT_FRAMES = 10
+
+function startMargin(element: Element): number {
+  return Number.parseFloat(getComputedStyle(element).scrollMarginInlineStart) || 0
+}
+
+/** Whether an element shows across its row and down the page: the start of one wider than the row, which rests its scroll margin in. */
+function shows(element: HTMLElement, row: HTMLElement): boolean {
+  const box = row.getBoundingClientRect()
+  const own = element.getBoundingClientRect()
+  const start = isRTL(row) ? box.right - own.right : own.left - box.left
+  const room = Math.max(startMargin(element), box.width - own.width)
+  return (
+    // Browsers round a scroll to a whole px.
+    start >= -1 && start <= room + 1 && own.top >= 0 && own.bottom <= window.innerHeight
+  )
+}
+
+/** Ends any scroll on its way in the boxes around an element, where it has got to. */
+export function stopScrolls(element: Element) {
+  for (let box: Element | null = element; box; box = box.parentElement) {
+    if (box.scrollWidth > box.clientWidth || box.scrollHeight > box.clientHeight)
+      box.scrollTo({ left: box.scrollLeft, top: box.scrollTop, behavior: 'instant' })
+  }
+}
+
+/**
+ * Scrolls `element` into sight in `row`, the box that scrolls it sideways,
+ * and on the page, and waits until it rests there, for what opens on it, such
+ * as a popover a scroll would close. Resolves to whether it got there: false
+ * when the person scrolls elsewhere, or `signal` calls it off. That ends the
+ * wait only: a scroll that takes over needs no stop, and Chromium drops a
+ * smooth one started just after it, so where none does, call `stopScrolls`.
+ */
+export function revealAndRest(
+  element: HTMLElement,
+  row: HTMLElement,
+  signal: AbortSignal,
+): Promise<boolean> {
+  if (signal.aborted) return Promise.resolve(false)
+  if (shows(element, row)) {
+    stopScrolls(element)
+    return Promise.resolve(true)
+  }
+  element.scrollIntoView({
+    inline:
+      element.offsetWidth + 2 * startMargin(element) > row.clientWidth
+        ? 'start'
+        : 'nearest',
+    block: 'nearest',
+    behavior: revealBehavior(element),
+  })
+  return new Promise((resolve) => {
+    let last = element.getBoundingClientRect()
+    let still = 0
+    let frame = 0
+    const calledOff = () => {
+      cancelAnimationFrame(frame)
+      resolve(false)
+    }
+    const end = (there: boolean) => {
+      signal.removeEventListener('abort', calledOff)
+      resolve(there)
+    }
+    const check = () => {
+      const now = element.getBoundingClientRect()
+      still = now.left === last.left && now.top === last.top ? still + 1 : 0
+      last = now
+      if (still > 0 && shows(element, row)) end(true)
+      else if (still < CUT_SHORT_FRAMES) frame = requestAnimationFrame(check)
+      else end(false)
+    }
+    signal.addEventListener('abort', calledOff, { once: true })
+    frame = requestAnimationFrame(check)
+  })
+}
+
 /**
  * Returns a function that scrolls the element with an id into sight, as
  * `revealOnceStill` does, once it is on the page: `find` looks for it after
