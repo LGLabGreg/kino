@@ -349,9 +349,10 @@ function KpiLabel({ className, ...props }: ComponentProps<typeof CardTitle>) {
 
 /** An action at the label's end, in the label's row, so it never makes the header taller. */
 function KpiAction({ className, ...props }: ComponentProps<typeof CardAction>) {
+  // It keeps the Card's own slot, which the header lays it out by.
   return (
     <CardAction
-      data-slot='kpi-action'
+      data-kpi-action=''
       className={cn('row-span-1 -my-2 self-center', className)}
       {...props}
     />

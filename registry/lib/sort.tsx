@@ -60,6 +60,9 @@ import {
 /** Rows in a column, or items that wrap in rows (`grid`). */
 export type SortLayout = 'list' | 'grid'
 
+/** What a pointer drags an item by: anywhere on it but a control, or its handle alone. */
+export type SortDragFrom = 'item' | 'handle'
+
 /** Where an item is: a list, and its index there, from 0. */
 export interface SortPlace {
   list: string
@@ -229,8 +232,9 @@ const EDGE_SCROLL = { edge: 40, speed: 14 }
 /** The handle's mark: a press on it drags, whatever the pointer. */
 const HANDLE = 'data-sortable-handle'
 
-/** Whether a press on `target` in an item drags it: anywhere but a control, the handle aside. */
-function dragsFrom(target: EventTarget | null): boolean {
+/** Whether a press on `target` in an item drags it: on the handle, or anywhere but a control where the item drags too. */
+function dragsFrom(target: EventTarget | null, from: SortDragFrom): boolean {
+  if (from === 'handle') return onHandle(target)
   if (!(target instanceof Element)) return true
   const control = target.closest(controls)
   return !control || control.hasAttribute(HANDLE)
@@ -250,9 +254,10 @@ function onHandle(target: EventTarget | null): boolean {
 function pressItem(
   event: PointerEvent,
   item: Element | null | undefined,
+  from: SortDragFrom,
   drag: (down: PointerEvent) => void,
 ) {
-  if (!dragsFrom(event.target) || !ownPress(event, item)) return
+  if (!dragsFrom(event.target, from) || !ownPress(event, item)) return
   if (event.pointerType === 'touch' && !onHandle(event.target)) return
   drag(event)
 }
@@ -269,8 +274,8 @@ function ownPress(event: Event, item: Element | null | undefined): boolean {
 }
 
 /** Whether a finger held on `item` picks it up: the handle drags at once instead. */
-function holdsItem(event: Event, item: Element): boolean {
-  return dragsFrom(event.target) && !onHandle(event.target) && ownPress(event, item)
+function holdsItem(event: Event, item: Element, from: SortDragFrom): boolean {
+  return dragsFrom(event.target, from) && !onHandle(event.target) && ownPress(event, item)
 }
 
 /** Says each step in our words, politely: ui-sdk's own announcements are urgent, so they get none. */
@@ -309,35 +314,46 @@ function leaveLater(event: Event, check: (active: Element | null) => void) {
 /** A box in the viewport, as `placeAt` reads it. */
 type Box = Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom'>
 
+/** A point in the viewport. */
+type Point = { x: number; y: number }
+
 /**
  * Where an item dragged to `point` goes among the others, from the boxes
  * they and its slot are laid out in: `others` in order and `slot` at
  * `current` among them. It goes past every box the point is past: in a
  * list, past its middle; in a grid, below it, or level with it and past its
- * middle across. A grid's point past the last box of a row, where the slot
- * would wrap below it, takes that box's place, so the slot reaches the end
- * of the row and the box wraps instead.
+ * middle across. A grid's box too wide for the slot to stand beside, such as
+ * one as wide as the grid, is a row of a list. A grid's point past the last
+ * box of a row, where the slot would wrap below it, takes that box's place,
+ * so the slot reaches the end of the row and the box wraps instead.
  */
 export function placeAt(
   others: readonly Box[],
   slot: Box,
   current: number,
-  point: { x: number; y: number },
+  point: Point,
   layout: SortLayout,
   rtl: boolean,
 ): number {
-  if (layout === 'list')
-    return others.filter((box) => point.y > (box.top + box.bottom) / 2).length
+  const below = (box: Box) => point.y > (box.top + box.bottom) / 2
+  if (layout === 'list') return others.filter(below).length
+  const boxes = [...others, slot]
+  const width = (box: Box) => box.right - box.left
+  const room =
+    Math.max(...boxes.map((box) => box.right)) - Math.min(...boxes.map((box) => box.left))
+  // Boxes that fill a row are laid out up to a rounding error apart.
+  const fillsRow = (box: Box) => width(box) + width(slot) > room + 0.5
   const middle = (box: Box) => (box.left + box.right) / 2
   const after = (box: Box, than: Box) =>
     rtl ? middle(box) < middle(than) : middle(box) > middle(than)
   const level = (box: Box) => point.y >= box.top && point.y <= box.bottom
   const across = (box: Box) => (rtl ? point.x < middle(box) : point.x > middle(box))
-  const counted = others.filter(
-    (box) => point.y > box.bottom || (point.y >= box.top && across(box)),
+  const counted = others.filter((box) =>
+    fillsRow(box)
+      ? below(box)
+      : point.y > box.bottom || (point.y >= box.top && across(box)),
   ).length
   if (counted !== current) return counted
-  const boxes = [...others, slot]
   const lastOfRow = (box: Box) =>
     !boxes.some(
       (other) =>
@@ -347,9 +363,66 @@ export function placeAt(
         after(other, box),
     )
   const end = others.findIndex(
-    (box, index) => index < current && level(box) && across(box) && lastOfRow(box),
+    (box, index) =>
+      index < current && !fillsRow(box) && level(box) && across(box) && lastOfRow(box),
   )
   return end === -1 ? counted : end
+}
+
+/** A place a drag's item has left, and the boxes as they were with it there. */
+interface LeftPlace {
+  place: number
+  others: readonly Box[]
+  slot: Box
+}
+
+/**
+ * Whether going back to a place the drag has left would only undo the move:
+ * laid out as they were there, the boxes still send the item on. A row is as
+ * tall as its tallest item, so a move can shift the rows until the point asks
+ * for the old place, and the item would go back and forth all through a drag.
+ */
+export function undoesMove(
+  left: LeftPlace,
+  point: Point,
+  layout: SortLayout,
+  rtl: boolean,
+): boolean {
+  return placeAt(left.others, left.slot, left.place, point, layout, rtl) !== left.place
+}
+
+/**
+ * Where Up or Down takes the item at `current`, from the boxes the items are
+ * laid out in, in order. Null when no row is there. Items may differ in
+ * width: of the next row's items that it overlaps across, Down goes after
+ * the last and Up before the first, and where it overlaps none, it takes
+ * the nearest one's place.
+ */
+export function stepRow(
+  boxes: readonly Box[],
+  current: number,
+  key: 'ArrowUp' | 'ArrowDown',
+): number | null {
+  const here = boxes[current]
+  if (!here) return null
+  const down = key === 'ArrowDown'
+  // Boxes that touch are laid out up to a rounding error apart.
+  const slack = 0.5
+  const beyond = (box: Box) =>
+    down ? box.top >= here.bottom - slack : box.bottom <= here.top + slack
+  const past = boxes.filter(beyond)
+  const edge = down ? past[0] : past.at(-1)
+  if (!edge) return null
+  const row = boxes.flatMap((box, index) =>
+    beyond(box) && box.top < edge.bottom - slack && box.bottom > edge.top + slack
+      ? [{ box, index }]
+      : [],
+  )
+  /** How far apart across, under 0 where they overlap. */
+  const apart = (box: Box) => Math.max(box.left - here.right, here.left - box.right)
+  const over = row.filter(({ box }) => apart(box) < -slack)
+  if (over.length) return (down ? over.at(-1)! : over[0]!).index
+  return row.reduce((near, one) => (apart(one.box) < apart(near.box) ? one : near)).index
 }
 
 /** What a list's and a group's state share: the item that moves, if one does. */
@@ -433,8 +506,18 @@ function itemSlots<State extends object & SortState, Api extends SortParts<State
   slot: SlotFactory<State, Api>,
 ) {
   return {
-    item: slot<{ value: string; label: string; disabled?: boolean }>({
-      props: { value: 'string', label: 'string', disabled: 'boolean' },
+    item: slot<{
+      value: string
+      label: string
+      disabled?: boolean
+      dragFrom?: SortDragFrom
+    }>({
+      props: {
+        value: 'string',
+        label: 'string',
+        disabled: 'boolean',
+        dragFrom: 'string',
+      },
       role: 'listitem',
       attrs: (state, { api, key, props }) => ({
         'data-key': key,
@@ -443,14 +526,18 @@ function itemSlots<State extends object & SortState, Api extends SortParts<State
         'data-disabled': props.disabled || api.locked(state, key) ? '' : undefined,
       }),
       on: {
-        pointerdown: (event, { api, el, key }) =>
-          pressItem(event as PointerEvent, el, (down) => api.pointerdown(down, key)),
+        pointerdown: (event, { api, el, key, props }) =>
+          pressItem(event as PointerEvent, el, props.dragFrom ?? 'item', (down) =>
+            api.pointerdown(down, key),
+          ),
       },
-      bind: (el, { api, key, props }) => {
+      bind: (el, part) => {
+        const { api, key, props } = part
         const cleanups = [
           api.bindItem(el, { key, props }),
           holdToDrag(el, {
-            takes: (press) => holdsItem(press, el),
+            // Read at the press: the item is bound once, and its props change after.
+            takes: (press) => holdsItem(press, el, part.props.dragFrom ?? 'item'),
             drag: (press) => api.pointerdown(press, key),
             dragging: api.dragging,
           }),
@@ -588,6 +675,30 @@ const sortList = definePrimitive({
       ),
     })
     const held = createHeld()
+    const itemEls = () =>
+      new Map(elements(context, 'item').map((part) => [part.key, part.el]))
+    /**
+     * Where Up or Down takes the item the keys move in a grid, null for no row
+     * there, and undefined for any other key: ui-sdk steps by the first row's
+     * count of items, which is right only where every row has as many.
+     */
+    const stepOf = (event: KeyboardEvent, key: string) => {
+      const state = store.get()
+      if (state.layout !== 'grid' || state.moving?.key !== key || state.moving.pointer)
+        return
+      if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
+      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return
+      const els = itemEls()
+      const shown = reorder.order(state).flatMap((one) => {
+        const el = els.get(one)
+        return el ? [{ key: one, box: laidOut(el) }] : []
+      })
+      return stepRow(
+        shown.map((one) => one.box),
+        shown.findIndex((one) => one.key === key),
+        event.key,
+      )
+    }
     const all = () => itemsIn(context, store.get().value, (key) => itemProps(key)?.label)
     const parts: SortParts<ReturnType<typeof store.get>> = {
       locked: (state, key) => state.disabled || !!itemProps(key)?.disabled,
@@ -595,7 +706,10 @@ const sortList = definePrimitive({
       dragged: (state, key) => reorder.dragging(state, key),
       pointerdown: (event, key) => reorder.pointerdown(event, key),
       keydown: (event, key) => {
-        reorder.keydown(event, key)
+        const row = stepOf(event, key)
+        if (row === undefined) return void reorder.keydown(event, key)
+        event.preventDefault()
+        if (row !== null) reorder.moveTo(row)
       },
       bindItem: (el, part) => reorder.bind(el, part),
       dragging: () => store.get().moving?.pointer === true,
@@ -609,12 +723,7 @@ const sortList = definePrimitive({
       settle: held.take,
       follow: (el) => {
         const unfollow = followDrag(el, store, held, LIST_ITEM)
-        const unplace = placeLaidOut(
-          el,
-          store,
-          reorder,
-          () => new Map(elements(context, 'item').map((part) => [part.key, part.el])),
-        )
+        const unplace = placeLaidOut(el, store, reorder, itemEls)
         return () => {
           unplace()
           unfollow()
@@ -979,6 +1088,7 @@ const scopes = [
   'data-motion',
   'data-theme-preset',
   'data-primary',
+  'data-chart-palette',
   'dir',
 ] as const
 
@@ -1314,10 +1424,17 @@ function placeLaidOut(
   const doc = root.ownerDocument
   const moveTo = reorder.moveTo
   let pointer: number | null = null
-  let point: { x: number; y: number } | null = null
+  let point: Point | null = null
+  const left = new Map<number, LeftPlace & { origin: Point }>()
+  /** Where the list's content starts, which a scroll moves. */
+  const originOf = (): Point => {
+    const box = root.getBoundingClientRect()
+    return { x: box.left - root.scrollLeft, y: box.top - root.scrollTop }
+  }
   const press = (event: PointerEvent) => {
     pointer = event.pointerId
     point = { x: event.clientX, y: event.clientY }
+    left.clear()
   }
   const move = (event: PointerEvent) => {
     if (event.pointerId === pointer) point = { x: event.clientX, y: event.clientY }
@@ -1326,16 +1443,29 @@ function placeLaidOut(
     const { moving, layout } = store.get()
     if (!moving?.pointer || !point) return moveTo(index)
     const items = itemOf()
-    const slot = items.get(moving.key)
+    const item = items.get(moving.key)
+    if (!item) return moveTo(index)
     const others = moving.order
       .filter((key) => !moving.keys.includes(key))
       .map((key) => items.get(key))
-      .filter((item) => item !== undefined)
-    if (!slot) return moveTo(index)
-    const current = moving.order.indexOf(moving.keys[0]!)
-    moveTo(
-      placeAt(others.map(laidOut), laidOut(slot), current, point, layout, isRTL(slot)),
-    )
+      .filter((other) => other !== undefined)
+      .map(laidOut)
+    const slot = laidOut(item)
+    const rtl = isRTL(item)
+    const origin = originOf()
+    const place = moving.order.indexOf(moving.keys[0]!)
+    const next = placeAt(others, slot, place, point, layout, rtl)
+    if (next === place) return moveTo(place)
+    const before = left.get(next)
+    if (before) {
+      const then = {
+        x: point.x - origin.x + before.origin.x,
+        y: point.y - origin.y + before.origin.y,
+      }
+      if (undoesMove(before, then, layout, rtl)) return moveTo(place)
+    }
+    left.set(place, { place, others, slot, origin })
+    moveTo(next)
   }
   root.addEventListener('pointerdown', press, true)
   doc.addEventListener('pointermove', move, true)
@@ -1440,6 +1570,7 @@ const SortItemContext = createContext<{
   value: string
   label: string
   disabled: boolean
+  dragFrom: SortDragFrom
 } | null>(null)
 
 /** The list or group around a part. */

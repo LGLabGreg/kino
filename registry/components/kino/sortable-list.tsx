@@ -8,6 +8,7 @@ import {
   ListsMove,
   type SortAccepts,
   SortContext,
+  type SortDragFrom,
   SortItemContext,
   type SortLayout,
   type SortListDetails,
@@ -20,17 +21,19 @@ import {
   useSortList,
 } from '@/registry/lib/sort'
 import { type PartProps, usePart } from '@ui-sdk/react/primitive'
+import { cva, type VariantProps } from 'class-variance-authority'
 import { type ReactNode, use, useMemo, useRef } from 'react'
 
 import { cn } from '@/lib/utils'
 
 /*
  * A list put in a new order by dragging an item from anywhere on it (a long
- * press, by touch), or by keyboard from its handle, a grip at its start
- * that darkens under the pointer. A copy of the item follows the pointer, a
- * little raised, while the item shows where it would land as a dashed slot,
- * the others glide aside on `layout`, and let go, it glides from the copy
- * into its slot. In a `SortableGroup`, items move between its lists too.
+ * press, by touch) or by its handle alone (`dragFrom`), or by keyboard from
+ * its handle, a grip that darkens under the pointer. A copy of the item
+ * follows the pointer, a little raised, while the item shows where it would
+ * land as a dashed slot, the others glide aside on `layout`, and let go, it
+ * glides from the copy into its slot. In a `SortableGroup`, items move
+ * between its lists too.
  */
 
 /**
@@ -228,12 +231,46 @@ function SortableGroup({
   )
 }
 
+const itemVariants = cva(
+  [
+    'group/sortable-item relative z-0 min-w-0 text-sm',
+    // Where a pointer would drop it: a dashed slot, tinted to read on a muted column too. Its content is hidden by `opacity`, since `visibility` would drop focus from the handle.
+    'data-dragging:bg-foreground/5 data-dragging:*:opacity-0',
+    // It glides to a new place on `layout` (`followFlow`), and stays above
+    // its neighbours while it settles there from where it was let go or
+    // from another list, its z-index held for the glide.
+    '[transition:translate_var(--motion-layout-duration)_var(--motion-layout-easing),z-index_0s_var(--motion-layout-duration)] data-[flow=start]:[transition:z-index_0s_var(--motion-layout-duration)] data-moving:z-10 data-moving:[transition:translate_var(--motion-layout-duration)_var(--motion-layout-easing)] data-settling:z-10 data-settling:[transition:translate_var(--motion-layout-duration)_var(--motion-layout-easing),rotate_var(--motion-layout-duration)_var(--motion-layout-easing)] data-settling:data-[flow=start]:[transition:rotate_var(--motion-layout-duration)_var(--motion-layout-easing)] motion-reduce:transition-none!',
+    // The copy a pointer drags is a clone of the item: it follows the pointer with no transition,
+    // and leans into its move by up to `--sortable-item-tilt` (the sort lib).
+    'data-drag-preview:transition-none',
+    // Forced colours drop the shadow: the raised item is outlined instead.
+    'forced-colors:data-moving:outline-2 forced-colors:data-moving:outline-[Highlight] forced-colors:data-drag-preview:outline-2 forced-colors:data-drag-preview:outline-[Highlight]',
+  ],
+  {
+    variants: {
+      variant: {
+        default:
+          'bg-card text-card-foreground flex items-center gap-(--control-padding) rounded-(--list-radius) border p-(--control-padding) data-dragging:border-foreground/20 data-dragging:border-dashed',
+        // One cell, which what it holds fills. Its slot's dashes are an outline, so nothing changes size.
+        bare: 'grid grid-cols-1 rounded-(--surface-radius) data-dragging:outline-1 data-dragging:-outline-offset-1 data-dragging:outline-foreground/20 data-dragging:outline-dashed',
+      },
+      dragFrom: {
+        item: 'cursor-grab select-none [-webkit-touch-callout:none] data-disabled:cursor-default',
+        handle: '',
+      },
+    },
+    defaultVariants: { variant: 'default', dragFrom: 'item' },
+  },
+)
+
 /**
  * One item: a row, or a card in a grid. `label` names it to a screen reader
  * as it moves, and names its handle.
  */
 function SortableItem({
   className,
+  variant = 'default',
+  dragFrom = 'item',
   value,
   label,
   disabled = false,
@@ -246,31 +283,25 @@ function SortableItem({
   value: string
   label: string
   disabled?: boolean
+  /** `bare` draws no surface: the item holds one of its own, such as a Card. */
+  variant?: VariantProps<typeof itemVariants>['variant']
+  /** `handle` moves it by its `SortableHandle` alone, so what it holds can be pressed, selected and scrolled. */
+  dragFrom?: SortDragFrom
 }) {
   const context = useSortContext()
   const own = useRef<HTMLDivElement>(null)
   useSettle(context.handle, own, value)
   const refs = useMemo(() => mergeRefs(own, ref), [ref])
-  const item = useMemo(() => ({ value, label, disabled }), [value, label, disabled])
+  const item = useMemo(
+    () => ({ value, label, disabled, dragFrom }),
+    [value, label, disabled, dragFrom],
+  )
   const part = {
     value,
     label,
     disabled,
-    className: cn(
-      'group/sortable-item bg-card text-card-foreground relative z-0 flex min-w-0 cursor-grab items-center gap-(--control-padding) rounded-(--list-radius) border p-(--control-padding) text-sm select-none [-webkit-touch-callout:none] data-disabled:cursor-default',
-      // Where a pointer would drop it: a dashed slot, its content hidden (a part that sets its own `visibility`, such as a progress bar's fill, by `opacity`), tinted to read on a muted column too.
-      'data-dragging:bg-foreground/5 data-dragging:border-foreground/20 data-dragging:border-dashed data-dragging:*:invisible data-dragging:*:opacity-0',
-      // It glides to a new place on `layout` (`followFlow`), and stays above
-      // its neighbours while it settles there from where it was let go or
-      // from another list, its z-index held for the glide.
-      '[transition:translate_var(--motion-layout-duration)_var(--motion-layout-easing),z-index_0s_var(--motion-layout-duration)] data-[flow=start]:[transition:z-index_0s_var(--motion-layout-duration)] data-moving:z-10 data-moving:[transition:translate_var(--motion-layout-duration)_var(--motion-layout-easing)] data-settling:z-10 data-settling:[transition:translate_var(--motion-layout-duration)_var(--motion-layout-easing),rotate_var(--motion-layout-duration)_var(--motion-layout-easing)] data-settling:data-[flow=start]:[transition:rotate_var(--motion-layout-duration)_var(--motion-layout-easing)] motion-reduce:transition-none!',
-      // The copy a pointer drags is a clone of the item: it follows the pointer with no transition,
-      // and leans into its move by up to `--sortable-item-tilt` (the sort lib).
-      'data-drag-preview:transition-none',
-      // Forced colours drop the shadow: the raised item is outlined instead.
-      'forced-colors:data-moving:outline-2 forced-colors:data-moving:outline-[Highlight] forced-colors:data-drag-preview:outline-2 forced-colors:data-drag-preview:outline-[Highlight]',
-      className,
-    ),
+    dragFrom,
+    className: cn(itemVariants({ variant, dragFrom }), className),
     ...props,
     children: (
       <>
@@ -285,7 +316,11 @@ function SortableItem({
          */}
         <span
           aria-hidden
-          className='pointer-events-none absolute -inset-px rounded-[inherit] opacity-0 shadow-md [transition:opacity_var(--motion-exit-duration)_var(--motion-exit-easing)] group-data-moving/sortable-item:opacity-100 group-data-moving/sortable-item:[transition:opacity_var(--motion-enter-duration)_var(--motion-enter-easing)] group-data-[settling=drop]/sortable-item:opacity-100 group-data-[settling=drop]/sortable-item:transition-none group-data-[settling=across]/sortable-item:opacity-100 group-data-[settling=across]/sortable-item:[transition:opacity_var(--motion-enter-duration)_var(--motion-enter-easing)] dark:shadow-black/60 [[data-drag-preview]>&]:opacity-100 [[data-drag-preview]>&]:[transition:opacity_var(--motion-enter-duration)_var(--motion-enter-easing)] [[data-drag-preview]>&]:starting:opacity-0 [[data-holding]>&]:opacity-50 [[data-holding]>&]:[transition:opacity_var(--motion-press-duration)_var(--motion-press-easing)]'
+          className={cn(
+            'pointer-events-none absolute rounded-[inherit] opacity-0 shadow-md [transition:opacity_var(--motion-exit-duration)_var(--motion-exit-easing)] group-data-moving/sortable-item:opacity-100 group-data-moving/sortable-item:[transition:opacity_var(--motion-enter-duration)_var(--motion-enter-easing)] group-data-[settling=drop]/sortable-item:opacity-100 group-data-[settling=drop]/sortable-item:transition-none group-data-[settling=across]/sortable-item:opacity-100 group-data-[settling=across]/sortable-item:[transition:opacity_var(--motion-enter-duration)_var(--motion-enter-easing)] dark:shadow-black/60 [[data-drag-preview]>&]:opacity-100 [[data-drag-preview]>&]:[transition:opacity_var(--motion-enter-duration)_var(--motion-enter-easing)] [[data-drag-preview]>&]:starting:opacity-0 [[data-holding]>&]:opacity-50 [[data-holding]>&]:[transition:opacity_var(--motion-press-duration)_var(--motion-press-easing)]',
+            // Out over its border, where it has one.
+            variant === 'bare' ? 'inset-0' : '-inset-px',
+          )}
         />
       </>
     ),
@@ -343,6 +378,7 @@ type ItemPartProps = PartProps<'div'> & {
   value: string
   label: string
   disabled: boolean
+  dragFrom: SortDragFrom
 }
 
 function ListItemPart({
@@ -350,9 +386,10 @@ function ListItemPart({
   value,
   label,
   disabled,
+  dragFrom,
   ...props
 }: ItemPartProps & { handle: ListHandle }) {
-  return usePart(handle, 'item', { value, label, disabled }, props, 'div')
+  return usePart(handle, 'item', { value, label, disabled, dragFrom }, props, 'div')
 }
 
 function GroupItemPart({
@@ -360,9 +397,10 @@ function GroupItemPart({
   value,
   label,
   disabled,
+  dragFrom,
   ...props
 }: ItemPartProps & { handle: GroupHandle }) {
-  return usePart(handle, 'item', { value, label, disabled }, props, 'div')
+  return usePart(handle, 'item', { value, label, disabled, dragFrom }, props, 'div')
 }
 
 type HandlePartProps = PartProps<'button'> & { value: string; disabled: boolean }
@@ -404,9 +442,11 @@ function SortableHandle({
       // Kino's faint icon button, which picks up as it is dragged.
       buttonVariants({ variant: 'faint', size: 'icon-xs' }),
       "cursor-grab touch-none [&_svg:not([class*='size-'])]:size-4",
-      // Muted at rest, it darkens while the pointer is on its item, which drags
-      // too, but not on the items a copy passes over; the copy's own is dark.
-      'group-hover/sortable-item:text-foreground in-data-sorting:group-hover/sortable-item:text-muted-foreground [[data-drag-preview]_&]:text-foreground',
+      // Muted at rest, it darkens while the pointer is on its item, where that
+      // drags too, but not on the items a copy passes over; the copy's own is dark.
+      item.dragFrom === 'item' &&
+        'group-hover/sortable-item:text-foreground in-data-sorting:group-hover/sortable-item:text-muted-foreground',
+      '[[data-drag-preview]_&]:text-foreground',
       'aria-pressed:text-foreground aria-pressed:cursor-grabbing forced-colors:aria-pressed:text-[Highlight]',
       // One item that can't move dims its grip; a list that's turned off has none,
       // and its handles take no room at all.
@@ -435,4 +475,11 @@ function SortableHandle({
 }
 
 export { SortableGroup, SortableHandle, SortableItem, SortableList }
-export type { SortAccepts, SortGroupDetails, SortLayout, SortListDetails, SortMove }
+export type {
+  SortAccepts,
+  SortDragFrom,
+  SortGroupDetails,
+  SortLayout,
+  SortListDetails,
+  SortMove,
+}
