@@ -3,7 +3,7 @@
 import { buttonVariants } from '@/registry/components/kino/button'
 import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
 import { useFlow } from '@/registry/lib/flow'
-import { mergeRefs } from '@/registry/lib/refs'
+import { markMounted, mergeRefs } from '@/registry/lib/refs'
 import {
   ListsMove,
   type SortAccepts,
@@ -111,7 +111,7 @@ function LoneList({
   const { frame, row } = useFlow<HTMLDivElement, HTMLDivElement>(
     '[data-slot=sortable-list-item]',
   )
-  const refs = useMemo(() => mergeRefs(row, ref), [row, ref])
+  const refs = useMemo(() => mergeRefs(row, markMounted, ref), [row, ref])
   return (
     <SortContext value={context}>
       <div ref={frame} className={frameClassName}>
@@ -146,7 +146,7 @@ function GroupList({
   const { frame, row } = useFlow<HTMLDivElement, HTMLDivElement>(
     '[data-slot=sortable-group-item]',
   )
-  const refs = useMemo(() => mergeRefs(row, ref), [row, ref])
+  const refs = useMemo(() => mergeRefs(row, markMounted, ref), [row, ref])
   return (
     <div ref={frame} className={cn(frameClassName, 'min-w-0')}>
       <GroupListPart
@@ -213,7 +213,7 @@ function SortableGroup({
       <GroupRoot
         handle={handle}
         ref={refs}
-        // Outside every list that takes it, a drop puts it back.
+        // Off the group, or over a list that refuses it, a drop puts it back.
         className={cn(
           'flex gap-4 data-outside:cursor-not-allowed data-outside:**:cursor-not-allowed data-sorting:select-none',
           className,
@@ -239,7 +239,9 @@ const itemVariants = cva(
     // It glides to a new place on `layout` (`followFlow`), and stays above
     // its neighbours while it settles there from where it was let go or
     // from another list, its z-index held for the glide.
-    '[transition:translate_var(--motion-layout-duration)_var(--motion-layout-easing),z-index_0s_var(--motion-layout-duration)] data-[flow=start]:[transition:z-index_0s_var(--motion-layout-duration)] data-moving:z-10 data-moving:[transition:translate_var(--motion-layout-duration)_var(--motion-layout-easing)] data-settling:z-10 data-settling:[transition:translate_var(--motion-layout-duration)_var(--motion-layout-easing),rotate_var(--motion-layout-duration)_var(--motion-layout-easing)] data-settling:data-[flow=start]:[transition:rotate_var(--motion-layout-duration)_var(--motion-layout-easing)] motion-reduce:transition-none!',
+    '[transition:translate_var(--motion-layout-duration)_var(--motion-layout-easing),z-index_0s_var(--motion-layout-duration),opacity_var(--motion-enter-duration)_var(--motion-enter-easing)] data-[flow=start]:[transition:z-index_0s_var(--motion-layout-duration),opacity_var(--motion-enter-duration)_var(--motion-enter-easing)] data-moving:z-10 data-moving:[transition:translate_var(--motion-layout-duration)_var(--motion-layout-easing)] data-settling:z-10 data-settling:[transition:translate_var(--motion-layout-duration)_var(--motion-layout-easing),rotate_var(--motion-layout-duration)_var(--motion-layout-easing)] data-settling:data-[flow=start]:[transition:rotate_var(--motion-layout-duration)_var(--motion-layout-easing)] motion-reduce:[transition:opacity_var(--motion-enter-duration)_var(--motion-enter-easing)]!',
+    // One that arrives once the list has painted, as a filter clears, fades in, and one that leaves fades out where it was. A slot shows at once.
+    '[[data-mounted]>&]:not-data-dragging:starting:opacity-0 data-leaving:opacity-0 data-leaving:[transition:opacity_var(--motion-exit-duration)_var(--motion-exit-easing),translate_var(--motion-layout-duration)_var(--motion-layout-easing)] motion-reduce:data-leaving:[transition:opacity_var(--motion-exit-duration)_var(--motion-exit-easing)]!',
     // The copy a pointer drags is a clone of the item: it follows the pointer with no transition,
     // and leans into its move by up to `--sortable-item-tilt` (the sort lib).
     'data-drag-preview:transition-none',

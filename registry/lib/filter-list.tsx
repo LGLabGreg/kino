@@ -370,8 +370,23 @@ function FilterListFrame({
  */
 function holdRowsAsItCloses(frame: HTMLElement, rows: HTMLElement) {
   const content = frame.closest<HTMLElement>('[data-presentation]')
-  let stop: (() => void) | null = followHeight(frame, rows)
-  if (!content) return () => stop?.()
+  // ui-sdk writes the line saying nothing matches just after the list opens.
+  // That height lands at once: growing to it, the list would look short enough
+  // for a side with no room, and be placed there with the line cut off.
+  let opening = true
+  let frames = requestAnimationFrame(() => {
+    frames = requestAnimationFrame(() => {
+      opening = false
+    })
+  })
+  const follow = () => followHeight(frame, rows, { instant: () => opening })
+  let stop: (() => void) | null = follow()
+  if (!content) {
+    return () => {
+      cancelAnimationFrame(frames)
+      stop?.()
+    }
+  }
   // What the line saying nothing matches said while the list was open.
   let said: Node[] = []
   const notice = () => rows.querySelector<HTMLElement>('[data-slot$="-empty"]')
@@ -428,7 +443,7 @@ function holdRowsAsItCloses(frame: HTMLElement, rows: HTMLElement) {
     )) {
       row.toggleAttribute('data-held', !row.hidden)
     }
-    stop ??= followHeight(frame, rows)
+    stop ??= follow()
   }
   let watch: MutationObserver | null = null
   mark()
@@ -441,6 +456,7 @@ function holdRowsAsItCloses(frame: HTMLElement, rows: HTMLElement) {
     subtree: true,
   })
   return () => {
+    cancelAnimationFrame(frames)
     watch.disconnect()
     stop?.()
   }

@@ -609,7 +609,7 @@ function DatePickerContent({
         <PopoverBox
           presentation={presentation}
           className={cn(
-            'w-auto [&>[data-calendar-months]]:grow',
+            'w-auto sm:[&>[data-calendar-months]]:grow',
             presetsBesideClassName,
             className,
           )}

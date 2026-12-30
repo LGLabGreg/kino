@@ -903,16 +903,20 @@ const sortGroup = definePrimitive({
         const stops = [
           followDrag(el, store, held, GROUP_ITEM),
           followSnap(el, store, GROUP_ITEM),
-          // Outside every box that takes it, a drop puts it back.
+          // Off the group, or over a list that refuses it, a drop puts it back.
           followOutside(
             el,
             store,
             (x, y, key) =>
-              ![...boxes].some(
-                ([list, box]) =>
-                  box.isConnected &&
-                  inside(box, x, y) &&
-                  (list === listOf(store.get().value, key) || takes(key, list)),
+              dropsBack(
+                { x, y },
+                el.getBoundingClientRect(),
+                [...boxes]
+                  .filter(([, box]) => box.isConnected)
+                  .map(([list, box]) => ({
+                    box: box.getBoundingClientRect(),
+                    takes: list === listOf(store.get().value, key) || takes(key, list),
+                  })),
               ),
             () => transfer.cancel(),
           ),
@@ -1371,11 +1375,30 @@ function followSnap(root: HTMLElement, store: SortStore, items: string): () => v
   }
 }
 
+function inside(box: Box, { x, y }: { x: number; y: number }) {
+  return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom
+}
+
+/**
+ * Whether an item let go at a point goes back where it came from: off the
+ * group, or over a list that won't take it. Anywhere else on the group, the
+ * space between two lists included, it lands where its slot shows.
+ */
+export function dropsBack(
+  point: { x: number; y: number },
+  group: Box,
+  lists: readonly { box: Box; takes: boolean }[],
+): boolean {
+  if (!inside(group, point)) return true
+  const over = lists.filter(({ box }) => inside(box, point))
+  return over.length > 0 && !over.some(({ takes }) => takes)
+}
+
 /**
  * Puts the item a pointer drags back where it came from when it is let go
- * at a point `outside`, such as outside every list of a group that takes
- * it, and marks `root` `data-outside` while the pointer is there. Bound
- * after `followDrag`, so where it was let go is held first.
+ * at a point `outside`, such as off a group of lists (`dropsBack`), and marks
+ * `root` `data-outside` while the pointer is there. Bound after `followDrag`,
+ * so where it was let go is held first.
  */
 function followOutside(
   root: HTMLElement,
@@ -1625,12 +1648,6 @@ export interface UseSortGroupOptions {
     details: SortGroupDetails,
   ) => void
   accepts?: SortAccepts
-}
-
-/** Whether a point is inside `el`'s box. */
-function inside(el: Element, x: number, y: number) {
-  const box = el.getBoundingClientRect()
-  return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom
 }
 
 /**

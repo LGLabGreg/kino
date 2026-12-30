@@ -63,6 +63,8 @@ function TableToolbar({
       // rather than squeezing beside one filter while the rest wrap under.
       className: cn(
         '@container/table-toolbar flex flex-wrap items-center gap-2',
+        // The gap above a row of chips stays while it is empty, so the row brings its own below and the toolbar gives one back.
+        'has-data-toolbar-chips:-mb-2',
         className,
       ),
       ...props,
@@ -361,12 +363,19 @@ function TableFilterChips<Row extends object>({
   return (
     <div
       ref={frame}
+      data-toolbar-chips=''
       className={cn(
-        'basis-full overflow-clip transition-[height] duration-(--motion-layout-duration) ease-(--motion-layout-easing) motion-reduce:transition-none',
+        'basis-full overflow-y-clip transition-[height] duration-(--motion-layout-duration) ease-(--motion-layout-easing) motion-reduce:transition-none',
         className,
       )}
     >
-      <div ref={inner} className='flex flex-wrap items-center gap-1.5'>
+      <div
+        ref={inner}
+        className={cn(
+          'flex flex-wrap items-center gap-1.5',
+          chips.length > 0 && 'in-data-table-toolbar:pb-2',
+        )}
+      >
         <AppliedFilters
           applied={chips.map(({ key, text }) => ({ key, label: text }))}
           onRemove={(key, chip) => {
