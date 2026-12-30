@@ -271,6 +271,10 @@ function InlineEdit<T = string>(props: InlineEditProps<T>) {
       root.querySelector<HTMLElement>(focusableControl)
     control?.focus()
     if (control instanceof HTMLInputElement) control.select()
+    // A browser puts a text area's caret before its first letter.
+    else if (control instanceof HTMLTextAreaElement) {
+      control.setSelectionRange(control.value.length, control.value.length)
+    }
   }, [editing, ownControl])
 
   // Quiet's tick shows for a moment, then the value stands alone again.

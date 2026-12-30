@@ -59,6 +59,9 @@ export const pageGutterSplitClassName =
 /** For a surface inside a block that isn't the page, such as a drawer: the gutter's own widths, whatever the buyer set. */
 export const pageGutterResetClassName = '[--page-gutter:initial]'
 
+/** For a page block inside a surface with a padding of its own, such as comments in a drawer: neither the gutter nor the page's padding. */
+export const pageGutterNoneClassName = '[--page-gutter:0px] [--page-padding:0px]'
+
 /** The gutter as scroll padding, so a scroller that sits on the gutter snaps and scrolls to it. */
 export const pageGutterScrollClassName =
   'scroll-px-(--page-gutter,clamp(var(--surface-padding-lg),calc(var(--surface-padding-lg)+(100cqw-45rem)*0.5),calc(var(--surface-padding-lg)*2)))'
