@@ -75,6 +75,8 @@ import {
   Swatch,
   useChartFocus,
   useChartMoves,
+  isPale,
+  keyColor,
   SeriesKey,
   useChartRootValue,
   useLeaving,
@@ -544,6 +546,7 @@ function ValueAxis({
               series={keyed}
               slot={chart.series.indexOf(keyed)}
               pattern={chart.patternOf(keyed)}
+              color={keyColor(chart, keyed)}
               marker={markerOf(keyed) ?? undefined}
             />
             {title}
@@ -1936,6 +1939,9 @@ function ChartLegend({
     patternOf,
     messages,
     markerOf,
+    emphasis,
+    restEmphasis,
+    resting,
   } = useChartRootValue()
   const place = position === 'top' ? 'pb-3 [grid-area:top]' : 'pt-3 [grid-area:bottom]'
   const toggles = (
@@ -1953,7 +1959,11 @@ function ChartLegend({
       <ChartLegendToggles
         series={series}
         labelOf={(key) => config[key]?.label ?? key}
+        nameOf={messages.legendItem}
         patternOf={patternOf}
+        paleOf={
+          restEmphasis === null ? undefined : (key) => isPale({ emphasis, resting }, key)
+        }
         markerOf={(key) => markerOf(key) ?? undefined}
         hidden={hidden}
         onHiddenChange={setHidden}

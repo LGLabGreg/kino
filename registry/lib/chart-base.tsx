@@ -577,6 +577,8 @@ interface CategoryChartProps extends Omit<
   hiddenSeries?: string[]
   defaultHiddenSeries?: string[]
   onHiddenSeriesChange?: (hidden: string[]) => void
+  /** The series that stays lit while nothing else is, such as the row picked in a table beside the chart. */
+  selectedSeries?: string | null
   /** The category under the pointer or the focus, by its place in `data`, for a chart you control. */
   activeIndex?: number | null
   defaultActiveIndex?: number | null
@@ -618,6 +620,7 @@ const categoryChartKeys = [
   'hiddenSeries',
   'defaultHiddenSeries',
   'onHiddenSeriesChange',
+  'selectedSeries',
   'activeIndex',
   'defaultActiveIndex',
   'onActiveIndexChange',

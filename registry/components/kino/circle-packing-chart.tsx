@@ -948,11 +948,11 @@ const PackLabelMark = memo(function PackLabelMark({
     >
       <span
         data-off={off ? '' : undefined}
-        data-quiet={quiet ? '' : undefined}
+        data-dim={quiet ? '' : undefined}
         className={cn(
           'absolute top-0 left-0 flex -translate-1/2 flex-col items-center text-center leading-4 whitespace-nowrap transition-[opacity,color] duration-(--motion-layout-duration) ease-(--motion-layout-fade-easing) group-data-mounted/chart:starting:opacity-0 data-off:opacity-0',
           group
-            ? 'text-foreground data-quiet:text-muted-foreground bg-background/90 rounded-(--control-radius-xs) px-1.5 py-0.5 shadow-xs ring-1 ring-foreground/5 forced-colors:bg-[Canvas] forced-colors:text-[CanvasText] forced-colors:ring-[CanvasText]'
+            ? 'text-foreground data-dim:text-muted-foreground bg-background/90 rounded-(--control-radius-xs) px-1.5 py-0.5 shadow-xs ring-1 ring-foreground/5 forced-colors:bg-[Canvas] forced-colors:text-[CanvasText] forced-colors:ring-[CanvasText]'
             : labelOnClassName,
         )}
         style={group ? undefined : ({ '--label-on': color } as CSSProperties)}

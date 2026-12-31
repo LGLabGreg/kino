@@ -41,7 +41,8 @@ import {
   ChartNumber,
   type ChartAnchor,
   formatterOf,
-  seriesColor,
+  keyColor,
+  keyFadeClassName,
   Swatch,
 } from '@/registry/lib/chart-root'
 import { type LayerVariant, levelAt } from '@/registry/lib/layer-path'
@@ -178,7 +179,7 @@ function StreamChart(props: StreamChartProps) {
   // What a stop says: the lit layer alone, with its share of the total, so Up and Down are heard
   // to move; with none lit, every layer and the total.
   const stopText = (item: ChartItem) => {
-    const lit = chart.emphasis
+    const lit = chart.liveEmphasis
     if (lit !== null && shown.includes(lit)) {
       const value = numberOf(chart.valueOf(lit, item))
       const total = totalOf(item)
@@ -370,9 +371,9 @@ function StreamValue({ dataKey, ...props }: StreamValueProps) {
         return (
           <>
             <Swatch
-              color={seriesColor(key)}
+              color={keyColor(chart, key)}
               slot={chart.series.indexOf(key)}
-              className='transition-[background-color] duration-(--motion-layout-duration) ease-(--motion-layout-fade-easing)'
+              className={keyFadeClassName}
             />
             {state === 'alone' && (
               // Two fifths of the plot's width, so a long name leaves the value room in a narrow chart.

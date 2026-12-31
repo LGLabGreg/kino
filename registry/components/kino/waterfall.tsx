@@ -148,6 +148,8 @@ interface WaterfallMessages {
   failed: string
   /** The legend's name. */
   kinds: string
+  /** A legend toggle's name, from its service's label: the label alone by default. */
+  legendItem: (label: string) => string
   empty: string
   loading: string
   loaded: string
@@ -165,6 +167,7 @@ const defaultMessages: WaterfallMessages = {
   starts: 'Starts',
   failed: 'Failed',
   kinds: 'Services',
+  legendItem: (label) => label,
   empty: 'No spans to show',
   loading: 'Loading spans',
   loaded: 'Spans loaded',
@@ -599,6 +602,7 @@ function WaterfallLegend({
       <ChartLegendToggles
         series={kinds}
         labelOf={(kind) => config[kind]?.label ?? kind}
+        nameOf={messages.legendItem}
         patternOf={() => 'solid'}
         hidden={hidden}
         onHiddenChange={setHidden}

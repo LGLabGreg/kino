@@ -178,6 +178,8 @@ interface ChartMessages {
   share: string
   /** The legend's name. */
   series: string
+  /** A legend toggle's name, from its series' label: the label alone by default. Beside other controls named after the same things, such as a table's rows, it tells them apart. */
+  legendItem: (label: string) => string
   selected: string
   /** Said of a value that is projected, not measured. */
   forecast: string
@@ -258,6 +260,7 @@ const defaultMessages: ChartMessages = {
   total: 'Total',
   share: 'Share',
   series: 'Series',
+  legendItem: (label) => label,
   selected: 'selected',
   forecast: 'forecast',
   change: (change, size) =>
@@ -346,18 +349,30 @@ function ChartStyle({
 
 /**
  * The colour forced colours draw a series in, by its place: system colours
- * stand in for the chart's, five apart so neighbours differ.
+ * stand in for the chart's, the four that a browser keeps apart.
  */
 const forcedSeriesColors = [
   'forced-colors:bg-[CanvasText]',
   'forced-colors:bg-[Highlight]',
   'forced-colors:bg-[LinkText]',
   'forced-colors:bg-[GrayText]',
-  'forced-colors:bg-[VisitedText]',
 ] as const
 
+/**
+ * A series past the last system colour takes the first ones again, with
+ * these lines over it, so it reads apart from the series it shares one with.
+ */
+const forcedLapClassName =
+  // Forced colours drop a gradient, but where the mark keeps its own colours, all of them the system's.
+  'forced-colors:forced-color-adjust-none forced-colors:[background-image:repeating-linear-gradient(45deg,Canvas_0_2px,transparent_2px_5px)]'
+
+/** The same lines on a legend's swatch, finer, while its series shows. */
+const forcedSwatchLapClassName =
+  'forced-colors:forced-color-adjust-none forced-colors:group-data-pressed/legend:[background-image:repeating-linear-gradient(45deg,Canvas_0_1px,transparent_1px_3px)]'
+
 function forcedSeriesColor(slot: number) {
-  return forcedSeriesColors[slot % forcedSeriesColors.length]
+  const color = forcedSeriesColors[slot % forcedSeriesColors.length]
+  return slot < forcedSeriesColors.length ? color : cn(color, forcedLapClassName)
 }
 
 /** The same colours for a mark drawn in its text colour, such as a line. */
@@ -366,7 +381,6 @@ const forcedSeriesTextColors = [
   'forced-colors:text-[Highlight]',
   'forced-colors:text-[LinkText]',
   'forced-colors:text-[GrayText]',
-  'forced-colors:text-[VisitedText]',
 ] as const
 
 function forcedSeriesTextColor(slot: number) {
@@ -526,13 +540,34 @@ function ChartSvgPattern({
 }
 
 /** A swatch of a series: its colour and its pattern, as the legend and the tooltip draw it. */
-function swatchStyle(key: string, pattern: ChartPattern): CSSProperties {
+function swatchStyle(
+  key: string,
+  pattern: ChartPattern,
+  color = seriesColor(key),
+): CSSProperties {
   const image = patternImage(pattern, SWATCH_TILE)
   return {
-    '--swatch': seriesColor(key),
+    '--swatch': color,
     background: image ? `${image}, var(--swatch)` : undefined,
   } as CSSProperties
 }
+
+/**
+ * Whether `key`'s marks are the pale grey of the series around a selected
+ * one, which its keys inside the chart take too, so they say which one that is.
+ */
+function isPale(chart: Pick<ChartRootState, 'emphasis' | 'resting'>, key: string) {
+  return chart.resting && key !== chart.emphasis
+}
+
+/** The colour a key inside the chart takes, such as the value axis's: its series' own, or the pale grey of its marks. */
+function keyColor(chart: Pick<ChartRootState, 'emphasis' | 'resting'>, key: string) {
+  return isPale(chart, key) ? 'var(--chart-pale)' : seriesColor(key)
+}
+
+/** A key that turns pale with its marks, in their time. */
+const keyFadeClassName =
+  'transition-[background-color,fill] duration-(--motion-layout-duration) ease-(--motion-layout-fade-easing)'
 
 /**
  * One of the legend's toggles, which shows and hides `series`: its colour
@@ -545,16 +580,22 @@ function ChartLegendToggle({
   slot,
   shown,
   pattern,
+  pale,
   marker,
   onShownChange,
   onEmphasisChange,
+  name,
   children,
 }: {
   series: string
+  /** Its name, where it isn't its label. */
+  name?: string
   /** The series' place, for its colour in forced colours. */
   slot: number
   shown: boolean
   pattern: ChartPattern
+  /** Whether its marks are pale behind a selected series; undefined with none selected. */
+  pale?: boolean
   /** The shape its marks take, as `markerOf` gives it, which the swatch takes in place of a square. */
   marker?: string
   onShownChange: (shown: boolean) => void
@@ -562,10 +603,20 @@ function ChartLegendToggle({
   onEmphasisChange: (emphasised: boolean) => void
   children: ReactNode
 }) {
+  // Pale, a series that shows keeps a strong outline and one pressed off a pale one, so they still read apart.
+  const colors = {
+    '--swatch': pale ? 'var(--chart-pale)' : seriesColor(series),
+    '--swatch-line': pale && shown ? 'var(--muted-foreground)' : 'var(--swatch)',
+  }
+  // With a series selected, the swatches turn with the marks, in their time.
+  const fade =
+    pale !== undefined &&
+    'duration-(--motion-layout-duration) ease-(--motion-layout-fade-easing)'
   return (
     <CutTooltip
       render={
         <TogglePrimitive
+          aria-label={name}
           pressed={shown}
           onPressedChange={onShownChange}
           onPointerEnter={() => onEmphasisChange(true)}
@@ -584,10 +635,11 @@ function ChartLegendToggle({
               aria-hidden
               viewBox='-1.2 -1.2 2.4 2.4'
               className={cn(
-                'size-3 shrink-0 overflow-visible fill-transparent stroke-(--swatch) [stroke-width:1.5] transition-[fill] duration-(--motion-press-duration) ease-(--motion-press-fade-easing) [vector-effect:non-scaling-stroke] group-data-pressed/legend:fill-(--swatch)',
+                'size-3 shrink-0 overflow-visible fill-transparent stroke-(--swatch-line) [stroke-width:1.5] transition-[fill,stroke] duration-(--motion-press-duration) ease-(--motion-press-fade-easing) [vector-effect:non-scaling-stroke] group-data-pressed/legend:fill-(--swatch)',
+                fade,
                 forcedMarkerColors[slot % forcedMarkerColors.length],
               )}
-              style={{ '--swatch': seriesColor(series) } as CSSProperties}
+              style={colors as CSSProperties}
             >
               <path d={marker} vectorEffect='non-scaling-stroke' />
             </svg>
@@ -595,10 +647,12 @@ function ChartLegendToggle({
             <span
               aria-hidden
               className={cn(
-                'size-2.5 shrink-0 rounded-[calc(var(--control-radius-xs)/2.5)] border-2 border-(--swatch) bg-transparent transition-[background-color] duration-(--motion-press-duration) ease-(--motion-press-fade-easing) group-data-pressed/legend:bg-(--swatch)',
+                'size-2.5 shrink-0 rounded-[calc(var(--control-radius-xs)/2.5)] border-2 border-(--swatch-line) bg-transparent transition-[background-color,border-color] duration-(--motion-press-duration) ease-(--motion-press-fade-easing) group-data-pressed/legend:bg-(--swatch)',
+                fade,
                 forcedSwatchColors[slot % forcedSwatchColors.length],
+                slot >= forcedSwatchColors.length && forcedSwatchLapClassName,
               )}
-              style={swatchStyle(series, shown ? pattern : 'solid')}
+              style={{ ...swatchStyle(series, shown ? pattern : 'solid'), ...colors }}
             />
           )}
           <span data-cut className='truncate'>
@@ -619,12 +673,15 @@ function SeriesKey({
   series,
   slot,
   pattern,
+  color = seriesColor(series),
   marker,
 }: {
   series: string
   /** The series' place, for its colour in forced colours. */
   slot: number
   pattern: ChartPattern
+  /** Its colour, the series' own unless you give one. */
+  color?: string
   /** The shape its marks take, as `markerOf` gives it, in place of a square. */
   marker?: string
 }) {
@@ -634,9 +691,10 @@ function SeriesKey({
       viewBox='-1.2 -1.2 2.4 2.4'
       className={cn(
         'size-3 shrink-0 overflow-visible fill-(--swatch)',
+        keyFadeClassName,
         forcedMarkerFills[slot % forcedMarkerFills.length],
       )}
-      style={{ '--swatch': seriesColor(series) } as CSSProperties}
+      style={{ '--swatch': color } as CSSProperties}
     >
       <path d={marker} />
     </svg>
@@ -645,9 +703,10 @@ function SeriesKey({
       aria-hidden
       className={cn(
         'size-2.5 shrink-0 rounded-[calc(var(--control-radius-xs)/2.5)] bg-(--swatch)',
+        keyFadeClassName,
         forcedSeriesColor(slot),
       )}
-      style={swatchStyle(series, pattern)}
+      style={swatchStyle(series, pattern, color)}
     />
   )
 }
@@ -660,7 +719,9 @@ function SeriesKey({
 function ChartLegendToggles({
   series,
   labelOf,
+  nameOf,
   patternOf,
+  paleOf,
   markerOf,
   hidden,
   onHiddenChange,
@@ -668,7 +729,11 @@ function ChartLegendToggles({
 }: {
   series: readonly string[]
   labelOf: (key: string) => ReactNode
+  /** A toggle's name, from its label: the legend's `messages.legendItem`. */
+  nameOf: (label: string) => string
   patternOf: (key: string) => ChartPattern
+  /** Whether a series is pale behind a selected one, while one is selected. */
+  paleOf?: (key: string) => boolean
   markerOf?: (key: string) => string | undefined
   hidden: readonly string[]
   onHiddenChange: (hidden: string[]) => void
@@ -677,13 +742,17 @@ function ChartLegendToggles({
 }) {
   return series.map((key, slot) => {
     const shown = !hidden.includes(key)
+    const label = labelOf(key)
+    const name = typeof label === 'string' ? nameOf(label) : undefined
     return (
       <ChartLegendToggle
         key={key}
         series={key}
         slot={slot}
+        name={name === label ? undefined : name}
         shown={shown}
         pattern={patternOf(key)}
+        pale={paleOf?.(key)}
         marker={markerOf?.(key)}
         onShownChange={(pressed) => {
           onHiddenChange(pressed ? hidden.filter((k) => k !== key) : [...hidden, key])
@@ -693,7 +762,7 @@ function ChartLegendToggles({
           onEmphasisChange(emphasised && shown ? key : null)
         }
       >
-        {labelOf(key)}
+        {typeof label === 'string' ? <bdi>{label}</bdi> : label}
       </ChartLegendToggle>
     )
   })
@@ -705,7 +774,6 @@ const forcedSwatchColors = [
   'forced-colors:border-[Highlight] forced-colors:group-data-pressed/legend:bg-[Highlight]',
   'forced-colors:border-[LinkText] forced-colors:group-data-pressed/legend:bg-[LinkText]',
   'forced-colors:border-[GrayText] forced-colors:group-data-pressed/legend:bg-[GrayText]',
-  'forced-colors:border-[VisitedText] forced-colors:group-data-pressed/legend:bg-[VisitedText]',
 ] as const
 
 /** The same for a swatch drawn as a marker's shape, which an SVG strokes and fills. */
@@ -714,7 +782,6 @@ const forcedMarkerColors = [
   'forced-colors:stroke-[Highlight] forced-colors:group-data-pressed/legend:fill-[Highlight]',
   'forced-colors:stroke-[LinkText] forced-colors:group-data-pressed/legend:fill-[LinkText]',
   'forced-colors:stroke-[GrayText] forced-colors:group-data-pressed/legend:fill-[GrayText]',
-  'forced-colors:stroke-[VisitedText] forced-colors:group-data-pressed/legend:fill-[VisitedText]',
 ] as const
 
 /** The series' system colours for a marker that stands alone, beside an axis's title or in the tooltip. */
@@ -723,19 +790,23 @@ const forcedMarkerFills = [
   'forced-colors:fill-[Highlight]',
   'forced-colors:fill-[LinkText]',
   'forced-colors:fill-[GrayText]',
-  'forced-colors:fill-[VisitedText]',
 ] as const
 
 /**
  * How much of its colour a mark keeps while it steps back for one that is
  * lit, from 0 to 1: a buyer's `--chart-dim`, set on a chart or anywhere
- * above it, resolved once where the chart starts.
+ * above it, resolved once where the chart starts. While a selected series
+ * is all that is lit (`data-resting`), with no pointer on the chart to
+ * explain it, the others go further: all to one pale grey, `--chart-pale`, as strong
+ * on the surface as a buyer's `--chart-selected-dim` says.
  */
-const stepBackScopeClassName = '[--chart-step-back:var(--chart-dim,0.65)]'
+const stepBackScopeClassName =
+  '[--chart-step-back:var(--chart-dim,0.65)] [--chart-rest:0] [--chart-pale:color-mix(in_oklab,var(--muted-foreground)_calc(var(--chart-selected-dim,0.24)*100%),var(--chart-surface,var(--card)))] data-resting:[--chart-step-back:0] data-resting:[--chart-rest:1]'
 
 /**
  * A mark that steps back: it paints with `--mark-ink`, its `--mark-color`
- * with less colour, the same lightness and hue. It steps back while
+ * with less colour, the same lightness and hue, or for a selected series
+ * the one pale grey, solid so no grid line shows through. It steps back while
  * `data-dim`, or as far as a `--mark-step` from 0 to 1 that it inherits says,
  * which a part such as a gradient's stop takes from the mark around it. In
  * forced colours its system colour stays. It is worked out in oklab, since
@@ -743,15 +814,17 @@ const stepBackScopeClassName = '[--chart-step-back:var(--chart-dim,0.65)]'
  * turn a pale blue mark pink.
  */
 const stepBackInkClassName =
-  '[--mark-keep:calc(1-var(--mark-step,0)*(1-var(--chart-step-back)))] [--mark-ink:oklab(from_var(--mark-color)_l_calc(a*var(--mark-keep))_calc(b*var(--mark-keep)))] not-forced-colors:data-dim:[--mark-step:1]'
+  '[--mark-keep:calc(1-var(--mark-step,0)*(1-var(--chart-step-back)))] [--mark-ink:color-mix(in_oklab,var(--chart-pale,transparent)_calc(var(--mark-step,0)*var(--chart-rest,0)*100%),oklab(from_var(--mark-color)_l_calc(a*var(--mark-keep))_calc(b*var(--mark-keep))))] not-forced-colors:data-dim:[--mark-step:1]'
 
 /**
  * A layer of many marks that steps back as one while `data-dim`, with a
  * filter the compositor runs, never a colour on each mark (motion.md, rule
- * 7): all the way, or as far as its own `--mark-step` from 0 to 1 says.
+ * 7): all the way, or as far as its own `--mark-step` from 0 to 1 says. For
+ * a selected series, `contrast(0)` turns every mark the same mid grey, which
+ * lands on `--chart-pale` at 1.27 times its strength.
  */
 const stepBackLayerClassName =
-  'transition-[filter] duration-(--motion-layout-duration) ease-(--motion-layout-fade-easing) not-forced-colors:data-dim:[filter:saturate(calc(1-var(--mark-step,1)*(1-var(--chart-step-back))))]'
+  'transition-[filter] duration-(--motion-layout-duration) ease-(--motion-layout-fade-easing) not-forced-colors:data-dim:[filter:saturate(calc(1-var(--mark-step,1)*(1-var(--chart-step-back))))_contrast(calc(1-var(--mark-step,1)*var(--chart-rest,0)))_opacity(calc(1-var(--mark-step,1)*var(--chart-rest,0)*(1-1.27*var(--chart-selected-dim,0.24))))]'
 
 /**
  * The layer of lit copies over a layer that steps back, above it: it fades
@@ -772,10 +845,13 @@ function useHeld<T>(value: T | null): T | null {
  * side of the plot, a lane over it all for its events, a row under the axis
  * for a range brush, and the plot. Every part takes its own area, and the
  * plot's layers share one. A row nothing is in has no height, and one in
- * use makes the chart that much taller, so its plot keeps its height.
+ * use makes the chart that much taller, so its plot keeps its height. A
+ * legend's lines come out of the plot, unless the chart is `h-auto` with a
+ * `--chart-plot-height`, which they then add to: for a chart whose series
+ * change in place.
  */
 const chartFrameClassName = cn(
-  'group/chart @container/chart relative isolate grid h-(--chart-height,calc(--spacing(72)+var(--chart-lane-room)+var(--chart-range-room))) min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] grid-rows-[auto_auto_auto_minmax(0,1fr)_auto_auto_auto] [grid-template-areas:"top_top_top"_"._lane_."_"._top-axis_."_"start-axis_plot_end-axis"_"._bottom-axis_."_"._range_."_"bottom_bottom_bottom"] text-xs',
+  'group/chart @container/chart relative isolate grid h-(--chart-height,calc(--spacing(72)+var(--chart-lane-room)+var(--chart-range-room))) min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] grid-rows-[auto_auto_auto_minmax(var(--chart-plot-height,0px),1fr)_auto_auto_auto] [grid-template-areas:"top_top_top"_"._lane_."_"._top-axis_."_"start-axis_plot_end-axis"_"._bottom-axis_."_"._range_."_"bottom_bottom_bottom"] text-xs',
   '[--chart-side-room:0px] [--chart-lane-room:0px] [--chart-range-room:0px] has-data-chart-events:[--chart-lane-room:var(--chart-lane,--spacing(9.5))] has-data-[slot=range-brush]:[--chart-range-room:var(--chart-range,--spacing(21))]',
   stepBackScopeClassName,
 )
@@ -794,9 +870,12 @@ const chartSideRoomClassName =
 const tooltipQuietClassName =
   'text-background/75 transition-colors duration-(--motion-layout-duration) ease-(--motion-layout-fade-easing) group-data-lit/row:text-background forced-colors:text-[CanvasText]'
 
-/** Reads `--label-on`: its luminance, `--label-y`, and whether white reads on it best, `--label-white`, 1 or 0. */
+/**
+ * Reads `--label-on`: its luminance, `--label-y`, and whether white reads on it best, `--label-white`,
+ * 1 or 0. Where its mark has gone pale behind a selected series, it reads the pale colour.
+ */
 const labelReadClassName =
-  '[--label-y:(0.2126_*_pow((max(0,_r)_+_0.055)_/_1.055,_2.4)_+_0.7152_*_pow((max(0,_g)_+_0.055)_/_1.055,_2.4)_+_0.0722_*_pow((max(0,_b)_+_0.055)_/_1.055,_2.4))] [--label-white:clamp(0,_(0.179_-_var(--label-y))_*_1000,_1)]'
+  'not-forced-colors:data-dim:[--mark-step:1] [--label-ground:color-mix(in_oklab,var(--chart-pale,transparent)_calc(var(--mark-step,0)*var(--chart-rest,0)*100%),var(--label-on))] [--label-y:(0.2126_*_pow((max(0,_r)_+_0.055)_/_1.055,_2.4)_+_0.7152_*_pow((max(0,_g)_+_0.055)_/_1.055,_2.4)_+_0.0722_*_pow((max(0,_b)_+_0.055)_/_1.055,_2.4))] [--label-white:clamp(0,_(0.179_-_var(--label-y))_*_1000,_1)]'
 
 /**
  * Text written on a mark, such as a slice's or a tile's label: white or near
@@ -809,14 +888,14 @@ const labelReadClassName =
  * mode). The switch sits where white and black read alike, and the black
  * deepens to pure black on the marks just past it.
  */
-const labelOnClassName = `${labelReadClassName} [--label-v:calc(var(--label-white)_+_(1_-_var(--label-white))_*_clamp(0,_(var(--label-y)_-_0.179)_*_0.4,_0.044))] text-[color(from_var(--label-on)_srgb_var(--label-v)_var(--label-v)_var(--label-v))] forced-colors:rounded-(--control-radius-xs) forced-colors:bg-[Canvas] forced-colors:px-1 forced-colors:text-[CanvasText] forced-colors:[paint-order:stroke] forced-colors:stroke-[Canvas] forced-colors:[stroke-width:3px] forced-colors:[stroke-linejoin:round]`
+const labelOnClassName = `${labelReadClassName} [--label-v:calc(var(--label-white)_+_(1_-_var(--label-white))_*_clamp(0,_(var(--label-y)_-_0.179)_*_0.4,_0.044))] text-[color(from_var(--label-ground)_srgb_var(--label-v)_var(--label-v)_var(--label-v))] forced-colors:rounded-(--control-radius-xs) forced-colors:bg-[Canvas] forced-colors:px-1 forced-colors:text-[CanvasText] forced-colors:[paint-order:stroke] forced-colors:stroke-[Canvas] forced-colors:[stroke-width:3px] forced-colors:[stroke-linejoin:round]`
 
 /**
  * A mark whose label, `labelOnClassName`, sits over its pattern: the pattern
  * is drawn away from the label's colour, dark under white and white under
  * black, so it never takes contrast from the words. It reads `--label-on`.
  */
-const patternUnderLabelClassName = `${labelReadClassName} [--pattern-ink:color(from_var(--label-on)_srgb_calc(1_-_var(--label-white))_calc(1_-_var(--label-white))_calc(1_-_var(--label-white))_/_0.42)]`
+const patternUnderLabelClassName = `${labelReadClassName} [--pattern-ink:color(from_var(--label-ground)_srgb_calc(1_-_var(--label-white))_calc(1_-_var(--label-white))_calc(1_-_var(--label-white))_/_0.42)]`
 
 /** A series' colour beside its name in a tooltip, on its `--swatch` (`swatchStyle`). */
 const swatchClassName =
@@ -1546,6 +1625,8 @@ interface ChartRootProps {
   hiddenSeries?: string[]
   defaultHiddenSeries?: string[]
   onHiddenSeriesChange?: (hidden: string[]) => void
+  /** The series that stays lit while nothing else is, such as the row picked in a table beside the chart. */
+  selectedSeries?: string | null
   /** The data couldn't load: `true` for the chart's own words, or what to say. */
   error?: ReactNode
   /** Shows a button that tries again, with `error`. */
@@ -1563,9 +1644,17 @@ interface ChartRootState {
   series: readonly string[]
   hidden: readonly string[]
   setHidden: (keys: string[]) => void
-  /** The series brought forward by the legend, or by what the pointer or the keys are on. */
+  /** The series brought forward: `liveEmphasis`, or else `restEmphasis` while nothing has the focus. */
   emphasis: string | null
+  /** The series the legend, the pointer or the keys bring forward, which is the one read out alone. */
+  liveEmphasis: string | null
+  /** The series lit while nothing else is: `selectedSeries`, while the chart shows it. */
+  restEmphasis: string | null
+  /** Whether `restEmphasis` is what is lit, so the others step back further. */
+  resting: boolean
   setEmphasis: (key: string | null) => void
+  /** Told which stop is lit while there is a `restEmphasis`: a focus holds it back, a picked one only keeps the others from going pale. */
+  setLitStop: (lit: 'focus' | 'picked' | null) => void
   direction: ReadingDirection
   locale: Intl.LocalesArgument
   format: ChartFormat | undefined
@@ -1609,6 +1698,7 @@ function useChartRoot(
     hiddenSeries,
     defaultHiddenSeries = [],
     onHiddenSeriesChange,
+    selectedSeries = null,
     error,
     onRetry,
     messages,
@@ -1629,7 +1719,14 @@ function useChartRoot(
     defaultHiddenSeries,
     onHiddenSeriesChange,
   )
-  const [emphasis, setEmphasis] = useState<string | null>(null)
+  const [liveEmphasis, setEmphasis] = useState<string | null>(null)
+  const [litStop, setLitStop] = useState<'focus' | 'picked' | null>(null)
+  const restEmphasis =
+    selectedSeries !== null &&
+    series.includes(selectedSeries) &&
+    !hidden.includes(selectedSeries)
+      ? selectedSeries
+      : null
   useResizing(root, heightFromData)
   const textWidth = useTextWidth(root)
   const seen = useEntered(root, !entrance)
@@ -1640,8 +1737,12 @@ function useChartRoot(
     series,
     hidden,
     setHidden,
-    emphasis,
+    emphasis: liveEmphasis ?? (litStop === 'focus' ? null : restEmphasis),
+    liveEmphasis,
+    restEmphasis,
+    resting: restEmphasis !== null && liveEmphasis === null && litStop === null,
     setEmphasis,
+    setLitStop,
     direction,
     locale,
     format,
@@ -1728,7 +1829,7 @@ function ChartFocus({
   onFocusChange,
   children,
 }: ChartFocusProps & { root: ChartRootValue; children: ReactNode }) {
-  const { reader, picked, setEmphasis } = root
+  const { reader, picked, restEmphasis, setEmphasis, setLitStop } = root
   const group = use(ChartGroupContext)
   const grouped = group !== null && yours === undefined
   const [own, setOwn] = useState(defaultFocus)
@@ -1763,6 +1864,10 @@ function ChartFocus({
   })
   const setFocus = useCallback((next: ChartTarget | null) => latest.current(next), [])
   const spotlit = focus ?? (picked !== null && reader.holds(picked) ? picked : null)
+  // The root is told only while a series rests lit, so any other hover redraws no more than it did.
+  const litStop =
+    restEmphasis === null || spotlit === null ? null : focus ? 'focus' : 'picked'
+  useLayoutEffect(() => setLitStop(litStop), [litStop, setLitStop])
   const focusKey = focus === null ? null : JSON.stringify(focus)
   const spotlitKey = spotlit === null ? null : JSON.stringify(spotlit)
   const value = useMemo(
@@ -2222,6 +2327,7 @@ function ChartFrame({
       [`data-${slot}`]: '',
       'data-chart': root.id,
       'data-measuring': measuring ? '' : undefined,
+      'data-resting': root.resting ? '' : undefined,
       'aria-label': root.label,
       // Yours, as you pass them, come after the chart's own, as on any element.
       ...props,
@@ -2459,6 +2565,9 @@ export {
   type PointsMove,
   seriesColor,
   signedWriter,
+  isPale,
+  keyColor,
+  keyFadeClassName,
   stepBackInkClassName,
   stepBackLayerClassName,
   stepBackScopeClassName,

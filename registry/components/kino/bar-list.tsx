@@ -99,6 +99,7 @@ interface BarListProps extends Omit<
   | 'hiddenSeries'
   | 'defaultHiddenSeries'
   | 'onHiddenSeriesChange'
+  | 'selectedSeries'
   | 'messages'
   | 'color'
 > {

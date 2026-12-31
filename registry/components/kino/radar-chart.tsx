@@ -388,7 +388,7 @@ function RadarChart(props: RadarChartProps) {
     forecast: () => false,
     picked: chart.pick.picked,
     // The series brought forward alone, so Up and Down are heard to move.
-    alone: state.emphasis,
+    alone: state.liveEmphasis,
     own: null,
   }
   const reader = listReader({

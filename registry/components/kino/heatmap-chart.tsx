@@ -67,7 +67,7 @@ import { cn } from '@/lib/utils'
 
 interface HeatmapChartBaseProps extends Omit<
   CategoryChartProps,
-  'index' | 'ordered' | 'patterns' | 'categoryFormat' | 'tickValues'
+  'index' | 'ordered' | 'patterns' | 'categoryFormat' | 'tickValues' | 'selectedSeries'
 > {
   /** The key of each row's value, a key of the config, which colours its cell. */
   value: string

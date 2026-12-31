@@ -861,7 +861,7 @@ const RingShape = memo(function RingShape({
           {...circle}
           data-slot='radial-chart-track'
           transform={turned}
-          className='fill-none [stroke-linecap:round] stroke-[color-mix(in_oklab,var(--ring-color)_16%,transparent)] forced-colors:stroke-[GrayText]'
+          className='fill-none transition-[stroke] duration-(--motion-layout-duration) ease-(--motion-layout-fade-easing) [stroke-linecap:round] stroke-[color-mix(in_oklab,color-mix(in_oklab,var(--muted-foreground)_calc(var(--mark-step,0)*var(--chart-rest,0)*100%),var(--ring-color))_calc(16%-var(--mark-step,0)*var(--chart-rest,0)*8%),transparent)] forced-colors:stroke-[GrayText]'
           style={{ ...circle.style, ...(laps ? {} : arcDash('1', sweep.size)) }}
         />
         <circle

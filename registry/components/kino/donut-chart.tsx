@@ -903,6 +903,7 @@ const DonutLabel = memo(function DonutLabel({
       edge={edge}
       centred={edge === null}
       shown={shown}
+      data-dim={dim ? '' : undefined}
       className={cn(
         'font-medium whitespace-nowrap tabular-nums',
         edge === null

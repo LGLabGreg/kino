@@ -523,6 +523,8 @@ const tableRowVariants = cva(
     // Picked rows sink, a layer over each cell's own colour, so a sticky cell stays opaque.
     faintSunkColorClassName,
     'forced-colors:[&[data-selected]]:text-[HighlightText] [&[data-selected]>*]:bg-[image:linear-gradient(var(--sunk),var(--sunk))] forced-colors:[&[data-selected]>*]:bg-none forced-colors:[&[data-selected]>*]:bg-[Highlight] forced-colors:[&[data-selected]>*]:forced-color-adjust-none forced-colors:[&[data-selected]>*]:text-[HighlightText] forced-colors:[&[data-selected]_*]:text-[HighlightText]',
+    // Drawn clear, so a browser repaints the digits of a rolling number, and drops the box it drew behind each.
+    'forced-colors:[&[data-selected]_*]:[text-shadow:0_0_transparent]',
     // A hairline above every row that follows another, not counting the
     // copies of rows that leave, which fade where they were.
     'in-data-[slot=table-body]:[[data-slot=table-row]:not([data-leaving])~&>*]:border-t [[data-slot=table-row]:not([data-leaving])~&>*]:border-line',

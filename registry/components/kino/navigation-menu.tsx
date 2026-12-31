@@ -100,7 +100,7 @@ function Highlight({
  * The tint under the link to the page you are on, as the Sidebar marks its
  * current page: over the highlight, so the two add up when the pointer is on
  * it, and it moves on `morph`, as the Tabs' pill does. Forced colours
- * underline the link instead, since the highlight takes the system's colour.
+ * give both the system's one highlight, so the link is underlined too.
  */
 function Current({ items }: { items: string }) {
   const track = useCallback(
@@ -122,7 +122,7 @@ function Current({ items }: { items: string }) {
       className={cn(
         pickClassName,
         rowTintClassName,
-        '-z-10 list-none forced-colors:hidden',
+        '-z-10 list-none forced-colors:bg-[Highlight] forced-colors:forced-color-adjust-none',
       )}
     />
   )
@@ -226,7 +226,7 @@ function NavigationMenuItem({
 }
 
 const listItemClassName =
-  'focus-visible:ring-ring/50 relative flex h-(--control-height) items-center gap-1 rounded-(--control-radius) px-(--control-padding) text-sm font-medium whitespace-nowrap select-none focus-visible:ring-3 focus-visible:outline-hidden data-disabled:pointer-events-none data-disabled:opacity-50 forced-colors:data-current:underline forced-colors:data-current:underline-offset-4 forced-colors:data-glided:text-[HighlightText] forced-colors:data-glided:forced-color-adjust-none forced-colors:data-glided:**:text-[HighlightText]'
+  'focus-visible:ring-ring/50 relative flex h-(--control-height) items-center gap-1 rounded-(--control-radius) px-(--control-padding) text-sm font-medium whitespace-nowrap select-none focus-visible:ring-3 focus-visible:outline-hidden data-disabled:pointer-events-none data-disabled:opacity-50 forced-colors:data-current:underline forced-colors:data-current:underline-offset-4 forced-colors:data-current:text-[HighlightText] forced-colors:data-current:forced-color-adjust-none forced-colors:data-current:**:text-[HighlightText] forced-colors:data-glided:text-[HighlightText] forced-colors:data-glided:forced-color-adjust-none forced-colors:data-glided:**:text-[HighlightText]'
 
 function NavigationMenuTrigger({
   className,

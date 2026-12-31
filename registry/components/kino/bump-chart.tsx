@@ -389,8 +389,9 @@ function BumpChart(props: BumpChartProps) {
   const periodText = (item: ChartItem) => {
     const period = byKey.get(item.key)
     if (!period) return ''
-    if (chart.emphasis !== null && shown.includes(chart.emphasis)) {
-      return itemText(chart.emphasis, period)
+    const lit = chart.liveEmphasis
+    if (lit !== null && shown.includes(lit)) {
+      return itemText(lit, period)
     }
     return rankOrder(bump.placesOf(period), shown)
       .map((key) => itemText(key, period))

@@ -49,6 +49,8 @@ import {
   formatterOf,
   litNameClassName,
   plotLayerClassName,
+  keyColor,
+  keyFadeClassName,
   seriesColor,
   Swatch,
   tooltipQuietClassName,
@@ -495,7 +497,11 @@ function FunnelValue({ dataKey, ...props }: FunnelValueProps) {
         if (value === null) return null
         return (
           <>
-            <Swatch color={seriesColor(dataKey)} slot={chart.series.indexOf(dataKey)} />
+            <Swatch
+              color={keyColor(chart, dataKey)}
+              slot={chart.series.indexOf(dataKey)}
+              className={keyFadeClassName}
+            />
             <span className='font-medium tabular-nums'>
               <ChartNumber value={value} format={chart.format} locale={chart.locale} />
             </span>

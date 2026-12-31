@@ -346,7 +346,7 @@ function BarChart(props: BarChartProps) {
     : seriesWords(chart, {
         ...cartesianWords(chart, own),
         // With ribbons, the series the keys bring forward is read out alone, so Up and Down are heard.
-        alone: ribbons ? chart.emphasis : null,
+        alone: ribbons ? chart.liveEmphasis : null,
       })
   return (
     <BarFrameContext value={bar}>

@@ -32,6 +32,7 @@ interface SparklineProps extends Omit<
   | 'hiddenSeries'
   | 'defaultHiddenSeries'
   | 'onHiddenSeriesChange'
+  | 'selectedSeries'
 > {
   /** Draws each series as a line, a line with the area under it filled, or bars. */
   variant?: SparklineVariant
