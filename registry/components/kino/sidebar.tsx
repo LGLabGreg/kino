@@ -634,7 +634,8 @@ function SidebarGroupAction({ className, ...props }: ComponentProps<typeof Butto
       variant='faint'
       size='icon-xs'
       className={cn(
-        'absolute top-[calc((var(--control-height-sm)-var(--control-height-xs))/2)] start-[calc(var(--sidebar-width,16rem)-1px-2*var(--control-padding)-var(--control-height-xs)-(var(--control-height-sm)-var(--control-height-xs))/2)]',
+        'absolute top-[calc((var(--control-height-sm)-var(--control-height-xs))/2)] end-[calc((var(--control-height-sm)-var(--control-height-xs))/2)]',
+        'in-data-[slot=sidebar]:end-auto in-data-[slot=sidebar]:start-[calc(var(--sidebar-width,16rem)-1px-2*var(--control-padding)-var(--control-height-xs)-(var(--control-height-sm)-var(--control-height-xs))/2)]',
         hiddenInRail,
         className,
       )}
@@ -690,8 +691,8 @@ const sidebarRowVariants = cva(
     // Inset, since the list scrolls and would clip a ring past its edge.
     'focus-visible:ring-ring/50 focus-visible:ring-3 focus-visible:ring-inset forced-colors:focus-visible:-outline-offset-2 focus-visible:outline-hidden',
     'disabled:text-sidebar-foreground/40 disabled:pointer-events-none data-disabled:text-sidebar-foreground/40 data-disabled:pointer-events-none aria-disabled:text-sidebar-foreground/40 aria-disabled:pointer-events-none',
-    // Under forced colours, the current page is the system's own highlight.
-    'forced-colors:aria-[current=page]:bg-[Highlight] forced-colors:aria-[current=page]:text-[HighlightText] forced-colors:aria-[current=page]:forced-color-adjust-none forced-colors:aria-[current=page]:*:text-[HighlightText]',
+    // Under forced colours, the current page is the system's own highlight, all its words with it. A picture keeps its own colours.
+    'forced-colors:aria-[current=page]:bg-[Highlight] forced-colors:aria-[current=page]:text-[HighlightText] forced-colors:aria-[current=page]:forced-color-adjust-none forced-colors:aria-[current=page]:[&_*:not([data-slot=avatar],[data-slot=avatar]_*)]:text-[HighlightText] forced-colors:aria-[current=page]:**:data-[slot=badge]:bg-transparent',
   ],
   {
     variants: {
@@ -756,17 +757,18 @@ function useCloseOnNavigate(onClickCapture?: MouseEventHandler<HTMLButtonElement
  * The row's tooltip names it where its label doesn't show whole: in the
  * icon rail, where the label is covered, with `tooltip`, and while a long
  * label is cut short, with the cut text, such as a name over an email.
- * Elsewhere it doesn't open.
+ * Elsewhere, and while the row's own menu is open, it doesn't open.
  */
 function RowTooltip({ tooltip, row }: { tooltip?: ReactNode; row: ReactElement }) {
   // From where the rail's edge stops, so it opens beside the icon.
   const { rail } = use(SurfaceContext)
   const [element, setElement] = useState<HTMLElement | null>(null)
   const cut = useCut(element, rowLabels)
-  const shown = rail ? Boolean(tooltip) : cut.length > 0
+  const names = rail ? Boolean(tooltip) : cut.length > 0
+  const menuOpen = useRowMenuOpen(element, names)
   return (
     <SwapTextTitleContext value={false}>
-      <Tooltip disabled={!shown}>
+      <Tooltip disabled={!names || menuOpen}>
         {/* Its name holds the whole label already, covered or cut. */}
         <TooltipTrigger ref={setElement} render={undescribed(row)} />
         <TooltipContent side='end'>
@@ -777,9 +779,32 @@ function RowTooltip({ tooltip, row }: { tooltip?: ReactNode; row: ReactElement }
   )
 }
 
-/** A row's label, or the lines stacked inside it, such as a name over an email. */
+/** Whether the menu beside a row (SidebarMenuAction) is open, followed only while the row has a tooltip to hold back. */
+function useRowMenuOpen(row: HTMLElement | null, watched: boolean): boolean {
+  const [open, setOpen] = useState(false)
+  useEffect(() => {
+    const item = row?.closest('[data-slot=sidebar-menu-item]')
+    if (!item || !watched) return
+    const read = () =>
+      setOpen(
+        item.querySelector(':scope > [data-sidebar-menu-action][aria-expanded=true]') !==
+          null,
+      )
+    read()
+    const observer = new MutationObserver(read)
+    observer.observe(item, {
+      subtree: true,
+      childList: true,
+      attributeFilter: ['aria-expanded'],
+    })
+    return () => observer.disconnect()
+  }, [row, watched])
+  return open
+}
+
+/** A row's label, or the lines stacked inside it, such as a name over an email. One that holds a label marked `data-cut` leaves its words to that label. */
 const rowLabels =
-  ':scope > span > span:not([data-slot]):not(:has(> span)), :scope > span > span:not([data-slot]) > span:not(.sr-only), [data-cut]'
+  ':scope > span > span:not([data-slot]):not(:has(> span, [data-cut])), :scope > span > span:not([data-slot]) > span:not(.sr-only):not(:has([data-cut])), [data-cut]'
 
 /** A large row's content: its picture glides back to the middle of the rail, where the icons above sit. */
 const largeRowContentClassName = cn(
@@ -933,7 +958,8 @@ function SidebarMenuAction({ className, ...props }: ComponentProps<typeof Button
       variant='faint'
       size='icon-xs'
       className={cn(
-        'absolute top-[calc((var(--control-height)-var(--control-height-xs))/2)] z-30 start-[calc(var(--sidebar-width,16rem)-1px-2*var(--control-padding)-var(--control-height-xs)-(var(--control-height)-var(--control-height-xs))/2)]',
+        'absolute top-[calc((var(--control-height)-var(--control-height-xs))/2)] z-30 end-[calc((var(--control-height)-var(--control-height-xs))/2)]',
+        'in-data-[slot=sidebar]:end-auto in-data-[slot=sidebar]:start-[calc(var(--sidebar-width,16rem)-1px-2*var(--control-padding)-var(--control-height-xs)-(var(--control-height)-var(--control-height-xs))/2)]',
         'opacity-0 group-hover/sidebar-item:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 pointer-coarse:opacity-100',
         hiddenInRail,
         className,
@@ -1008,7 +1034,7 @@ function SidebarMenuSectionTrigger({
         // Its icon takes full ink with it.
         'not-data-open:group-has-[[aria-current=page]]/sidebar-item:[&>span>svg:first-child]:text-sidebar-foreground group-data-[state=collapsed]/sidebar:group-has-[[aria-current=page]]/sidebar-item:[&>span>svg:first-child]:text-sidebar-foreground',
         // Under forced colours, it takes the current page's highlight while it hides that page, closed or in the rail.
-        'forced-colors:not-data-open:group-has-[[aria-current=page]]/sidebar-item:bg-[Highlight] forced-colors:not-data-open:group-has-[[aria-current=page]]/sidebar-item:text-[HighlightText] forced-colors:not-data-open:group-has-[[aria-current=page]]/sidebar-item:forced-color-adjust-none forced-colors:not-data-open:group-has-[[aria-current=page]]/sidebar-item:*:text-[HighlightText]',
+        'forced-colors:not-data-open:group-has-[[aria-current=page]]/sidebar-item:bg-[Highlight] forced-colors:not-data-open:group-has-[[aria-current=page]]/sidebar-item:text-[HighlightText] forced-colors:not-data-open:group-has-[[aria-current=page]]/sidebar-item:forced-color-adjust-none forced-colors:not-data-open:group-has-[[aria-current=page]]/sidebar-item:[&_*:not([data-slot=avatar],[data-slot=avatar]_*)]:text-[HighlightText] forced-colors:not-data-open:group-has-[[aria-current=page]]/sidebar-item:**:data-[slot=badge]:bg-transparent',
         className,
       )}
       {...props}

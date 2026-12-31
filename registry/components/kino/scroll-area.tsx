@@ -26,6 +26,7 @@ function ScrollArea({
   children,
   end,
   fill = false,
+  region = false,
   'aria-label': label,
   'aria-labelledby': labelledBy,
   ...props
@@ -36,6 +37,11 @@ function ScrollArea({
   end?: ReactNode
   /** Makes what it holds a column at least as tall as the box, so a part of it with `mt-auto` sits at the foot. */
   fill?: boolean
+  /**
+   * Keeps it a region by its name while its content fits too, one a script
+   * can focus, such as a list whose last row was deleted.
+   */
+  region?: boolean
 }) {
   return (
     <ScrollAreaPrimitive
@@ -51,7 +57,7 @@ function ScrollArea({
         // keyboard can reach. Content that fits leaves it a plain box, which
         // can't carry a name.
         render={(viewportProps, state) =>
-          state.overflowX || state.overflowY ? (
+          region || state.overflowX || state.overflowY ? (
             <div
               {...viewportProps}
               role='region'
