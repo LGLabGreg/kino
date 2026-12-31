@@ -97,9 +97,10 @@ export function useFocusHandOver(changed: string) {
 }
 
 /**
- * Once a panel beside the page's content closes with focus inside it, or
- * with focus lost to the page, focus goes back to what had it as the panel
- * opened. With nothing to go back to, such as a panel the page opened while
+ * Once a panel beside the page's content closes with focus inside it, focus
+ * goes back to what had it as the panel opened. Focus lost to the page counts
+ * as inside when the last thing focused or pressed was, as a press in Safari
+ * leaves it. With nothing to go back to, such as a panel the page opened while
  * nothing had focus, `fallback` places it. With `openerFirst` false, focus
  * always goes to `fallback`, the control for what the panel showed, such as
  * the row of a step picked from elsewhere.
@@ -112,9 +113,14 @@ export function useFocusBack(
 ) {
   const fromRef = useRef<HTMLElement | null>(null)
   const wasRef = useRef(open)
+  const lastInsideRef = useRef(false)
+  const note = useEffectEvent((target: EventTarget | null) => {
+    lastInsideRef.current = target instanceof Element && inside(target)
+  })
   const closed = useEffectEvent(() => {
     const active = document.activeElement
-    if (active !== null && active !== active.ownerDocument.body && !inside(active)) return
+    const lost = active === null || active === active.ownerDocument.body
+    if (lost ? !lastInsideRef.current : !inside(active)) return
     const from = fromRef.current
     if (openerFirst && from?.isConnected && !inside(from))
       from.focus({ preventScroll: true })
@@ -130,5 +136,16 @@ export function useFocusBack(
       active instanceof HTMLElement && active !== active.ownerDocument.body
         ? active
         : null
+  }, [open])
+  useEffect(() => {
+    if (!open) return undefined
+    note(document.activeElement)
+    const noted = (event: Event) => note(event.target)
+    document.addEventListener('focusin', noted, true)
+    document.addEventListener('pointerdown', noted, true)
+    return () => {
+      document.removeEventListener('focusin', noted, true)
+      document.removeEventListener('pointerdown', noted, true)
+    }
   }, [open])
 }
