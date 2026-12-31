@@ -122,8 +122,11 @@ function TooltipGroup({ children }: { children: ReactNode }) {
           }}
           onPayloadChange={(payload, details) => {
             if (typeof payload === 'string' && off.has(payload)) {
-              details.cancel()
-              group.handle.close()
+              // Closed, it is on its way to open: `onOpenChange` refuses it by this payload.
+              if (group.handle.isOpen()) {
+                details.cancel()
+                group.handle.close()
+              }
               return
             }
             if (typeof payload === 'string') setLabelled(true)

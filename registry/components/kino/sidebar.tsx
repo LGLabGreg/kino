@@ -37,6 +37,7 @@ import {
   rowLitClassName,
   rowTintPaintClassName,
 } from '@/registry/lib/highlight'
+import { linkAt, opensElsewhere } from '@/registry/lib/link-press'
 import { HOVER_DELAY } from '@/registry/lib/popup'
 import { mergeRefs } from '@/registry/lib/refs'
 import { collapseClassName, transitionsSettled } from '@/registry/lib/resize'
@@ -226,6 +227,21 @@ function SidebarSurface({
 
 /** Where focus on `element` goes once the sidebar is a rail: the row that stays, or itself. */
 function railHome(element: HTMLElement): HTMLElement | null {
+  // First, since a widget's or a list's own rows hide with it.
+  const whole = element.closest(HIDDEN_WHOLE)
+  if (whole) {
+    // The row before it that shows, or the first when it leads.
+    const rows = [
+      ...(whole
+        .closest('[data-slot=sidebar-surface]')
+        ?.querySelectorAll<HTMLElement>('[data-sidebar-menu-button]') ?? []),
+    ].filter((row) => !row.closest(HIDDEN_WHOLE))
+    const before = rows.filter(
+      (row) => row.compareDocumentPosition(whole) & Node.DOCUMENT_POSITION_FOLLOWING,
+    )
+    const row = before.filter(inView).at(-1) ?? before.at(-1) ?? rows[0]
+    return row ? railHome(row) : null
+  }
   const sub = element.closest('[data-sidebar-menu-sub]')
   if (sub) {
     return (
@@ -248,21 +264,17 @@ function railHome(element: HTMLElement): HTMLElement | null {
         ?.querySelector<HTMLElement>('[data-sidebar-menu-button]') ?? null
     )
   }
-  const widget = element.closest('[data-sidebar-widget]')
-  if (widget) {
-    // The row before it, which is in view, or the first when it leads.
-    const rows = [
-      ...(widget
-        .closest('[data-slot=sidebar-surface]')
-        ?.querySelectorAll<HTMLElement>('[data-sidebar-menu-button]') ?? []),
-    ].filter((row) => !widget.contains(row))
-    const before = rows.filter(
-      (row) => row.compareDocumentPosition(widget) & Node.DOCUMENT_POSITION_FOLLOWING,
-    )
-    const row = before.at(-1) ?? rows[0]
-    return row ? railHome(row) : null
-  }
   return element
+}
+
+/** The parts the rail hides whole, with every row in them. */
+const HIDDEN_WHOLE = '[data-sidebar-widget], [data-sidebar-list]'
+
+/** Whether a row isn't scrolled out of the rows' area. */
+function inView(row: HTMLElement) {
+  const area = row.closest('[data-sidebar-content]')?.getBoundingClientRect()
+  const { top, bottom } = row.getBoundingClientRect()
+  return !area || (top >= area.top - 1 && bottom <= area.bottom + 1)
 }
 
 /**
@@ -354,6 +366,15 @@ function SidebarFooter({ className, children, ...props }: ComponentProps<'div'>)
   )
 }
 
+/** In the rail a list gives its height to the rows over it, once its own rows have faded. */
+const givesHeightInRail =
+  'group-data-[state=collapsed]/sidebar:[transition:flex-grow_0s_var(--motion-exit-duration),min-height_0s_var(--motion-exit-duration),max-height_0s_var(--motion-exit-duration)] motion-reduce:group-data-[state=collapsed]/sidebar:[transition:none]'
+
+const contentOverListClassName = cn(
+  'max-h-1/2 flex-initial group-data-[state=collapsed]/sidebar:max-h-full group-data-[state=collapsed]/sidebar:grow',
+  givesHeightInRail,
+)
+
 /**
  * The groups of rows, between the header and the footer. It scrolls when
  * they don't fit, with thin scrollbars, and when they do, what has `mt-auto`
@@ -363,22 +384,28 @@ function SidebarFooter({ className, children, ...props }: ComponentProps<'div'>)
 function SidebarContent({
   className,
   children,
+  fill = true,
   'aria-label': label = 'Pages',
   ...props
-}: Omit<ComponentProps<typeof ScrollArea>, 'className'> & {
+}: Omit<ComponentProps<typeof ScrollArea>, 'className' | 'fill'> & {
   className?: string
+  /** Whether it takes the height left between the header and the footer. `false` makes it as tall as its rows, up to half the sidebar, and leaves the rest to a `SidebarList` under it. */
+  fill?: boolean
 }) {
   return (
     <ScrollArea
       data-sidebar-content=''
       aria-label={label}
-      fill
-      className='group/sidebar-content min-h-0 flex-1'
+      fill={fill}
+      className={cn(
+        'group/sidebar-content min-h-0',
+        fill ? 'flex-1' : contentOverListClassName,
+      )}
       {...props}
     >
       <RowArea
         className={cn(
-          'flex flex-auto flex-col gap-(--surface-gap) py-1 group-first/sidebar-content:pt-(--control-padding) group-last/sidebar-content:pb-(--control-padding)',
+          'flex flex-auto flex-col gap-(--surface-gap) py-1 group-first/sidebar-content:pt-(--sidebar-content-top,var(--control-padding)) group-last/sidebar-content:pb-(--control-padding)',
           sidebarGutter,
           className,
         )}
@@ -386,6 +413,39 @@ function SidebarContent({
         {children}
       </RowArea>
     </ScrollArea>
+  )
+}
+
+/**
+ * The rest of the sidebar's height, under a `SidebarContent` with
+ * `fill={false}`, for a list that scrolls by itself, such as recent chats.
+ * What it holds fills it and scrolls: a `SidebarContent` for the sidebar's own
+ * rows. In a short window it keeps a few rows' height, and the rows over it
+ * scroll. The rail hides it whole, and it keeps the open sidebar's width as
+ * the sidebar folds.
+ */
+function SidebarList({ className, children, ...props }: ComponentProps<'div'>) {
+  return (
+    <div
+      className={cn(
+        'flex min-h-[min(4*var(--control-height),33%)] shrink-0 grow basis-0 flex-col overflow-x-clip contain-inline-size group-data-[state=collapsed]/sidebar:min-h-0 group-data-[state=collapsed]/sidebar:grow-0',
+        givesHeightInRail,
+        // The gap over its first group is the one between two groups, of which the rows above hold `py-1`.
+        '[--sidebar-content-top:calc(var(--surface-gap)-var(--spacing))]',
+        className,
+      )}
+      {...props}
+      data-sidebar-list=''
+    >
+      <div
+        className={cn(
+          'flex min-h-0 w-full flex-1 flex-col in-data-[slot=sidebar]:w-[calc(var(--sidebar-width,16rem)-1px)]',
+          hiddenInRail,
+        )}
+      >
+        {children}
+      </div>
+    </div>
   )
 }
 
@@ -664,7 +724,9 @@ const rowContentClassName = cn(
  */
 function useCloseSheet() {
   const context = use(SidebarContext)
-  return () => {
+  return (event?: MouseEvent) => {
+    const link = event && linkAt(event.target)
+    if (link && opensElsewhere(event, link)) return
     if (context?.sheet) context.setSheetOpen(false)
   }
 }
@@ -674,19 +736,18 @@ function useCloseSheet() {
  * is under it: a link, or a button that opens nothing in place, such as a
  * screen's view. A row that opens its sub rows or a menu keeps it open. It
  * hears the press on its way down, because a link that cancels its click, to
- * go to the page itself, stops ui-sdk running the row's `onClick`.
+ * go to the page itself, stops ui-sdk running the row's `onClick`. A link
+ * pressed with a key that opens it elsewhere leaves the Drawer open.
  */
 function useCloseOnNavigate(onClickCapture?: MouseEventHandler<HTMLButtonElement>) {
   const closeSheet = useCloseSheet()
   return (event: MouseEvent<HTMLButtonElement>) => {
     const row = event.currentTarget
+    const link = row.closest('a[href]')
     const opensHere =
       row.hasAttribute('aria-expanded') || row.hasAttribute('aria-haspopup')
-    if (
-      row.getAttribute('aria-disabled') !== 'true' &&
-      (row.closest('a[href]') || !opensHere)
-    )
-      closeSheet()
+    if (row.getAttribute('aria-disabled') !== 'true' && (link || !opensHere))
+      closeSheet(event)
     onClickCapture?.(event)
   }
 }
@@ -787,33 +848,46 @@ function SidebarMenuBadge({
 }
 
 /**
- * A large row still loading, as tall as the row it stands in for: a picture
- * and two lines, such as a workspace or a person whose name hasn't arrived.
+ * A row still loading, as tall as the row it stands in for: a picture and two
+ * lines, such as a workspace or a person whose name hasn't arrived, or one
+ * line with no picture for `size='default'`, such as a chat in a list.
  * `picture` is a Skeleton at the picture's own shape; `children` is what the
  * row always shows after its words, such as its chevron.
  */
 function SidebarMenuSkeleton({
-  picture = <Skeleton className='size-(--control-height-sm)' />,
+  size = 'lg',
+  picture = size === 'lg' ? <Skeleton className='size-(--control-height-sm)' /> : null,
   className,
   children,
   ...props
 }: ComponentProps<'div'> & {
-  /** The picture's placeholder. A square as tall as a small control by default. */
+  size?: 'default' | 'lg'
+  /** The picture's placeholder. A large row has a square as tall as a small control by default. */
   picture?: ReactNode
 }) {
   return (
     <div
       data-sidebar-menu-skeleton=''
       aria-hidden
-      className={cn(sidebarRowVariants({ size: 'lg' }), className)}
+      className={cn(sidebarRowVariants({ size }), className)}
       {...props}
     >
-      <span className={cn(rowContentClassName, contentWidth, largeRowContentClassName)}>
+      <span
+        className={cn(
+          rowContentClassName,
+          contentWidth,
+          size === 'lg' && largeRowContentClassName,
+        )}
+      >
         {picture}
-        <span className='flex flex-col'>
-          <SkeletonText className='w-24 text-sm leading-4' />
-          <SkeletonText className='w-32 text-xs leading-4' />
-        </span>
+        {size === 'lg' ? (
+          <span className='flex flex-col'>
+            <SkeletonText className='w-24 text-sm leading-4' />
+            <SkeletonText className='w-32 text-xs leading-4' />
+          </span>
+        ) : (
+          <SkeletonText className='w-40 text-sm' />
+        )}
         {children}
       </span>
     </div>
@@ -1474,6 +1548,7 @@ export {
   SidebarGroupLabel,
   SidebarHeader,
   SidebarInset,
+  SidebarList,
   SidebarMenu,
   SidebarMenuAction,
   SidebarMenuBadge,

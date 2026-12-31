@@ -8,6 +8,7 @@ import {
 } from '@/registry/components/kino/field'
 import { useActionBar } from '@/registry/lib/action-bar'
 import { announce } from '@/registry/lib/announce'
+import { opensElsewhere } from '@/registry/lib/link-press'
 import { refuse } from '@/registry/lib/refuse'
 import { transitionsQuiet } from '@/registry/lib/resize'
 import { sameValue } from '@/registry/lib/same-value'
@@ -74,12 +75,10 @@ export function leavesPage(
     MouseEvent,
     'button' | 'metaKey' | 'ctrlKey' | 'shiftKey' | 'altKey' | 'defaultPrevented'
   >,
-  link: { href: string; target: string; hasDownload: boolean },
+  link: Pick<HTMLAnchorElement, 'href' | 'target' | 'hasAttribute'>,
   here: string,
 ): boolean {
-  if (click.defaultPrevented || click.button !== 0) return false
-  if (click.metaKey || click.ctrlKey || click.shiftKey || click.altKey) return false
-  if (link.hasDownload || (link.target !== '' && link.target !== '_self')) return false
+  if (click.defaultPrevented || opensElsewhere(click, link)) return false
   const to = new URL(link.href, here)
   const from = new URL(here)
   if (!/^https?:$/.test(to.protocol)) return false
@@ -248,11 +247,7 @@ export function useLeaveGuard(active: boolean, onBlocked: () => void) {
           altKey: event.altKey,
           defaultPrevented: event.defaultPrevented && !stopped,
         },
-        {
-          href: link.href,
-          target: link.target,
-          hasDownload: link.hasAttribute('download'),
-        },
+        link,
         window.location.href,
       )
       if (!leaves) return

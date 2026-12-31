@@ -196,7 +196,7 @@ function FilterListRows({
 const filterListItemClassName = cn(
   menuRowVariants(),
   menuRowHighlightClassName,
-  'group/menu-row [contain-intrinsic-size:auto_calc(var(--control-height-sm)-0.5rem)] [content-visibility:auto] has-[>[data-row-picture]]:[contain-intrinsic-size:auto_2.75rem]',
+  'group/menu-row [contain-intrinsic-size:auto_calc(var(--control-height-sm)-0.5rem)] [content-visibility:auto] has-[>[data-row-lines]]:[contain-intrinsic-size:auto_2.25rem] has-[>[data-row-picture]]:[contain-intrinsic-size:auto_2.75rem]',
 )
 
 /** The marked part of a row's text, the part that matched what was typed. */

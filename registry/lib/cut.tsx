@@ -80,6 +80,37 @@ function foldedAway(text: string, style: { display: string }) {
 }
 
 /**
+ * Whether plain text is cut by less than a pixel. The browser draws its
+ * ellipsis then too, but `scrollWidth` and `clientWidth` are whole numbers,
+ * which say the text fits, so its exact width is read.
+ */
+function cutByHair(
+  label: HTMLElement,
+  style: Pick<
+    CSSStyleDeclaration,
+    | 'textOverflow'
+    | 'paddingLeft'
+    | 'paddingRight'
+    | 'borderLeftWidth'
+    | 'borderRightWidth'
+  >,
+) {
+  if (style.textOverflow !== 'ellipsis' || label.childElementCount > 0) return false
+  const range = document.createRange()
+  range.selectNodeContents(label)
+  const box = label.getBoundingClientRect().width
+  // In a scaled preview the text and the box are scaled, and the padding isn't.
+  const scale = label.offsetWidth > 0 ? box / label.offsetWidth : 1
+  const edges = [
+    style.paddingLeft,
+    style.paddingRight,
+    style.borderLeftWidth,
+    style.borderRightWidth,
+  ].reduce((sum, edge) => sum + (parseFloat(edge) || 0), 0)
+  return range.getBoundingClientRect().width - (box - edges * scale) > 0.1
+}
+
+/**
  * The text of each label marked `data-cut` in or on `owner`, while any of them
  * is cut; otherwise none. `hidden` counts a label drawn for the eye only, for
  * a tooltip whose words are its own, such as a mask that a screen reader hears
@@ -104,13 +135,18 @@ function cutLines(
   })
   // A label may hold what cuts across, such as a name that truncates beside
   // an icon; one that says whether it is cut is taken at its word.
-  const cut = (label: HTMLElement) =>
-    foldedAway(label.textContent ?? '', getComputedStyle(label)) ||
-    isCut(label) ||
-    (!label.matches(said) &&
-      [...label.querySelectorAll<HTMLElement>('*')].some(
-        (part) => !part.closest(said) && cutsAcross(part, getComputedStyle(part)),
-      ))
+  const cut = (label: HTMLElement) => {
+    const style = getComputedStyle(label)
+    return (
+      foldedAway(label.textContent ?? '', style) ||
+      isCut(label) ||
+      (!label.matches(said) &&
+        (cutByHair(label, style) ||
+          [...label.querySelectorAll<HTMLElement>('*')].some(
+            (part) => !part.closest(said) && cutsAcross(part, getComputedStyle(part)),
+          )))
+    )
+  }
   if (!labels.some(cut)) return []
   return labels.map((label) => label.textContent?.trim() ?? '').filter(Boolean)
 }

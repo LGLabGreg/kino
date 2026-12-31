@@ -4,13 +4,13 @@ import { Menu, MenuContent, MenuItem, MenuTrigger } from '@/registry/components/
 import { IconPlaceholder } from '@/registry/icons/icon-placeholder'
 import { CutTooltip } from '@/registry/lib/cut'
 import { followPointer, highlightClassName, itemMatching } from '@/registry/lib/highlight'
+import { opensElsewhere } from '@/registry/lib/link-press'
 import { flattenChildren } from '@/registry/lib/swap'
 import { mergeProps, type PartProps, renderElement } from '@ui-sdk/react/primitive'
 import {
   cloneElement,
   type ComponentProps,
   isValidElement,
-  type MouseEvent,
   type ReactElement,
   useCallback,
   useRef,
@@ -225,13 +225,6 @@ interface FoldedCrumb {
   readonly label: string
   readonly href: string | null
   readonly link: HTMLElement | null
-}
-
-/** Whether a click opens a link somewhere else: a new tab or window, or a download. */
-function opensElsewhere(event: MouseEvent) {
-  return (
-    event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey
-  )
 }
 
 /*

@@ -29,6 +29,8 @@ interface LandingOptions {
   scroller: HTMLElement
   /** What takes the focus on a page opened at its top. It is asked for each time, after the page changed. */
   title: () => HTMLElement | null
+  /** What takes the focus on a move `within` a page, asked as `title` is. It gives what has the focus already to leave it there; the title by default. */
+  within?: () => HTMLElement | null
   /** What a move from `left` to `path` is, asked once the new page is on the document; `page` by default. */
   moveOf?: (path: string, left: string) => Move
 }
@@ -36,9 +38,11 @@ interface LandingOptions {
 /**
  * `page` opens at its top with focus on the title. `up` does too, and the link
  * to the page just left takes the focus once it shows. `pane` changes one pane
- * of a page that stays, so the scroll and the focus stay too.
+ * of a page that stays, so the scroll and the focus stay too. `within` opens
+ * something else in a page that stays and whose parts scroll by themselves:
+ * nothing scrolls, on the way back too, and the focus goes to `within`.
  */
-type Move = 'page' | 'up' | 'pane'
+type Move = 'page' | 'up' | 'pane' | 'within'
 
 interface Landing {
   /** Lands on the page now showing. The same key twice does nothing, so it can be called on every render. */
@@ -68,6 +72,7 @@ const positions = new Map<string, Position>()
 function createLanding({
   scroller,
   title,
+  within = title,
   moveOf = () => 'page',
 }: LandingOptions): Landing {
   let current: Place | undefined
@@ -182,6 +187,14 @@ function createLanding({
       }
       stopWaiting()
       unmark()
+      const move = last && moveOf(place.path, last.path)
+      if (move === 'within') {
+        const land = () => landOn(place.hash)
+        if (place.hash && land()) return
+        focusOn(scroller, within)
+        if (place.hash) until(land)
+        return
+      }
       const left = positions.get(place.key)
       if (left) {
         focusOn(scroller, title)
@@ -189,7 +202,6 @@ function createLanding({
         return
       }
       // The first page of a visit leaves the focus alone, as the browser does.
-      const move = last && moveOf(place.path, last.path)
       if (last && move !== 'pane' && !(samePage && place.hash)) scroller.scrollTop = 0
       const land = () => {
         if (place.hash) return landOn(place.hash)

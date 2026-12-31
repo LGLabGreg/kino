@@ -1,5 +1,6 @@
 'use client'
 
+import { linkAt, opensElsewhere } from '@/registry/lib/link-press'
 import { reducesMotion } from '@/registry/lib/reduce-motion'
 import { holdAtEdge, topEdge } from '@/registry/lib/scroll'
 import { type RefObject, useEffect, useRef } from 'react'
@@ -74,19 +75,8 @@ function hashOnPage(href: string, page: string): string | null {
 
 /** Whether a click on a link stays on this page, where only the hash may change. */
 function linkOnPage(event: MouseEvent): string | null {
-  if (
-    event.defaultPrevented ||
-    event.button !== 0 ||
-    event.metaKey ||
-    event.ctrlKey ||
-    event.shiftKey ||
-    event.altKey
-  ) {
-    return null
-  }
-  const link = event.target instanceof Element ? event.target.closest('a[href]') : null
-  if (!(link instanceof HTMLAnchorElement) || (link.target && link.target !== '_self'))
-    return null
+  const link = linkAt(event.target)
+  if (event.defaultPrevented || !link || opensElsewhere(event, link)) return null
   return hashOnPage(link.href, window.location.href)
 }
 

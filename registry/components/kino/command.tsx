@@ -25,6 +25,7 @@ import { leaveAsCopy } from '@/registry/lib/flow'
 import {
   mutedMatchClassName,
   rowAsideClassName,
+  RowLines,
   RowShortcut,
   RowWords,
 } from '@/registry/lib/list-rows'
@@ -594,14 +595,17 @@ function CommandItem({
 
 /**
  * A command's text, with the part that matched the search in bold. With an
- * `aside`, give the item its `label`.
+ * `aside` or a `description`, give the item its `label`.
  */
 function CommandItemText({
   className,
+  description,
   aside,
   ...props
 }: Omit<ComponentProps<typeof CommandItemTextPrimitive>, 'className'> & {
   className?: string
+  /** A line under the text in muted, such as the words of a message, marked and counted as an `aside` is. */
+  description?: string
   /**
    * Muted words after the text on its line, such as a person's company, marked
    * where they match the search. They count for it only in the item's `keywords`.
@@ -609,27 +613,37 @@ function CommandItemText({
   aside?: string
 }) {
   const { query, mode } = useContext(CommandSearchContext)
+  // ui-sdk keys a row's text by the row, so a row holds one.
   return (
-    <RowWords
-      aside={
-        aside === undefined ? undefined : (
-          // ui-sdk keys a row's text by the row, so a row holds one.
-          <MatchText
-            data-row-aside=''
-            query={query}
-            mode={mode}
-            className={cn(rowAsideClassName, mutedMatchClassName)}
-          >
-            {aside}
+    <RowLines
+      description={
+        description === undefined ? undefined : (
+          <MatchText query={query} mode={mode} className={mutedMatchClassName}>
+            {description}
           </MatchText>
         )
       }
     >
-      <CommandItemTextPrimitive
-        className={cn(filterListMatchClassName, className)}
-        {...props}
-      />
-    </RowWords>
+      <RowWords
+        aside={
+          aside === undefined ? undefined : (
+            <MatchText
+              data-row-aside=''
+              query={query}
+              mode={mode}
+              className={cn(rowAsideClassName, mutedMatchClassName)}
+            >
+              {aside}
+            </MatchText>
+          )
+        }
+      >
+        <CommandItemTextPrimitive
+          className={cn(filterListMatchClassName, className)}
+          {...props}
+        />
+      </RowWords>
+    </RowLines>
   )
 }
 
