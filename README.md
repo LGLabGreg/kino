@@ -141,7 +141,7 @@ Three attributes set how the whole app moves and fits. Put them on `<html>`, or 
 - [`data-density`](https://kinoui.com/docs/density): `snug`, `balanced` or `airy`, which sets how much room controls, rows and surfaces take.
 - [`data-shape`](https://kinoui.com/docs/shape): `standard` or `round`, which turns controls into pills and softens the corners of surfaces.
 
-To try them first, open Customise in the header of [kinoui.com](https://kinoui.com). It changes every preview on the site, and Copy setup gives you the lines for your project.
+To try them first, open Customise in the header of [kinoui.com](https://kinoui.com). It changes every preview on the site, and Copy prompt gives you a prompt that has your agent set the same in your project.
 
 ## Use it with your coding agent
 
