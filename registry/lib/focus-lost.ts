@@ -13,12 +13,15 @@ export function reachable(element: Element) {
 }
 
 const CONTROLS =
-  'a[href], button, input:not([type=hidden]):not([aria-hidden=true]), textarea, select, [role=combobox], [tabindex]'
+  'a[href], button, input:not([type=hidden]):not([aria-hidden=true]), textarea, select, [contenteditable=true], [role=combobox], [tabindex]'
+
+/** A text box of the browser's own: Tab reaches it, though its `tabIndex` reads -1. */
+const EDITABLE = '[contenteditable=true]:not([tabindex])'
 
 /** The first control in `element` a person types in or presses, for focus: one in the tab order that shows and isn't disabled. */
 export function controlIn(element: HTMLElement) {
   return [...element.querySelectorAll<HTMLElement>(CONTROLS)].find(
-    (each) => each.tabIndex >= 0 && usable(each),
+    (each) => (each.tabIndex >= 0 || each.matches(EDITABLE)) && usable(each),
   )
 }
 

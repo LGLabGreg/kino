@@ -23,6 +23,7 @@ import {
   type MarkdownBlock,
   type MarkdownDocument,
   type MarkdownInline,
+  type MarkdownItem,
   type MarkdownRange,
   parseMarkdown,
   plain,
@@ -40,8 +41,10 @@ import {
   proseTaskBoxClassName,
   proseTaskItemClassName,
 } from '@/registry/lib/prose'
+import { mergeRefs } from '@/registry/lib/refs'
 import { safeHref } from '@/registry/lib/safe-href'
 import { languageName } from '@/registry/lib/syntax'
+import { textRangeOf } from '@/registry/lib/text-selection'
 import { cva, type VariantProps } from 'class-variance-authority'
 import {
   type ComponentProps,
@@ -50,8 +53,12 @@ import {
   isValidElement,
   memo,
   type ReactNode,
+  type RefObject,
   use,
+  useEffect,
+  useEffectEvent,
   useMemo,
+  useRef,
   useState,
 } from 'react'
 
@@ -84,6 +91,14 @@ export interface MarkdownSpan {
   element?: 'span' | 'ins' | 'del'
 }
 
+/** Something drawn under a part of the source, such as a comment on a paragraph or a change to it. */
+export interface MarkdownNote {
+  id: string
+  /** It goes after the block, or the list item, that holds this place in the source. */
+  at: number
+  content: ReactNode
+}
+
 /** Draws the code of one fenced language, in place of the Code block: a diagram, a chart. */
 export type MarkdownCodeRenderer = (
   code: string,
@@ -92,9 +107,11 @@ export type MarkdownCodeRenderer = (
 
 /* Rendering */
 
-/** What every block reads: it changes only with `headingLevel`, so a new chunk renders only the blocks it changed. */
+/** What every block reads: it changes only with `headingLevel` and whether selections are asked for, so a new chunk renders only the blocks it changed. */
 interface Render {
   headingLevel: number
+  /** Each leaf says which part of the source it draws, for `onSelectRange`. */
+  placed: boolean
   onLight: (via: LightVia, index: number | null) => void
 }
 
@@ -127,6 +144,7 @@ interface BlockMarks {
 const NO_MARKS: BlockMarks = { placed: [], lit: null }
 const NO_MARK_LIST: readonly MarkdownMark[] = []
 const NO_SPANS: readonly MarkdownSpan[] = []
+const NO_NOTES: readonly MarkdownNote[] = []
 
 /** By source offset, the marks a leaf's content follows there (`after`), and those that go before an inline that starts there (`before`). */
 interface Placements {
@@ -137,25 +155,39 @@ interface Placements {
 function MarkdownBlockView({
   block,
   marks,
+  notes,
 }: {
   block: MarkdownBlock
   marks: BlockMarks
+  notes: readonly MarkdownNote[]
 }) {
   const render = use(RenderContext)!
   const placements = useMemo(() => placeMarks(block, marks.placed), [block, marks.placed])
-  return blockElement(block, { render, marks, placements })
+  return blockElement(block, { render, marks, placements, notes })
 }
 
 const MemoBlock = memo(
   MarkdownBlockView,
-  (a, b) => a.block === b.block && sameBlockMarks(a.marks, b.marks),
+  (a, b) =>
+    a.block === b.block &&
+    sameBlockMarks(a.marks, b.marks) &&
+    sameNotes(a.notes, b.notes),
 )
 
 interface Scope {
   render: Render
   marks: BlockMarks
   placements: Placements
+  /** Notes that go in this block's list items. */
+  notes: readonly MarkdownNote[]
 }
+
+/** The attributes that say which part of the source an element draws. */
+const sourceProps = ({ from, to }: MarkdownRange, whole: boolean) => ({
+  'data-markdown-from': from,
+  'data-markdown-to': to,
+  'data-markdown-whole': whole ? '' : undefined,
+})
 
 const HEADINGS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'] as const
 
@@ -185,11 +217,17 @@ function blockElement(block: MarkdownBlock, scope: Scope, tight = false): ReactN
       )
     }
     case 'code':
-      return <CodeView block={block} />
+      return scope.render.placed ? (
+        <div className='min-w-0' {...sourceProps(block, true)}>
+          <CodeView block={block} />
+        </div>
+      ) : (
+        <CodeView block={block} />
+      )
     case 'quote':
       return (
         <blockquote data-slot='markdown-quote' dir='auto' className={proseQuoteClassName}>
-          {block.children.map((child) => (
+          {withNotes(block.children, scope).map(({ child, scope }) => (
             <BlockFragment key={child.from} block={child} scope={scope} />
           ))}
         </blockquote>
@@ -206,7 +244,7 @@ function blockElement(block: MarkdownBlock, scope: Scope, tight = false): ReactN
             !block.tight && 'gap-3',
           )}
         >
-          {block.items.map((item) => (
+          {itemsWithNotes(block.items, scope).map(({ item, children, notes }) => (
             <li
               key={item.from}
               data-slot='markdown-item'
@@ -232,7 +270,7 @@ function blockElement(block: MarkdownBlock, scope: Scope, tight = false): ReactN
                     <span dir='ltr' className='sr-only'>
                       {item.checked ? 'Done: ' : 'To do: '}
                     </span>
-                    {item.children.map((child) => (
+                    {children.map(({ child, scope }) => (
                       <BlockFragment
                         key={child.from}
                         block={child}
@@ -240,17 +278,21 @@ function blockElement(block: MarkdownBlock, scope: Scope, tight = false): ReactN
                         tight={block.tight}
                       />
                     ))}
+                    <Notes notes={notes} className={block.tight ? '-mt-1' : '-mt-3'} />
                   </div>
                 </>
               ) : (
-                item.children.map((child) => (
-                  <BlockFragment
-                    key={child.from}
-                    block={child}
-                    scope={scope}
-                    tight={block.tight}
-                  />
-                ))
+                <>
+                  {children.map(({ child, scope }) => (
+                    <BlockFragment
+                      key={child.from}
+                      block={child}
+                      scope={scope}
+                      tight={block.tight}
+                    />
+                  ))}
+                  <Notes notes={notes} className='mt-0!' />
+                </>
               )}
             </li>
           ))}
@@ -306,7 +348,12 @@ function blockElement(block: MarkdownBlock, scope: Scope, tight = false): ReactN
       return <Separator data-markdown-rule='' className='my-1' />
     case 'html':
       return (
-        <p data-slot='markdown-paragraph' dir='auto' className='whitespace-pre-wrap'>
+        <p
+          data-slot='markdown-paragraph'
+          dir='auto'
+          className='whitespace-pre-wrap'
+          {...(scope.render.placed ? sourceProps(block, true) : {})}
+        >
           {block.value}
         </p>
       )
@@ -323,6 +370,63 @@ function BlockFragment({
   tight?: boolean
 }) {
   return blockElement(block, scope, tight)
+}
+
+/**
+ * A note's place. It keeps Markdown's own gap above the note whatever holds
+ * it: `className` takes back the holder's gap, and the empty box before the
+ * note puts the gap on.
+ */
+function NotePlace({ className, children }: { className: string; children: ReactNode }) {
+  return (
+    <div
+      data-slot='markdown-note'
+      className={cn(
+        "flex min-w-0 flex-col gap-(--prose-gap,--spacing(3)) before:content-['']",
+        className,
+      )}
+    >
+      {children}
+    </div>
+  )
+}
+
+function Notes({
+  notes,
+  className,
+}: {
+  notes: readonly MarkdownNote[]
+  className: string
+}) {
+  return notes.map((note) => (
+    <NotePlace key={note.id} className={className}>
+      {note.content}
+    </NotePlace>
+  ))
+}
+
+/** Each block with the notes that go in its own list items. */
+function withNotes(blocks: readonly MarkdownBlock[], scope: Scope) {
+  if (!scope.notes.length) return blocks.map((child) => ({ child, scope }))
+  const held = blockNotes(blocks, scope.notes)
+  return blocks.map((child, index) => ({
+    child,
+    scope: { ...scope, notes: held[index].inside },
+  }))
+}
+
+/** Each item with its blocks, and the notes that go after them. */
+function itemsWithNotes(items: readonly MarkdownItem[], scope: Scope) {
+  return items.map((item, index) => {
+    const own = scope.notes.filter((note) => holderOf(items, note.at) === index)
+    return {
+      item,
+      children: withNotes(item.children, { ...scope, notes: own }),
+      notes: item.children.length
+        ? blockNotes(item.children, own).flatMap(({ after }) => after)
+        : own,
+    }
+  })
 }
 
 // A column set to the right holds numbers, as the Table's `numeric` does.
@@ -458,7 +562,7 @@ function Leaf({
   scope,
   children,
 }: {
-  inline: MarkdownRange
+  inline: MarkdownInline
   scope: Scope
   children: ReactNode
 }) {
@@ -466,9 +570,16 @@ function Leaf({
   const spans = (scope.marks.spans ?? NO_SPANS).filter(
     (span) => span.from < inline.to && span.to > inline.from,
   )
+  const content = spans.reduce<ReactNode>((inner, span) => spanned(span, inner), children)
   return (
     <>
-      {spans.reduce<ReactNode>((inner, span) => spanned(span, inner), children)}
+      {scope.render.placed && inline.type !== 'break' ? (
+        <span className='contents' {...sourceProps(inline, true)}>
+          {content}
+        </span>
+      ) : (
+        content
+      )}
       {placed?.map((item) => (
         <MarkSlot key={item.index} placed={item} scope={scope} />
       ))}
@@ -513,6 +624,7 @@ function TextRun({
         <span
           key={from}
           data-slot='markdown-lit'
+          {...(scope.render.placed ? sourceProps({ from, to }, false) : {})}
           className='bg-primary/15 dark:bg-primary/25 rounded-[min(var(--control-radius-xs),0.2em)] [box-decoration-break:clone] forced-colors:bg-[Highlight]! forced-colors:text-[HighlightText]'
         >
           {text}
@@ -521,7 +633,11 @@ function TextRun({
         // A line break that arrives before the word after it: in a span of its own, Chromium would leave it out for good.
         <Fragment key={from}>{text}</Fragment>
       ) : (
-        <span key={from} className='contents'>
+        <span
+          key={from}
+          className='contents'
+          {...(scope.render.placed ? sourceProps({ from, to }, false) : {})}
+        >
           {text}
         </span>
       ),
@@ -560,6 +676,90 @@ function MarkSlot({ placed, scope }: { placed: PlacedMark; scope: Scope }) {
   )
 }
 
+/* Selecting */
+
+/** How long a selection holds still before it is reported, so one being made isn't. */
+const SELECTION_SETTLES_MS = 160
+
+/** The part of `doc` that `selection` covers: null when it starts outside `root`, and undefined when it is a note's own. */
+function selectedIn(
+  root: HTMLElement,
+  doc: MarkdownDocument,
+  selection: Selection | null,
+): MarkdownRange | null | undefined {
+  const anchor = selection?.anchorNode
+  if (!selection || !anchor || !root.contains(anchor)) return null
+  const element = anchor instanceof Element ? anchor : anchor.parentElement
+  const note = element?.closest('[data-slot=markdown-note]')
+  if (note && root.contains(note)) return undefined
+  if (selection.isCollapsed) return null
+  const pieces = [...root.querySelectorAll<HTMLElement>('[data-markdown-from]')]
+    .filter((piece) => piece.closest('[data-slot=markdown]') === root)
+    .map((piece) => ({
+      element: piece,
+      at: Number(piece.dataset.markdownFrom),
+      end: Number(piece.dataset.markdownTo),
+      whole: piece.dataset.markdownWhole !== undefined,
+    }))
+  const range = textRangeOf(selection.getRangeAt(0), pieces, doc.source)
+  return range && growRange(doc.blocks, { from: range.start, to: range.end })
+}
+
+/** Reports the selection once it settles: the pointer is up and it has held still. */
+function useSelectedRange(
+  root: RefObject<HTMLElement | null>,
+  doc: MarkdownDocument,
+  onSelectRange: ((range: MarkdownRange | null) => void) | undefined,
+) {
+  const reported = useRef<MarkdownRange | null>(null)
+  /** The selection went since, so the same words selected again are a new one. */
+  const went = useRef(false)
+  const report = useEffectEvent(() => {
+    if (!root.current) return
+    const range = selectedIn(root.current, doc, document.getSelection())
+    const last = reported.current
+    if (range === undefined) return
+    const same = range?.from === last?.from && range?.to === last?.to
+    if (same && !(range && went.current)) return
+    went.current = false
+    reported.current = range
+    onSelectRange?.(range)
+  })
+  const listens = onSelectRange !== undefined
+  useEffect(() => {
+    if (!listens) return
+    let pressed = false
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const settle = () => {
+      clearTimeout(timer)
+      if (!pressed) timer = setTimeout(report, SELECTION_SETTLES_MS)
+    }
+    const change = () => {
+      if (document.getSelection()?.isCollapsed) went.current = true
+      settle()
+    }
+    const press = () => {
+      pressed = true
+      clearTimeout(timer)
+    }
+    const release = () => {
+      pressed = false
+      settle()
+    }
+    document.addEventListener('selectionchange', change)
+    document.addEventListener('pointerdown', press, true)
+    document.addEventListener('pointerup', release, true)
+    document.addEventListener('pointercancel', release, true)
+    return () => {
+      clearTimeout(timer)
+      document.removeEventListener('selectionchange', change)
+      document.removeEventListener('pointerdown', press, true)
+      document.removeEventListener('pointerup', release, true)
+      document.removeEventListener('pointercancel', release, true)
+    }
+  }, [listens])
+}
+
 /* The component */
 
 interface Parsed {
@@ -574,10 +774,13 @@ function Markdown({
   stopped = false,
   marks = NO_MARK_LIST,
   spans = NO_SPANS,
+  notes = NO_NOTES,
+  onSelectRange,
   renderers,
   headingLevel = 1,
   size,
   className,
+  ref,
   ...props
 }: Omit<ComponentProps<'div'>, 'children'> &
   VariantProps<typeof markdownVariants> & {
@@ -591,6 +794,10 @@ function Markdown({
     marks?: readonly MarkdownMark[]
     /** Ranges of the source whose words are drawn with a class, such as a change's words. Fenced code keeps its own look. */
     spans?: readonly MarkdownSpan[]
+    /** Drawn after the block, or the list item, that holds each one's place. Keep `content` as a mark's, for the same reason. */
+    notes?: readonly MarkdownNote[]
+    /** Called with the part of the source the reader has selected, once the selection settles, and with null when it goes. An end inside a link, bold or inline code takes the whole of it, one across a table's cells the whole table, and a selection that touches fenced code is null. */
+    onSelectRange?: (range: MarkdownRange | null) => void
     /** Draws fenced code by its language, in place of the Code block: `{ mermaid: (code) => <Diagram source={code} /> }`. Made once, outside the component or in `useMemo`, since a new object renders every code block again. */
     renderers?: Record<string, MarkdownCodeRenderer>
     /** The level a `#` heading takes on the page, so a reply's headings sit under the page's own; deeper ones follow, up to `h6`. */
@@ -611,31 +818,53 @@ function Markdown({
 
   const [lights, setLights] = useState<MarkLights<number>>(NO_LIGHTS)
   const lit = litMark(lights)
+  const placed = onSelectRange !== undefined
   const render = useMemo<Render>(
     () => ({
       headingLevel,
+      placed,
       onLight: (via, index) => setLights((now) => lightMark(now, via, index)),
     }),
-    [headingLevel],
+    [headingLevel, placed],
   )
   const perBlock = useMemo(
     () => blockMarks(doc.blocks, marks, lit, spans),
     [doc.blocks, marks, lit, spans],
   )
+  const notesPerBlock = useMemo(() => blockNotes(doc.blocks, notes), [doc.blocks, notes])
+
+  const root = useRef<HTMLDivElement>(null)
+  const rootRef = useMemo(() => mergeRefs(root, ref), [ref])
+  useSelectedRange(root, doc, onSelectRange)
 
   return (
     <RenderContext value={render}>
       <RenderersContext value={renderers}>
         <ArrivingContext value={streaming}>
           <div
+            ref={rootRef}
             data-slot='markdown'
             data-streaming={streaming ? '' : undefined}
             className={cn(markdownVariants({ size }), className)}
             {...props}
           >
-            {doc.blocks.map((block, index) => (
-              <MemoBlock key={block.from} block={block} marks={perBlock[index]} />
-            ))}
+            {doc.blocks.flatMap((block, index) => [
+              <MemoBlock
+                key={block.from}
+                block={block}
+                marks={perBlock[index]}
+                notes={notesPerBlock[index].inside}
+              />,
+              // Beside the blocks, not in them, so a note stays as it is when the text before it changes.
+              ...notesPerBlock[index].after.map((note) => (
+                <NotePlace
+                  key={`note-${note.id}`}
+                  className='-mt-(--prose-gap,--spacing(3))'
+                >
+                  {note.content}
+                </NotePlace>
+              )),
+            ])}
           </div>
         </ArrivingContext>
       </RenderersContext>
@@ -829,4 +1058,133 @@ export function sameContent(a: ReactNode, b: ReactNode): boolean {
     keys.length === Object.keys(bProps).length &&
     keys.every((key) => Object.hasOwn(bProps, key) && Object.is(aProps[key], bProps[key]))
   )
+}
+
+/** Which of `parts` holds the place `at`: the last that starts at or before it, or the first. */
+function holderOf(parts: readonly MarkdownRange[], at: number): number {
+  let holder = 0
+  parts.forEach((part, index) => {
+    if (part.from <= at) holder = index
+  })
+  return holder
+}
+
+/** Whether the part of `block` that holds `at` is a list's item, which draws the note itself. */
+function inItem(block: MarkdownBlock, at: number): boolean {
+  if (block.type === 'list') return true
+  return (
+    block.type === 'quote' &&
+    block.children.length > 0 &&
+    inItem(block.children[holderOf(block.children, at)], at)
+  )
+}
+
+/** The notes that go in each block's list items, and those that go after the block. */
+export function blockNotes(
+  blocks: readonly MarkdownBlock[],
+  notes: readonly MarkdownNote[],
+): { inside: readonly MarkdownNote[]; after: readonly MarkdownNote[] }[] {
+  return blocks.map((block, index) => {
+    const own = notes.filter((note) => holderOf(blocks, note.at) === index)
+    return own.length
+      ? {
+          inside: own.filter((note) => inItem(block, note.at)),
+          after: own.filter((note) => !inItem(block, note.at)),
+        }
+      : { inside: NO_NOTES, after: NO_NOTES }
+  })
+}
+
+/** Whether two lists of notes draw the same in the same places. */
+function sameNotes(a: readonly MarkdownNote[], b: readonly MarkdownNote[]): boolean {
+  return (
+    a.length === b.length &&
+    a.every(
+      (note, i) =>
+        note.id === b[i].id &&
+        note.at === b[i].at &&
+        sameContent(note.content, b[i].content),
+    )
+  )
+}
+
+const reaches = (part: MarkdownRange, range: MarkdownRange) =>
+  part.from < range.to && part.to > range.from
+
+const union = (a: MarkdownRange, b: MarkdownRange): MarkdownRange => ({
+  from: Math.min(a.from, b.from),
+  to: Math.max(a.to, b.to),
+})
+
+/** `range` with each part it reaches that can't be split taken whole: a link, bold, inline code, a picture, or text an escape makes longer in the source. */
+function growInlines(
+  list: readonly MarkdownInline[],
+  range: MarkdownRange,
+): MarkdownRange {
+  return list
+    .filter(
+      (inline) =>
+        reaches(inline, range) &&
+        inline.type !== 'break' &&
+        !(inline.type === 'text' && inline.value.length === inline.to - inline.from),
+    )
+    .reduce<MarkdownRange>(union, range)
+}
+
+/** The cell that holds the whole of `range`. */
+const cellOf = (
+  { head, rows }: Extract<MarkdownBlock, { type: 'table' }>,
+  range: MarkdownRange,
+) =>
+  [head, ...rows]
+    .flat()
+    .find(
+      (cell) =>
+        cell.length > 0 &&
+        cell[0].from <= range.from &&
+        cell[cell.length - 1].to >= range.to,
+    )
+
+/**
+ * `range` grown until it can be taken out of the source and still be Markdown
+ * that reads the same: the whole of each link, bold or inline code it reaches,
+ * the whole table when it crosses cells, and null when it reaches fenced code.
+ */
+export function growRange(
+  blocks: readonly MarkdownBlock[],
+  range: MarkdownRange,
+): MarkdownRange | null {
+  let grown: MarkdownRange = range
+  for (const block of blocks) {
+    if (!reaches(block, range)) continue
+    let part: MarkdownRange | null = range
+    switch (block.type) {
+      case 'code':
+        return null
+      case 'html':
+        part = block
+        break
+      case 'quote':
+        part = growRange(block.children, range)
+        break
+      case 'list':
+        part = growRange(
+          block.items.flatMap((item) => item.children),
+          range,
+        )
+        break
+      case 'paragraph':
+      case 'heading':
+        part = growInlines(block.children, range)
+        break
+      case 'table': {
+        const cell = cellOf(block, range)
+        part = cell ? growInlines(cell, range) : block
+        break
+      }
+    }
+    if (!part) return null
+    grown = union(grown, part)
+  }
+  return grown
 }

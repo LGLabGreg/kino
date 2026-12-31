@@ -54,6 +54,11 @@ import { numberFormatter } from '@/registry/lib/number-format'
 import { markMounted, mergeRefs } from '@/registry/lib/refs'
 import { useNarrowerThan } from '@/registry/lib/roomy'
 import { type CodeLanguage, languageName } from '@/registry/lib/syntax'
+import {
+  type TextPiece,
+  type TextRange,
+  textRangeOf,
+} from '@/registry/lib/text-selection'
 import { type PartProps, usePart } from '@ui-sdk/react/primitive'
 import { cva } from 'class-variance-authority'
 import {
@@ -196,6 +201,7 @@ function DecideAll({
         size='xs'
         aria-label={names.reject}
         disabled={disabled}
+        focusableWhenDisabled
         onClick={(event) => onAll('rejected', event.nativeEvent)}
       >
         {words.reject}
@@ -206,6 +212,7 @@ function DecideAll({
         aria-label={names.accept}
         data-agent-confirm={confirm}
         disabled={disabled}
+        focusableWhenDisabled
         onClick={(event) => onAll('accepted', event.nativeEvent)}
       >
         {words.accept}
@@ -1361,6 +1368,8 @@ type TextDiffRootProps = DiffProps & {
   decide?: TextDiffDecide
   /** Accept's name when `decide` is `'whole'`, such as "Accept the rewrite of the intro": an agent's Accept all asks the person with it. */
   acceptLabel?: string
+  /** Why the rewrite can't be decided yet with `decide='whole'`, such as "Wait for the reply to finish": the foot says it, and Reject and Accept are off while it's given. */
+  waiting?: string
   /** The change lit for a decision made outside the text, with `decide='step'`. */
   current?: string | null
   defaultCurrent?: string | null
@@ -1381,10 +1390,7 @@ type TextDiffRootProps = DiffProps & {
  * no place in it. A decision moves what comes after it, so a held `mark` is
  * set again by its owner.
  */
-interface TextDiffRange {
-  start: number
-  end: number
-}
+type TextDiffRange = TextRange
 
 type TextDiffFootProps = Omit<ComponentProps<'div'>, 'className' | 'children'> & {
   /** What the foot shows first when `decide` is `'whole'`, such as who wrote the rewrite. */
@@ -1401,9 +1407,17 @@ type TextDiffProps =
       Pick<TextDiffFootProps, 'start' | 'rejectLabel'> & { format?: undefined })
   | TextDiffMarkdownProps
 
-interface TextDiffMarkdownProps {
-  /** Reads before and after as Markdown and draws after rendered, read only. */
+interface TextDiffMarkdownProps
+  extends
+    Pick<
+      TextDiffRootProps,
+      'resolved' | 'defaultResolved' | 'onResolvedChange' | 'acceptLabel' | 'waiting'
+    >,
+    Pick<TextDiffFootProps, 'start' | 'rejectLabel'> {
+  /** Reads before and after as Markdown and draws after rendered. */
   format: 'markdown'
+  /** Every change at once from the foot, as one rewrite. Left out, it is read only. */
+  decide?: 'whole'
   before: string
   after: string
   /** Whether after has all arrived. */
@@ -1448,8 +1462,8 @@ interface TextDiffParts {
   readOnly: boolean
   decide: TextDiffDecide
   acceptLabel: string
+  waiting: string | undefined
   mark: TextDiffRange | null
-  /** Takes the element that holds the text's words, for `rangeOf`. */
   /** The passage's text, which `rangeOf` reads. */
   content: RefObject<HTMLElement | null>
 }
@@ -1482,6 +1496,7 @@ function TextDiffRoot({
   label = 'Suggested changes',
   decide = 'each',
   acceptLabel = 'Accept the rewrite',
+  waiting,
   resolved,
   defaultResolved,
   onResolvedChange,
@@ -1515,7 +1530,8 @@ function TextDiffRoot({
       resolved,
       defaultResolved,
       onResolvedChange: onResolvedChange && saying(onResolvedChange, namesOf, whole),
-      complete,
+      // Off for an agent too while it waits.
+      complete: complete && !(whole && waiting !== undefined),
       whole,
       current,
       defaultCurrent,
@@ -1573,6 +1589,7 @@ function TextDiffRoot({
               readOnly: state.readOnly,
               decide,
               acceptLabel,
+              waiting,
               mark,
               content,
             }}
@@ -1683,23 +1700,22 @@ function drawnText(diff: TextDiffResult, resolved: Resolved, complete: boolean):
 }
 
 /** The pieces of text that have a place in the text as drawn, in order, with that place. */
-function drawnPieces(content: HTMLElement) {
+function drawnPieces(content: HTMLElement): TextPiece[] {
   return [...content.querySelectorAll<HTMLElement>('[data-diff-at]')]
     .filter((piece) => !piece.closest('[data-leaving]'))
-    .map((piece) => ({
-      piece,
-      at: Number(piece.dataset.diffAt),
-      length: piece.textContent?.length ?? 0,
-    }))
+    .map((element) => {
+      const at = Number(element.dataset.diffAt)
+      return { element, at, end: at + (element.textContent?.length ?? 0) }
+    })
 }
 
 /** DOM ranges over characters `start` to `end` of the text as drawn, one for each piece they reach. */
 function drawnRanges(content: HTMLElement, { start, end }: TextDiffRange): Range[] {
   const ranges: Range[] = []
-  for (const { piece, at, length } of drawnPieces(content)) {
+  for (const { element, at, end: pieceEnd } of drawnPieces(content)) {
     const from = Math.max(start, at)
-    const to = Math.min(end, at + length)
-    const text = piece.firstChild
+    const to = Math.min(end, pieceEnd)
+    const text = element.firstChild
     if (from >= to || !(text instanceof Text)) continue
     const range = content.ownerDocument.createRange()
     range.setStart(text, from - at)
@@ -1707,39 +1723,6 @@ function drawnRanges(content: HTMLElement, { start, end }: TextDiffRange): Range
     ranges.push(range)
   }
   return ranges
-}
-
-/**
- * Where a selection's edge, `node` and `offset`, falls in the text as drawn:
- * inside a piece, its place there; between pieces or in a word only before
- * has, the start of the next piece for a start, the end of the one before
- * for an end.
- */
-function drawnOffset(
-  document: Document,
-  pieces: ReturnType<typeof drawnPieces>,
-  node: Node,
-  offset: number,
-  edge: 'start' | 'end',
-  total: number,
-): number {
-  const point = document.createRange()
-  point.setStart(node, offset)
-  const within = ({ piece, at, length }: (typeof pieces)[number]) =>
-    at + (node === piece ? (offset === 0 ? 0 : length) : Math.min(offset, length))
-  if (edge === 'start') {
-    for (const one of pieces) {
-      if (one.piece.contains(node)) return within(one)
-      if (point.comparePoint(one.piece, 0) >= 0) return one.at
-    }
-    return total
-  }
-  for (const one of [...pieces].reverse()) {
-    if (one.piece.contains(node)) return within(one)
-    if (point.comparePoint(one.piece, one.piece.childNodes.length) <= 0)
-      return one.at + one.length
-  }
-  return 0
 }
 
 /** Where `selection` lies in the text as drawn, `drawn`, without white space at its edges. */
@@ -1752,14 +1735,7 @@ function rangeIn(
   const range = selection.getRangeAt(0)
   if (!content.contains(range.startContainer) || !content.contains(range.endContainer))
     return null
-  const pieces = drawnPieces(content)
-  const at = (node: Node, offset: number, edge: 'start' | 'end') =>
-    drawnOffset(content.ownerDocument, pieces, node, offset, edge, drawn.length)
-  let start = at(range.startContainer, range.startOffset, 'start')
-  let end = at(range.endContainer, range.endOffset, 'end')
-  while (start < end && /\s/u.test(drawn.charAt(start))) start++
-  while (end > start && /\s/u.test(drawn.charAt(end - 1))) end--
-  return end > start ? { start, end } : null
+  return textRangeOf(range, drawnPieces(content), drawn)
 }
 
 /** Tints `mark` of the text in `content`, with CSS's highlights, so its words stay as they are. */
@@ -1990,7 +1966,7 @@ function TextDiffFoot({
   className,
   ...props
 }: TextDiffFootProps) {
-  const { ids, open, complete, resolved, readOnly, decide, review, ...parts } =
+  const { ids, open, complete, resolved, readOnly, decide, waiting, review, ...parts } =
     useTextDiffParts()
   const accept = acceptLabel ?? parts.acceptLabel
   const whole = decide === 'whole'
@@ -2015,12 +1991,18 @@ function TextDiffFoot({
               {start}
             </span>
           )}
-          <ReviewStatus
-            open={open.length}
-            total={ids.length}
-            complete={complete}
-            whole={open.length > 0 ? 'open' : (resolved[ids[0]] ?? 'open')}
-          />
+          {waiting !== undefined && complete && open.length > 0 ? (
+            <span dir='auto' className='text-muted-foreground min-w-0 text-xs'>
+              {waiting}
+            </span>
+          ) : (
+            <ReviewStatus
+              open={open.length}
+              total={ids.length}
+              complete={complete}
+              whole={open.length > 0 ? 'open' : (resolved[ids[0]] ?? 'open')}
+            />
+          )}
         </div>
       ) : (
         <ReviewStatus open={open.length} total={ids.length} complete={complete} />
@@ -2032,7 +2014,7 @@ function TextDiffFoot({
             names={{ reject: rejectLabel, accept }}
             confirm={`${accept}?`}
             primary
-            disabled={!complete}
+            disabled={!complete || waiting !== undefined}
             onAll={onAll}
             className='ms-auto'
           />
@@ -2276,7 +2258,8 @@ function proseChanges(part: Extract<MarkdownDrawnPart, { kind: 'markdown' }>) {
  * A Markdown text's changes, drawn rendered: words added underlined where
  * they sit, words removed struck where they were, removed blocks, such as a
  * paragraph, struck as blocks of their own, and a fenced code block that
- * changed as a Code diff where it sits. Read only.
+ * changed as a Code diff where it sits. Read only, unless `decide` is
+ * `'whole'`: then its foot decides them all, and it shows the side kept.
  */
 function MarkdownTextDiff({
   before,
@@ -2286,7 +2269,47 @@ function MarkdownTextDiff({
   headingLevel,
   size,
   className,
+  decide,
+  resolved,
+  defaultResolved,
+  onResolvedChange,
+  acceptLabel,
+  waiting,
+  start,
+  rejectLabel,
 }: TextDiffMarkdownProps) {
+  const look = { headingLevel, size, className }
+  return (
+    // Without `decide` it is the review's own root, read only, so an agent finds the changes as it does the text format's.
+    <TextDiffRoot
+      before={before}
+      after={after}
+      complete={complete}
+      label={label}
+      className={className}
+      decide={decide}
+      acceptLabel={acceptLabel}
+      waiting={waiting}
+      resolved={resolved}
+      defaultResolved={defaultResolved}
+      onResolvedChange={decide && onResolvedChange}
+    >
+      <MarkdownChanges before={before} after={after} {...look} />
+      {decide ? <TextDiffFoot start={start} rejectLabel={rejectLabel} /> : null}
+    </TextDiffRoot>
+  )
+}
+
+/** The changes marked where they sit, or once they are decided as one, the side that was kept. */
+function MarkdownChanges({
+  before,
+  after,
+  ...look
+}: Pick<
+  TextDiffMarkdownProps,
+  'before' | 'after' | 'headingLevel' | 'size' | 'className'
+>) {
+  const { ids, open, resolved, decide, complete } = useTextDiffParts()
   const parts = useMemo(
     () =>
       drawMarkdownChanges(after, markdownChanges(before, after, { complete })).map(
@@ -2294,38 +2317,29 @@ function MarkdownTextDiff({
       ),
     [before, after, complete],
   )
-  // The review's own root, read only, so an agent finds the changes as it does the text format's.
-  return (
-    <TextDiffRoot
-      before={before}
-      after={after}
-      complete={complete}
-      label={label}
-      className={className}
-    >
-      {parts.map((part, index) =>
-        part.kind === 'markdown' ? (
-          <Markdown
-            key={index}
-            spans={part.spans}
-            marks={part.marks}
-            streaming={index === parts.length - 1 && !complete}
-            headingLevel={headingLevel}
-            size={size}
-            className={className}
-          >
-            {part.source}
-          </Markdown>
-        ) : (
-          <CodeDiff
-            key={index}
-            language={part.language ?? 'text'}
-            before={part.before}
-            after={part.after}
-          />
-        ),
-      )}
-    </TextDiffRoot>
+  if (decide === 'whole' && ids.length > 0 && open.length === 0)
+    return (
+      <Markdown {...look}>{resolved[ids[0]] === 'rejected' ? before : after}</Markdown>
+    )
+  return parts.map((part, index) =>
+    part.kind === 'markdown' ? (
+      <Markdown
+        {...look}
+        key={index}
+        spans={part.spans}
+        marks={part.marks}
+        streaming={index === parts.length - 1 && !complete}
+      >
+        {part.source}
+      </Markdown>
+    ) : (
+      <CodeDiff
+        key={index}
+        language={part.language ?? 'text'}
+        before={part.before}
+        after={part.after}
+      />
+    ),
   )
 }
 

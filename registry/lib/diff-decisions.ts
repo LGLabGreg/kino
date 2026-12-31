@@ -96,14 +96,14 @@ function useReview(
   return { review, root, rootRef: ownRef }
 }
 
-/** How a decision is said: the change by its name when it decides one, else how many it decides, or the rewrite when the changes are decided as one. */
+/** How a decision is said: the change by its name when it decides one, else how many it decides, or the change when the changes are decided as one. */
 function decisionWords(
   details: Pick<DiffReviewDetails, 'ids' | 'resolution'>,
   names: ReadonlyMap<string, string>,
   whole = false,
 ) {
   const word = details.resolution === 'accepted' ? 'Accepted' : 'Rejected'
-  if (whole) return `${word} the rewrite`
+  if (whole) return `${word} the change`
   const [only] = details.ids
   if (details.ids.length === 1 && only !== undefined)
     return `${word} ${names.get(only) ?? 'change'}`
