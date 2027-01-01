@@ -1031,19 +1031,19 @@ export function byDay<Item extends { at: string | number }>(
  * The instant `timeZone`'s wall clock reads as `dateTime` (`yyyy-mm-ddTHH:mm`):
  * 10:00 on 3 December in Los Angeles is 18:00 UTC. A time the clock skips
  * when it goes forward lands an hour on; one it reads twice when it goes
- * back is the second.
+ * back is the first, as calendars (RFC 5545) and `Temporal` read it.
  */
 export function zonedInstant(dateTime: string, timeZone?: string): number {
   const wanted = instant(dateTime)
   const offset = (at: number) => instant(wallClock(at, timeZone)) - at
   // The zone's offsets half a day either side: one, or the two a change of
   // the clocks lies between. Each that reads `dateTime` back is a reading of
-  // it, and the later is the second; with none, the clock skipped it, and
+  // it, and the earlier is the first; with none, the clock skipped it, and
   // the offset before the change lands it an hour on.
   const before = wanted - offset(wanted - HALF_DAY_MS)
   const after = wanted - offset(wanted + HALF_DAY_MS)
   const read = [before, after].filter((at) => at + offset(at) === wanted)
-  return read.length > 0 ? Math.max(...read) : before
+  return read.length > 0 ? Math.min(...read) : before
 }
 
 const HALF_DAY_MS = 43_200_000
