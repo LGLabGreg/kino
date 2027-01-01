@@ -589,7 +589,7 @@ function ComboboxChip<Value = string>({
         >
           {(state) => (
             <>
-              <span data-cut className='min-w-0 truncate'>
+              <span data-cut dir='auto' className='min-w-0 truncate'>
                 {children ?? state.label}
               </span>
               <ComboboxChipRemovePrimitive

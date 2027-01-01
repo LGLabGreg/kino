@@ -791,12 +791,18 @@ export function currentTime(timeZone?: string, now: number = Date.now()): string
 /** A clock of 12 hours with AM and PM, or of 24. */
 export type HourCycle = 12 | 24
 
-/** The clock `locale` tells the time by: 12 hours in en-US, 24 in de-DE. */
+const hourCycles = new Map<string, HourCycle>()
+
+/** The clock `locale` tells the time by: 12 hours in en-US, 24 in de-DE. Worked out once per locale. */
 export function localeHourCycle(locale?: string): HourCycle {
-  const cycle = new Intl.DateTimeFormat(locale, {
+  const known = hourCycles.get(locale ?? '')
+  if (known) return known
+  const { hourCycle } = new Intl.DateTimeFormat(locale, {
     hour: 'numeric',
-  }).resolvedOptions().hourCycle
-  return cycle === 'h11' || cycle === 'h12' ? 12 : 24
+  }).resolvedOptions()
+  const cycle = hourCycle === 'h11' || hourCycle === 'h12' ? 12 : 24
+  hourCycles.set(locale ?? '', cycle)
+  return cycle
 }
 
 /** What `locale` calls the morning and the afternoon on a 12-hour clock: AM and PM, 午前 and 午後. */
@@ -1042,6 +1048,7 @@ export function zonedInstant(dateTime: string, timeZone?: string): number {
   // the offset before the change lands it an hour on.
   const before = wanted - offset(wanted - HALF_DAY_MS)
   const after = wanted - offset(wanted + HALF_DAY_MS)
+  if (before === after) return before
   const read = [before, after].filter((at) => at + offset(at) === wanted)
   return read.length > 0 ? Math.min(...read) : before
 }
@@ -1824,6 +1831,11 @@ export function zoneName(
 /** A zone's place, the last part of its IANA name: Port of Spain for America/Port_of_Spain. */
 export function zoneCity(zone: string): string {
   return (zone.split('/').at(-1) ?? zone).replaceAll('_', ' ')
+}
+
+/** Which clock times are in, by its place: London time. */
+export function zoneWords(zone: string): string {
+  return `${zoneCity(zone)} time`
 }
 
 /** One step between ticks: a unit, so many of it. */
