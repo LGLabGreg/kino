@@ -153,10 +153,7 @@ function PhotoControl({
 
   return (
     <>
-      <Avatar
-        size='lg'
-        className='size-14 text-base [grid-area:picture] [--avatar-size:3.5rem]'
-      >
+      <Avatar size='xl' className='[grid-area:picture]'>
         {shown ? <AvatarImage src={shown} alt='' draggable={false} /> : null}
         <AvatarFallback>{fallback}</AvatarFallback>
       </Avatar>
