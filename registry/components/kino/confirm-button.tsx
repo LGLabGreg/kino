@@ -531,10 +531,12 @@ const confirmAskingGroupClassName = 'group/confirm-asking'
 
 /**
  * How what a question takes the place of comes back: once most of the
- * question has faded, so the two are never read through each other.
+ * question has faded, so the two are never read through each other. Visibility
+ * is timed only while it asks: in a popup that opens, hidden until it is placed,
+ * it would come late and miss the popup's first focus.
  */
 const backAfterAskingClassName =
-  'transition-[visibility,opacity] delay-[calc(var(--motion-exit-duration)*0.4)] duration-(--motion-enter-duration) ease-(--motion-enter-fade-easing)'
+  'transition-opacity delay-[calc(var(--motion-exit-duration)*0.4)] duration-(--motion-enter-duration) ease-(--motion-enter-fade-easing) group-has-[[data-slot=confirm-button]:not([data-status=rest])]/confirm-asking:transition-[visibility,opacity]'
 
 /**
  * Hides what an `over` ConfirmButton grows over until it is back at its rest
