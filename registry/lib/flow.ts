@@ -164,7 +164,7 @@ export function reordered<T>(before: readonly T[], after: readonly T[]): Set<T> 
  * glide to. Items that wrap move whenever one changes size, items stacked
  * one under another (a table's rows) only when one changes height. An item
  * that grows or shrinks on a width or height transition of its own
- * (`sizing`), such as an accordion's panel opening or a button's label
+ * (`sizing`, see `sizesItself`), such as an accordion's panel opening or a button's label
  * swapping, carries what is after it as it goes, a frame at a time: a glide
  * would hold them back where they were, then play a second `layout` after it.
  */
@@ -178,6 +178,21 @@ export function sizeMoves({
   sizing: boolean
 }): boolean {
   return !sizing && (!stacked || heightChanged)
+}
+
+/**
+ * Whether a transition on `property`, running inside an item, is what changed
+ * its size: a width's move explains a new width and never a new height, such
+ * as a day's row that lost a line while its total's box still follows the
+ * shorter number.
+ */
+export function sizesItself(
+  property: string,
+  changed: { width: boolean; height: boolean },
+): boolean {
+  return (
+    (property === 'width' && changed.width) || (property === 'height' && changed.height)
+  )
 }
 
 /**
@@ -754,14 +769,20 @@ export function followFlow(
         continue
       }
       const height = entry.borderBoxSize[0]?.blockSize ?? 0
+      const width = entry.borderBoxSize[0]?.inlineSize ?? 0
+      const changed = {
+        width: widths.get(entry.target) !== width,
+        height: heights.get(entry.target) !== height,
+      }
       if (
         sizeMoves({
           stacked,
-          heightChanged: heights.get(entry.target) !== height,
+          heightChanged: changed.height,
           sizing: (sizing ??= runningTransitions(row, {
             property: ['width', 'height'],
             subtree: true,
           })).some((transition) => {
+            if (!sizesItself(transition.transitionProperty, changed)) return false
             const target = (transition.effect as KeyframeEffect | null)?.target
             return target ? entry.target.contains(target) : false
           }),
@@ -769,6 +790,7 @@ export function followFlow(
       )
         moves = true
       heights.set(entry.target, height)
+      widths.set(entry.target, width)
     }
     const inside = changedInside
     changedInside = false
