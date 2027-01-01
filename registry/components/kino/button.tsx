@@ -127,17 +127,32 @@ function ButtonContent({
   const start = isIcon(parts[0], 'inline-start') ? parts[0] : null
   const end = last > 0 && isIcon(parts[last], 'inline-end') ? parts[last] : null
   const label = parts.slice(start ? 1 : 0, end ? last : undefined)
+  // An icon gives way to the spinner. With none, the label does, and keeps its
+  // place, so the button never changes size and nothing beside it moves.
+  const covered = spinning && !start && !end
+  const spinner = <Spinner />
   return (
     <>
-      <ButtonSlot side='start'>{spinning ? <Spinner /> : start}</ButtonSlot>
-      {label.every((part) => typeof part === 'string' || typeof part === 'number') ? (
-        <SwapText text={label.join('')} />
-      ) : (
-        <Swap bleed className='[--swap-gap:var(--button-gap)]'>
-          {label}
+      <span className='pointer-events-none absolute inset-0 flex items-center justify-center'>
+        <Swap roll className={swapIconClassName}>
+          {covered ? spinner : null}
         </Swap>
-      )}
-      <ButtonSlot side='end'>{end}</ButtonSlot>
+      </span>
+      <ButtonSlot side='start'>{spinning && start ? spinner : start}</ButtonSlot>
+      <span
+        data-covered={covered ? '' : undefined}
+        // Faded, not hidden: the label stays the button's name.
+        className='inline-flex min-w-0 items-center transition-opacity duration-(--motion-enter-duration) ease-(--motion-enter-fade-easing) data-covered:opacity-0 data-covered:duration-(--motion-exit-duration) data-covered:ease-(--motion-exit-fade-easing)'
+      >
+        {label.every((part) => typeof part === 'string' || typeof part === 'number') ? (
+          <SwapText text={label.join('')} />
+        ) : (
+          <Swap bleed className='[--swap-gap:var(--button-gap)]'>
+            {label}
+          </Swap>
+        )}
+      </span>
+      <ButtonSlot side='end'>{spinning && end && !start ? spinner : end}</ButtonSlot>
     </>
   )
 }
@@ -145,7 +160,8 @@ function ButtonContent({
 /**
  * ui-sdk's Button: a promise returned from `onClick` keeps it pending, and
  * `loading` shows the same state when the caller owns it. Either way the
- * spinner shows only once it lasts 200ms, and then for at least 300ms.
+ * spinner shows only once it lasts 200ms, and then for at least 300ms. It takes
+ * the icon's place, or the label's in a button with no icon.
  */
 function Button({
   className,
