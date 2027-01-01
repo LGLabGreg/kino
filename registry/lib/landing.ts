@@ -29,7 +29,7 @@ interface LandingOptions {
   scroller: HTMLElement
   /** What takes the focus on a page opened at its top. It is asked for each time, after the page changed. */
   title: () => HTMLElement | null
-  /** What takes the focus on a move `within` a page, asked as `title` is. It gives what has the focus already to leave it there; the title by default. */
+  /** What takes the focus on a move `within` a page, or into one, asked as `title` is. It gives what has the focus already to leave it there; the title by default. */
   within?: () => HTMLElement | null
   /** What a move from `left` to `path` is, asked once the new page is on the document; `page` by default. */
   moveOf?: (path: string, left: string) => Move
@@ -40,9 +40,10 @@ interface LandingOptions {
  * to the page just left takes the focus once it shows. `pane` changes one pane
  * of a page that stays, so the scroll and the focus stay too. `within` opens
  * something else in a page that stays and whose parts scroll by themselves:
- * nothing scrolls, on the way back too, and the focus goes to `within`.
+ * nothing scrolls, on the way back too, and the focus goes to `within`. `into`
+ * opens such a page from another one, as `page` does, with the focus on `within`.
  */
-type Move = 'page' | 'up' | 'pane' | 'within'
+type Move = 'page' | 'up' | 'pane' | 'within' | 'into'
 
 interface Landing {
   /** Lands on the page now showing. The same key twice does nothing, so it can be called on every render. */
@@ -79,6 +80,7 @@ function createLanding({
   let pressedKeys: string | null = null
   let stopWaiting = () => {}
   let unmark = () => {}
+  let stopSettling = () => {}
 
   function keep(change: Partial<Position>) {
     if (!current) return
@@ -130,10 +132,24 @@ function createLanding({
     bringIntoView(scroller, target)
   }
 
+  /** Shows the target, and once more before the first paint: a part that measures itself as it mounts, such as a pane that folds on a phone, moves what is around it after the page landed. */
+  function showSettled(target: HTMLElement) {
+    show(target)
+    const measured = new ResizeObserver(() => {
+      stopSettling()
+      show(target)
+    })
+    measured.observe(target)
+    stopSettling = () => {
+      measured.disconnect()
+      stopSettling = () => {}
+    }
+  }
+
   function landOn(hash: string) {
     const target = elementOf(scroller, hash)
     if (!target) return false
-    show(target)
+    showSettled(target)
     unmark = mark(target)
     focusOn(scroller, () => (target.isConnected ? controlOf(target) : title()))
     return true
@@ -186,6 +202,7 @@ function createLanding({
         return
       }
       stopWaiting()
+      stopSettling()
       unmark()
       const move = last && moveOf(place.path, last.path)
       if (move === 'within') {
@@ -211,11 +228,12 @@ function createLanding({
       // Before the title, so a step that stayed on the page keeps the focus it has.
       if (land()) return
       if (move === 'pane') keepFocusOn(title)
-      else if (last) focusOn(scroller, title)
+      else if (last) focusOn(scroller, move === 'into' ? within : title)
       if (place.hash || keys !== null || move === 'up') until(land)
     },
     stop() {
       stopWaiting()
+      stopSettling()
       unmark()
       scroller.removeEventListener('scroll', onScroll)
       scroller.removeEventListener('focusin', onFocus)
@@ -223,6 +241,9 @@ function createLanding({
     },
   }
 }
+
+/** Names an element for a hash where an `id` could repeat on the page, such as a chat's message. */
+const hashAttribute = 'data-hash'
 
 const FOCUSABLE =
   'a[href], button, input, textarea, select, summary, [role=combobox], [contenteditable=true], [tabindex]:not([tabindex="-1"])'
@@ -261,7 +282,9 @@ function elementOf(scroller: HTMLElement, hash: string) {
   } catch {
     // A stray `%` is part of the name.
   }
-  const element = document.getElementById(id)
+  const element =
+    document.getElementById(id) ??
+    scroller.querySelector<HTMLElement>(`[${hashAttribute}="${CSS.escape(id)}"]`)
   return element && scroller.contains(element) && usable(element) ? element : null
 }
 
@@ -326,5 +349,5 @@ function bringIntoView(scroller: HTMLElement, target: HTMLElement) {
     scroller.scrollTop += Math.min(box.bottom - around.bottom, box.top - top)
 }
 
-export { createLanding }
+export { createLanding, hashAttribute }
 export type { Landing, LandingOptions, Move, Place }

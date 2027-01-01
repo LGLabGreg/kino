@@ -186,7 +186,12 @@ function CopyButton({
       </>
     ),
   }
-  const button = <Rendered element={render ?? <Button />} {...buttonProps} />
+  const button = (
+    <Rendered
+      element={render ?? <Button focusableWhenDisabled={iconOnly} />}
+      {...buttonProps}
+    />
+  )
 
   if (iconOnly) {
     return (
