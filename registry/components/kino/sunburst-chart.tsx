@@ -13,6 +13,7 @@ import {
   useChartLoad,
   useChartPick,
   useIndexFocus,
+  withLeaving,
 } from '@/registry/lib/chart-base'
 import { ChartCentreText } from '@/registry/lib/chart-centre'
 import type { ChartPattern } from '@/registry/lib/chart-math'
@@ -687,10 +688,6 @@ function SunburstArcs({
     layout.view.path.length > 0 &&
     focus?.kind === 'node' &&
     focus.id === groupTarget(layout.view.key)
-  const drawn = [
-    ...layout.arcs.map((arc) => ({ arc, leaving: false })),
-    ...leaving.map((arc) => ({ arc, leaving: true })),
-  ]
   const points = new Map(to.map((point) => [point.key, point]))
   return (
     <div
@@ -711,7 +708,8 @@ function SunburstArcs({
               className='fill-transparent transition-[fill] duration-(--motion-layout-duration) ease-(--motion-layout-fade-easing) data-lit:fill-muted forced-colors:data-lit:fill-[Highlight]'
             />
           )}
-          {drawn.map(({ arc, leaving: gone }, at) => {
+          {withLeaving(layout.arcs, leaving, arcKey).map((arc, at) => {
+            const gone = arc.leaving
             const point = points.get(arc.key)
             if (!point) return null
             const slot = chart.series.indexOf(arc.top)
