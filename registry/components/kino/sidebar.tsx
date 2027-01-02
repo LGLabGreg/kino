@@ -602,6 +602,8 @@ function SidebarWidget({ className, children, ...props }: ComponentProps<'div'>)
   return (
     <div
       className={cn(
+        // Outside a docked sidebar it is as wide as what holds it, so a long label in the card is cut and never widens it.
+        'grid-cols-[minmax(0,1fr)] in-data-[slot=sidebar]:grid-cols-none',
         // `content-end`: a row under 1fr is shorter than the grid it sizes, and would leave its foot.
         'grid shrink-0 grid-rows-[1fr] content-end transition-[grid-template-rows] duration-(--motion-layout-duration) ease-(--motion-layout-easing) group-data-[state=collapsed]/sidebar:grid-rows-[0fr] motion-reduce:transition-none',
         className,

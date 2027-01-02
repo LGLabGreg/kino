@@ -44,6 +44,16 @@ export const pageGutterStartButtonClassName =
 export const pageGutterEndButtonClassName =
   'pe-[calc(var(--page-gutter,var(--surface-padding-lg))-(var(--control-height-sm)-1rem)/2)] @3xl:pe-[calc(var(--page-gutter,calc(var(--surface-padding-lg)*2))-var(--control-height-sm)-0.25rem)]'
 
+/**
+ * A page that fills its width, such as a calendar's grid: its bar keeps the
+ * narrow gutter on both sides at every width, so its controls never sit in
+ * from a grid that runs to the edge.
+ */
+export const pageBarClassName = 'px-(--page-gutter,var(--surface-padding-lg))'
+
+/** The same on the end side, for a header's search over such a page. */
+export const pageBarEndClassName = 'pe-(--page-gutter,var(--surface-padding-lg))'
+
 /** The seam on the start side, for a column whose start meets the column before it. */
 export const pageSeamStartClassName =
   'ps-[clamp(var(--surface-padding-lg),calc(var(--surface-padding-lg)+(100cqw-45rem)*0.5),calc(var(--surface-padding-lg)*2))]'

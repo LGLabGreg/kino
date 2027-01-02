@@ -36,8 +36,8 @@ import { useControllable } from '@/registry/lib/controllable'
 import { CutTooltip } from '@/registry/lib/cut'
 import {
   pageGutterClassName,
+  pageBarEndClassName,
   pageGutterEndButtonClassName,
-  pageGutterEndClassName,
   pageGutterStartButtonClassName,
   pageGutterStartClassName,
   pagePaddingTopClassName,
@@ -269,8 +269,8 @@ function AppShellSidebar(
  * The header: the sidebar's toggle, then `children`, such as the page's title
  * or the Breadcrumb (and the workspaces, in `top-bar`), and `actions` at its
  * end: the search, the notifications and, in `top-bar`, the person. It stays at
- * the top while the page scrolls under it. Over the page, its words and its
- * actions line up with the page's edges, and the toggle sits in the gutter.
+ * the top while the page scrolls under it. Over the page, its words line up
+ * with the page's, and the toggle and the actions sit in the gutter.
  */
 function AppShellHeader({
   actions,
@@ -314,7 +314,7 @@ function AppShellHeader({
               : cn(
                   '@3xl/app-shell-header:gap-1',
                   side === 'start'
-                    ? [pageGutterStartButtonClassName, pageGutterEndClassName]
+                    ? [pageGutterStartButtonClassName, pageBarEndClassName]
                     : [pageGutterStartClassName, pageGutterEndButtonClassName],
                 ),
           )}

@@ -469,6 +469,12 @@ function measurePlace(root: HTMLElement) {
       right = Math.min(right, edges.right)
       bottom = Math.min(bottom, edges.bottom)
     }
+    // What it may grow over ends its room, such as a panel's footer that cuts nothing.
+    if (box.classList.contains(confirmAskingGroupClassName)) {
+      const edges = box.getBoundingClientRect()
+      left = Math.max(left, edges.left)
+      right = Math.min(right, edges.right)
+    }
     // A popup is in the top layer, where nothing around it cuts it.
     if (box.hasAttribute('popover')) break
   }

@@ -37,8 +37,10 @@ export function useWrite() {
   const waiting = useRef(new Map<number, () => void>())
   const mounted = useRef(false)
 
+  // Follows the number, not the object: React makes the object anew each time it renders while another update waits, and the two would update each other without end.
+  const answeredTurn = answered.turn
   // eslint-disable-next-line react-hooks/set-state-in-effect -- only an update made once the answer shows is an urgent one after it
-  useLayoutEffect(() => setLatest(answered.turn), [answered])
+  useLayoutEffect(() => setLatest(answeredTurn), [answeredTurn])
   useLayoutEffect(() => {
     for (const [turn, done] of waiting.current) {
       if (turn > shown) continue
